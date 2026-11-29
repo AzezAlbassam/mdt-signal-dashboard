@@ -4,7 +4,8 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import zlib from 'node:zlib'
 import { seal, open, publicFromPrivate } from '../scripts/site/crypto.js'
-import { azizValue, whyMissing, MODELS } from '../scripts/site/aziz.js'
+import { azizValue, whyMissing, MODELS, FAMILIES } from '../scripts/site/aziz.js'
+import { extraModels, ownMedian, peerMedians, R } from '../scripts/site/models.js'
 import { buildSnapshot, bucketOf, keyNumbers, suspect } from '../scripts/site/snapshot.js'
 import { hostedPage } from '../scripts/site/build.js'
 import { documentsOf } from '../scripts/site/upload.js'
@@ -30,20 +31,46 @@ const stock = (over = {}) => ({ sym: 'NASDAQ:AAA', fav: true, market: 'us', quot
   in: { eps: 5, rev: 2e10, ebitda: 8e9, fcf: 4e9, epsNorm: 4, g: 0.2 }, score: 7.26, years: [{ y: 2025, rev: 2e10, ni: 5e9 }],
   fair: { profile: 'Growth / tech', blend: 118, capped: [], reit: false, values: { pe: 120, pen: 110, peg: 100, dcf: 130, graham: 30, ev: 125, ps: 115, pb: null, pbj: null, cash: 4 } }, ...over })
 
-test('Aziz Value is the plain average of the models that fit, with the outlier and the cash floor left out and named', () => {
+test('Aziz Value is the average of the families, each the average of its counted models; the outlier and the cash floor are named', () => {
   const a = azizValue(stock())
   const by = Object.fromEntries(a.models.map((m) => [m.k, m]))
   assert.equal(a.used, 6)
-  assert.equal(a.az, (120 + 110 + 100 + 130 + 125 + 115) / 6)
+  assert.deepEqual(a.families.map((f) => [f.k, f.v, f.n]), [['earn', 110, 3], ['cash', 127.5, 2], ['sales', 115, 1]]) // pe pen peg | dcf ev | ps
+  assert.equal(a.az, (110 + 127.5 + 115) / 3)
   assert.equal(a.note, null)
-  assert.match(by.graham.why, /under a third/) // 30 against a middle of ~115
+  assert.match(by.graham.why, /under a third/) // 30 against a middle of 115
   assert.equal(by.graham.used, false)
   assert.match(by.cash.why, /floor/)
   assert.match(by.pbj.why, /P\/B is above 4/)
   assert.deepEqual(a.models.map((m) => m.k), MODELS.map(([k]) => k))
-  assert.ok(!a.models.some((m) => m.k === 'pb')) // no value for any stock yet, so it is not listed
+  assert.ok(MODELS.every(([, , fam]) => FAMILIES[fam]) && !a.models.some((m) => m.k === 'pb')) // pb has no value for any stock yet
   // every model without a value, or left out, says why; a counted one has no reason
   for (const m of a.models) assert.equal(m.used, m.why == null, m.k)
+})
+
+test('the added models: forecasts on the usual multiple, own-history medians, the industry, earnings power, dividends', () => {
+  const now = Date.UTC(2026, 10, 29), t0 = Date.UTC(2024, 0, 15) / 1000
+  const s = stock({ q: { ...stock().q, earnings_per_share_forecast_next_fy: 6, revenue_forecast_next_fy: 2.4e10, total_shares_outstanding: 1e9, free_cash_flow_ttm: 4e9, gross_margin: 50, oper_income_ttm: 6e9, dividends_yield: 3, dividend_payout_ratio_ttm: 60, price_sales_current: 5, industry: 'Widgets' },
+    in: { ...stock().in, shares: 1e9 }, hist: [{ y: 2023, fcf: 2e9, gp: 8e9, shares: 1e9 }, { y: 2024, fcf: 3e9, gp: 9e9, shares: 1e9 }],
+    px: { t: Array.from({ length: 24 }, (_, i) => t0 + i * 30.44 * 86400), c: Array.from({ length: 24 }, () => 60) } })
+  assert.equal(ownMedian(s, (r) => r.fcf, now), 25) // $60 is 30 times 2023's $2 a share in the 12 months of 2024, and 20 times 2024's $3 in the 12 of 2025
+  const e = extraModels(s, { Widgets: { pe: 25, ps: 4 } }, now)
+  assert.equal(e.fpe.v, 6 * (120 / 5)) // next year's EPS on the usual P/E the engine found (120 / 5)
+  assert.equal(e.fps.v, (2.4e10 / 1e9) * (115 / (2e10 / 1e9)))
+  assert.equal(e.pfcf.v, (4e9 / 1e9) * 25)
+  assert.equal(e.peerPE.v, 5 * 25)
+  assert.equal(e.peerPS.v, (100 / 5) * 4)
+  assert.ok(Math.abs(e.epv.v - ((6e9 * 0.79) / R + 1e9) / 1e9) < 1e-9) // net cash of $1B added back
+  assert.ok(Math.abs(e.ddm.v - (3 * 1.05) / (R - 0.05)) < 1e-9) // growth = ROE 30% x 40% kept, capped at 5%
+  assert.match(e.rdcf.why, /not yet profitable/)
+  const none = extraModels(stock({ market: 'us' }), {}, now)
+  assert.match(none.fpe.why, /No analyst forecast/)
+  assert.match(none.pfcf.why, /Too few months|not reported|negative/)
+  assert.match(none.peerPE.why, /Fewer than 5/)
+  assert.match(none.ddm.why, /pays no dividend/)
+  assert.match(extraModels(stock({ fair: { ...stock().fair, profile: 'Financial' } }), {}, now).epv.why, /bank or insurer/)
+  const peers = peerMedians(Array.from({ length: 6 }, (_, i) => ({ market: 'us', peNow: 10 + i, q: { industry: 'Widgets', price_sales_current: 2 + i } })).concat([{ market: 'us', peNow: 9, q: { industry: 'Rare', price_sales_current: 1 } }]))
+  assert.deepEqual([peers.Widgets.pe, peers.Widgets.ps, peers.Rare.pe], [12.5, 4.5, null])
 })
 
 test('a bank drops its DCF; a loss-maker and a company with no sales say why', () => {
@@ -53,6 +80,7 @@ test('a bank drops its DCF; a loss-maker and a company with no sales say why', (
   assert.match(b.ev.why, /No EBITDA/)
   assert.match(b.cash.why, /belongs to its clients/)
   assert.equal(bank.used, 6)
+  assert.deepEqual(bank.families.map((f) => f.k), ['earn', 'sales', 'assets'])
   const loss = stock({ q: { ...stock().q, earnings_per_share_diluted_ttm: -2, net_income_ttm: -1e9, return_on_equity: -20, price_book_fq: 2, net_debt_fq: 5e8 }, in: { eps: -2, rev: 6e9, ebitda: -2e9, fcf: -4e9, epsNorm: -5, g: 0.4 }, fair: { profile: 'Unprofitable growth', capped: [], values: { ps: 13.2 } } })
   const l = azizValue(loss)
   assert.equal(l.az, 13.2)
@@ -74,7 +102,8 @@ test('the snapshot has a short row per stock, its details in its bucket, and doe
   const snap = buildSnapshot({ stocks: [stock(), split, stock({ sym: 'TADAWUL:1120', market: 'sa', fav: false, q: null, fair: null, quoteAt: null })] }, Date.UTC(2026, 10, 29))
   const [a, s, sa] = snap.stocks
   assert.deepEqual({ sym: a.sym, s: a.s, x: a.x, m: a.m, fav: a.fav, c: a.c, ch: a.ch, u: a.u, note: a.note, sus: a.sus, p: a.p, at: a.at, cur: a.cur }, { sym: 'NASDAQ:AAA', s: 'AAA', x: 'NASDAQ', m: 'us', fav: true, c: 100, ch: -1.23, u: 6, note: null, sus: false, p: true, at: '2026-11-27', cur: 'USD' })
-  assert.ok(Math.abs(a.az - 116.667) < 0.001)
+  assert.ok(Math.abs(a.az - 117.5) < 0.001)
+  assert.equal(a.nf, 3)
   assert.equal(s.sus, true)
   assert.match(s.note, /over 3 times the price/)
   assert.equal(sa.az, null)
@@ -82,6 +111,7 @@ test('the snapshot has a short row per stock, its details in its bucket, and doe
   assert.equal(sa.note, 'No saved price for this stock yet')
   const d = snap.details[bucketOf('NASDAQ:AAA')]['NASDAQ:AAA']
   assert.equal(d.models.length, MODELS.length)
+  assert.deepEqual(d.fams.map((f) => f.k), ['earn', 'cash', 'sales'])
   assert.equal(d.blend, 118)
   assert.equal(d.score, 7.3)
   assert.match(bucketOf('NASDAQ:NVDA'), /^b\d\d$/)

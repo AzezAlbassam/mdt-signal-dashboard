@@ -1,21 +1,31 @@
-// Aziz Value: the owner's own fair price for a stock (2026-11-29: «ناخذ الافرج حق كل الموديلات ونحط هذا عزيز فاليو»).
-// It is the plain average of the valuation models that give a value for the stock. Two guards, both stated on the
-// stock's page with the model they leave out:
-//   - a model that does not fit the kind of company is not counted (a bank's DCF; net cash, which is a floor);
-//   - a model more than 3 times above, or under a third of, the median of the others is left out (the stocks page's
-//     own outlier rule: Graham's formula on NVDA gives $39 beside six models between $165 and $387).
+// Aziz Value: the owner's own fair price for a stock (2026-11-29: «ناخذ الافرج حق كل الموديلات ونحط هذا عزيز فاليو»,
+// then «كل ما كثرنا موديلات كل ما صار أفضل»). 17 valuation models in 5 families. A stock's Aziz Value is the average
+// of its families, each family being the average of its models that count. Families, because models built on the
+// same number are one opinion repeated: six earnings models would otherwise outvote everything else (the research
+// behind this is in progress/AZIZVALUE-SITE.md). Three guards, each named on the stock's page beside the model:
+//   - a model that does not fit the kind of company is not counted (a bank's DCF);
+//   - net cash per share is shown but never counted: it is a floor, not a valuation;
+//   - a model more than 3 times above, or under a third of, the median of the models is left out (the stocks page's
+//     own outlier rule: Graham's formula on NVDA gives $39 beside models between $165 and $387).
 // Every model without a value says why (the owner: «إذا ما في بيانات تكتب ليش، مو داش ولا صفر»).
+import { extraModels } from './models.js'
 
+export const FAMILIES = { earn: 'Earnings', cash: 'Cash flow', sales: 'Sales', assets: 'Assets', peers: 'Its industry' }
+// [key, name, family]; the first nine are the stocks page's engine, the rest scripts/site/models.js
 export const MODELS = [
-  ['pe', 'P/E against its own history'], ['pen', 'P/E on 5-year average earnings'], ['peg', 'PEG (Lynch)'], ['dcf', 'Discounted cash flow'], ['graham', 'Graham number'],
-  ['ev', 'EV/EBITDA against its own history'], ['ps', 'P/S against its own history'], ['pbj', 'P/B justified by ROE'], ['cash', 'Net cash per share'],
+  ['pe', 'P/E against its own history', 'earn'], ['pen', 'P/E on 5-year average earnings', 'earn'], ['fpe', "P/E on next year's forecast", 'earn'], ['peg', 'PEG (Lynch)', 'earn'], ['graham', 'Graham number', 'earn'], ['epv', 'Earnings power, no growth (Greenwald)', 'earn'],
+  ['dcf', 'Discounted cash flow', 'cash'], ['pfcf', 'P/FCF against its own history', 'cash'], ['ev', 'EV/EBITDA against its own history', 'cash'], ['ddm', 'Dividend discount (Gordon)', 'cash'], ['rdcf', 'Sales DCF at a target margin (Damodaran)', 'cash'],
+  ['ps', 'P/S against its own history', 'sales'], ['fps', "P/S on next year's forecast", 'sales'], ['pgp', 'Gross profit against its own history', 'sales'],
+  ['pbj', 'P/B justified by ROE', 'assets'], ['cash', 'Net cash per share', 'assets'],
+  ['peerPE', "Its industry's P/E", 'peers'], ['peerPS', "Its industry's P/S", 'peers'],
   // 'pb' (P/B against its own history) is in the engine's list but has no value for any stock yet (no saved book-value history), so it is not shown
 ]
 const OUT = 3 // a model beyond 3x (or under a third of) the models' median is left out
 const pos = (x) => Number.isFinite(x) && x > 0
 const median = (v) => { const s = [...v].sort((a, b) => a - b); return (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2 }
+const mean = (v) => v.reduce((a, b) => a + b, 0) / v.length
 
-/** Why model `k` has no value for the computed stock `s` (scripts/site/compute.cjs), in plain words. */
+/** Why engine model `k` has no value for the computed stock `s` (scripts/site/compute.cjs), in plain words. */
 export function whyMissing(k, s) {
   const i = s.in ?? {}, q = s.q ?? {}, f = s.fair ?? {}
   const lost = Number.isFinite(i.eps) && i.eps <= 0
@@ -34,27 +44,28 @@ export function whyMissing(k, s) {
   return 'The engine could not compute this model from the saved data'
 }
 
-/** { az, used, models: [{ k, name, v, used, why }], note } for one computed stock. */
-export function azizValue(s) {
-  const blank = (note) => ({ az: null, used: 0, note, models: MODELS.map(([k, name]) => ({ k, name, v: null, used: false, why: note })) })
+/** { az, used, families: [{ k, name, v, n }], models: [{ k, name, fam, v, used, why }], note } for one computed stock. */
+export function azizValue(s, peers = {}, now = Date.now()) {
+  const blank = (note) => ({ az: null, used: 0, families: [], note, models: MODELS.map(([k, name, fam]) => ({ k, name, fam, v: null, used: false, why: note })) })
   if (!s.q || !pos(s.q.close)) return blank('No saved price for this stock yet')
   if (s.noFin || !s.hasFin) return blank('No annual financial statements are saved for this stock')
   if (!s.fair) return blank('The engine could not value it from the saved statements')
-  const f = s.fair, pre = f.profile === 'Pre-revenue'
-  const models = MODELS.map(([k, name]) => {
-    const v = pos(f.values?.[k]) ? f.values[k] : null
-    if (v == null) return { k, name, v: null, used: false, why: whyMissing(k, s) }
-    if (k === 'cash') return { k, name, v, used: false, why: pre ? 'With no sales yet this is all there is to count: a floor, not a valuation' : 'A floor, not a valuation: it is not averaged in' }
-    if (k === 'dcf' && f.profile === 'Financial') return { k, name, v, used: false, why: "Not counted for a bank or insurer: its cash flow moves with deposits and loans, not with profit" }
-    return { k, name, v, used: true, why: null }
+  const f = s.fair, pre = f.profile === 'Pre-revenue', extra = extraModels(s, peers, now)
+  const models = MODELS.map(([k, name, fam]) => {
+    const e = extra[k], v = e ? e.v ?? null : pos(f.values?.[k]) ? f.values[k] : null
+    if (v == null) return { k, name, fam, v: null, used: false, why: e ? e.why : whyMissing(k, s) }
+    if (k === 'cash') return { k, name, fam, v, used: false, why: pre ? 'With no sales yet this is all there is to count: a floor, not a valuation' : 'A floor, not a valuation: it is not averaged in' }
+    if (k === 'dcf' && f.profile === 'Financial') return { k, name, fam, v, used: false, why: 'Not counted for a bank or insurer: its cash flow moves with deposits and loans, not with profit' }
+    return { k, name, fam, v, used: true, why: null }
   })
-  if (pre) return { az: null, used: 0, note: 'It has no sales yet, so there is nothing to value', models }
+  if (pre) return { az: null, used: 0, families: [], note: 'It has no sales yet, so there is nothing to value', models }
   const live = models.filter((m) => m.used)
   if (live.length >= 3) {
     const med = median(live.map((m) => m.v))
-    for (const m of live) if (m.v > OUT * med || m.v < med / OUT) { m.used = false; m.why = `Left out of the average: it is ${m.v > med ? 'more than 3 times' : 'under a third of'} the other models' middle value` }
+    for (const m of live) if (m.v > OUT * med || m.v < med / OUT) { m.used = false; m.why = `Left out of the average: it is ${m.v > med ? 'more than 3 times' : 'under a third of'} the models' middle value` }
   }
   const used = models.filter((m) => m.used)
-  if (!used.length) return { az: null, used: 0, note: 'No valuation model gives a value for it', models }
-  return { az: used.reduce((a, m) => a + m.v, 0) / used.length, used: used.length, note: null, models }
+  if (!used.length) return { az: null, used: 0, families: [], note: 'No valuation model gives a value for it', models }
+  const families = Object.entries(FAMILIES).map(([k, name]) => { const v = used.filter((m) => m.fam === k).map((m) => m.v); return v.length ? { k, name, v: mean(v), n: v.length } : null }).filter(Boolean)
+  return { az: mean(families.map((x) => x.v)), used: used.length, families, note: null, models }
 }

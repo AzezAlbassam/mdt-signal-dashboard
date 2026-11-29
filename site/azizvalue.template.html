@@ -161,6 +161,9 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
 .dlgBtns{display:flex;gap:10px;align-items:center}
 @media (max-width:860px){.field input{width:160px}.fv.big h2{font-size:40px}.fv.big .gap{font-size:54px}.tabs{order:3;flex-basis:100%}}
 @media (prefers-reduced-motion:reduce){#stockView .panel{animation:none}}
+.fam{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-top:14px;padding:3px 10px;background:color-mix(in srgb,var(--sticker) 55%,transparent);border:2px solid var(--ink);border-radius:8px 4px 7px 5px/5px 7px 4px 8px}
+.fam b{font:800 15px var(--f)}.fam span{font:700 13.5px var(--f);color:var(--mut)}
+.fam:first-child{margin-top:6px}
 </style>
 
 <div class="wrap" lang="en">
@@ -205,18 +208,19 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
         <div>
           <h3>One number from every model that fits</h3>
           <ul>
-            <li>We value each stock with <b>9 models</b>, then take the plain <b>average</b> of the ones that give a value. That average is its Aziz Value.</li>
-            <li>A model with no value for a stock always says why: no earnings, negative cash flow, too little history.</li>
-            <li>A model far from the rest (over 3 times their middle value, or under a third) is left out, and the stock's page says so.</li>
+            <li>We value each stock with <b>17 models</b> in <b>5 families</b>. A family's value is the plain average of its models; the Aziz Value is the average of the families.</li>
+            <li>Families, because six models built on earnings are one opinion repeated, and would outvote everything else.</li>
+            <li>A model with no value for a stock always says why. One far from the rest (over 3 times their middle value, or under a third) is left out, and the stock's page says so.</li>
           </ul>
         </div>
         <div>
-          <h3>The 9 models</h3>
+          <h3>The 5 families</h3>
           <ul>
-            <li><span class="m">P/E</span> and <span class="m">P/E on 5-year average earnings</span>, each against the stock's own history</li>
-            <li><span class="m">PEG</span> (Lynch), <span class="m">DCF</span> on free cash flow, <span class="m">Graham number</span></li>
-            <li><span class="m">EV/EBITDA</span> and <span class="m">P/S</span> against their own history, <span class="m">P/B justified by ROE</span></li>
-            <li><span class="m">Net cash per share</span>: a floor, shown but never averaged in</li>
+            <li><b>Earnings:</b> <span class="m">P/E</span> on its history, on 5-year earnings and on next year's forecast, <span class="m">PEG</span>, <span class="m">Graham</span>, <span class="m">earnings power</span></li>
+            <li><b>Cash flow:</b> <span class="m">DCF</span>, <span class="m">P/FCF</span>, <span class="m">EV/EBITDA</span>, <span class="m">dividend discount</span>, and for loss-makers a <span class="m">sales DCF at a target margin</span></li>
+            <li><b>Sales:</b> <span class="m">P/S</span> on its history and on next year's forecast, <span class="m">gross profit</span></li>
+            <li><b>Assets:</b> <span class="m">P/B justified by ROE</span>. Net cash per share is shown as a floor, never averaged in</li>
+            <li><b>Its industry:</b> the industry's middle <span class="m">P/E</span> and <span class="m">P/S</span></li>
           </ul>
         </div>
       </div>
@@ -288,7 +292,6 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   const SNAP = /*DATA*/null, DETAILS = /*DETAILS*/null
   const getDetail = async (sym) => DETAILS?.[bucketOf(sym)]?.[sym] ?? null
   const HANDLE = '@AzizzUnited'
-  const SHORT = { pe: 'P/E vs its history', pen: 'P/E, 5-year earnings', peg: 'PEG (Lynch)', dcf: 'Cash flow (DCF)', graham: 'Graham number', ev: 'EV/EBITDA vs history', ps: 'P/S vs its history', pbj: 'P/B by ROE' }
   const $ = (id) => document.getElementById(id)
   const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim()
   const C = { ink: css('--ink'), mut: css('--mut'), up: css('--up'), down: css('--down'), blue: css('--blue'), acc: css('--acc'), sticker: css('--sticker'), weak: css('--weak'), card: css('--card'), paper: css('--paper'), grid: css('--grid') }
@@ -318,7 +321,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   const tapeOf = ALL.filter((o) => o.fav && o.c > 0)
   const tapeHtml = tapeOf.map((o) => `<span><b>$${esc(o.s)}</b> ${o.c.toFixed(2)}${o.ch == null ? '' : ` <span class="${o.ch >= 0 ? 'u' : 'd'}">${o.ch >= 0 ? '▲' : '▼'}${Math.abs(o.ch).toFixed(1)}%</span>`}</span>`).join('')
   $('tape').innerHTML = tapeHtml + tapeHtml
-  $('foot').textContent = `${/*PREVIEW*/'This is a first preview of how the site will look. '}Aziz Value is the average of the valuation models that give a value for a stock.${lastPrice ? ` Prices were last updated ${day(lastPrice)}.` : ''} My own opinion, not advice.`
+  $('foot').textContent = `${/*PREVIEW*/'This is a first preview of how the site will look. '}Aziz Value is the average of five families of valuation models. Nine models come from the tested engine of the stocks page; the eight added on 29 Nov are standard formulas that have not been backtested.${lastPrice ? ` Prices were last updated ${day(lastPrice)}.` : ''} My own opinion, not advice.`
 
   // ---- what is shown: the page (all stocks or favourites), the market, the filters
   const view = { fav: false, market: 'us', kind: 'all', q: '', sort: 'gap', shown: 50, stock: null }
@@ -336,7 +339,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       <dl><dt>Price</dt><dd>${money(o, o.c)}</dd><dt>Aziz Value</dt><dd>${money(o, o.az)}</dd></dl>
       <svg class="gauge" role="img" aria-label="Price against Aziz Value"></svg>
       <span class="chip ${o.p ? 'g' : o.p === false ? 'r' : ''}">${o.p ? 'Profitable' : o.p === false ? 'Not yet profitable' : 'Profit not reported'}</span>
-      <span class="chip">Average of ${o.u} model${o.u === 1 ? '' : 's'}</span>
+      <span class="chip">${o.u} model${o.u === 1 ? '' : 's'} in ${o.nf} famil${o.nf === 1 ? 'y' : 'ies'}</span>
       <div class="foot">Price from ${day(o.at)}</div>
       ${bigCard ? '' : `<a class="open" href="#s-${slug(o)}">Open its page →</a>`}`
   }
@@ -387,7 +390,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   }
 
   // ---- the table
-  const SORT = { gap: (a, b) => (b.g ?? -9) - (a.g ?? -9), gapr: (a, b) => (a.g ?? 9) - (b.g ?? 9), sym: (a, b) => (a.s < b.s ? -1 : a.s > b.s ? 1 : 0), models: (a, b) => b.u - a.u || (b.g ?? -9) - (a.g ?? -9) }
+  const SORT = { gap: (a, b) => (b.g ?? -9) - (a.g ?? -9), gapr: (a, b) => (a.g ?? 9) - (b.g ?? 9), sym: (a, b) => (a.s < b.s ? -1 : a.s > b.s ? 1 : 0), models: (a, b) => (b.u ?? 0) - (a.u ?? 0) || (b.g ?? -9) - (a.g ?? -9) }
   function rowsNow() {
     const q = view.q.trim().toLowerCase()
     return scope().filter((o) => (view.kind === 'all' || (view.kind === 'p' ? o.p === true : o.p === false)) && (!q || o.s.toLowerCase().includes(q) || o.n.toLowerCase().includes(q))).sort(SORT[view.sort])
@@ -528,12 +531,14 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   }
   function drawModels(o, d) {
     const used = d.models.filter((m) => m.used), top = Math.max(o.c ?? 0, ...d.models.map((m) => m.v ?? 0)) || 1
-    $('modelsCap').textContent = o.g == null ? (o.note ?? '') : `Aziz Value ${money(o, o.az)} is the average of the ${used.length} model${used.length === 1 ? '' : 's'} marked "counted". The pencil tick on each bar is today's price, ${money(o, o.c)}.${d.blend ? ` Weighted by the kind of company instead (${d.profile}), the stocks page gets ${money(o, d.blend)}.` : ''}`
-    $('models').innerHTML = d.models.map((m, i) => `<div class="model${m.used ? '' : ' off'}">
+    $('modelsCap').textContent = o.az > 0 ? `Aziz Value ${money(o, o.az)} is the average of ${d.fams.length} famil${d.fams.length === 1 ? 'y' : 'ies'}, from the ${used.length} model${used.length === 1 ? '' : 's'} marked "counted". The pencil tick on each bar is today's price, ${money(o, o.c)}.${d.blend ? ` The stocks page's weighted method gets ${money(o, d.blend)}.` : ''}` : (o.note ?? '')
+    const FAM = [['earn', 'Earnings'], ['cash', 'Cash flow'], ['sales', 'Sales'], ['assets', 'Assets'], ['peers', 'Its industry']]
+    $('models').innerHTML = FAM.map(([k, name]) => { const f = d.fams.find((x) => x.k === k); return `<div class="fam"><b>${name}</b><span>${f ? `${money(o, f.v)} from ${f.n} model${f.n === 1 ? '' : 's'}` : 'no model of this family counts for it'}</span></div>` +
+      d.models.map((m, i) => (m.fam !== k ? '' : `<div class="model${m.used ? '' : ' off'}">
         <div class="mh"><b>${esc(m.name)}</b>${m.v == null ? '' : `<span class="mv">${money(o, m.v)}</span>`}${m.v == null ? '' : `<span class="chip ${m.used ? (m.v >= o.c ? 'g' : 'r') : 'w'}">${m.used ? 'counted' : 'not counted'}</span>`}</div>
         ${m.v == null ? '' : `<svg class="mbar" data-i="${i}"></svg>`}
         ${m.why ? `<div class="mwhy">${esc(m.why)}</div>` : ''}
-      </div>`).join('')
+      </div>`)).join('') }).join('')
     for (const svg of $('models').querySelectorAll('.mbar')) {
       const m = d.models[+svg.dataset.i], W = svg.clientWidth || 300, rc = rough.svg(svg), x = (v) => 4 + (W - 8) * v / top
       svg.setAttribute('viewBox', `0 0 ${W} 24`)
@@ -542,7 +547,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     }
   }
   function drawKeys(o, d) {
-    const show = (r) => (r.unit === 'money' ? big(o, r.v) : r.unit === 'price' ? money(o, r.v) : r.unit === '%' ? `${r.v.toFixed(1)}%` : r.v.toFixed(r.v >= 100 ? 0 : 1))
+    const show = (r) => (r.unit === 'money' ? big(o, r.v) : r.unit === 'price' ? money(o, r.v) : r.unit === '%' ? `${r.v.toFixed(1)}%` : r.unit === 'years' ? `${r.v.toFixed(1)} years` : r.v.toFixed(r.v >= 100 ? 0 : 1))
     const extra = [d.ind ? { label: 'Industry', text: d.ind } : null, d.score != null ? { label: 'Quality score (the stocks page, out of 10)', text: d.score.toFixed(1) } : null,
       d.earn * 1000 > Date.now() ? { label: 'Next results', text: new Date(d.earn * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) } : { label: 'Next results', why: 'No date is announced yet' }].filter(Boolean)
     $('keys').innerHTML = [...d.key.map((r) => (r.v == null ? { label: r.label, why: r.why } : { label: r.label, text: show(r) })), ...extra]
@@ -587,9 +592,9 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     text('Price', 64, 800, 44, C.mut, 600); text(money(o, o.c), W - 64, 800, 62, C.ink, 800, 'right')
     text('Aziz Value', 64, 890, 44, C.mut, 600); text(money(o, o.az), W - 64, 890, 62, t, 800, 'right')
     rc.line(64, 930, W - 64, 932, { stroke: C.ink, strokeWidth: 3, roughness: 1.6, seed: 4 })
-    const used = (d?.models ?? []).filter((m) => m.used)
-    text(`Average of ${o.u} valuation model${o.u === 1 ? '' : 's'}`, 64, 995, 36, C.ink, 800)
-    used.slice(0, 8).forEach((m, i) => { const x = 64 + (i % 2) * 490, y = 1050 + (i >> 1) * 50; text(SHORT[m.k] ?? m.name, x, y, 27, C.mut, 600); text(money(o, m.v), x + 462, y, 28, C.ink, 800, 'right') })
+    const fams = d?.fams ?? []
+    text(`${o.u} valuation model${o.u === 1 ? '' : 's'} in ${fams.length} famil${fams.length === 1 ? 'y' : 'ies'}`, 64, 995, 36, C.ink, 800)
+    fams.forEach((f, i) => { const y = 1050 + i * 44; text(`${f.name} (${f.n})`, 64, y, 28, C.mut, 600); text(money(o, f.v), W - 64, y, 30, C.ink, 800, 'right') })
     rc.line(64, 1262, W - 64, 1260, { stroke: C.ink, strokeWidth: 3, roughness: 1.6, seed: 6 })
     text('Not advice', W - 64, 1312, 30, C.mut, 600, 'right')
     if (withHandle) {

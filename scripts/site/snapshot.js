@@ -6,6 +6,7 @@
 // (scripts/site/seal.js seals it for the deploy workflow).
 import fs from 'node:fs'
 import { azizValue } from './aziz.js'
+import { peerMedians } from './models.js'
 
 const fin = (x) => (Number.isFinite(x) ? x : null)
 const r4 = (x) => (Number.isFinite(x) ? +x.toPrecision(6) : null)
@@ -21,6 +22,7 @@ export function keyNumbers(s) {
   const q = s.q ?? {}, lost = Number.isFinite(q.earnings_per_share_diluted_ttm) && q.earnings_per_share_diluted_ttm <= 0
   const N = 'Not reported by the data source'
   const row = (k, label, v, unit, why) => ({ k, label, v: fin(v), unit, why: Number.isFinite(v) ? null : why })
+  const runway = q.free_cash_flow_ttm < 0 && q.cash_n_short_term_invest_fq > 0 ? q.cash_n_short_term_invest_fq / -q.free_cash_flow_ttm : null
   const margin = Number.isFinite(q.net_income_ttm) && q.total_revenue_ttm > 0 ? (100 * q.net_income_ttm) / q.total_revenue_ttm : null
   return [
     row('cap', 'Market value', q.market_cap_basic, 'money', N),
@@ -41,16 +43,17 @@ export function keyNumbers(s) {
     row('target', "Analysts' 1-year target", q.price_target_1y, 'price', 'No analyst publishes a target for it'),
     row('hi', '52-week high', q.price_52_week_high, 'price', N),
     row('lo', '52-week low', q.price_52_week_low, 'price', N),
+    row('runway', 'Cash runway at the current burn', runway, 'years', q.free_cash_flow_ttm >= 0 ? 'It is not burning cash: free cash flow is positive' : 'Cash or free cash flow is not reported'),
   ]
 }
 
 export function buildSnapshot(computed, now = Date.now()) {
-  const stocks = [], details = {}
+  const stocks = [], details = {}, peers = peerMedians(computed.stocks)
   for (const s of computed.stocks) {
-    const q = s.q ?? {}, a = azizValue(s), [x, t] = s.sym.split(':')
+    const q = s.q ?? {}, a = azizValue(s, peers, now), [x, t] = s.sym.split(':')
     stocks.push({ sym: s.sym, s: t, x, m: s.market, fav: !!s.fav, n: q.description ?? '', sec: q.sector ?? '', cur: q.currency ?? (s.market === 'sa' ? 'SAR' : 'USD'), c: fin(q.close), ch: Number.isFinite(q.change) ? +q.change.toFixed(2) : null,
-      az: r4(a.az), u: a.used, note: a.note ?? suspect(a.az, q.close), sus: !a.note && !!suspect(a.az, q.close), p: Number.isFinite(q.net_income_ttm) ? q.net_income_ttm > 0 : null, at: s.quoteAt ? day(s.quoteAt) : null })
-    ;(details[bucketOf(s.sym)] ??= {})[s.sym] = { models: a.models.map((m) => ({ k: m.k, name: m.name, v: r4(m.v), used: m.used, why: m.why })), profile: s.fair?.profile ?? null, blend: r4(s.fair?.blend), ind: q.industry ?? '',
+      az: r4(a.az), u: a.used, nf: a.families.length, note: a.note ?? suspect(a.az, q.close), sus: !a.note && !!suspect(a.az, q.close), p: Number.isFinite(q.net_income_ttm) ? q.net_income_ttm > 0 : null, at: s.quoteAt ? day(s.quoteAt) : null })
+    ;(details[bucketOf(s.sym)] ??= {})[s.sym] = { models: a.models.map((m) => ({ k: m.k, name: m.name, fam: m.fam, v: r4(m.v), used: m.used, why: m.why })), fams: a.families.map((x) => ({ k: x.k, name: x.name, v: r4(x.v), n: x.n })), profile: s.fair?.profile ?? null, blend: r4(s.fair?.blend), ind: q.industry ?? '',
       key: keyNumbers(s), years: s.years ?? [], score: Number.isFinite(s.score) ? +s.score.toFixed(1) : null, earn: fin(q.earnings_release_next_date) }
   }
   return { v: 2, builtAt: new Date(now).toISOString(), stocks, details }

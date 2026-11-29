@@ -65,6 +65,44 @@ The owner: all his stocks on the first page and the favourites on a second; «ن
 First run: 974 stocks; 701 US stocks valued from quotes saved to 2026-11-27 (632 with an Aziz Value, 74 of them not
 ranked); the 271 Saudi stocks have no saved quote in the page's database, so they say so until a run with fresh quotes.
 
+## 17 models in 5 families (2026-11-29, later)
+
+The owner asked whether P/S is really the only model for a company that is not yet profitable, and for more models
+for the others («كل ما كثرنا موديلات كل ما صار أفضل»). Research (a subagent, 16 web searches; no page could be
+opened from this environment, so "confirmed" means the search tool's summary of the source):
+- P/S is not the only one, and sales is the weakest value driver in the best-known accuracy study (Liu, Nissim and
+  Thomas 2002: forward earnings first, then historical earnings, cash flow and book value, sales last). For
+  loss-makers practitioners also use EV/Sales, EV/gross profit (Trueman, Wong and Zhang 2000: gross profit, not
+  earnings, explained internet stock prices), forward sales multiples, peer multiples, and Damodaran's revenue DCF
+  with a target margin; reverse DCF, cash runway and analysts' targets describe, they do not value (Bradshaw, Brown
+  and Huang 2013: targets met 38% of the time at 12 months, mean absolute error 45%).
+- Averaging helps only while the models carry different information (Yee 2004; Cheng and McNamara 2000; the caveat:
+  correlated errors). Six models on the same earnings are one opinion repeated.
+So: `scripts/site/models.js` adds 8 models computable from what is saved (P/E and P/S on next year's consensus at the
+stock's usual multiple; P/FCF and gross profit against the stock's own 5-year history; its industry's median P/E and
+P/S over the US list, 5 companies at least; Greenwald's earnings power with no growth at 21% tax and the engine's 9%
+rate; Gordon's dividend discount for payouts of 30-100%; the page's own revenue DCF for loss-makers), and
+`scripts/site/aziz.js` averages by family (Earnings, Cash flow, Sales, Assets, Its industry): Aziz Value = the mean
+of the families' means. The 8 added models are NOT backtested (the page says so in its footer); the weights were
+fixed before looking at any result: equal within a family, equal across families.
+Left out on purpose: EV/EBIT, "ten cap", Graham's revised formula (duplicates), rNPV for biotech (needs pipeline
+data), residual income (the multi-period form of P/B by ROE), analysts' target (shown as a key number only).
+
+## Fresh quotes without spending TradingView's allowance (2026-11-29)
+
+The owner: no need for daily prices on an analysis site; favourites first, the rest in stages, the whole site every
+3 to 5 days, never draining the TradingView allowance. `scripts/site/quotes.js plan` asks for the favourites and the
+quarter of the other stocks whose saved quote is oldest (never-quoted ones first): 6 calls of 50 stocks. What a run
+fetches is saved as new documents `azq/<date>-<nn>` in the stocks page's database (the page ignores them) and
+`compute.cjs` reads them as saved quotes. A run TradingView cuts short is made up by the next one.
+2026-11-29: the first try was refused at call 1 (the daily allowance was already spent; the news task and this
+session share it), so nothing was fetched and no schedule is set yet.
+A run: export (add the collection `azq`); `NODE_PATH=$(npm root -g) node scripts/site/compute.cjs --columns >
+<w>/columns.json`; `node scripts/site/quotes.js plan <export> <w>/columns.json <w>`; one call of
+mcp-tv-get-symbol-data-batch per batch-NN.json, each answer saved as <w>/resp-NN.json (stop at the first quota
+refusal); `node scripts/site/quotes.js ingest <w>`; save each <w>/azq/*.json as the document azq/<its name> with
+ArtifactData (a new document each, so no version is needed) and copy them into <export>/azq/; then steps 3-4 below.
+
 ## First data, and every update
 
 1. (Done once.) The workflow prints the service account's PUBLIC key; it is saved as `site/data/public-key.pem`.
