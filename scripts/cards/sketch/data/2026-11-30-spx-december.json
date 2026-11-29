@@ -1,0 +1,44 @@
+{
+ "kind": "story",
+ "tag": "SP500 · ديسمبر",
+ "title": {
+  "pre": "نوفمبر قفل أحمر <bdi>23</bdi> مرة.. ",
+  "em": "وديسمبر اللي بعده طلع في <bdi>20</bdi> منها",
+  "post": ""
+ },
+ "sub": "من 1950",
+ "hero": {
+  "value": "−3.7%",
+  "label": "SP500 نازل في نوفمبر هالسنة للحين",
+  "tone": "down"
+ },
+ "rows": [
+  {
+   "t": "",
+   "name": "ديسمبر أكثر شهر يطلع فيه السوق",
+   "chip": "من 1950",
+   "tone": "up",
+   "big": "55/76",
+   "note": "طلع في <bdi>55</bdi> سنة من <bdi>76</bdi>"
+  },
+  {
+   "t": "",
+   "name": "ديسمبر 2024",
+   "chip": "خالف العادة",
+   "tone": "down",
+   "big": "−2.5%",
+   "note": "آخر سنتين خالف العادة وقفل أحمر"
+  },
+  {
+   "t": "",
+   "name": "ديسمبر 2025",
+   "chip": "خالف العادة",
+   "tone": "down",
+   "big": "−0.1%",
+   "note": "وقفل أحمر"
+  }
+ ],
+ "foot": "الأرقام من TradingView",
+ "source": "SP:SPX monthly bars from TradingView get-ohlcv (1M), fetched 2026-11-29; month return = close / previous month close - 1. Nov 2026 to the 2026-11-27 close: 7297.49 / 7580.07 - 1 = -3.73%. Red Novembers 1950-2025: 23, December up after 20. Decembers up 55 of 76 (72.4%), the highest share of any month since 1950 (Nov and Apr 53 of 76). Dec 2024 -2.50%, Dec 2025 -0.05%.",
+ "icon": "market"
+}
