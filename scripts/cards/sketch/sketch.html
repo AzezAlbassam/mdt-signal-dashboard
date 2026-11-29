@@ -286,7 +286,10 @@ function bars() {
 
 function line() {
   const b = box(document.getElementById('plot')), L = b.x + 92, Rr = b.x + b.w - 190, T = b.y + 60, B = b.y + b.h - 78
-  const v = D.close, n = v.length, step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500].find((x) => (Math.max(...v) - Math.min(...v)) / x <= 5) ?? 1000, lo = Math.floor(Math.min(...v) / step) * step, hi = Math.ceil(Math.max(...v) / step) * step
+  const v = D.close, n = v.length, step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500].find((x) => (Math.max(...v) - Math.min(...v)) / x <= 5) ?? 1000, lo0 = Math.floor(Math.min(...v) / step) * step, hi = Math.ceil(Math.max(...v) / step) * step
+  // room under the lowest close: when it sits within 40% of a step of the floor, the floor drops one step, so the low point's
+  // circle and label clear the baseline and the month names (the owner, 2026-11-29, on the NVDA card: the low's label ran into "NOV")
+  const lo = Math.min(...v) - lo0 < 0.4 * step ? lo0 - step : lo0
   const X = (i) => L + (Rr - L) * i / (n - 1), Y = (y) => B - (B - T) * (y - lo) / (hi - lo)
   for (let y = lo; y <= hi; y += step) { if (y > lo) put(R.line(L, Y(y), Rr + 26, Y(y), O({ stroke: C.mut, strokeWidth: 1.6, roughness: 0.9, strokeLineDash: [3, 13] }))); text(L - 16, Y(y) + 10, '$' + y, { anchor: 'end', font: num(30), fill: C.mut }) }
   put(R.line(L - 6, B, Rr + 26, B, O({ stroke: C.ink, strokeWidth: 4.5, roughness: 1.1 })))

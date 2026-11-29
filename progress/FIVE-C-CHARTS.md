@@ -136,6 +136,11 @@ rebuild: 649 unit tests, 100 browser checks at 1280px and 390px. Judgements made
 - A short history is still annualised (a stock listed 15 months ago reads "fell 58.5% a year"); to review.
 - rough.js is still loaded although the charts no longer use it (the build script expects its mark).
 
+Tweet cards, DECIDED: after seeing the current card, a plain five-C card and a five-C card with the identity back, he
+chose the CURRENT card («نفس هذا بس عدل الفورماتنق اللي تحت - اعتمد»). The cards keep their hand-drawn look; the only
+change was a layout fix in the line card (the lowest point's label ran into the month name: the axis floor now drops
+one step when the low sits on it). The earlier note follows for the record.
+
 Tweet cards: he asked to see a version with some of the card's identity back before approving. Shown: the yellow tag,
 the logo sticker, the pencil underline, squared paper and the X badge, with one accent for the data. NOT approved yet;
 the card renderer is unchanged. The stocks page, the tweets page, the old cards, the study pages and the Pine scripts

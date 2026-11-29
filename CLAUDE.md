@@ -12,3 +12,5 @@
   other chart style, no library defaults. If the skill is not available in the session, tell him before drawing
   anything. The audit of the existing charts and his open decisions are in `progress/FIVE-C-CHARTS.md`; nothing
   existing is rebuilt without his approval.
+  His exception, same day, after seeing three versions: the hand-drawn tweet cards (`scripts/cards/sketch/`) keep their
+  own look as it is; do not convert them.

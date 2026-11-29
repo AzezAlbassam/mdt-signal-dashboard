@@ -89,6 +89,14 @@ then deploy and check the live page.
 - [ ] B9. Saudi stocks: a consumer-price series for the kingdom, so the two lines and their signals can be read there.
 - [ ] B10. The whole-stock presentation (he will send examples): one designed page per topic, exported as a PDF.
 
+- [ ] B11. Oracle ($ORCL), asked for on 2026-11-29 to start the next day: he calls it one of the most important stocks
+  to measure because its debt is very large, people fear it cannot meet its contracts, and its CDS keeps making new
+  highs. To measure, each from a source read that day and named: total and net debt and the lease commitments, the
+  maturities coming due, interest paid against operating profit and against cash flow, capital spending against cash
+  from operations, the contract backlog (remaining performance obligations) and how much of it rests on few customers,
+  and the CDS spread and its history (find a source that publishes it; if none is reachable, say so and ask him for one).
+  Then how the site's debt signal and valuation read it. Nothing here is a number yet: none is written from memory.
+
 ## Part C: checking, before anything is called finished
 
 - [ ] C1. An outside comparison for each number family, on five favourites the owner picks: P/E and P/S history against
