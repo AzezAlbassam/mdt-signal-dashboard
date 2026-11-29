@@ -8,18 +8,28 @@ const fs = require('fs')
 const path = require('path')
 const root = path.join(__dirname, '../../')
 const [dir, outFile] = process.argv.slice(2)
-if (!dir || !outFile) { console.error('usage: node scripts/site/compute.cjs <export dir> <out.json>'); process.exit(1) }
+const COLUMNS = dir === '--columns' // print the quote columns the page asks TradingView for, and stop
+if (!COLUMNS && (!dir || !outFile)) { console.error('usage: node scripts/site/compute.cjs <export dir> <out.json>'); process.exit(1) }
 
 const store = {}
-for (const coll of fs.readdirSync(dir)) {
+for (const coll of COLUMNS ? [] : fs.readdirSync(dir)) {
   const cdir = path.join(dir, coll)
   if (!fs.statSync(cdir).isDirectory()) continue
   for (const f of fs.readdirSync(cdir)) if (f.endsWith('.json')) { const d = JSON.parse(fs.readFileSync(path.join(cdir, f), 'utf8')); store[`${coll}/${f.slice(0, -5)}`] = d.data ?? d }
 }
+// Quotes fetched by earlier runs (scripts/site/quotes.js; documents azq/<date>-<nn>) go in as saved quotes, the newest
+// one of a stock winning, exactly as if the page itself had saved them on that day.
+{
+  const best = {}
+  for (const [k, d] of Object.entries(store)) if (k.startsWith('azq/')) for (const [sym, row] of Object.entries(d.rows ?? {})) if (row?.close > 0 && !(best[sym]?.at >= d.at)) best[sym] = { sym, at: d.at, row }
+  for (const [k, d] of Object.entries(store)) if (k.startsWith('qsnap/')) for (const v of Object.values(d.rows ?? {})) if (v?.sym && best[v.sym] && !(best[v.sym].at > v.at)) delete best[v.sym]
+  for (const k of Object.keys(store)) if (k.startsWith('azq/')) delete store[k]
+  if (Object.keys(best).length) store['qsnap/azq'] = { rows: Object.fromEntries(Object.values(best).map((v) => [v.sym.replace(/[^A-Za-z0-9_-]/g, '_'), v])) }
+}
 let html = fs.readFileSync(root + 'pages/stocks.html', 'utf8')
 const HOOK = '  async function boot() {'
 if (html.split(HOOK).length !== 2) throw new Error('the page changed: boot() not found exactly once')
-html = html.replace(HOOK, () => '  window.__az = { state, compute, weakFair, preProfit, peNow, closesN }\n' + HOOK)
+html = html.replace(HOOK, () => '  window.__az = { state, compute, weakFair, preProfit, peNow, closesN, COLS }\n' + HOOK)
 
 ;(async () => {
   const browser = await chromium.launch()
@@ -45,6 +55,7 @@ html = html.replace(HOOK, () => '  window.__az = { state, compute, weakFair, pre
   fs.writeFileSync(file, `<!doctype html><html><head><meta charset="utf8"></head><body>${html}</body></html>`)
   await page.goto('file://' + file)
   fs.rmSync(file)
+  if (COLUMNS) { await page.waitForFunction(() => window.__az); const cols = await page.evaluate(() => window.__az.COLS); await browser.close(); if (!(cols.length > 40 && cols.includes('close'))) throw new Error('the page gave no column list'); process.stdout.write(JSON.stringify(cols)); return }
   await page.waitForFunction(() => window.__az && Object.keys(window.__az.state.cache).length > 0 && window.__az.state.lists.us.length > 0, null, { timeout: 60000 }).catch(async () => {
     console.error('the page did not load its saved data:', JSON.stringify(await page.evaluate(() => ({ az: !!window.__az, cache: window.__az ? Object.keys(window.__az.state.cache).length : null, us: window.__az?.state.lists.us.length, notice: document.getElementById('notice')?.textContent }))), logs.slice(0, 5))
     process.exit(1)
