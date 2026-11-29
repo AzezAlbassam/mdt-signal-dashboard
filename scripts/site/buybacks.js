@@ -1,0 +1,30 @@
+// Is the company buying back its own shares? (the owner, 2026-11-29: «كم قاعده تنزل الأسهم على مر السنين لان الشركة
+// تشتري أسهمها», and a way to list only the companies that do.)
+// The share count of each fiscal year is the one behind its diluted EPS (net income / EPS), plus today's count. A year
+// whose count is more than 5 times, or under a fifth of, the middle count is dropped: with EPS near zero the division
+// means nothing. So is a year that stands more than 40% away from two neighbours that agree with each other (a bank's
+// loss year: Wells Fargo 2020). A count that falls more than 30% in one year is not read as a buyback at all: a reverse
+// split, a bankruptcy or a change of share basis is likelier (the largest real one in the list is about 21% a year).
+// Today's count is market value over price (the quote's own count covers one share class only: Alphabet), and is shown
+// only when it is within 25% of the last fiscal year's. "A year" below is the yearly rate of change over the last 5 fiscal years (fewer when fewer are saved,
+// never under 3): at -1% a year or lower it is buying back, at +1% or more it is issuing shares.
+// NOT here yet: buyback programmes a company has announced for the future (they are in its SEC filings and its news).
+const pos = (x) => Number.isFinite(x) && x > 0
+const cagr = (a, b, n) => (pos(a) && pos(b) && n > 0 ? (b / a) ** (1 / n) - 1 : null)
+
+export function buybacks(s) {
+  const rows = (s.hist ?? []).filter((r) => pos(r.shares))
+  if (rows.length < 4) return { none: rows.length ? `Only ${rows.length} fiscal years with a usable share count are saved: too few to see a direction` : 'No fiscal year with a usable share count is saved for this stock' }
+  const mid = rows.map((r) => r.shares).sort((a, b) => a - b)[Math.floor(rows.length / 2)]
+  const sane = rows.filter((r) => r.shares <= 5 * mid && r.shares >= mid / 5)
+  const ok = sane.filter((r, i) => { const a = sane[i - 1]?.shares, b = sane[i + 1]?.shares; return !(a && b && Math.abs(a / b - 1) <= 0.25 && Math.abs(r.shares / ((a + b) / 2) - 1) > 0.4) })
+  if (ok.length < 4) return { none: 'Its saved share counts jump too much from year to year to read a direction' }
+  const last = ok.at(-1), n = Math.min(5, ok.length - 1), from = ok.at(-1 - n), first = ok[0]
+  if (ok.slice(-1 - n).some((r, i, w) => i && r.shares / w[i - 1].shares < 0.7)) return { none: 'Its share count fell by more than 30% in a single year: a reverse split or a restructuring is likelier than a buyback, so no direction is read' }
+  const year = cagr(from.shares, last.shares, last.y - from.y), q = s.q ?? {}
+  const today = pos(q.market_cap_basic) && pos(q.close) ? q.market_cap_basic / q.close : null, now = today && Math.abs(today / last.shares - 1) <= 0.25 ? Math.round(today) : null
+  return { years: ok.map((r) => [r.y, Math.round(r.shares)]), now, span: last.y - from.y, year: +year.toFixed(4), total: +(last.shares / first.shares - 1).toFixed(4), since: first.y,
+    kind: year <= -0.01 ? 'buying' : year >= 0.01 ? 'issuing' : 'steady',
+    // how much of the growth in EPS came from fewer shares: EPS growth against net-income growth, same years
+    eps: cagr(from.eps, last.eps, last.y - from.y), ni: cagr(from.ni, last.ni, last.y - from.y) }
+}

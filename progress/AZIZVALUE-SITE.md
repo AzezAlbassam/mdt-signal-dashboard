@@ -183,6 +183,30 @@ favourites first.
 - Next stages after the favourites: the other stocks keep only 72 months of prices (one `mcp-tv-get-ohlcv` call a
   stock, 1M bars, about 500 stocks); store as artifact documents and merge like `azq`. Not built.
 
+## The owner's list after the Cory Cramer channel (2026-11-29, evening)
+
+He sent https://www.youtube.com/@CoryCramerCC and asked which of its analyses are worth adding. Claude could not watch
+any video (YouTube answers with its bot check; not worked around): the 607 titles were listed with yt-dlp and the method
+read from search summaries of his Seeking Alpha articles. The owner then decided, item by item:
+
+| # | Idea | His decision | State |
+|---|---|---|---|
+| 1 | Expected 10-year return (sentiment + business returns), buy over 12%, sell under 4% | did not understand it: explain again | explained in chat; awaiting his yes |
+| 2 | Mean reversion is not enough (Coca-Cola video) | liked it | to do: show growth beside the zones |
+| 3 | Cyclicality and a recession buy price | add | needs the 2006-2009 years (deepening) |
+| 4 | Buybacks: share count over the years, a filter for companies that buy back, and announced programmes | add, and he stressed announced programmes | share count and filter DONE (`scripts/site/buybacks.js`, 129 stocks buying back); announced programmes NOT done (SEC 8-K search, efts.sec.gov is allowed) |
+| 5 | Debt in the valuation | good, but when is it used? | explained in chat; to do with EV-based multiples |
+| 6 | Track record of past picks | no use | dropped |
+| 7 | Positive momentum before buying | good, how do we get it? | from the saved monthly closes; to do |
+| 8 | Buying in stages | no | dropped |
+| 9 | Dividend-yield valuation | nice | to do |
+| 10 | Market risk for the indexes (S&P 500, Nasdaq): expected zones, drawn large, tested on past years without cheating, with how price reacted | wants it | to do; needs index price and earnings history |
+| 11 | When to sell: risk zones and accumulation zones explained | do it | to do, on the zones panel |
+| 12 | Quick sifting of stocks | did not understand | explained in chat |
+| 13 | "The two most important metrics" (https://youtu.be/fSaowyD21_U) | the most important one to him: apply it exactly, reverse-engineer it | BLOCKED: the video's content is not known; he was asked for its transcript |
+
+He also said: no invented history (a stock listed in 2016 has no 2015), and the chart of an old stock must be long.
+
 ## First data, and every update
 
 1. (Done once.) The workflow prints the service account's PUBLIC key; it is saved as `site/data/public-key.pem`.

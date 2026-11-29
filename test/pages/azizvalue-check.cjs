@@ -106,6 +106,7 @@ const mk = (i) => {
       const vt = await page.locator('#valTable > div').allTextContents()
       check(`${tag}: the three measures each show a number or a reason, and the one used is marked`, vt.length === 12 && vt.slice(3).every((t, i) => i % 3 === 0 || /\d|[a-z]{4}/.test(t)) && vt.filter((t) => /read on this/.test(t)).length === 1, vt)
       if (vp.width > 700) { await page.hover('#val', { position: { x: 300, y: 120 } }); check(`${tag}: pointing at the chart names the month`, /^[A-Z][a-z]{2} 20\d\d: P\/E \d/.test(await page.textContent('#valTip')) && (await page.isVisible('#valTip')), await page.textContent('#valTip')); await page.mouse.move(0, 0) }
+      check(`${tag}: the share-count panel says the direction and draws a bar a year`, /shares [+−]?\d/.test(await page.textContent('#bbHead')) && (await page.locator('#bb path').count()) > 6, await page.textContent('#bbHead'))
       check(`${tag}: the yearly chart is drawn`, (await page.locator('#years path').count()) > 4)
       check(`${tag}: no sideways scroll on the stock's page`, await noScroll())
       await page.click('#shot'); await page.waitForTimeout(400)

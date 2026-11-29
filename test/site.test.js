@@ -13,6 +13,7 @@ import { planFor, rowsOf } from '../scripts/site/quotes.js'
 import { valuationChart, multipleHistory, listing, flatRun, fullHist } from '../scripts/site/zones.js'
 import { deSpac } from '../scripts/site/listing.js'
 import { forwardRow } from '../scripts/site/fwdlog.js'
+import { buybacks } from '../scripts/site/buybacks.js'
 
 const { privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } })
 
@@ -256,4 +257,19 @@ test('older fiscal years from a deeper fetch are added only when a shared year a
 test('a forward P/E reading is the price over next year\'s consensus EPS, and nothing when that is a loss or missing', () => {
   assert.deepEqual(forwardRow({ q: { close: 50, earnings_per_share_forecast_next_fy: 4 } }), [50, 4, 12.5])
   assert.equal(forwardRow({ q: { close: 50, earnings_per_share_forecast_next_fy: -1 } }), null); assert.equal(forwardRow({ q: { close: 50 } }), null); assert.equal(forwardRow({}), null)
+})
+
+test('buybacks: the yearly change in the share count over five years, what it did to EPS, and a reason when it cannot be read', () => {
+  const hist = [2019, 2020, 2021, 2022, 2023, 2024, 2025].map((y, k) => ({ y, shares: 100 * 0.97 ** k, ni: 1000, eps: 1000 / (100 * 0.97 ** k) }))
+  const b = buybacks({ hist, q: { market_cap_basic: 820, close: 10 } })
+  assert.equal(b.kind, 'buying'); assert.equal(b.year, -0.03); assert.equal(b.span, 5); assert.equal(b.since, 2019); assert.equal(b.total, +(0.97 ** 6 - 1).toFixed(4)); assert.equal(b.now, 82)
+  assert.ok(Math.abs(b.ni) < 1e-9 && Math.abs(b.eps - (1 / 0.97 - 1)) < 1e-9) // profit flat, EPS up 3.1% a year: all of it from fewer shares
+  assert.equal(buybacks({ hist: hist.map((r, k) => ({ ...r, shares: 100 * 1.08 ** k })) }).kind, 'issuing'); assert.equal(buybacks({ hist: hist.map((r) => ({ ...r, shares: 100 })) }).kind, 'steady')
+  // a year whose count is nonsense (EPS near zero) is dropped, not read as a buyback
+  const odd = hist.map((r, k) => (k === 3 ? { ...r, shares: 1e6 } : r)); assert.equal(buybacks({ hist: odd }).years.length, 6); assert.equal(buybacks({ hist: odd }).kind, 'buying')
+  // a loss year that stands far from two agreeing neighbours is dropped; a 40% fall in one year is not called a buyback
+  assert.equal(buybacks({ hist: hist.map((r, k) => (k === 2 ? { ...r, shares: 170 } : r)) }).year, -0.03)
+  assert.match(buybacks({ hist: hist.map((r, k) => (k >= 5 ? { ...r, shares: r.shares * 0.5 } : r)) }).none, /more than 30% in a single year/)
+  assert.equal(buybacks({ hist, q: { market_cap_basic: 400, close: 10 } }).now, null) // today's count is far from the last year's: another share basis
+  assert.match(buybacks({ hist: hist.slice(0, 2) }).none, /Only 2 fiscal years/); assert.match(buybacks({ hist: [] }).none, /No fiscal year/)
 })

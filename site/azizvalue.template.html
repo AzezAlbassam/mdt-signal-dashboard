@@ -149,6 +149,7 @@ footer{font:500 13px/1.7 var(--f);color:var(--mut)}
 .key em{display:block;font:500 13px/1.45 var(--f);font-style:normal;color:var(--mut)}
 .key.none{border-style:dashed}
 #years{display:block;width:100%;height:230px;margin-top:6px}
+#bb{display:block;width:100%;height:210px;margin-top:6px}
 #stockView .panel{animation:rise .45s ease both}
 #stockView .panel:nth-of-type(2){animation-delay:.06s}#stockView .panel:nth-of-type(3){animation-delay:.12s}#stockView .panel:nth-of-type(4){animation-delay:.18s}
 @keyframes rise{from{opacity:.2;transform:translateY(10px)}}
@@ -264,7 +265,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
           <button type="button" data-v="us">US</button><button type="button" data-v="sa">Saudi</button>
         </div>
         <div class="seg" id="segKind" role="group" aria-label="Kind of company">
-          <button type="button" data-v="all">All</button><button type="button" data-v="p">Profitable</button><button type="button" data-v="n">Not yet profitable</button>
+          <button type="button" data-v="all">All</button><button type="button" data-v="p">Profitable</button><button type="button" data-v="n">Not yet profitable</button><button type="button" data-v="b">Buying back shares</button>
         </div>
         <label class="field"><span>Search</span><input id="search" type="search" placeholder="Ticker or name" autocomplete="off"></label>
         <label class="field"><span>Sort</span>
@@ -273,6 +274,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
             <option value="gapr">Most expensive against Aziz Value</option>
             <option value="sym">Ticker A to Z</option>
             <option value="models">Most models</option>
+            <option value="bb">Biggest buybacks</option>
           </select>
         </label>
       </div>
@@ -302,6 +304,12 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       <div class="cap" id="valCap"></div>
       <h3 class="vh3">Which measure fits it?</h3>
       <div class="vtable" id="valTable"></div>
+    </section>
+    <section class="panel s12" id="bbPanel">
+      <span class="tag g">Is it buying back its own shares?</span>
+      <div id="bbHead"></div>
+      <svg id="bb" role="img" aria-label="Its share count by fiscal year"></svg>
+      <div class="cap" id="bbCap"></div>
     </section>
     <section class="panel s12">
       <span class="tag">Key numbers</span>
@@ -342,6 +350,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   const unit = (o) => (o.cur === 'USD' ? '$' : `${o.cur} `)
   const money = (o, x) => `${unit(o)}${Math.abs(x) >= 1 ? x.toFixed(2) : x.toFixed(4)}`
   const big = (o, x) => { const a = Math.abs(x), [d, s] = a >= 1e12 ? [1e12, 'T'] : a >= 1e9 ? [1e9, 'B'] : a >= 1e6 ? [1e6, 'M'] : [1, '']; return `${x < 0 ? '−' : ''}${unit(o)}${(a / d).toFixed(d === 1 ? 0 : a / d >= 100 ? 0 : a / d >= 10 ? 1 : 2)}${s}` }
+  const rate = (x) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(100 * x).toFixed(1)}%`
   const pct = (x) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(100 * x).toFixed(0)}%`
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -431,14 +440,14 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   }
 
   // ---- the table
-  const SORT = { gap: (a, b) => (b.g ?? -9) - (a.g ?? -9), gapr: (a, b) => (a.g ?? 9) - (b.g ?? 9), sym: (a, b) => (a.s < b.s ? -1 : a.s > b.s ? 1 : 0), models: (a, b) => (b.u ?? 0) - (a.u ?? 0) || (b.g ?? -9) - (a.g ?? -9) }
+  const SORT = { gap: (a, b) => (b.g ?? -9) - (a.g ?? -9), gapr: (a, b) => (a.g ?? 9) - (b.g ?? 9), sym: (a, b) => (a.s < b.s ? -1 : a.s > b.s ? 1 : 0), models: (a, b) => (b.u ?? 0) - (a.u ?? 0) || (b.g ?? -9) - (a.g ?? -9), bb: (a, b) => (a.b ?? 9) - (b.b ?? 9) }
   function rowsNow() {
     const q = view.q.trim().toLowerCase()
-    return scope().filter((o) => (view.kind === 'all' || (view.kind === 'p' ? o.p === true : o.p === false)) && (!q || o.s.toLowerCase().includes(q) || o.n.toLowerCase().includes(q))).sort(SORT[view.sort])
+    return scope().filter((o) => (view.kind === 'all' || (view.kind === 'b' ? o.b != null && o.b <= -0.01 : view.kind === 'p' ? o.p === true : o.p === false)) && (!q || o.s.toLowerCase().includes(q) || o.n.toLowerCase().includes(q))).sort(SORT[view.sort])
   }
   function drawRows() {
     const items = rowsNow()
-    $('rows').innerHTML = items.slice(0, view.shown).map((o) => `<a class="row" href="#s-${slug(o)}"><span class="t">$${esc(o.s)}</span><span class="pf">${esc(o.n)}${o.g == null ? '' : ` · ${money(o, o.c)} → ${money(o, o.az)}`}</span>${o.g == null ? `<span class="chip w">${esc(o.note ?? 'no value')}</span>` : `<span class="chip ${o.g >= 0 ? 'g' : 'r'}">${pct(o.g)}</span>`}</a>`).join('')
+    $('rows').innerHTML = items.slice(0, view.shown).map((o) => `<a class="row" href="#s-${slug(o)}"><span class="t">$${esc(o.s)}</span><span class="pf">${esc(o.n)}${o.g == null ? '' : ` · ${money(o, o.c)} → ${money(o, o.az)}`}${(view.kind === 'b' || view.sort === 'bb') && o.b != null ? ` · shares ${rate(o.b)} a year` : ''}</span>${o.g == null ? `<span class="chip w">${esc(o.note ?? 'no value')}</span>` : `<span class="chip ${o.g >= 0 ? 'g' : 'r'}">${pct(o.g)}</span>`}</a>`).join('')
     $('rowsCap').textContent = items.length ? `Showing ${Math.min(view.shown, items.length)} of ${items.length}.` : 'No stock matches. Clear the search or pick another filter.'
     $('more').hidden = items.length <= view.shown
   }
@@ -562,7 +571,8 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     $('shot').disabled = true // until its models are loaded, which the image lists
     $('modelsCap').textContent = 'Opening its numbers…'
     $('models').innerHTML = ''; $('keys').innerHTML = ''; $('years').textContent = ''; $('yearsCap').textContent = ''
-    for (const id of ['valHead', 'zbar', 'valCap', 'valTable']) $(id).innerHTML = ''
+    for (const id of ['valHead', 'zbar', 'valCap', 'valTable', 'bbHead', 'bbCap']) $(id).innerHTML = ''
+    $('bb').textContent = ''; $('bb').style.height = '0'
     $('val').textContent = ''; $('val').style.height = '0'
     let d = null
     try { d = await getDetail(o.sym) } catch (e) { if (openSym === o.sym) $('modelsCap').textContent = `Could not load its numbers: ${e.message}` ; return }
@@ -570,7 +580,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     if (!d) { $('modelsCap').textContent = 'No detailed numbers are saved for this stock yet.'; return }
     openDetail = d
     $('shot').disabled = false
-    drawModels(o, d); drawVal(o, d); drawKeys(o, d); drawYears(o, d)
+    drawModels(o, d); drawVal(o, d); drawBb(o, d); drawKeys(o, d); drawYears(o, d)
   }
   function drawModels(o, d) {
     const used = d.models.filter((m) => m.used), top = Math.max(o.c ?? 0, ...d.models.map((m) => m.v ?? 0)) || 1
@@ -666,6 +676,27 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     }
     svg.onpointerleave = () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden') }
   }
+  // ---- its share count year by year (the snapshot's `bb`; scripts/site/buybacks.js)
+  function drawBb(o, d) {
+    const b = d.bb, svg = $('bb')
+    svg.textContent = ''
+    if (!b || b.none) { svg.style.height = '0'; $('bbHead').innerHTML = `<div class="lbl why">${esc(b?.none ?? 'No share counts are saved for this stock yet')}.</div>`; $('bbCap').textContent = ''; return }
+    const count = (x) => { const a = Math.abs(x), [dv, u] = a >= 1e9 ? [1e9, 'B'] : a >= 1e6 ? [1e6, 'M'] : [1e3, 'K']; return `${(a / dv).toFixed(a / dv >= 100 ? 0 : a / dv >= 10 ? 1 : 2)}${u}` }
+    const word = { buying: 'Buying back its shares', issuing: 'Issuing new shares', steady: 'Share count is steady' }[b.kind]
+    $('bbHead').innerHTML = `<div class="vnow"><span class="chip ${b.kind === 'buying' ? 'g' : b.kind === 'issuing' ? 'r' : ''}">${word}</span><span>shares <b>${rate(b.year)}</b> a year over the last ${b.span} fiscal years</span><span>${rate(b.total)} in all since ${b.since}</span></div>` +
+      (b.eps != null && b.ni != null ? `<div class="mwhy">Over those ${b.span} years its profit grew ${rate(b.ni)} a year and its profit per share ${rate(b.eps)} a year: ${b.kind === 'buying' ? `about ${(100 * (b.eps - b.ni)).toFixed(1)} points of the per-share growth came from having fewer shares` : b.kind === 'issuing' ? `new shares took about ${(100 * (b.ni - b.eps)).toFixed(1)} points a year away from each share` : 'the share count changed little of it'}.</div>` : '')
+    svg.style.height = ''
+    const W = svg.clientWidth, H = svg.clientHeight, rc = rough.svg(svg), bars = [...b.years, ...(b.now ? [['now', b.now]] : [])]
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`)
+    const hi = Math.max(...bars.map((r) => r[1])), base = H - 24, gw = W / bars.length, bw = Math.min(54, gw * 0.62), tiny = gw < 46
+    bars.forEach(([y, v], i) => {
+      const h = Math.max(3, (base - 26) * v / hi), x = i * gw + (gw - bw) / 2
+      svg.appendChild(rc.rectangle(x, base - h, bw, h, { fill: y === 'now' ? C.acc : b.kind === 'buying' ? C.up : b.kind === 'issuing' ? C.down : C.blue, fillStyle: 'hachure', hachureGap: 5, fillWeight: 2, stroke: C.ink, strokeWidth: 1.8, roughness: 1.2, seed: 80 + i }))
+      if (!tiny || i === 0 || i === bars.length - 1 || i % 3 === 0) { label(svg, x + bw / 2, base - h - 6, count(v), 12, C.ink); label(svg, x + bw / 2, H - 6, y === 'now' ? 'today' : y, 12, C.mut) }
+    })
+    svg.appendChild(rc.line(4, base, W - 4, base, { stroke: C.ink, strokeWidth: 2.2, roughness: 1.1, seed: 3 }))
+    $('bbCap').textContent = `Each bar is the share count behind that fiscal year's diluted profit per share${b.now ? '; the last one is the count today' : ''}. A falling staircase means the company is retiring shares, so each share left owns more of it. Not shown yet: buyback programmes it has announced for the future.`
+  }
   function drawKeys(o, d) {
     const show = (r) => (r.unit === 'money' ? big(o, r.v) : r.unit === 'price' ? money(o, r.v) : r.unit === '%' ? `${r.v.toFixed(1)}%` : r.unit === 'years' ? `${r.v.toFixed(1)} years` : r.v.toFixed(r.v >= 100 ? 0 : 1))
     const extra = [d.ind ? { label: 'Industry', text: d.ind } : null, d.score != null ? { label: 'Quality score (the stocks page, out of 10)', text: d.score.toFixed(1) } : null,
@@ -752,7 +783,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   }
   addEventListener('hashchange', route)
   let rz = 0
-  new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(() => { if (view.stock) { const o = view.stock; drawGauge($('sfv'), o); if (openDetail) { drawModels(o, openDetail); drawVal(o, openDetail); drawYears(o, openDetail) } } else { layout(); frame(); drawHist(); if (sel) drawGauge($('fv'), sel) } }, 150) }).observe(document.querySelector('.wrap'))
+  new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(() => { if (view.stock) { const o = view.stock; drawGauge($('sfv'), o); if (openDetail) { drawModels(o, openDetail); drawVal(o, openDetail); drawBb(o, openDetail); drawYears(o, openDetail) } } else { layout(); frame(); drawHist(); if (sel) drawGauge($('fv'), sel) } }, 150) }).observe(document.querySelector('.wrap'))
 
   const start = () => { route(); if (!still) requestAnimationFrame(loop) }
   ;(document.fonts?.ready ?? Promise.resolve()).then(start, start)
