@@ -1,13 +1,13 @@
 <title>AzizValue</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playpen+Sans+Arabic:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playpen+Sans:wght@400;500;600;700;800&display=swap">
 <style>
 /* Layout: a control room drawn in a squared school notebook. One live wheel of the owner's stocks in the middle,
    tied by a pencil line to the fair-value card; every other panel is a note taped around it. One look by choice. */
 :root{
   --paper:#F8F1DD; --card:#FFFDF4; --grid:#9DBFE3; --ink:#23211D; --mut:#575141;
   --up:#1F7A4D; --down:#D5402E; --blue:#2B6CC9; --acc:#F2762E; --sticker:#FFD65C; --weak:#8C8672;
-  --f:'Playpen Sans Arabic','Segoe UI',Tahoma,sans-serif;
+  --f:'Playpen Sans','Segoe UI',Tahoma,sans-serif;
   color-scheme:light;
 }
 *{box-sizing:border-box}
@@ -20,7 +20,7 @@ bdi,.n{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
 
 /* header */
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
-.brand{font:800 34px/1 var(--f);direction:ltr;letter-spacing:-.5px}
+.brand{font:800 34px/1 var(--f);letter-spacing:-.5px}
 .brand i{font-style:normal;color:var(--up)}
 .brand::after{content:"";display:block;height:7px;margin-top:3px;background:var(--acc);border-radius:60% 40% 70% 30%/90% 60% 80% 50%;transform:rotate(-1deg)}
 .say{font:600 15px var(--f);color:var(--mut);flex:1;min-width:180px}
@@ -54,9 +54,9 @@ bdi,.n{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
 .hint{font:600 12.5px var(--f);color:var(--mut)}
 .fv{position:relative;background:var(--card);border:2.5px solid var(--ink);border-radius:14px 26px 12px 22px/22px 12px 26px 14px;padding:16px 16px 14px;box-shadow:5px 6px 0 color-mix(in srgb,var(--ink) 16%,transparent);transform:rotate(.5deg)}
 .fv::before{content:"";position:absolute;top:-12px;inset-inline-end:26px;width:74px;height:22px;background:color-mix(in srgb,var(--acc) 55%,transparent);transform:rotate(-5deg)}
-.fv h2{margin:0;font:800 40px/1.1 var(--f);direction:ltr;text-align:right}
-.fv .nm{font:600 14px var(--f);color:var(--mut);direction:ltr;text-align:right;overflow-wrap:anywhere}
-.fv .gap{font:800 54px/1.05 var(--f);margin-top:10px;direction:ltr;text-align:right;color:var(--tone)}
+.fv h2{margin:0;font:800 40px/1.1 var(--f)}
+.fv .nm{font:600 14px var(--f);color:var(--mut);overflow-wrap:anywhere}
+.fv .gap{font:800 54px/1.05 var(--f);margin-top:10px;color:var(--tone)}
 .fv .lbl{font:700 15px var(--f);color:var(--tone)}
 .fv dl{display:grid;grid-template-columns:auto 1fr;gap:2px 16px;margin:12px 0 4px;font:600 14.5px var(--f)}
 .fv dt{color:var(--mut)} .fv dd{margin:0;font-weight:800}
@@ -67,7 +67,7 @@ bdi,.n{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
 
 /* stats */
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.stat b{display:block;font:800 40px/1.1 var(--f);direction:ltr;text-align:right}
+.stat b{display:block;font:800 40px/1.1 var(--f)}
 .stat span{font:600 13.5px/1.45 var(--f);color:var(--mut);display:block}
 .stat.g b{color:var(--up)} .stat.o b{color:var(--acc)}
 #hist{display:block;width:100%;height:170px;margin-top:6px}
@@ -87,7 +87,7 @@ bdi,.n{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
 .row:last-child{border-bottom:0}
 .row:hover,.row:focus-visible{background:color-mix(in srgb,var(--sticker) 40%,transparent)}
 .row:focus-visible{outline:2.5px solid var(--blue);outline-offset:1px}
-.row .t{font:800 16px var(--f);direction:ltr;text-align:right}
+.row .t{font:800 16px var(--f)}
 .row .pf{color:var(--mut);font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .more{all:unset;cursor:pointer;font:700 13.5px var(--f);color:var(--blue);margin-top:8px;text-decoration:underline wavy;text-underline-offset:4px}
 .more:focus-visible{outline:2.5px solid var(--blue);outline-offset:3px}
@@ -105,70 +105,70 @@ footer{font:500 13px/1.7 var(--f);color:var(--mut)}
 @media (prefers-reduced-motion:reduce){.tape .run,.pill.live::before{animation:none}}
 </style>
 
-<div class="wrap" dir="rtl" lang="ar">
+<div class="wrap" lang="en">
   <header class="bar">
     <div class="brand">Aziz<i>Value</i></div>
-    <div class="say">القيمة العادلة لأسهمي.. كل سهم كم يسوى صدق؟</div>
+    <div class="say">Fair value for my stocks. What is each one really worth?</div>
     <span class="pill live" id="asof"></span>
-    <span class="pill">نموذج أولي للتصميم</span>
+    <!--PILL--><span class="pill">Design preview</span><!--/PILL-->
   </header>
 
   <div class="tape" aria-hidden="true"><div class="run" id="tape"></div></div>
 
   <main class="grid">
-    <section class="panel core s12" id="core" aria-label="عجلة الأسهم وبطاقة القيمة العادلة">
+    <section class="panel core s12" id="core" aria-label="Stock wheel and fair value card">
       <canvas id="cv"></canvas>
       <div class="in">
         <div class="wheelbox" id="wheel">
-          <span class="tag">عجلة أسهمي</span>
-          <span class="hint">كل نقطة سهم، اضغط عليها. الأخضر تحت قيمته العادلة والأحمر فوقها، والرمادي تقدير ضعيف</span>
+          <span class="tag">My stock wheel</span>
+          <span class="hint">Each dot is a stock: tap one. Green is below fair value, red is above, grey is a weak estimate.</span>
         </div>
         <article class="fv" id="fv" aria-live="polite"></article>
       </div>
     </section>
 
     <section class="panel s5">
-      <span class="tag g">الصورة الكبيرة</span>
+      <span class="tag g">The big picture</span>
       <div class="stats" id="stats"></div>
     </section>
 
     <section class="panel s7">
-      <span class="tag b">وين الأسهم من قيمتها العادلة؟</span>
-      <svg id="hist" role="img" aria-label="توزيع الأسهم حسب بعدها عن القيمة العادلة"></svg>
+      <span class="tag b">Where do the stocks sit against fair value?</span>
+      <svg id="hist" role="img" aria-label="Stocks by their gap to fair value"></svg>
       <div class="cap" id="histcap"></div>
     </section>
 
     <section class="panel s12">
-      <span class="tag">كيف نحسب القيمة العادلة؟ 10 طرق و6 أنواع شركات</span>
+      <span class="tag">How we work out fair value: 10 methods, 6 company types</span>
       <div class="how">
         <div>
-          <h3>شركات تربح</h3>
+          <h3>Profitable companies</h3>
           <ul>
-            <li><b>ناضجة:</b> <span class="m">P/E 30% + DCF 30% + EV/EBITDA 25% + Graham 15%</span></li>
-            <li><b>نمو وتقنية:</b> <span class="m">PEG 30% + DCF 30% + P/E 20% + P/S 20%</span></li>
-            <li><b>ثقيلة ودورية:</b> <span class="m">EV/EBITDA 40% + P/B 30% + P/E</span> على ربح متوسط 5 سنين <span class="m">30%</span></li>
-            <li><b>بنوك ومالية:</b> <span class="m">P/E 50% + P/B 50%</span></li>
+            <li><b>Mature:</b> <span class="m">P/E 30% + DCF 30% + EV/EBITDA 25% + Graham 15%</span></li>
+            <li><b>Growth and tech:</b> <span class="m">PEG 30% + DCF 30% + P/E 20% + P/S 20%</span></li>
+            <li><b>Heavy and cyclical:</b> <span class="m">EV/EBITDA 40% + P/B 30% + P/E</span> on 5-year average earnings <span class="m">30%</span></li>
+            <li><b>Banks and financials:</b> <span class="m">P/E 50% + P/B 50%</span></li>
           </ul>
         </div>
         <div>
-          <h3>شركات ما بعد ربحت</h3>
+          <h3>Not yet profitable</h3>
           <ul>
-            <li><b>تبيع بس تخسر:</b> ما عندها ربح نقيس عليه، فنقيسها على مبيعاتها <span class="m">P/S 100%</span></li>
-            <li><b>وزيادة عليها:</b> نحسب وش النمو اللي السعر الحالي يفترضه، ونشوف هو معقول ولا لا</li>
-            <li><b>ما بعد باعت شي:</b> ما لها قيمة عادلة عندنا.. نطلع الكاش اللي عندها بس</li>
+            <li><b>Sells but loses money:</b> no earnings to measure against, so we value it on its sales, <span class="m">P/S 100%</span></li>
+            <li><b>On top of that:</b> we work out the growth today's price assumes, and ask if it is believable</li>
+            <li><b>No sales yet:</b> no fair value from us, only the cash it holds</li>
           </ul>
         </div>
       </div>
     </section>
 
     <section class="panel s6">
-      <span class="tag g">شركات تربح</span>
+      <span class="tag g">Profitable companies</span>
       <div class="rows" id="listP"></div>
       <button class="more" id="moreP" type="button"></button>
     </section>
 
     <section class="panel s6">
-      <span class="tag r">شركات ما بعد ربحت</span>
+      <span class="tag r">Not yet profitable</span>
       <div class="rows" id="listN"></div>
       <button class="more" id="moreN" type="button"></button>
     </section>
@@ -177,15 +177,15 @@ footer{font:500 13px/1.7 var(--f);color:var(--mut)}
   <footer id="foot"></footer>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/roughjs@4.6.6/bundled/rough.js"></script>
+<!--ROUGH--><script src="https://cdn.jsdelivr.net/npm/roughjs@4.6.6/bundled/rough.js"></script><!--/ROUGH-->
 <script>
 ;(() => {
   const DATA = /*DATA*/[]
   const $ = (id) => document.getElementById(id)
   const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim()
   const C = { ink: css('--ink'), mut: css('--mut'), up: css('--up'), down: css('--down'), blue: css('--blue'), acc: css('--acc'), sticker: css('--sticker'), weak: css('--weak'), card: css('--card') }
-  const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر']
-  const day = (iso) => `${+iso.slice(8, 10)} ${MONTHS[+iso.slice(5, 7) - 1]}`
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  const day = (iso) => `${MONTHS[+iso.slice(5, 7) - 1]} ${+iso.slice(8, 10)}`
   const usd = (x) => `$${x >= 1 ? x.toFixed(2) : x.toFixed(4)}`
   const pct = (x) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(100 * x).toFixed(0)}%`
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
@@ -200,21 +200,21 @@ footer{font:500 13px/1.7 var(--f);color:var(--mut)}
   const fairDay = D.map((o) => o.fd).sort().pop()
 
   // ---- header, tape, footer
-  $('asof').textContent = `آخر أسعار: ${day(lastPrice)}`
+  $('asof').textContent = `Prices as of ${day(lastPrice)}`
   const tapeHtml = D.map((o) => `<span><b>$${esc(o.s)}</b> ${o.c.toFixed(2)} <span class="${o.ch >= 0 ? 'u' : 'd'}">${o.ch >= 0 ? '▲' : '▼'}${Math.abs(o.ch).toFixed(1)}%</span></span>`).join('')
   $('tape').innerHTML = tapeHtml + tapeHtml
-  $('foot').textContent = `هذا نموذج أولي نشوف فيه شكل الموقع. الأسعار آخر تحديث لها ${day(lastPrice)}، والقيمة العادلة محسوبة يوم ${day(fairDay)}. التقدير الضعيف يعني إن الطرق مختلفة كثير أو بعيدة مرة عن السعر، فما نعتمد عليه. رأيي الشخصي، مو توصية.`
+  $('foot').textContent = `${/*PREVIEW*/'This is a first preview of how the site will look. '}Prices were last updated ${day(lastPrice)}; fair values were computed ${day(fairDay)}. A weak estimate means the methods disagree widely or sit far from the price, so we do not rely on it. My own opinion, not advice.`
 
   // ---- stats
   const under = good.filter((o) => o.g > 0).length
   const med = (() => { const v = good.map((o) => o.g).sort((a, b) => a - b); return v.length ? (v[(v.length - 1) >> 1] + v[v.length >> 1]) / 2 : 0 })()
   $('stats').innerHTML = `
-    <div class="stat"><b>${D.length}</b><span>سهم في مفضلتي</span></div>
-    <div class="stat g"><b>${under}/${good.length}</b><span>تحت قيمتها العادلة، من اللي تقديرها نعتمد عليه</span></div>
-    <div class="stat o"><b>${pct(med)}</b><span>الفرق الوسيط بين القيمة العادلة والسعر</span></div>`
+    <div class="stat"><b>${D.length}</b><span>stocks in my favourites</span></div>
+    <div class="stat g"><b>${under}/${good.length}</b><span>below fair value, of the estimates we rely on</span></div>
+    <div class="stat o"><b>${pct(med)}</b><span>median gap between fair value and price</span></div>`
 
   // ---- histogram (rough.js, drawn once and on resize)
-  const BINS = [[-Infinity, -0.4, 'أغلى بـ40%+'], [-0.4, -0.2, '−40 إلى −20'], [-0.2, 0, '−20 إلى 0'], [0, 0.2, '0 إلى +20'], [0.2, 0.4, '+20 إلى +40'], [0.4, Infinity, 'أرخص بـ40%+']]
+  const BINS = [[-Infinity, -0.4, 'below −40%'], [-0.4, -0.2, '−40 to −20'], [-0.2, 0, '−20 to 0'], [0, 0.2, '0 to +20'], [0.2, 0.4, '+20 to +40'], [0.4, Infinity, 'above +40%']]
   function drawHist() {
     const svg = $('hist'), W = svg.clientWidth, H = svg.clientHeight
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`)
@@ -224,23 +224,23 @@ footer{font:500 13px/1.7 var(--f);color:var(--mut)}
     BINS.forEach(([a, , label], i) => {
       const h = (base - 26) * counts[i] / max, x = i * bw + bw * 0.16, col = a >= 0 ? C.up : C.down
       if (counts[i]) svg.appendChild(rc.rectangle(x, base - h, bw * 0.68, h, { fill: col, fillStyle: 'hachure', hachureGap: 5, fillWeight: 2.2, stroke: C.ink, strokeWidth: 2, roughness: 1.3, seed: 7 + i }))
-      const t = (y, s, w, fill) => { const e = document.createElementNS('http://www.w3.org/2000/svg', 'text'); e.setAttribute('x', i * bw + bw / 2); e.setAttribute('y', y); e.setAttribute('text-anchor', 'middle'); e.setAttribute('font-size', w); e.setAttribute('font-weight', 800); e.setAttribute('fill', fill); e.setAttribute('font-family', css('--f')); e.setAttribute('direction', 'rtl'); e.textContent = s; svg.appendChild(e) }
+      const t = (y, s, w, fill) => { const e = document.createElementNS('http://www.w3.org/2000/svg', 'text'); e.setAttribute('x', i * bw + bw / 2); e.setAttribute('y', y); e.setAttribute('text-anchor', 'middle'); e.setAttribute('font-size', w); e.setAttribute('font-weight', 800); e.setAttribute('fill', fill); e.setAttribute('font-family', css('--f')); e.textContent = s; svg.appendChild(e) }
       t(base - h - 7, counts[i], 17, C.ink)
-      t(H - 8, W < 480 ? ['−40 وأقل', '−40', '−20', '+20', '+40', '+40 وأكثر'][i] : label, W < 480 ? 11 : 12, C.mut)
+      t(H - 8, W < 480 ? ['<−40', '−40', '−20', '+20', '+40', '>+40'][i] : label, W < 480 ? 11 : 12, C.mut)
     })
     svg.appendChild(rc.line(4, base, W - 4, base, { stroke: C.ink, strokeWidth: 2.4, roughness: 1.2, seed: 3 }))
   }
-  $('histcap').textContent = `${good.length} سهم تقديرها نعتمد عليه. اليمين أرخص من قيمتها، واليسار أغلى.`
+  $('histcap').textContent = `Upside to fair value for the ${good.length} stocks whose estimates we rely on. Right is cheaper than fair value, left is more expensive.`
 
   // ---- lists
   const sorted = (p) => D.filter((o) => o.p === p).sort((a, b) => a.w - b.w || b.g - a.g)
-  const rowHtml = (o) => `<button class="row" type="button" data-s="${esc(o.s)}"><span class="t">$${esc(o.s)}</span><span class="pf"><bdi>${usd(o.c)}</bdi> ← العادلة <bdi>${usd(o.f)}</bdi></span>${o.w ? '<span class="chip w">تقدير ضعيف</span>' : `<span class="chip ${o.g >= 0 ? 'g' : 'r'}"><bdi>${pct(o.g)}</bdi></span>`}</button>`
+  const rowHtml = (o) => `<button class="row" type="button" data-s="${esc(o.s)}"><span class="t">$${esc(o.s)}</span><span class="pf">${usd(o.c)} → fair ${usd(o.f)}</span>${o.w ? '<span class="chip w">weak estimate</span>' : `<span class="chip ${o.g >= 0 ? 'g' : 'r'}"><bdi>${pct(o.g)}</bdi></span>`}</button>`
   function list(id, moreId, items) {
     let open = false
     const paint = () => {
       $(id).innerHTML = (open ? items : items.slice(0, 8)).map(rowHtml).join('')
       $(moreId).hidden = items.length <= 8
-      $(moreId).textContent = open ? 'أقل' : `كل الـ${items.length} سهم`
+      $(moreId).textContent = open ? 'Show fewer' : `All ${items.length} stocks`
     }
     $(moreId).addEventListener('click', () => { open = !open; paint() })
     $(id).addEventListener('click', (e) => { const b = e.target.closest('.row'); if (b) { select(D.find((o) => o.s === b.dataset.s), true); $('core').scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' }) } })
@@ -259,15 +259,15 @@ footer{font:500 13px/1.7 var(--f);color:var(--mut)}
     const t = tone(o)
     $('fv').style.setProperty('--tone', t)
     $('fv').innerHTML = `
-      <span class="tag">بطاقة القيمة العادلة</span>
+      <span class="tag">Fair value card</span>
       <h2>$${esc(o.s)}</h2>
       <div class="nm">${esc(o.n)}</div>
       <div class="gap">${pct(o.g)}</div>
-      <div class="lbl">${o.w ? 'تقدير ضعيف، ما نعتمد عليه' : o.g >= 0 ? 'تحت قيمته العادلة' : 'فوق قيمته العادلة'}</div>
-      <dl><dt>السعر</dt><dd><bdi>${usd(o.c)}</bdi></dd><dt>القيمة العادلة</dt><dd><bdi>${usd(o.f)}</bdi></dd></dl>
-      <svg id="gauge" role="img" aria-label="السعر مقابل القيمة العادلة"></svg>
-      <span class="chip ${o.p ? 'g' : 'r'}">${o.p ? 'شركة تربح' : 'ما بعد ربحت'}</span>
-      <div class="foot">السعر يوم ${day(o.at)} · القيمة العادلة محسوبة يوم ${day(o.fd)}</div>`
+      <div class="lbl">${o.w ? 'Weak estimate, not relied on' : o.g >= 0 ? 'below fair value' : 'above fair value'}</div>
+      <dl><dt>Price</dt><dd>${usd(o.c)}</dd><dt>Fair value</dt><dd>${usd(o.f)}</dd></dl>
+      <svg id="gauge" role="img" aria-label="Price against fair value"></svg>
+      <span class="chip ${o.p ? 'g' : 'r'}">${o.p ? 'Profitable' : 'Not yet profitable'}</span>
+      <div class="foot">Price from ${day(o.at)} · fair value computed ${day(o.fd)}</div>`
     drawGauge(o)
   }
   function drawGauge(o) {
@@ -284,13 +284,15 @@ footer{font:500 13px/1.7 var(--f);color:var(--mut)}
       e.setAttribute('x', Math.min(W - 26, Math.max(26, x(v)))); e.setAttribute('y', 52); e.setAttribute('text-anchor', 'middle'); e.setAttribute('font-size', 12); e.setAttribute('font-weight', 700); e.setAttribute('fill', C.mut); e.setAttribute('font-family', css('--f')); e.textContent = label
       svg.appendChild(e)
     }
-    mark(o.c, C.ink, 'السعر'); mark(o.f, tone(o), 'العادلة')
+    mark(o.c, C.ink, 'price'); mark(o.f, tone(o), 'fair')
   }
 
-  // ---- the wheel: pencil strands between the stocks, redrawn 8 times a second so the lines "boil" like a flipbook.
-  // Cheap on purpose: one small canvas, ~300 strokes a frame, stopped when the tab or the wheel is out of sight.
+  // ---- the wheel: pencil strands between the stocks. Every frame is drawn from the clock (requestAnimationFrame), so
+  // it turns and sways smoothly; each strand has its own slow sway instead of random jitter. Light on purpose: one
+  // canvas, ~300 strokes a frame, and it stops when the tab or the wheel is out of sight.
   const cv = $('cv'), ctx = cv.getContext('2d'), N = ring.length, STEPS = [7, 13, 23, 31]
-  let geo = null, rot = -Math.PI / 2, tick = 0, visible = true, pos = []
+  const PH = ring.map((_, i) => STEPS.map((k) => ((i * 97 + k * 31) % 628) / 100)) // a fixed phase per strand
+  let geo = null, rot = -Math.PI / 2, time = 0, visible = true, pos = [], nextAt = 5.5
   function layout() {
     const core = $('core').getBoundingClientRect(), w = $('wheel').getBoundingClientRect(), f = $('fv').getBoundingClientRect()
     const dpr = Math.min(2, devicePixelRatio || 1)
@@ -298,65 +300,65 @@ footer{font:500 13px/1.7 var(--f);color:var(--mut)}
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     const stacked = f.top > w.bottom - 20
     geo = { W: core.width, H: core.height, cx: w.left - core.left + w.width / 2, cy: w.top - core.top + w.height / 2, R: w.width / 2 - 44,
-      ax: stacked ? f.left - core.left + f.width / 2 : f.right - core.left + 2, ay: stacked ? f.top - core.top - 2 : f.top - core.top + f.height * 0.38, stacked }
+      ax: stacked ? f.left - core.left + f.width / 2 : f.left - core.left - 2, ay: stacked ? f.top - core.top - 2 : f.top - core.top + f.height * 0.38, stacked }
   }
-  const jit = (k) => (still ? 0 : (Math.random() - 0.5) * 2 * k)
   function frame() {
     if (!geo) return
-    const { W, H, cx, cy, R } = geo
+    const { W, H, cx, cy, R } = geo, sway = still ? 0 : 1
     ctx.clearRect(0, 0, W, H)
-    if (!still) rot += 0.004
     pos = ring.map((o, i) => { const a = rot + (i / N) * Math.PI * 2; return [cx + R * Math.cos(a), cy + R * 0.95 * Math.sin(a), a] })
-    const hx = cx + R * 0.22 * Math.cos(rot * 0.6), hy = cy + R * 0.18 * Math.sin(rot * 0.6) // the knot the strands lean to
+    const hx = cx + R * 0.22 * Math.cos(time * 0.21), hy = cy + R * 0.18 * Math.sin(time * 0.17) // the knot the strands lean to
     ctx.lineCap = 'round'
-    ring.forEach((o, i) => {
-      for (const k of STEPS) {
-        const j = (i + k) % N, [x1, y1] = pos[i], [x2, y2] = pos[j]
-        const hot = o === sel || ring[j] === sel
-        ctx.strokeStyle = hot ? tone(sel) : C.ink
-        ctx.globalAlpha = hot ? 0.75 : 0.11
-        ctx.lineWidth = hot ? 1.8 : 1
-        ctx.beginPath(); ctx.moveTo(x1 + jit(1.2), y1 + jit(1.2))
-        ctx.quadraticCurveTo(((x1 + x2) / 2) * 0.24 + hx * 0.76 + jit(7), ((y1 + y2) / 2) * 0.24 + hy * 0.76 + jit(7), x2 + jit(1.2), y2 + jit(1.2))
-        ctx.stroke()
-      }
-    })
+    const strand = (i, n, hot) => {
+      const j = (i + STEPS[n]) % N, [x1, y1] = pos[i], [x2, y2] = pos[j], ph = PH[i][n]
+      ctx.beginPath(); ctx.moveTo(x1, y1)
+      ctx.quadraticCurveTo(((x1 + x2) / 2) * 0.24 + hx * 0.76 + sway * 9 * Math.sin(time * 0.9 + ph), ((y1 + y2) / 2) * 0.24 + hy * 0.76 + sway * 9 * Math.cos(time * 0.7 + ph * 1.3), x2, y2)
+      ctx.stroke()
+    }
+    ctx.strokeStyle = C.ink; ctx.globalAlpha = 0.11; ctx.lineWidth = 1
+    ring.forEach((o, i) => STEPS.forEach((k, n) => { if (o !== sel && ring[(i + k) % N] !== sel) strand(i, n) }))
+    ctx.strokeStyle = tone(sel); ctx.globalAlpha = 0.75; ctx.lineWidth = 1.8
+    ring.forEach((o, i) => STEPS.forEach((k, n) => { if (o === sel || ring[(i + k) % N] === sel) strand(i, n) }))
     // each stock: a hair as long as its gap to fair value, and a crayon dot
     ring.forEach((o, i) => {
       const [x, y, a] = pos[i], len = o.w ? 7 : 9 + Math.min(1, Math.abs(o.g)) * 30
       ctx.globalAlpha = o.w ? 0.55 : 0.95
       ctx.strokeStyle = tone(o); ctx.lineWidth = o.w ? 1.4 : 2.4
       ctx.setLineDash(o.w ? [3, 3] : [])
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * len + jit(0.8), y + Math.sin(a) * len + jit(0.8)); ctx.stroke()
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); ctx.stroke()
       ctx.setLineDash([])
-      ctx.fillStyle = tone(o); ctx.beginPath(); ctx.arc(x + jit(0.4), y + jit(0.4), o === sel ? 7 : 4, 0, 7); ctx.fill()
-      if (o === sel) { ctx.globalAlpha = 1; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(x, y, 11 + jit(0.6), 0, 7); ctx.stroke() }
+      ctx.fillStyle = tone(o); ctx.beginPath(); ctx.arc(x, y, o === sel ? 7 : 4, 0, 7); ctx.fill()
+      if (o === sel) { ctx.globalAlpha = 1; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(x, y, 11 + sway * Math.sin(time * 4), 0, 7); ctx.stroke() }
     })
     ctx.globalAlpha = 1
     const si = ring.indexOf(sel)
     if (si >= 0) {
       const [x, y, a] = pos[si], { ax, ay, stacked } = geo
       // the pencil line from the stock to its card, and a dot that runs along it
-      const c1 = [x + Math.cos(a) * 60, y + Math.sin(a) * 60], c2 = stacked ? [ax, ay - 70] : [ax + 90, ay]
+      const c1 = [x + Math.cos(a) * 60, y + Math.sin(a) * 60], c2 = stacked ? [ax, ay - 70] : [ax - 90, ay]
       const bez = (t, p) => (1 - t) ** 3 * [x, y][p] + 3 * (1 - t) ** 2 * t * c1[p] + 3 * (1 - t) * t * t * c2[p] + t ** 3 * [ax, ay][p]
       ctx.strokeStyle = C.acc; ctx.lineWidth = 3
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.bezierCurveTo(c1[0] + jit(2), c1[1] + jit(2), c2[0] + jit(2), c2[1] + jit(2), ax, ay); ctx.stroke()
-      const t = still ? 1 : (tick % 14) / 13
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.bezierCurveTo(c1[0], c1[1], c2[0], c2[1], ax, ay); ctx.stroke()
+      const t = still ? 1 : (time * 0.55) % 1
       ctx.fillStyle = C.acc; ctx.beginPath(); ctx.arc(bez(t, 0), bez(t, 1), 6, 0, 7); ctx.fill()
       ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6; ctx.stroke()
       // its name on a sticker, outside the ring
       const label = `$${sel.s}`, lx = x + Math.cos(a) * 46, ly = y + Math.sin(a) * 46
-      ctx.direction = 'ltr'; ctx.font = `800 15px ${css('--f')}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+      ctx.font = `800 15px ${css('--f')}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
       const tw = ctx.measureText(label).width + 16, bx = Math.min(W - tw / 2 - 6, Math.max(tw / 2 + 6, lx)), by = Math.min(H - 18, Math.max(18, ly))
       ctx.fillStyle = C.sticker; ctx.strokeStyle = C.ink; ctx.lineWidth = 2
       ctx.beginPath(); ctx.rect(bx - tw / 2, by - 13, tw, 26); ctx.fill(); ctx.stroke()
       ctx.fillStyle = C.ink; ctx.fillText(label, bx, by + 1)
     }
   }
-  function step() {
+  let prev = 0
+  function loop(now) {
+    requestAnimationFrame(loop)
+    const dt = Math.min(0.05, (now - prev) / 1000 || 0) // a long gap (tab was away) does not jump the wheel
+    prev = now
     if (!visible || document.hidden) return
-    tick += 1
-    if (!still && tick % 44 === 0 && Date.now() > pinnedUntil && good.length) select(good[(good.indexOf(sel) + 1) % good.length])
+    time += dt; rot += dt * 0.06
+    if (time > nextAt) { nextAt = time + 5.5; if (Date.now() > pinnedUntil && good.length) select(good[(good.indexOf(sel) + 1) % good.length]) }
     frame()
   }
   $('wheel').addEventListener('click', (e) => {
@@ -371,7 +373,7 @@ footer{font:500 13px/1.7 var(--f);color:var(--mut)}
   new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(redraw, 120) }).observe($('core'))
 
   select(sel)
-  const start = () => { redraw(); if (!still) setInterval(step, 125) }
+  const start = () => { redraw(); if (!still) requestAnimationFrame(loop) }
   ;(document.fonts?.ready ?? Promise.resolve()).then(start, start)
 })()
 </script>

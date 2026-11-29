@@ -1,0 +1,59 @@
+name: Deploy AzizValue to Firebase
+# Builds the site, deploys it with the security rules, and uploads the sealed snapshot to Firestore.
+# Needs two repository secrets: FIREBASE_SERVICE_ACCOUNT (the service account's JSON key) and OWNER_EMAIL
+# (the only Google account allowed to read the site's data). See progress/AZIZVALUE-SITE.md.
+on:
+  push:
+    branches: [claude/tradingview-analysis-indicator-oc7eqv]
+    paths: ['site/**', 'scripts/site/**', '.github/workflows/azizvalue.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: azizvalue
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      OWNER_EMAIL: ${{ secrets.OWNER_EMAIL }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the secrets
+        id: setup
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ] || [ -z "$OWNER_EMAIL" ]; then
+            echo "::warning::Nothing deployed: add the repository secrets FIREBASE_SERVICE_ACCOUNT and OWNER_EMAIL first (progress/AZIZVALUE-SITE.md)."
+          else
+            echo "ready=yes" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test and build
+        run: |
+          node --test test/site.test.js
+          node scripts/site/build.js site/public
+      - name: Security rules for the owner only
+        if: steps.setup.outputs.ready == 'yes'
+        run: |
+          email=$(printf '%s' "$OWNER_EMAIL" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')
+          case "$email" in *[!a-z0-9@._+-]*|'') echo "::error::OWNER_EMAIL does not look like an email address"; exit 1;; esac
+          sed "s/__OWNER_EMAIL__/$email/" site/firestore.rules.template > site/firestore.rules
+      - name: Deploy the site and the rules
+        if: steps.setup.outputs.ready == 'yes'
+        run: |
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          project=$(node -p "JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT).project_id")
+          cd site && npx --yes firebase-tools@13 deploy --only hosting,firestore:rules --project "$project" --non-interactive
+          echo "Site: https://$project.web.app" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload the snapshot
+        if: steps.setup.outputs.ready == 'yes'
+        run: |
+          npm install --no-save --no-audit --no-fund firebase-admin@12
+          node scripts/site/upload.js
+      - name: Remove the key file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/sa.json"
