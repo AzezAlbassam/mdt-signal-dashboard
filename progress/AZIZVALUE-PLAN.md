@@ -1,0 +1,105 @@
+# AzizValue: the plan to finish the site
+
+Written 2026-11-29 at the owner's request («ابن الخطه كامله بدون اغلاط واختباراتهم نسويها في الايام الجاية»).
+The site is https://azizvalue.web.app; how it is built, and everything done so far, is in `progress/AZIZVALUE-SITE.md`.
+
+How to use this file: work from the first unchecked step. Tick a step only when its "Done when" line is true and
+`npm test` and `NODE_PATH=$(npm root -g) node test/pages/azizvalue-check.cjs` pass. Add a dated line under a step for
+anything found on the way. Never tick a step on a guess.
+
+Rules that hold for every step (the owner's, repeated here because a mistake in any of them is the costly kind):
+
+- No invented history. A stock's series starts at its own first month (after any shell months); an old stock's series
+  must be as long as the data allows, and the page says where it starts and why.
+- Every number comes from a source fetched that day, and the page names the source. Nothing from memory.
+- A rule is written in the code's header BEFORE its first run on the real list. A change after seeing results is marked
+  POST-HOC with the reason.
+- Something that cannot be read says why. Never a dash, a zero or a guess.
+- The private stock list never goes into this public repository in plain form (artifact documents and the sealed
+  snapshot only). Public market figures (FRED) may be committed.
+- TradingView's allowance is small and shared with the news task: a refused call ends the day's data work at once.
+  Other sites' bot checks are never worked around (YouTube, web.archive.org and stooq.com are out of reach).
+
+## Part A: data, in the order it is fetched
+
+One run does as many steps as TradingView allows, in this order, and stops at the first refusal.
+
+- [ ] A1. Favourites' fiscal years 2006 to 2009. ONE `mcp-tv-get-symbol-data-batch` call: the favourites whose first
+  price bar is before 2010-07 and whose statements start in 2010 or later (31 on 2026-11-29); columns
+  `fiscal_period_fy`, `total_revenue_fy_h`, `net_income_fy_h`, `earnings_per_share_diluted_fy_h`,
+  `free_cash_flow_fy_h` (newest first; index i is fiscal year `fiscal_period_fy - i`). Save the years before the saved
+  ones PLUS the first saved year to the artifact document `azdeep/<date>`.
+  Done when: `fullHist` accepts them (the shared year agrees within 2%) and two favourites' valuation charts start
+  before 2011 on the live site.
+- [ ] A2. ONE `mcp-tv-get-screener-columns` call: is there a column with the consensus EPS for the fiscal year AFTER
+  the one in progress? Write the column names found here. (Needed by B6.)
+- [ ] A3. S&P 500 month-end closes from 2000. ONE `mcp-tv-get-ohlcv` call (SP:SPX, 1M, from 2000-01-01, columns).
+  Add them to `scripts/site/data/market.json` through `scripts/site/market.js`, naming the source in the file.
+  Done when: the months FRED also has (2016-12 on) agree with FRED within 0.1%, and the Market page's S&P 500 starts
+  in 2000.
+- [ ] A4. Gold. ONE call (TVC:GOLD, 1D, from last year's 20 December) for "This year so far".
+  Done when: gold's line is on the Market page with its source, and the caption no longer says it is missing.
+- [ ] A5. Sector funds for the rotation graph: weekly closes, 3 years, of XLB XLC XLE XLF XLI XLK XLP XLRE XLU XLV XLY
+  and SPY (12 calls, in that order; a partial set is kept and completed the next day). Public figures: save them in
+  `scripts/site/data/sectors.json`.
+  Done when: all 12 series end in the same week.
+- [ ] A6. Quotes: the staged refresh that already exists (`scripts/site/quotes.js`, 6 calls a run: favourites and the
+  quarter of the list with the oldest quotes), and `fwdlog.js` after it. This also gives the Saudi stocks their first
+  prices. Repeat every run that has allowance left after A1 to A5.
+- [ ] A7. Older fiscal years for the other US stocks (the same five columns, 50 symbols a call, about 13 calls).
+- [ ] A8. Deeper prices for the stocks that only hold 72 or 120 months (about 500; ONE call each, 1M bars back to
+  2006). Favourites first, then by market value. Store as artifact documents `azpx/<date>-<nn>` and merge in
+  `compute.cjs` the way `azq` is merged (to build with the first batch).
+  Done when: no US stock with statements before its first price bar is still cut by the 72-month window.
+
+Out of reach, said to the owner: statements before 2006 (TradingView keeps 20 fiscal years; SEC's structured data
+starts in 2009), so no chart can start in 2000 on these sources; and forecasts as they stood on past dates (the
+forward P/E line grows from our own daily record, `azfwd`).
+
+## Part B: what is built on the site
+
+Each step: rules in the header first, unit tests with hand-worked numbers, the browser check, a look at real stocks,
+then deploy and check the live page.
+
+- [ ] B1. Index zones with their test on past years (his #10). Zones for the S&P 500, the Nasdaq-100 and the Nasdaq
+  Composite from two readings that need prices only: how far the index is under its inflation-adjusted peak, and how
+  far it is from its own 10-year growth path. Each month's zone is computed ONLY from the months before it (no
+  hindsight), drawn as large boxes on the chart, with a table: how many times price entered each zone, and what it did
+  over the next 12 and 36 months.
+  Done when: a unit test proves that changing a later month never changes an earlier month's zone, and the table's
+  counts can be recounted by hand from the chart for one zone.
+- [ ] B2. The rotation graph of the sectors (needs A5). The JdK RS-Ratio and RS-Momentum formulas are StockCharts'
+  own and unpublished: ours is an approximation, written on the page (relative strength against SPY, smoothed, set
+  around 100; its rate of change, set around 100), with the four quadrants and a tail of weeks.
+  Done when: the owner compares one week with StockCharts and the quadrant of each sector matches for at least 9 of
+  the 11; where it does not, the page says the method differs.
+- [ ] B3. Each stock's share of the S&P 500's gain this year. Members and start-of-year weights from the SPY fund's
+  N-PORT at SEC (`scripts/shariah/fund-load.js` is the model); each member's change from saved prices, and for members
+  outside the list from the fund's own later N-PORT (value over shares, with a split check).
+  Done when: the shares add up to 100% of the index's change within 2 points, and the top five are checked against one
+  published source of that week.
+- [ ] B4. Dividend-yield valuation (his #9): today's yield against its own history, as a signal and a line.
+- [ ] B5. Announced buyback programmes (his #4, second half): SEC full-text search of 8-K filings (efts.sec.gov is
+  allowed) for each company that is buying back; the amount, the date and the filing link on its page.
+- [ ] B6. The 12-month forward P/E (needs A2): the time-weighted blend of the year in progress and the year after;
+  the page shows which one each number is. The forward line is drawn from `azfwd` once it holds 20 readings.
+- [ ] B7. A choice of starting date for the growth and risk lines (the verdict changes with it: the Nasdaq from
+  January 2000 is behind, from most other dates it is not), and the owner's option of Cramer's sheet to the letter.
+- [ ] B8. Recession buy price and growth beside the zones (his #2 and #3; needs A1 and A7 for the 2008 to 2009 years).
+- [ ] B9. Saudi stocks: a consumer-price series for the kingdom, so the two lines and their signals can be read there.
+- [ ] B10. The whole-stock presentation (he will send examples): one designed page per topic, exported as a PDF.
+
+## Part C: checking, before anything is called finished
+
+- [ ] C1. An outside comparison for each number family, on five favourites the owner picks: P/E and P/S history against
+  TradingView's own chart, share counts against the latest 10-K, the two lines against a hand calculation.
+- [ ] C2. An independent review of `scripts/site/*.js` by reviewers who did not write it, each trying to refute one
+  rule (zones, listing dates, signals, pace, buybacks); confirmed findings fixed with a test first.
+- [ ] C3. The owner's own checks on his phone: sign-in, the image card, the PDF, every checkbox.
+- [ ] C4. A fresh full run from an empty scratchpad following `AZIZVALUE-SITE.md` only, to prove the steps are complete.
+
+## Time
+
+Part B and C are about 10 to 12 working days. Part A decides the calendar: A1 to A5 are 16 calls, A7 about 13, A8 about
+500. On TradingView's free daily allowance (its size is not known; it ran out on 2026-11-29 after a few calls) A8 alone
+can take weeks; with the paid add-on (500 calls a day) all of Part A fits in two days.
