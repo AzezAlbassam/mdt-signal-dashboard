@@ -37,9 +37,9 @@ with the data inlined: `site/azizvalue.template.html` with `/*DATA*/[]` replaced
 7. Tell Claude it is done (or: Actions → "Deploy AzizValue to Firebase" → Run workflow, on the branch
    `claude/tradingview-analysis-indicator-oc7eqv`).
 
-Not verified from here (Google's documentation hosts are not reachable from this environment): that the default
-`firebase-adminsdk` service account may deploy Hosting and rules. If the deploy step fails with a 403, give that
-account the roles "Firebase Hosting Admin" and "Firebase Rules Admin" (console.cloud.google.com → IAM), and run again.
+The default `firebase-adminsdk` service account may NOT deploy rules or Hosting (2026-11-29: 403 from
+firebaserules.googleapis.com). The owner gave it the role "Firebase Admin" (console.cloud.google.com → IAM → the
+`firebase-adminsdk-...` row → Edit → Add another role); the role took about a minute to apply, then the deploy passed.
 
 ## First data, and every update
 
@@ -64,3 +64,13 @@ fair-value card as a downloadable image.
 - `NODE_PATH=$(npm root -g) node test/pages/azizvalue-check.cjs`: the hosted page in Chromium with a fake Firebase:
   the owner signs in and sees the notebook (desktop and phone), another account is refused, no data yet.
   2026-11-29: it caught the notebook showing before sign-in (`hidden` lost to `display:flex`); fixed in the build.
+
+## Live since 2026-11-29
+
+https://azizvalue.web.app (project `azizvalue`, Spark plan). Checked from outside after the first deploy: the page,
+`/__/firebase/init.json` (full web config), the three SDK files and rough.js are served; Firestore refuses a visitor
+who is not signed in (403 PERMISSION_DENIED on reading `site/snapshot`, on listing `site`, and on a write). The first
+snapshot (70 favourites; prices to 2026-11-27, fair values logged 2026-11-10) was uploaded by the workflow.
+Not checked by Claude: the real Google sign-in in a browser (the owner does that), and a second Google account being
+refused in the live site (the rules and the fake-Firebase check cover it).
+The environment "Dream Indicator" allows azizvalue.web.app and firestore.googleapis.com for these checks.
