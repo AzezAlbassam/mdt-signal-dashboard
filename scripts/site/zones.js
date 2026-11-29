@@ -4,7 +4,7 @@
 // Rules (first written before any result; revised the same day after the first run on the real list, marked POST-HOC):
 //   metric    no sales yet: no chart. A loss over the last 12 months: P/S. Otherwise P/E. A metric with under 36
 //             usable months falls back P/E -> P/FCF -> P/S.
-//             POST-HOC: the first rule also read some stocks on next year's forecast P/E against their trailing
+//             POST-HOC: the first rule also read some stocks on this fiscal year's forecast P/E against their trailing
 //             history. That compares two different things (a forecast P/E is lower for any growing company), so it
 //             was dropped: the zone is always on the same trailing basis as the history, and the forecast multiple is
 //             shown beside it as a plain number. Past forecasts are not saved anywhere we can reach.
@@ -114,8 +114,8 @@ export function valuationChart(s) {
   const fwd = { pe: pos(fwdEps) ? q.close / fwdEps : null, ps: pos(fwdRev) && pos(q.market_cap_basic) ? q.market_cap_basic / fwdRev : null, pfcf: null }
   const r2 = (x) => (x == null ? null : +x.toFixed(2))
   const table = [
-    { k: 'ps', trail: now.ps, fwd: fwd.ps, whyTrail: pos(q.total_revenue_ttm) ? 'Its market value is not saved' : 'It has no sales yet', whyFwd: "No analyst forecast of next year's sales" },
-    { k: 'pe', trail: now.pe, fwd: fwd.pe, whyTrail: lost ? 'It lost money over the last 12 months' : 'Earnings are not reported', whyFwd: Number.isFinite(fwdEps) && fwdEps <= 0 ? 'Analysts expect a loss next year' : "No analyst forecast of next year's earnings" },
+    { k: 'ps', trail: now.ps, fwd: fwd.ps, whyTrail: pos(q.total_revenue_ttm) ? 'Its market value is not saved' : 'It has no sales yet', whyFwd: "No analyst forecast of this fiscal year's sales" },
+    { k: 'pe', trail: now.pe, fwd: fwd.pe, whyTrail: lost ? 'It lost money over the last 12 months' : 'Earnings are not reported', whyFwd: Number.isFinite(fwdEps) && fwdEps <= 0 ? 'Analysts expect a loss this fiscal year' : "No analyst forecast of this fiscal year's earnings" },
     { k: 'pfcf', trail: now.pfcf, fwd: null, whyTrail: q.free_cash_flow_ttm < 0 ? 'Free cash flow is negative' : 'Free cash flow is not reported', whyFwd: 'No forecast of free cash flow is saved' },
   ].map((r) => ({ k: r.k, name: NAMES[r.k], trail: r2(r.trail), fwd: r2(r.fwd), whyTrail: r.trail == null ? r.whyTrail : null, whyFwd: r.fwd == null ? r.whyFwd : null }))
   if (f.profile === 'Pre-revenue') return { none: 'It has no sales yet, so no price multiple means anything for it', table }
@@ -134,5 +134,6 @@ export function valuationChart(s) {
   const sorted = h.points.map((p) => p[1]).sort((a, b) => a - b), bands = [0.2, 0.4, 0.6, 0.8].map((p) => +quantile(sorted, p).toFixed(2))
   const per = q.close / now[k] // today's per-share figure behind the multiple
   return { k, name: NAMES[k], why, table, list, points: h.points, bands, levels: bands.map((b) => +(b * per).toPrecision(5)), median: +quantile(sorted, 0.5).toFixed(2),
-    now: +now[k].toFixed(2), fwd: r2(fwd[k]), zone: bands.filter((b) => now[k] > b).length } // zone 0: very cheap for it … 4: very expensive for it
+    now: +now[k].toFixed(2), fwd: r2(fwd[k]), fwdEnd: s.fyEnd ? ym(s.fyEnd + YEAR) : null, // TradingView's "next FY" forecast is for the fiscal year in progress (checked against FMP's fiscal years, 2026-11-29)
+    zone: bands.filter((b) => now[k] > b).length } // zone 0: very cheap for it … 4: very expensive for it
 }

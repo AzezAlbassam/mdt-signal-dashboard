@@ -13,9 +13,9 @@ import { extraModels } from './models.js'
 export const FAMILIES = { earn: 'Earnings', cash: 'Cash flow', sales: 'Sales', assets: 'Assets', peers: 'Its industry' }
 // [key, name, family]; the first nine are the stocks page's engine, the rest scripts/site/models.js
 export const MODELS = [
-  ['pe', 'P/E against its own history', 'earn'], ['pen', 'P/E on 5-year average earnings', 'earn'], ['fpe', "P/E on next year's forecast", 'earn'], ['peg', 'PEG (Lynch)', 'earn'], ['graham', 'Graham number', 'earn'], ['epv', 'Earnings power, no growth (Greenwald)', 'earn'],
+  ['pe', 'P/E against its own history', 'earn'], ['pen', 'P/E on 5-year average earnings', 'earn'], ['fpe', "P/E on this fiscal year's forecast", 'earn'], ['peg', 'PEG (Lynch)', 'earn'], ['graham', 'Graham number', 'earn'], ['epv', 'Earnings power, no growth (Greenwald)', 'earn'],
   ['dcf', 'Discounted cash flow', 'cash'], ['pfcf', 'P/FCF against its own history', 'cash'], ['ev', 'EV/EBITDA against its own history', 'cash'], ['ddm', 'Dividend discount (Gordon)', 'cash'], ['rdcf', 'Sales DCF at a target margin (Damodaran)', 'cash'],
-  ['ps', 'P/S against its own history', 'sales'], ['fps', "P/S on next year's forecast", 'sales'], ['pgp', 'Gross profit against its own history', 'sales'],
+  ['ps', 'P/S against its own history', 'sales'], ['fps', "P/S on this fiscal year's forecast", 'sales'], ['pgp', 'Gross profit against its own history', 'sales'],
   ['pbj', 'P/B justified by ROE', 'assets'], ['cash', 'Net cash per share', 'assets'],
   ['peerPE', "Its industry's P/E", 'peers'], ['peerPS', "Its industry's P/S", 'peers'],
   // 'pb' (P/B against its own history) is in the engine's list but has no value for any stock yet (no saved book-value history), so it is not shown

@@ -48,10 +48,10 @@ export function extraModels(s, peers = {}, now = Date.now()) {
   // forward P/E and forward P/S: next year's consensus on the stock's own usual multiple (the engine's 5-year median)
   const medPE = pos(f.values?.pe) && pos(i.eps) ? f.values.pe / i.eps : null
   const fe = q.earnings_per_share_forecast_next_fy
-  out.fpe = !Number.isFinite(fe) ? no("No analyst forecast of next year's earnings") : fe <= 0 ? no('Analysts expect a loss next year') : medPE == null ? no('It has no usual P/E to apply: see "P/E against its own history"') : ok(fe * medPE) ?? no('No value')
+  out.fpe = !Number.isFinite(fe) ? no("No analyst forecast of this fiscal year's earnings") : fe <= 0 ? no('Analysts expect a loss this fiscal year') : medPE == null ? no('It has no usual P/E to apply: see "P/E against its own history"') : ok(fe * medPE) ?? no('No value')
   const medPS = pos(f.values?.ps) && pos(i.rev) && pos(i.shares) ? f.values.ps / (i.rev / i.shares) : null
   const fr = q.revenue_forecast_next_fy
-  out.fps = !pos(fr) ? no("No analyst forecast of next year's sales") : !shares ? no(NOSH) : medPS == null ? no('It has no usual P/S to apply: see "P/S against its own history"') : ok((fr / shares) * medPS) ?? no('No value')
+  out.fps = !pos(fr) ? no("No analyst forecast of this fiscal year's sales") : !shares ? no(NOSH) : medPS == null ? no('It has no usual P/S to apply: see "P/S against its own history"') : ok((fr / shares) * medPS) ?? no('No value')
 
   // free cash flow and gross profit against the stock's own history
   const fcf = Number.isFinite(q.free_cash_flow_ttm) ? q.free_cash_flow_ttm : i.fcf

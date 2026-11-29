@@ -247,9 +247,9 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
         <div>
           <h3>The 5 families</h3>
           <ul>
-            <li><b>Earnings:</b> <span class="m">P/E</span> on its history, on 5-year earnings and on next year's forecast, <span class="m">PEG</span>, <span class="m">Graham</span>, <span class="m">earnings power</span></li>
+            <li><b>Earnings:</b> <span class="m">P/E</span> on its history, on 5-year earnings and on this fiscal year's forecast, <span class="m">PEG</span>, <span class="m">Graham</span>, <span class="m">earnings power</span></li>
             <li><b>Cash flow:</b> <span class="m">DCF</span>, <span class="m">P/FCF</span>, <span class="m">EV/EBITDA</span>, <span class="m">dividend discount</span>, and for loss-makers a <span class="m">sales DCF at a target margin</span></li>
-            <li><b>Sales:</b> <span class="m">P/S</span> on its history and on next year's forecast, <span class="m">gross profit</span></li>
+            <li><b>Sales:</b> <span class="m">P/S</span> on its history and on this fiscal year's forecast, <span class="m">gross profit</span></li>
             <li><b>Assets:</b> <span class="m">P/B justified by ROE</span>. Net cash per share is shown as a floor, never averaged in</li>
             <li><b>Its industry:</b> the industry's middle <span class="m">P/E</span> and <span class="m">P/S</span></li>
           </ul>
@@ -609,7 +609,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     const v = d.val, svg = $('val'), tip = $('valTip')
     svg.textContent = ''; tip.hidden = true; svg.onpointermove = svg.onpointerleave = null
     const cell = (x, why) => (x == null ? `<em>${esc(why)}</em>` : `<b>${times(x)}</b>`)
-    $('valTable').innerHTML = v?.table ? `<div class="th">Measure</div><div class="th">Today, on the last 12 months</div><div class="th">On next year's forecast</div>` +
+    $('valTable').innerHTML = v?.table ? `<div class="th">Measure</div><div class="th">Today, on the last 12 months</div><div class="th">On the forecast for the fiscal year in progress</div>` +
       v.table.map((r) => `<div><b>${r.name}</b>${r.k === v.k ? '<span class="pick">read on this</span>' : ''}</div><div>${cell(r.trail, r.whyTrail)}</div><div>${cell(r.fwd, r.whyFwd)}</div>`).join('') : '<div class="th">No measure can be computed without a price and yearly statements.</div>'
     if (!v || v.none) {
       svg.style.height = '0'; $('zbar').innerHTML = ''
@@ -622,7 +622,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     // the five zones as prices: where today's 12-month figure would put the price
     const range = (i, f) => (i === 0 ? `under ${f(v.levels[0], v.bands[0])}` : i === 4 ? `over ${f(v.levels[3], v.bands[3])}` : `${f(v.levels[i - 1], v.bands[i - 1])} to ${f(v.levels[i], v.bands[i])}`)
     $('zbar').innerHTML = ZONES.map((name, i) => `<div class="zc z${i}${i === v.zone ? ' on' : ''}"><b>${name}</b><span>${range(i, (p) => money(o, p))}</span><em>${v.name} ${range(i, (p, m) => times(m))}</em>${i === v.zone ? `<span class="here">Today ${money(o, o.c)}</span>` : ''}</div>`).join('')
-    $('valCap').textContent = `Each zone holds a fifth of its months: the lowest fifth is the accumulation side, the highest the selling side. One point a month: the closing price over its ${fig} of the 12 months to that date, read between its annual reports. The prices are what each zone means on today's ${fig}. ${v.fwd ? `On next year's forecast its ${v.name} would be ${times(v.fwd)}; forecasts have no saved history, so that number is not given a zone. ` : ''}${listNote(v.list, v.points[0][0])} A cheap zone says the price is low against its own past, not that the business is sound.`
+    $('valCap').textContent = `Each zone holds a fifth of its months: the lowest fifth is the accumulation side, the highest the selling side. One point a month: the closing price over its ${fig} of the 12 months to that date, read between its annual reports. The prices are what each zone means on today's ${fig}. ${v.fwd ? `On analysts' forecast for the fiscal year in progress${v.fwdEnd ? ` (it ends ${mon(v.fwdEnd)})` : ''} its ${v.name} would be ${times(v.fwd)}. Part of that year is already behind us, and no forecast is saved as it stood on past dates, so that number is not given a zone. ` : ''}${listNote(v.list, v.points[0][0])} A cheap zone says the price is low against its own past, not that the business is sound.`
     // the chart
     svg.style.height = ''
     const W = svg.clientWidth, H = svg.clientHeight, rc = rough.svg(svg), L = 44, R = 66, T = 12, B = H - 24
@@ -648,7 +648,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     const flush = () => { if (seg.length > 1) svg.appendChild(rc.linearPath(seg, { stroke: C.ink, strokeWidth: 2.3, roughness: 0.55, bowing: 0.4, seed: 17 })); else if (seg.length) svg.appendChild(svgEl('circle', { cx: seg[0][0], cy: seg[0][1], r: 1.8, fill: C.ink })); seg = [] }
     v.points.forEach((p, i) => { if (i && idx(p[0]) - idx(v.points[i - 1][0]) > 1) flush(); seg.push([X(idx(p[0])), Y(p[1])]) }); flush()
     svg.appendChild(rc.rectangle(L, T, W - L - R, B - T, { stroke: C.ink, strokeWidth: 2, roughness: 0.9, seed: 4 }))
-    // today, and next year's forecast beside it
+    // today, and this fiscal year's forecast beside it
     const up = v.fwd == null || v.now >= v.fwd, xn = X(m1)
     if (v.fwd != null) { svg.appendChild(svgEl('circle', { cx: xn, cy: Y(v.fwd), r: 6, fill: C.card, stroke: C.ink, 'stroke-width': 2.2 })); label(svg, xn - 11, Math.min(B - 5, Math.max(T + 12, Y(v.fwd) + (up ? 17 : -9))), `forecast ${times(v.fwd)}`, 12.5, C.ink, 'end', 700).setAttribute('style', HALO) }
     svg.appendChild(rc.circle(xn, Y(v.now), 17, { fill: ZFILL[v.zone][0], fillStyle: 'solid', stroke: C.ink, strokeWidth: 2.4, roughness: 0.9, seed: 9 }))

@@ -2,8 +2,9 @@
 // the correct way). A forward P/E is only right for a past date with the forecast AS IT STOOD THEN; nobody we can reach
 // gives old forecasts (FMP and TradingView keep one final consensus a fiscal year), and rebuilding a past date from the
 // final ones puts later knowledge into it. So each update writes today's reading down; the line grows from 2026-11.
-// Definition (the same as finviz's "Forward P/E", so archived readings can sit on the same line): price over the
-// consensus EPS of the next fiscal year (analysts' adjusted EPS, not GAAP).
+// What is written down: the price and TradingView's "next FY" consensus EPS (analysts' adjusted EPS, not GAAP), which is
+// the forecast for the fiscal year IN PROGRESS (checked against FMP's fiscal years, 2026-11-29). That is not the best
+// forward measure (progress/AZIZVALUE-SITE.md: the 12-month blend is), but it is the forecast we get for every stock.
 //   node scripts/site/fwdlog.js <computed.json> <export dir>   merges into <export dir>/azfwd/m<YYYY>_<MM>.json
 // The files name tickers of the private list: they are saved as artifact documents azfwd/<month>, never committed.
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs'

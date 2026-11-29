@@ -147,6 +147,29 @@ favourites first.
     it was rejected by the environments service on 2026-11-29). The owner was told to add it under Allowed domains.
     NOT built or tested: the reader for those copies (list the copies, take one a month, read "Forward P/E").
   - Not drawn yet: the page still shows the forward multiple as a side number. Draw the line once readings exist.
+- Which forward earnings? (the owner, 2026-11-29: «وش أفضل واحد… سوي عليها باك تيست… لازم نعرف وش قاعدين نستخدم بالضبط»)
+  - What the world uses (search summaries of 2026-11-29; the pages themselves were not reachable): FactSet and Yardeni
+    (I/B/E/S) use the forward 12 months, a time-weighted average of the consensus for the current and the next year, on
+    operating (adjusted) EPS; TIKR describes the same blend. Retail pages use one fiscal year: Seeking Alpha the next
+    report's fiscal year (FY1), TradingView "the upcoming fiscal year".
+  - What we hold: TradingView's `earnings_per_share_forecast_next_fy` is the fiscal year IN PROGRESS. Checked on nine
+    stocks against FMP's fiscal-year rows: it equals the first fiscal year ending after today (AAPL 9.438 against
+    9.439 for the year ending 2027-09; AMZN 12.82 against 12.83 for 2026-12). For a December year end in late
+    November that is eleven months of past and one of future.
+  - The test (`scripts/site/forward-definition-test.py <scratchpad>`): actual results stand in for perfect forecasts,
+    so only the definition is tested. 388 US stocks, 2,890 quarter-end dates, TradingView GAAP EPS; the truth is the
+    EPS actually earned in the following four quarters. Median miss: 12-month blend 4.4%, fiscal year in progress 8.6%
+    (20.6% with three months left in the year), the fiscal year after it 18.9%. Within 10% of the truth: 68%, 53%, 32%.
+    At a fiscal-year roll the earnings under a fiscal-year P/E change by a median 33% with no move in the price.
+  - Adjusted against GAAP, nine large stocks, 42 stock-years (FMP consensus over TradingView GAAP): median +3%, but
+    AMD +50% to +405% and UNH 2024 +78%. A forward P/E on consensus EPS and a trailing P/E on GAAP EPS are different
+    scales for such companies.
+  - Decision to put to the owner: the 12-month blend on consensus EPS. It needs the consensus for the fiscal year AFTER
+    the one in progress, for every stock: TradingView's quote gives only the one in progress (look for a column with
+    the following year when its allowance is back), and FMP's plan answers `financial-estimates` for some symbols only
+    (10 of 18 tried; the rest "requires a higher plan"). Until then the page names the number for what it is.
+  - The archive of past readings stays out of reach: after the owner allowed web.archive.org, the connection is reset
+    during the TLS handshake and the fetch tool refuses the host, so the block is the platform's, not the environment's.
 - Deeper history. For the favourites the saved prices already go as far as the page keeps (2005-12, or the stock's own
   first trade); what stops their charts at 2011 is the yearly statements (16 years kept, TradingView has 20). The fix
   needs ONE TradingView batch call: the favourites whose first price bar is before 2010-07 and whose statements start
