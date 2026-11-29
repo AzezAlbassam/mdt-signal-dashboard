@@ -117,3 +117,26 @@ Only Clear and Colour can apply (fewer plots, one accent, the rest grey); titles
 7. Forms the skill avoids: the snowflake radar and the donut cards. Replace with sorted bars, or keep as they are?
 8. Charts with two messages (growth and drawdown on one chart; sales and profit): one claim with the other as a tile,
    or two charts?
+
+## What happened next
+
+2026-11-29, late. The owner saw a glimpse of a stock's page in two looks and chose the first: the paper colours the
+site already had, flat cards, one orange accent («هذا اللي ابيه الموقع يكون كذا»). That settles questions 1 and 2 for the
+site (no rough.js strokes on charts, green and red gone, the below-value side takes the accent) and, as shown in the
+glimpse, 4 (no recommendation box), 5 (English on the site) and 8 (one claim, the second message as a tile).
+
+The site was then rebuilt in that look: every chart, tile row and message table of the list, the stock's page and the
+Market page in `site/azizvalue.template.html` (section 1 above), with the claims as computed titles. Checks after the
+rebuild: 649 unit tests, 100 browser checks at 1280px and 390px. Judgements made on the way, to confirm with him:
+- The gap is now said as price against value everywhere ("55% below its Aziz Value"); the old chips said value against
+  price ("+121%"). The sort order did not change.
+- "Warnings" among the signals are: selling zones, cyclical earnings, deep under its real peak, heavy debt.
+- Sales and profit: a change of sign in profit is the claim when there is one, otherwise sales growth.
+- "Twice" and "half" are used within 2.5% of 2 and 0.5; "in line" within 5%.
+- A short history is still annualised (a stock listed 15 months ago reads "fell 58.5% a year"); to review.
+- rough.js is still loaded although the charts no longer use it (the build script expects its mark).
+
+Tweet cards: he asked to see a version with some of the card's identity back before approving. Shown: the yellow tag,
+the logo sticker, the pencil underline, squared paper and the X badge, with one accent for the data. NOT approved yet;
+the card renderer is unchanged. The stocks page, the tweets page, the old cards, the study pages and the Pine scripts
+are unchanged too (question 6, scope, is still open).
