@@ -2,30 +2,30 @@
  "kind": "bars",
  "logo": "mcdonalds",
  "icon": "bigmac",
- "tag": "MCD · ربح المطاعم",
+ "tag": "<bdi>$MCD</bdi> · ربح المطاعم",
  "title": {
-  "pre": "الفروع تبيع البرقر… ",
-  "em": "والربح يوصلها إيجار ورسوم",
+  "pre": "غيرها يبيع البرقر… ",
+  "em": "وهي تقبض",
   "post": ""
  },
- "sub": "ربح المطاعم في 2025 بمليارات الدولار، قبل المصاريف الإدارية",
+ "sub": "ربحها من المطاعم في 2025، قبل مصاريف الإدارة",
  "unit": "$",
  "suffix": "B",
  "bars": [
   {
-   "label": "مطاعمها هي",
+   "label": "مطاعم تشغّلها هي",
    "value": 1.4
   },
   {
-   "label": "فروع يشغّلها غيرها",
+   "label": "مطاعم يشغّلها غيرها",
    "value": 13.9,
    "hi": true
   }
  ],
  "callout": {
   "value": "90%",
-  "label": "من ربح المطاعم"
+  "label": "من الأرباح"
  },
- "foot": "السنة المالية 2025 · مو توصية",
+ "foot": "أرقام 2025 · مو توصية",
  "source": "McDonald's 10-K for fiscal 2025, filed 2026-02-24 (sec.gov/Archives/edgar/data/63908/000006390826000035/mcd-20251231.htm), fetched 2026-11-26: Franchised margins 13,930; Company-owned and operated margins 1,422 ($ millions; restaurant margins as the filing defines them, before general and administrative costs)."
 }
