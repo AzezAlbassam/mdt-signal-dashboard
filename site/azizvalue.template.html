@@ -169,6 +169,9 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
 .pace svg{display:block;width:100%;height:300px;touch-action:pan-y}
 .pace .vwrap{margin-top:6px}
 #idxList{display:flex;flex-direction:column;gap:18px}
+#raceBox svg{display:block;width:100%;height:340px}
+#fpBox svg{display:block;width:100%;height:460px}
+@media (max-width:700px){#raceBox svg{height:280px}#fpBox svg{height:420px}}
 @media (max-width:700px){.pace svg{height:250px}}
 /* signals */
 .sigs{display:flex;flex-wrap:wrap;gap:6px 8px;margin-top:10px}
@@ -223,7 +226,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     <nav class="tabs" aria-label="Pages">
       <a href="#all" id="tabAll">All stocks</a>
       <a href="#favourites" id="tabFav">Favourites</a>
-      <a href="#indexes" id="tabIdx">Indexes</a>
+      <a href="#indexes" id="tabIdx">Market</a>
     </nav>
     <span class="pill live" id="asof"></span>
     <!--PILL--><span class="pill">Design preview</span><!--/PILL-->
@@ -310,6 +313,14 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     <section class="panel s12">
       <span class="tag b">Two lines for every index</span>
       <div class="cap">Growth: has it grown 8% a year on top of consumer prices? Risk: how far is it under its highest point, that point carried up with consumer prices, and how long did it stay more than 40% under? The idea is Cory Cramer's "two most important metrics"; he reads them on a whole portfolio, here they are read on an index, and on each stock's own page.</div>
+    </section>
+    <section class="panel s12">
+      <span class="tag g">This year so far</span>
+      <div id="raceBox"></div>
+    </section>
+    <section class="panel s12">
+      <span class="tag">Forecast P/E against the profit analysts expect</span>
+      <div id="fpBox"></div>
     </section>
     <div class="s12" id="idxList"></div>
   </main>
@@ -778,7 +789,52 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     }
     svg.onpointerleave = () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden') }
   }
+  // ---- this year so far: every series set to 100 at last year's final close
+  function drawRace() {
+    const el = $('raceBox'), r = SNAP.race
+    if (!r) { el.innerHTML = '<div class="lbl why">No daily series has been uploaded yet.</div>'; return }
+    const show = [['ndx', C.ink], ['spx', C.up], ['btc', C.down]].filter(([k]) => r[k]), full = (x) => `${x >= 0 ? '+' : '−'}${Math.abs(100 * x).toFixed(0)}%`
+    el.innerHTML = `<svg role="img" aria-label="This year's change of each series, from 100 at last year's final close"></svg><div class="cap">Each line starts at 100 on the last close of last year (${esc(r[show[0][0]].from)}). ${show.map(([k]) => `${esc(r[k].name)}: ${full(r[k].last)} to ${esc(r[k].to)} (${esc(r[k].src)})`).join('. ')}. Gold is missing: no reachable source gives its price yet.</div>`
+    const svg = el.querySelector('svg'), W = svg.clientWidth, H = svg.clientHeight, rc = rough.svg(svg), small = W < 520, L = 40, R = small ? 136 : 172, T = 12, B = H - 24
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`)
+    const dayN = (d) => Date.parse(d) / 864e5, t0 = dayN(r[show[0][0]].from), t1 = Math.max(...show.map(([k]) => dayN(r[k].to)))
+    const vals = show.flatMap(([k]) => r[k].p.map((p) => p[1])), lo = Math.min(...vals) - 3, hi = Math.max(...vals) + 3
+    const X = (d) => L + (W - L - R) * (dayN(d) - t0) / Math.max(1, t1 - t0), Y = (v) => T + (B - T) * (hi - v) / (hi - lo)
+    for (let g = Math.ceil(lo / 20) * 20; g <= hi; g += 20) { svg.appendChild(svgEl('line', { x1: L, x2: W - R, y1: Y(g), y2: Y(g), stroke: C.ink, 'stroke-opacity': g === 100 ? 0.55 : 0.16, 'stroke-width': 1.1, ...(g === 100 ? { 'stroke-dasharray': '5 5' } : {}) })); label(svg, L - 6, Y(g) + 4, g, 12, C.mut, 'end', 700) }
+    const year = r[show[0][0]].to.slice(0, 4)
+    for (let m = 0; m < 12; m += 3) { const d = `${year}-${String(m + 1).padStart(2, '0')}-01`; if (dayN(d) <= t1) label(svg, X(d), H - 6, MONTHS[m], 12, C.mut) }
+    const ends = []
+    show.forEach(([k, col], i) => { svg.appendChild(rc.linearPath(r[k].p.map((p) => [X(p[0]), Y(p[1])]), { stroke: col, strokeWidth: 2.2, roughness: 0.4, bowing: 0.2, seed: 50 + i })); const last = r[k].p.at(-1); svg.appendChild(svgEl('circle', { cx: X(last[0]), cy: Y(last[1]), r: 5, fill: col })); ends.push({ y: Y(last[1]), text: `${r[k].name} ${full(r[k].last)}`, col }) })
+    ends.sort((a, b) => a.y - b.y); ends.forEach((e, i) => { if (i && e.y - ends[i - 1].y < 18) e.y = ends[i - 1].y + 18 })
+    for (const e of ends) { svg.appendChild(svgEl('circle', { cx: W - R + 12, cy: e.y, r: 5, fill: e.col })); label(svg, W - R + 20, e.y + 5, e.text, small ? 12 : 14, C.ink, 'start', 800) }
+  }
+  // ---- the forecast P/E of each favourite against the profit analysts expect from it
+  function drawFp() {
+    const el = $('fpBox'), pts = ALL.filter((o) => o.fav && !o.sus && o.fp >= 2 && o.xp > 0).sort((a, b) => b.xp - a.xp).slice(0, 14)
+    if (pts.length < 3) { el.innerHTML = '<div class="lbl why">Fewer than three favourites have an analyst forecast saved.</div>'; return }
+    el.innerHTML = `<svg role="img" aria-label="Forecast P/E against expected profit, the 14 favourites with the largest expected profit"></svg><div class="cap">The ${pts.length} favourites with the largest expected profit. Across: the profit analysts expect for the fiscal year in progress (their forecast per share times the share count). Up: the price over that forecast per share; lower is cheaper. Under 20 times is tinted green, over 40 times red. The year in progress is partly behind us, so a company near its year end is read mostly on earnings already made. A stock whose numbers look broken by a split (a forecast P/E under 2, or a value marked as suspect) is left off.</div>`
+    const svg = el.querySelector('svg'), W = svg.clientWidth, H = svg.clientHeight, rc = rough.svg(svg), L = 46, R = 16, T = 12, B = H - 30
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`)
+    const xmax = Math.max(...pts.map((o) => o.xp)) * 1.12, lo = Math.log(Math.min(4, ...pts.map((o) => o.fp)) * 0.8), hi = Math.log(Math.max(60, ...pts.map((o) => o.fp)) * 1.25)
+    const X = (v) => L + (W - L - R) * v / xmax, Y = (v) => T + (B - T) * (hi - Math.log(v)) / (hi - lo)
+    const band = (a, b, col, op) => { const y1 = Math.max(T, Y(b)), y0 = Math.min(B, Y(a)); if (y0 > y1) svg.appendChild(svgEl('rect', { x: L, y: y1, width: W - L - R, height: y0 - y1, fill: col, 'fill-opacity': op })) }
+    band(Math.exp(lo), 20, C.up, 0.2); band(20, 40, C.weak, 0.14); band(40, Math.exp(hi), C.down, 0.2)
+    for (const g of [5, 10, 20, 40, 100, 200]) { const y = Y(g); if (y < T + 4 || y > B - 4) continue; svg.appendChild(svgEl('line', { x1: L, x2: W - R, y1: y, y2: y, stroke: C.ink, 'stroke-opacity': 0.2, 'stroke-width': 1.1 })); label(svg, L - 6, y + 4, `${g}×`, 12, C.mut, 'end', 700) }
+    const unitB = xmax >= 4e10 ? 1e11 : xmax >= 4e9 ? 1e10 : 1e9
+    for (let v = 0; v <= xmax; v += unitB) label(svg, X(v), H - 10, `$${(v / 1e9).toFixed(0)}B`, 12, C.mut)
+    label(svg, W - R - 6, T + 18, 'over 40×', 13, C.down, 'end', 800); label(svg, W - R - 6, B - 8, 'under 20×', 13, C.up, 'end', 800)
+    svg.appendChild(rc.rectangle(L, T, W - L - R, B - T, { stroke: C.ink, strokeWidth: 2, roughness: 0.9, seed: 4 }))
+    const placed = []
+    pts.forEach((o, i) => {
+      const x = X(o.xp), y = Y(o.fp), right = x < W - R - 110
+      svg.appendChild(rc.circle(x, y, 15, { fill: o.fp < 20 ? C.up : o.fp > 40 ? C.down : C.sticker, fillStyle: 'solid', stroke: C.ink, strokeWidth: 2, roughness: 0.9, seed: 90 + i }))
+      let ly = y + 5; while (placed.some((p) => Math.abs(p[0] - x) < 96 && Math.abs(p[1] - ly) < 15)) ly += 15
+      placed.push([x, ly])
+      label(svg, x + (right ? 12 : -12), ly, `$${o.s} ${o.fp >= 100 ? o.fp.toFixed(0) : o.fp.toFixed(1)}×`, 13, C.ink, right ? 'start' : 'end', 800).setAttribute('style', HALO)
+    })
+  }
   function drawIdx() {
+    drawRace(); drawFp()
     const box = $('idxList')
     if (!SNAP.idx) { box.innerHTML = '<section class="panel"><div class="lbl why">No index series has been uploaded yet.</div></section>'; return }
     box.innerHTML = Object.keys(SNAP.idx).map((k) => `<section class="panel"><span class="tag">${esc(SNAP.idx[k].name)}</span><div data-k="${k}"></div><div class="cap">Source: ${esc(SNAP.idx[k].src)}; consumer prices: ${esc(SNAP.cpiSrc ?? '')}. Fetched ${esc(SNAP.marketAt ?? '')}.</div></section>`).join('')

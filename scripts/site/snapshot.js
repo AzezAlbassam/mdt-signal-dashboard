@@ -10,7 +10,7 @@ import { peerMedians } from './models.js'
 import { valuationChart } from './zones.js'
 import { buybacks } from './buybacks.js'
 import { signals, applying } from './signals.js'
-import { pace, ownSeries } from './pace.js'
+import { pace, ownSeries, race } from './pace.js'
 import { listing } from './zones.js'
 
 const fin = (x) => (Number.isFinite(x) ? x : null)
@@ -52,6 +52,9 @@ export function keyNumbers(s) {
   ]
 }
 
+// the forecast P/E and the profit analysts expect, for the map of the two (fiscal year in progress: see fwdlog.js)
+const forward = (q) => { const e = q.earnings_per_share_forecast_next_fy, c = q.close, cap = q.market_cap_basic; return e > 0 && c > 0 && cap > 0 ? { fp: +(c / e).toFixed(2), xp: Math.round(e * cap / c) } : {} }
+
 export function buildSnapshot(computed, now = Date.now(), market = null) {
   const stocks = [], details = {}, peers = peerMedians(computed.stocks)
   for (const s of computed.stocks) {
@@ -63,13 +66,13 @@ export function buildSnapshot(computed, now = Date.now(), market = null) {
       : !own ? { none: s.px?.t?.length ? 'Its saved monthly prices are more than a month older than its quote' : 'No monthly prices are saved for this stock' } : own.months.length < 13 ? { none: `Only ${own.months.length} months of its own prices are saved` } : pace(own.months, own.closes, market.cpi)
     const sig = signals(s, val, bb, pc)
     stocks.push({ sym: s.sym, s: t, x, m: s.market, fav: !!s.fav, n: q.description ?? '', sec: q.sector ?? '', cur: q.currency ?? (s.market === 'sa' ? 'SAR' : 'USD'), c: fin(q.close), ch: Number.isFinite(q.change) ? +q.change.toFixed(2) : null,
-      az: r4(a.az), u: a.used, nf: a.families.length, note: a.note ?? suspect(a.az, q.close), sus: !a.note && !!suspect(a.az, q.close), p: Number.isFinite(q.net_income_ttm) ? q.net_income_ttm > 0 : null, b: bb.year ?? null, sg: applying(sig), at: s.quoteAt ? day(s.quoteAt) : null })
+      az: r4(a.az), u: a.used, nf: a.families.length, note: a.note ?? suspect(a.az, q.close), sus: !a.note && !!suspect(a.az, q.close), p: Number.isFinite(q.net_income_ttm) ? q.net_income_ttm > 0 : null, b: bb.year ?? null, sg: applying(sig), ...forward(q), at: s.quoteAt ? day(s.quoteAt) : null })
     ;(details[bucketOf(s.sym)] ??= {})[s.sym] = { models: a.models.map((m) => ({ k: m.k, name: m.name, fam: m.fam, v: r4(m.v), used: m.used, why: m.why })), fams: a.families.map((x) => ({ k: x.k, name: x.name, v: r4(x.v), n: x.n })), profile: s.fair?.profile ?? null, blend: r4(s.fair?.blend), ind: q.industry ?? '',
       val, bb, sig, pace: pc, key: keyNumbers(s), years: s.years ?? [], score: Number.isFinite(s.score) ? +s.score.toFixed(1) : null, earn: fin(q.earnings_release_next_date) }
   }
   // the same two lines for the indexes, from 2000 where the series reaches that far
   const idx = market?.idx ? Object.fromEntries(Object.entries(market.idx).map(([k, x]) => { const ms = Object.keys(x.c).filter((m) => m >= '2000-01').sort(); return [k, { name: x.name, src: x.src, ...pace(ms, ms.map((m) => x.c[m]), market.cpi) }] })) : null
-  return { v: 2, builtAt: new Date(now).toISOString(), stocks, details, ...(idx ? { idx, cpiSrc: market.cpiSrc, marketAt: market.fetched } : {}) }
+  return { v: 2, builtAt: new Date(now).toISOString(), stocks, details, ...(idx ? { idx, cpiSrc: market.cpiSrc, marketAt: market.fetched, race: race(market.ytd) } : {}) }
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

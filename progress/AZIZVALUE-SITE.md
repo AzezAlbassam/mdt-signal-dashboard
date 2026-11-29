@@ -230,6 +230,22 @@ and a new Indexes page with the S&P 500 (FRED only gives it from 2016-12), the N
 January 2000, the top of a bubble, the Nasdaq is behind the line; from other dates it is not), and the index ZONES of
 his #10 with their test on past years.
 
+Four more ideas, sent as pictures late on 2026-11-29 (a deck by @wajahat and a StockCharts RRG video,
+https://youtu.be/cCHtdxUaHMs, which Claude cannot watch):
+- Forecast P/E against the profit analysts expect: DONE on the Market page (the 14 favourites with the largest expected
+  profit; a forecast P/E under 2 or a suspect value is left off, which removed one split-broken stock on the first run).
+- This year so far, each series from 100: DONE for the S&P 500, the Nasdaq-100 and Bitcoin (FRED daily closes). Gold is
+  NOT there: FRED dropped its gold series and stooq.com resets the connection; one TradingView call would give it.
+- Each stock's share of the S&P 500's gain this year: NOT done. It needs the index's members with their weights at the
+  start of the year (the SPY fund's N-PORT filings at SEC give them, with scripts/shariah/fund-load.js as a model) and
+  each member's change this year (only the members in the owner's list have saved prices).
+- RRG (relative rotation of the sector funds against the S&P 500): NOT done. It needs weekly closes of the 11 sector
+  funds and SPY (12 TradingView calls; no other reachable source has them). The exact JdK RS-Ratio and RS-Momentum
+  formulas are StockCharts' own and not published, so ours would be a stated approximation.
+- Found while doing this: market.js first asked FRED for month-end levels with a parameter FRED ignores and got monthly
+  AVERAGES under that name; fixed to `fam=eop`, with a check against the newest daily close. The index numbers on the
+  page changed a little (Nasdaq-100's longest stay under the line: 159 months, not 162).
+
 He also said: no invented history (a stock listed in 2016 has no 2015), and the chart of an old stock must be long.
 
 ## First data, and every update

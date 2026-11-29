@@ -16,7 +16,8 @@ import { forwardRow } from '../scripts/site/fwdlog.js'
 import { buybacks } from '../scripts/site/buybacks.js'
 import { signals, applying } from '../scripts/site/signals.js'
 import { pace, ownSeries } from '../scripts/site/pace.js'
-import { monthly } from '../scripts/site/market.js'
+import { monthly, daily } from '../scripts/site/market.js'
+import { race } from '../scripts/site/pace.js'
 
 const { privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } })
 
@@ -332,4 +333,12 @@ test('a stock gets the two lines from its own first month, and the two signals f
   assert.deepEqual([sig.g8.on, sig.g8.v.n, sig.dd40.on, sig.dd40.v.d], [true, 0.2, false, 0])
   assert.match(signals(s, { none: 'x' }, null, pace(own.months.slice(-20), own.closes.slice(-20), cpi)).g8.why, /36 are needed/); assert.match(signals(s, { none: 'x' }, null, null).dd40.why, /No monthly prices/)
   assert.equal(ownSeries({ ...s, quoteAt: Date.UTC(2027, 3, 1) }), null) // prices five months older than the quote
+})
+
+test("this year's chart sets every series to 100 at last year's final close; the forecast map needs a positive forecast", () => {
+  assert.deepEqual(daily('observation_date,X\n2025-12-31,200\n2026-01-01,\n2026-01-02,210\n2026-01-05,190'), [['2025-12-31', 200], ['2026-01-02', 210], ['2026-01-05', 190]])
+  const r = race({ a: { name: 'A', src: 's', d: [['2025-12-31', 200], ['2026-01-02', 210], ['2026-01-05', 190]] } })
+  assert.deepEqual(r.a.p, [['2025-12-31', 100], ['2026-01-02', 105], ['2026-01-05', 95]]); assert.equal(r.a.last, -0.05); assert.equal(r.a.from, '2025-12-31')
+  const snap = buildSnapshot({ stocks: [stock({ q: { ...stock().q, market_cap_basic: 1e9, earnings_per_share_forecast_next_fy: 4 } }), stock({ sym: 'NYSE:BBB' })] }, Date.UTC(2026, 10, 28))
+  assert.deepEqual([snap.stocks[0].fp, snap.stocks[0].xp], [25, 4e7]); assert.equal(snap.stocks[1].fp, undefined) // price 100 over a forecast of 4; 10 million shares x 4
 })

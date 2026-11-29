@@ -36,6 +36,9 @@ export function pace(months, closes, cpi) {
     dd: +dd[n - 1].toFixed(4), worst: +Math.min(...dd).toFixed(4), under, longest, broke: longest > 36 }
 }
 
+/** This year so far, every series set to 100 at last year's final close: { key: { name, src, from, last, p: [['MM-DD', level], ...] } } */
+export const race = (ytd) => Object.fromEntries(Object.entries(ytd ?? {}).map(([k, x]) => [k, { name: x.name, src: x.src, from: x.d[0][0], to: x.d.at(-1)[0], last: +(x.d.at(-1)[1] / x.d[0][1] - 1).toFixed(4), p: x.d.map(([day, v]) => [day, +(100 * v / x.d[0][1]).toFixed(2)]) }]))
+
 /** The stock's own monthly closes with today's price as the last one (see "momentum" in signals.js), or null. */
 export function ownSeries(s, start = 0) {
   const c = s.px?.c ?? [], t = s.px?.t ?? [], mi = (ms) => { const d = new Date(ms); return d.getUTCFullYear() * 12 + d.getUTCMonth() }
