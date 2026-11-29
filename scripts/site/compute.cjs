@@ -90,6 +90,10 @@ html = html.replace(HOOK, () => '  window.__az = { state, compute, weakFair, pre
   await browser.close()
   // the month each former blank-cheque company began trading as itself (scripts/site/listing.js; document meta/azlisted)
   for (const s of out.stocks) s.listed = store['meta/azlisted']?.map?.[s.sym] ?? null
+  // fiscal years older than the 16 the page keeps (documents azdeep/<date>; scripts/site/zones.js fullHist), newest document last
+  const deep = {}
+  for (const k of Object.keys(store).filter((x) => x.startsWith('azdeep/')).sort()) Object.assign(deep, store[k].rows ?? {})
+  for (const s of out.stocks) s.deep = deep[s.sym] ?? null
   if (logs.length) { console.error(logs.slice(0, 5).join('\n')); process.exit(1) }
   fs.writeFileSync(outFile, JSON.stringify({ computedAt: new Date().toISOString(), ...out }))
   const withFair = out.stocks.filter((s) => s.fair?.values && Object.values(s.fair.values).some((v) => v > 0)).length

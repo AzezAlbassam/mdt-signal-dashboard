@@ -63,6 +63,20 @@ function sharesAt(nodes, t, listT) {
   return j === 0 ? nodes[0][1] : nodes[j - 1][1] + (nodes[j][1] - nodes[j - 1][1]) * (t - nodes[j - 1][0]) / (nodes[j][0] - nodes[j - 1][0])
 }
 
+/** The saved fiscal years, with older ones in front when a deeper fetch holds them (the stock page keeps 16 years;
+ *  TradingView has 20). s.deep is { year: [sales, net income, EPS, free cash flow] }. The older years are used only when
+ *  a year both hold agrees within 2%: after a split the two would be on different bases, and then nothing is added. */
+export function fullHist(s) {
+  const hist = s.hist ?? [], deep = s.deep
+  if (!deep || !hist.length) return hist
+  const near = (a, b) => a == null || b == null || Math.abs(a - b) <= 0.02 * Math.max(Math.abs(a), Math.abs(b), 1e-9)
+  const both = hist.filter((r) => deep[r.y])
+  if (!both.length || !both.every((r) => near(r.rev, deep[r.y][0]) && near(r.eps, deep[r.y][2]))) return hist
+  const older = Object.keys(deep).map(Number).filter((y) => y < hist[0].y).sort((a, b) => a - b)
+    .map((y) => { const [rev, ni, eps, fcf] = deep[y]; return { y, rev: rev ?? null, ni: ni ?? null, eps: eps ?? null, fcf: fcf ?? null, shares: pos(ni / eps) ? ni / eps : null } })
+  return [...older, ...hist]
+}
+
 export const NAMES = { pe: 'P/E', ps: 'P/S', pfcf: 'P/FCF' }
 const FIELD = { pe: 'eps', ps: 'rev', pfcf: 'fcf' }, TTM = { pe: 'earnings_per_share_diluted_ttm', ps: 'total_revenue_ttm', pfcf: 'free_cash_flow_ttm' }
 
@@ -70,10 +84,10 @@ const FIELD = { pe: 'eps', ps: 'rev', pfcf: 'fcf' }, TTM = { pe: 'earnings_per_s
 export function multipleHistory(s, k) {
   const px = s.px, out = []
   if (!px?.t?.length || !s.hist?.length) return { points: out, list: null }
-  const list = listing(s), q = s.q ?? {}, now = (s.quoteAt ?? 0) / 1000
-  const last = s.hist.at(-1).y, end = (y) => (s.fyEnd ?? Date.UTC(last, 11, 31) / 1000) - (last - y) * YEAR
+  const list = listing(s), q = s.q ?? {}, now = (s.quoteAt ?? 0) / 1000, hist = fullHist(s)
+  const last = hist.at(-1).y, end = (y) => (s.fyEnd ?? Date.UTC(last, 11, 31) / 1000) - (last - y) * YEAR
   const nodes = (get, today, shift = 0) => {
-    const v = s.hist.filter((r) => Number.isFinite(get(r))).map((r) => [end(r.y) - shift, get(r)])
+    const v = hist.filter((r) => Number.isFinite(get(r))).map((r) => [end(r.y) - shift, get(r)])
     if (Number.isFinite(today) && v.length && now > v.at(-1)[0] + 45 * 86400) v.push([now, today])
     return v
   }

@@ -129,6 +129,37 @@ and never history from before the company itself was listed (his test: RKLB).
 - "Save the whole page as a PDF" prints the stock's page, one panel a sheet (print styles). A first version of the
   presentation he asked for; he is sending more examples.
 
+## Forward P/E and deeper history (2026-11-29, later): open work
+
+The owner asked for a Forward P/E chart "the correct way" (sites differ), and for the history to be deepened in stages,
+favourites first.
+
+- Forward P/E. Sites differ on three things: which earnings (the next fiscal year, or a blend of the next twelve
+  months), adjusted or GAAP EPS, and, the one that matters, whether a past date uses the forecast as it stood THEN.
+  Checked 2026-11-29: FMP (`analyst` financial-estimates) and TradingView hold one final consensus per fiscal year, and
+  FMP's earnings history on this plan is five quarters; neither has forecasts as of past dates. A line rebuilt from
+  final forecasts carries hindsight, so it is not built.
+  - From now on: `scripts/site/fwdlog.js` writes each update's reading (price over next fiscal year's consensus EPS,
+    finviz's definition) into the artifact documents `azfwd/m<YYYY>_<MM>`. Run it at every update, after compute, and
+    set the month's document from `<scratchpad>/sdb/azfwd/`. First readings: 466 stocks, 2026-11.
+  - For the past: the Internet Archive keeps dated copies of finviz's quote pages, each with the Forward P/E of its day.
+    web.archive.org is not allowed in the environment "Dream Indicator" (the proxy refused it, and the request to add
+    it was rejected by the environments service on 2026-11-29). The owner was told to add it under Allowed domains.
+    NOT built or tested: the reader for those copies (list the copies, take one a month, read "Forward P/E").
+  - Not drawn yet: the page still shows the forward multiple as a side number. Draw the line once readings exist.
+- Deeper history. For the favourites the saved prices already go as far as the page keeps (2005-12, or the stock's own
+  first trade); what stops their charts at 2011 is the yearly statements (16 years kept, TradingView has 20). The fix
+  needs ONE TradingView batch call: the favourites whose first price bar is before 2010-07 and whose statements start
+  in 2010 or later (31 on 2026-11-29), columns `fiscal_period_fy`, `total_revenue_fy_h`, `net_income_fy_h`,
+  `earnings_per_share_diluted_fy_h`, `free_cash_flow_fy_h` (newest first; index i is fiscal year `fiscal_period_fy - i`).
+  Write the years before the saved ones, PLUS the first saved year as the check, to an artifact document
+  `azdeep/<date>`: `{ rows: { SYM: { "2006": [sales, net income, EPS, free cash flow], ... } } }`. `compute.cjs` attaches
+  it as `deep`; `fullHist` in zones.js adds the older years only when the shared year agrees within 2%.
+  The call was refused on 2026-11-29: TradingView's daily limit was reached (the paid AI add-on raises it to 500 a day).
+  Before 2006 TradingView has no statements, so 2000 is out of reach with it.
+- Next stages after the favourites: the other stocks keep only 72 months of prices (one `mcp-tv-get-ohlcv` call a
+  stock, 1M bars, about 500 stocks); store as artifact documents and merge like `azq`. Not built.
+
 ## First data, and every update
 
 1. (Done once.) The workflow prints the service account's PUBLIC key; it is saved as `site/data/public-key.pem`.

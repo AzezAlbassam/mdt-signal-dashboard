@@ -10,8 +10,9 @@ import { buildSnapshot, bucketOf, keyNumbers, suspect } from '../scripts/site/sn
 import { hostedPage } from '../scripts/site/build.js'
 import { documentsOf } from '../scripts/site/upload.js'
 import { planFor, rowsOf } from '../scripts/site/quotes.js'
-import { valuationChart, multipleHistory, listing, flatRun } from '../scripts/site/zones.js'
+import { valuationChart, multipleHistory, listing, flatRun, fullHist } from '../scripts/site/zones.js'
 import { deSpac } from '../scripts/site/listing.js'
+import { forwardRow } from '../scripts/site/fwdlog.js'
 
 const { privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } })
 
@@ -240,4 +241,19 @@ test('in its listing year the share count is the first full year\'s, not the ave
   s.hist = [{ y: 2022, rev: 100, shares: 2 }, { y: 2023, rev: 100, shares: 5 }, { y: 2024, rev: 100, shares: 10 }, { y: 2025, rev: 100, shares: 10 }]
   const h = Object.fromEntries(multipleHistory(s, 'ps').points)
   assert.equal(h['2023-07'], 1); assert.equal(h['2024-03'], 1) // 10 x 10 shares / 100, from the listing on
+})
+
+test('older fiscal years from a deeper fetch are added only when a shared year agrees', () => {
+  const s = charted(Array.from({ length: 100 }, () => 20)) // prices from 2018-07, statements from 2019
+  s.deep = { 2017: [80, 8, 0.8, 6], 2018: [90, 9, 0.9, 7], 2019: [100, 10, 1, 8] }
+  assert.deepEqual(fullHist(s).slice(0, 2).map((r) => [r.y, r.rev, r.eps, r.shares]), [[2017, 80, 0.8, 10], [2018, 90, 0.9, 10]])
+  assert.equal(multipleHistory(s, 'pe').points[0][0], '2018-07') // was 2020-01: the first fiscal year end used to be 2019-12
+  assert.equal(multipleHistory({ ...s, deep: null }, 'pe').points[0][0], '2020-01')
+  s.deep[2019] = [100, 10, 0.5, 8] // the shared year is on another share basis (a split since): nothing is added
+  assert.equal(fullHist(s).length, 7); assert.equal(fullHist({ ...s, deep: { 2017: [80, 8, 0.8, 6] } }).length, 7) // and no shared year, no check, nothing added
+})
+
+test('a forward P/E reading is the price over next year\'s consensus EPS, and nothing when that is a loss or missing', () => {
+  assert.deepEqual(forwardRow({ q: { close: 50, earnings_per_share_forecast_next_fy: 4 } }), [50, 4, 12.5])
+  assert.equal(forwardRow({ q: { close: 50, earnings_per_share_forecast_next_fy: -1 } }), null); assert.equal(forwardRow({ q: { close: 50 } }), null); assert.equal(forwardRow({}), null)
 })
