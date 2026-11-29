@@ -11,7 +11,7 @@
  "sub": "من أرقامها الرسمية لسنة 2025",
  "hero": {
   "value": "90%",
-  "label": "من أرباح مطاعمها تجي من فروع ما تشغّلها هي",
+  "label": "من أرباح مطاعمها تجي من فروع ما تشغلها هي",
   "tone": "up"
  },
  "rows": [
@@ -33,13 +33,13 @@
   },
   {
    "t": "",
-   "name": "مبيعات المطاعم اللي تشغّلها بنفسها",
+   "name": "مبيعات المطاعم اللي تشغلها بنفسها",
    "chip": "2025",
    "tone": "blue",
    "big": "$9.7B",
-   "note": "بس <bdi>5%</bdi> من مطاعمها تشغّلها هي"
+   "note": "بس <bdi>5%</bdi> من مطاعمها تشغلها هي"
   }
  ],
- "foot": "أرقام 2025 · مو توصية",
+ "foot": "أرقام 2025",
  "source": "McDonald's 10-K for fiscal 2025, filed 2026-02-24 (sec.gov/Archives/edgar/data/63908/000006390826000035/mcd-20251231.htm), fetched 2026-11-26: rents 10,442; royalties 6,018; sales by Company-owned and operated restaurants 9,690; franchised margins 13,930 and Company-owned and operated margins 1,422 (about 90% of restaurant margin dollars, the filing's words); about 95% of 45,356 restaurants franchised; operating margin 46.1%. $ millions."
 }

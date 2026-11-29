@@ -13,11 +13,11 @@
  "suffix": "B",
  "bars": [
   {
-   "label": "مطاعم تشغّلها هي",
+   "label": "مطاعم تشغلها هي",
    "value": 1.4
   },
   {
-   "label": "مطاعم يشغّلها غيرها",
+   "label": "مطاعم يشغلها غيرها",
    "value": 13.9,
    "hi": true
   }
@@ -26,6 +26,6 @@
   "value": "90%",
   "label": "من الأرباح"
  },
- "foot": "أرقام 2025 · مو توصية",
+ "foot": "أرقام 2025",
  "source": "McDonald's 10-K for fiscal 2025, filed 2026-02-24 (sec.gov/Archives/edgar/data/63908/000006390826000035/mcd-20251231.htm), fetched 2026-11-26: Franchised margins 13,930; Company-owned and operated margins 1,422 ($ millions; restaurant margins as the filing defines them, before general and administrative costs)."
 }
