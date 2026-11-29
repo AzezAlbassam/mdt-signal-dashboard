@@ -8,6 +8,7 @@ import { azizValue, whyMissing, MODELS } from '../scripts/site/aziz.js'
 import { buildSnapshot, bucketOf, keyNumbers, suspect } from '../scripts/site/snapshot.js'
 import { hostedPage } from '../scripts/site/build.js'
 import { documentsOf } from '../scripts/site/upload.js'
+import { planFor, rowsOf } from '../scripts/site/quotes.js'
 
 const { privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } })
 
@@ -100,6 +101,22 @@ test('the upload splits a snapshot into the list and one document per bucket, an
   assert.throws(() => documentsOf({ v: 1, stocks: [{}] }), /version-2/)
   assert.throws(() => documentsOf({ ...snap, details: { '../x': {} } }), /unexpected details bucket/)
   assert.throws(() => documentsOf({ ...snap, details: { b00: { A: { pad: 'x'.repeat(950e3) } } } }), /over 900 KB/)
+})
+
+test('a quote run asks for the favourites and the quarter of the rest with the oldest quotes', () => {
+  const us = Array.from({ length: 120 }, (_, i) => `NYSE:S${String(i).padStart(3, '0')}`), sa = ['TADAWUL:1120', 'TADAWUL:2222'], fav = ['NYSE:S005', 'NYSE:S110']
+  const ages = Object.fromEntries(us.map((s, i) => [s, 1000 + i])) // the Saudi stocks were never quoted
+  const plan = planFor({ us, sa, fav }, ages)
+  const all = plan.batches.flat()
+  assert.deepEqual(all.slice(0, 2), fav)
+  assert.equal(plan.staged, 30) // a quarter of the 120 others
+  assert.deepEqual(all.slice(2, 6), ['TADAWUL:1120', 'TADAWUL:2222', 'NYSE:S000', 'NYSE:S001']) // never quoted first, then the oldest
+  assert.ok(!all.slice(2).includes('NYSE:S005') && plan.batches.every((b) => b.length <= 50) && new Set(all).size === all.length)
+  // after that run the next one takes the following stocks
+  const next = planFor({ us, sa, fav }, { ...ages, ...Object.fromEntries(all.map((s) => [s, 9999])) }).batches.flat()
+  assert.ok(next.includes('NYSE:S040') && !next.includes('NYSE:S001') && !next.includes('TADAWUL:1120'))
+  assert.deepEqual(rowsOf({ data: { A: { close: 5 }, B: { close: 0 }, X: { close: 9 } }, success: true }, ['A', 'B']), { A: { close: 5 } })
+  assert.throws(() => rowsOf({ success: false, error: 'TOOL_QUOTA_EXCEEDED' }, ['A']), /not a batch answer/)
 })
 
 test('a key number is a value or a reason, never a blank', () => {
