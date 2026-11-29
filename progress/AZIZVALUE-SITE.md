@@ -203,7 +203,7 @@ read from search summaries of his Seeking Alpha articles. The owner then decided
 | 10 | Market risk for the indexes (S&P 500, Nasdaq): expected zones, drawn large, tested on past years without cheating, with how price reacted | wants it | to do; needs index price and earnings history |
 | 11 | When to sell: risk zones and accumulation zones explained | do it | to do, on the zones panel |
 | 12 | Quick sifting of stocks | did not understand | explained in chat |
-| 13 | "The two most important metrics" (https://youtu.be/fSaowyD21_U) | the most important one to him: apply it exactly, reverse-engineer it | BLOCKED: the video's content is not known; he was asked for its transcript |
+| 13 | "The two most important metrics" (https://youtu.be/fSaowyD21_U) | the most important one to him: apply it exactly, reverse-engineer it | DONE 2026-11-29 (night), see below |
 
 Later the same evening he approved 1, 5, 7, 12, 10 and 11, and asked for every indicator to be explained, written on
 every stock it applies to, and offered as CHECKBOXES in the list («أضغط ويطلع لي المؤشر على طول مع الشرط حق السهم»),
@@ -215,7 +215,20 @@ momentum (#7), heavy debt (#5), steady earnings and cyclical earnings (#12, #3),
 (#11), buybacks (#4). First run, 974 stocks: expected return applies to 39 (48 before the P/E-over-40 guard), momentum 153,
 heavy debt 128, steady 48, cyclical 549, accumulation 277, selling 201, buybacks 129.
 Still open from his list: #10 (index zones for the S&P 500 and the Nasdaq, with the test on past years), #9
-(dividend-yield valuation), announced buyback programmes, and #13 (blocked on the transcript).
+(dividend-yield valuation) and announced buyback programmes.
+
+#13, the two metrics. Claude still could not watch the video (the bot check; an attempt to try other players was
+refused by the permission system, rightly). The owner sent Gemini's summary of it and four frames of the video's own
+sheet, which was enough: growth = "8% CAGR plus inflation", risk = "-40% real" from the peak, not to be under it for
+more than 12 quarters. Built in `scripts/site/pace.js` (two deliberate differences from his sheet are in its header:
+compounded instead of added, and 40% of the VALUE at the peak instead of 40% of the gain since day one; both told to the
+owner). Consumer prices and index levels come from FRED through `scripts/site/market.js` into the committed
+`scripts/site/data/market.json` (public figures; re-run it at each update). On the site: a panel with the three lines
+on every US stock, two more checkboxes ("Beat 8% a year plus inflation": 222 stocks; "Deep under its real peak": 408),
+and a new Indexes page with the S&P 500 (FRED only gives it from 2016-12), the Nasdaq-100 and the Nasdaq Composite
+(both from 2000-01). Open: the S&P 500 back to 2000 (one TradingView call for SP:SPX), a choice of starting date (from
+January 2000, the top of a bubble, the Nasdaq is behind the line; from other dates it is not), and the index ZONES of
+his #10 with their test on past years.
 
 He also said: no invented history (a stock listed in 2016 has no 2015), and the chart of an old stock must be long.
 

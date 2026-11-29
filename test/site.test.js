@@ -15,6 +15,8 @@ import { deSpac } from '../scripts/site/listing.js'
 import { forwardRow } from '../scripts/site/fwdlog.js'
 import { buybacks } from '../scripts/site/buybacks.js'
 import { signals, applying } from '../scripts/site/signals.js'
+import { pace, ownSeries } from '../scripts/site/pace.js'
+import { monthly } from '../scripts/site/market.js'
 
 const { privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } })
 
@@ -303,3 +305,31 @@ test('signals: each rule applies, does not apply, or says why it cannot be read'
   assert.deepEqual(Object.keys(applying(sig)).sort(), ['acc', 'bb', 'mom'])
 })
 const r4t = (x) => +x.toFixed(4)
+
+test('the growth line is 8% a year on top of consumer prices, and the risk line is 40% under the inflation-adjusted peak', () => {
+  const ms = Array.from({ length: 61 }, (_, k) => `${2020 + Math.floor(k / 12)}-${String(k % 12 + 1).padStart(2, '0')}`) // 2020-01 .. 2025-01, 5 years
+  const cpi = Object.fromEntries(ms.map((m, k) => [m, 100 * 1.02 ** (k / 12)])) // 2% a year
+  const up = pace(ms, ms.map((_, k) => 50 * 1.12 ** (k / 12)), cpi) // 12% a year: ahead of 8% + 2%
+  assert.equal(up.beat, true); assert.equal(up.cagr, 0.12); assert.equal(up.real, +(1.12 / 1.02 - 1).toFixed(4)); assert.equal(up.years, 5)
+  assert.equal(up.base.at(-1), +(1.08 ** 5 * 1.02 ** 5 - 1).toFixed(3)); assert.equal(up.ret.at(-1), +(1.12 ** 5 - 1).toFixed(3)) // +62.2% against +76.2%
+  assert.equal(up.dd, 0); assert.equal(up.longest, 0); assert.equal(up.floor.at(-1), +(0.6 * 1.12 ** 5 - 1).toFixed(3)) // always at its peak: the line is 60% of today
+  assert.equal(pace(ms, ms.map((_, k) => 50 * 1.09 ** (k / 12)), cpi).beat, false) // 9% a year is behind 8% + 2%
+  // a fall by half in month 12 that never recovers: 48 months later it is under the line for 49 months, over the 36-month limit;
+  // the price first stood at 100 in month 0, and that 100 is worth 110.4 after 5 years of 2% inflation, so 50 is 54.7% under it, not 50%
+  const fell = pace(ms, ms.map((_, k) => (k < 12 ? 100 : 50)), cpi)
+  assert.equal(fell.under, 49); assert.equal(fell.longest, 49); assert.equal(fell.broke, true); assert.equal(fell.dd, +(50 / (100 * 1.02 ** 5) - 1).toFixed(4)); assert.equal(fell.beat, false)
+  // a month with no published level takes the one before it; a first month with none says so
+  const gap = { ...cpi }; delete gap['2022-06']; assert.equal(ms[29], '2022-06'); assert.equal(pace(ms, ms.map(() => 10), gap).base[29], +(1.08 ** (29 / 12) * (cpi['2022-05'] / 100) - 1).toFixed(3))
+  assert.match(pace(['1990-01', '1990-02'], [1, 2], cpi).none, /No consumer-price level/)
+  assert.deepEqual(monthly('observation_date,X\n2020-01-01,10.5\n2020-02-01,.\n2020-03-01,11'), { '2020-01': 10.5, '2020-03': 11 })
+})
+
+test('a stock gets the two lines from its own first month, and the two signals from them', () => {
+  const closes = Array.from({ length: 60 }, (_, i) => 10 * 1.2 ** (i / 12)), s = charted(closes, { q: { ...charted(closes).q, close: 10 * 1.2 ** 5 } }) // bars 2021-11 .. 2026-10, quote 2026-11
+  const own = ownSeries(s); assert.equal(own.months.length, 61); assert.deepEqual([own.months[0], own.months.at(-1)], ['2021-11', '2026-11'])
+  const cpi = Object.fromEntries(own.months.map((m, k) => [m, 100 * 1.03 ** (k / 12)])), pc = pace(own.months, own.closes, cpi)
+  const sig = signals(s, { none: 'x' }, null, pc)
+  assert.deepEqual([sig.g8.on, sig.g8.v.n, sig.dd40.on, sig.dd40.v.d], [true, 0.2, false, 0])
+  assert.match(signals(s, { none: 'x' }, null, pace(own.months.slice(-20), own.closes.slice(-20), cpi)).g8.why, /36 are needed/); assert.match(signals(s, { none: 'x' }, null, null).dd40.why, /No monthly prices/)
+  assert.equal(ownSeries({ ...s, quoteAt: Date.UTC(2027, 3, 1) }), null) // prices five months older than the quote
+})

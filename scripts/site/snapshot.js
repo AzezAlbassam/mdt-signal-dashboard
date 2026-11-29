@@ -10,6 +10,8 @@ import { peerMedians } from './models.js'
 import { valuationChart } from './zones.js'
 import { buybacks } from './buybacks.js'
 import { signals, applying } from './signals.js'
+import { pace, ownSeries } from './pace.js'
+import { listing } from './zones.js'
 
 const fin = (x) => (Number.isFinite(x) ? x : null)
 const r4 = (x) => (Number.isFinite(x) ? +x.toPrecision(6) : null)
@@ -50,23 +52,30 @@ export function keyNumbers(s) {
   ]
 }
 
-export function buildSnapshot(computed, now = Date.now()) {
+export function buildSnapshot(computed, now = Date.now(), market = null) {
   const stocks = [], details = {}, peers = peerMedians(computed.stocks)
   for (const s of computed.stocks) {
     const q = s.q ?? {}, a = azizValue(s, peers, now), [x, t] = s.sym.split(':')
-    const bb = buybacks(s), val = valuationChart(s), sig = signals(s, val, bb)
+    const bb = buybacks(s), val = valuationChart(s)
+    // growth and risk lines, from the company's own first month; US consumer prices, so US stocks only
+    const own = s.px?.t?.length ? ownSeries(s, listing(s).i) : null
+    const pc = s.market !== 'us' ? { none: 'No consumer-price series is saved for this market, so the inflation lines are not drawn' } : !market?.cpi ? { none: 'No consumer-price series is saved' }
+      : !own ? { none: s.px?.t?.length ? 'Its saved monthly prices are more than a month older than its quote' : 'No monthly prices are saved for this stock' } : own.months.length < 13 ? { none: `Only ${own.months.length} months of its own prices are saved` } : pace(own.months, own.closes, market.cpi)
+    const sig = signals(s, val, bb, pc)
     stocks.push({ sym: s.sym, s: t, x, m: s.market, fav: !!s.fav, n: q.description ?? '', sec: q.sector ?? '', cur: q.currency ?? (s.market === 'sa' ? 'SAR' : 'USD'), c: fin(q.close), ch: Number.isFinite(q.change) ? +q.change.toFixed(2) : null,
       az: r4(a.az), u: a.used, nf: a.families.length, note: a.note ?? suspect(a.az, q.close), sus: !a.note && !!suspect(a.az, q.close), p: Number.isFinite(q.net_income_ttm) ? q.net_income_ttm > 0 : null, b: bb.year ?? null, sg: applying(sig), at: s.quoteAt ? day(s.quoteAt) : null })
     ;(details[bucketOf(s.sym)] ??= {})[s.sym] = { models: a.models.map((m) => ({ k: m.k, name: m.name, fam: m.fam, v: r4(m.v), used: m.used, why: m.why })), fams: a.families.map((x) => ({ k: x.k, name: x.name, v: r4(x.v), n: x.n })), profile: s.fair?.profile ?? null, blend: r4(s.fair?.blend), ind: q.industry ?? '',
-      val, bb, sig, key: keyNumbers(s), years: s.years ?? [], score: Number.isFinite(s.score) ? +s.score.toFixed(1) : null, earn: fin(q.earnings_release_next_date) }
+      val, bb, sig, pace: pc, key: keyNumbers(s), years: s.years ?? [], score: Number.isFinite(s.score) ? +s.score.toFixed(1) : null, earn: fin(q.earnings_release_next_date) }
   }
-  return { v: 2, builtAt: new Date(now).toISOString(), stocks, details }
+  // the same two lines for the indexes, from 2000 where the series reaches that far
+  const idx = market?.idx ? Object.fromEntries(Object.entries(market.idx).map(([k, x]) => { const ms = Object.keys(x.c).filter((m) => m >= '2000-01').sort(); return [k, { name: x.name, src: x.src, ...pace(ms, ms.map((m) => x.c[m]), market.cpi) }] })) : null
+  return { v: 2, builtAt: new Date(now).toISOString(), stocks, details, ...(idx ? { idx, cpiSrc: market.cpiSrc, marketAt: market.fetched } : {}) }
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const file = process.argv[2]
   if (!file) { console.error('usage: node scripts/site/snapshot.js <computed.json>'); process.exit(1) }
-  const snap = buildSnapshot(JSON.parse(fs.readFileSync(file, 'utf8')))
+  const snap = buildSnapshot(JSON.parse(fs.readFileSync(file, 'utf8')), Date.now(), JSON.parse(fs.readFileSync(new URL('./data/market.json', import.meta.url), 'utf8')))
   const valued = snap.stocks.filter((o) => o.az > 0).length
   if (snap.stocks.length < 5 || !valued) { console.error(`only ${snap.stocks.length} stocks, ${valued} valued: the computation looks incomplete`); process.exit(1) }
   console.error(`${snap.stocks.length} stocks, ${valued} with an Aziz Value (${snap.stocks.filter((o) => o.sus).length} of them not ranked), ${snap.stocks.filter((o) => o.fav).length} favourites`)

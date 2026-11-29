@@ -18,12 +18,16 @@
 //          down more than 20% in a year, and higher at the end than at the start.
 //   cyc    cyclical earnings: in those years, a loss year, or profit per share down by half or more in one year.
 //   acc    in its accumulation zones: the two lowest fifths of its own valuation history.   sell: the two highest.
+//   g8     beat 8% a year plus inflation: over its own saved months (36 at least) the price grew at least 8% a year on
+//          top of US consumer prices (scripts/site/pace.js: Cory Cramer's growth metric, read on one stock).
+//   dd40   deep real drawdown: today it is 40% or more under its highest point, that point carried up with consumer
+//          prices (his risk metric). The numbers also say how long it has been there, against his 12-quarter limit.
 //   bb     buying back its shares: the share count down 1% a year or more (scripts/site/buybacks.js).
 import { fullHist } from './zones.js'
 const pos = (x) => Number.isFinite(x) && x > 0
 const r4 = (x) => +x.toFixed(4)
 
-export function signals(s, val, bb) {
+export function signals(s, val, bb, pc = null) {
   const q = s.q ?? {}, out = {}
   const set = (k, on, v, why) => { out[k] = on == null ? { on: null, why } : { on, v } }
 
@@ -66,6 +70,11 @@ export function signals(s, val, bb) {
     const v = { z: val.zone, k: val.k, now: val.now, m: val.median }
     set('acc', val.zone <= 1, v); set('sell', val.zone >= 3, v)
   }
+
+  // ---- the growth line and the risk line
+  if (!pc || pc.none) { for (const k of ['g8', 'dd40']) set(k, null, null, pc?.none ?? 'No monthly prices are saved for this stock') }
+  else if (pc.years < 3) { for (const k of ['g8', 'dd40']) set(k, null, null, `Only ${Math.round(pc.years * 12)} months of its own prices are saved: 36 are needed`) }
+  else { set('g8', pc.beat, { c: pc.real, n: pc.cagr, y: pc.years, from: pc.from }); set('dd40', pc.dd <= -0.4, { d: pc.dd, u: pc.under, l: pc.longest, w: pc.worst, from: pc.from }) }
 
   // ---- buybacks
   if (!bb || bb.none) set('bb', null, null, bb?.none ?? 'No share counts are saved for this stock'); else set('bb', bb.kind === 'buying', { y: bb.year, n: bb.span })

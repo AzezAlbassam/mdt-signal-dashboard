@@ -31,7 +31,11 @@ const mk = (i) => {
 ;(async () => {
   const { buildSnapshot, bucketOf } = await import(root + 'scripts/site/snapshot.js')
   const { documentsOf } = await import(root + 'scripts/site/upload.js')
-  const snap = buildSnapshot({ stocks: Array.from({ length: 30 }, (_, i) => mk(i)) }, Date.UTC(2026, 10, 28))
+  // consumer prices rising 3% a year, and two made-up indexes: one climbing, one that fell by half and stayed down
+  const ymOf = (k) => `${2000 + Math.floor(k / 12)}-${String(k % 12 + 1).padStart(2, '0')}`
+  const market = { fetched: '2026-11-28', cpiSrc: 'test CPI', cpi: Object.fromEntries(Array.from({ length: 323 }, (_, k) => [ymOf(k), 100 * 1.03 ** (k / 12)])),
+    idx: { up: { name: 'Test Index Up', src: 'test', c: Object.fromEntries(Array.from({ length: 323 }, (_, k) => [ymOf(k), 1000 * 1.13 ** (k / 12)])) }, down: { name: 'Test Index Down', src: 'test', c: Object.fromEntries(Array.from({ length: 323 }, (_, k) => [ymOf(k), k < 24 ? 1000 + 10 * k : 500 + k])) } } }
+  const snap = buildSnapshot({ stocks: Array.from({ length: 30 }, (_, i) => mk(i)) }, Date.UTC(2026, 10, 28), market)
   const docs = Object.fromEntries(documentsOf(snap))
   const fake = (mode) => `window.firebase = (() => {
     const DOCS = ${JSON.stringify(docs)}
@@ -89,10 +93,14 @@ const mk = (i) => {
       const favs = snap.stocks.filter((o) => o.fav)
       check(`${tag}: the favourites page lists only favourites`, (await page.textContent('#rowsCap')).includes(`of ${favs.length}.`) && !(await page.isVisible('#segMarket')), await page.textContent('#rowsCap'))
       check(`${tag}: no sideways scroll on the list`, await noScroll())
+      // the indexes
+      await page.click('#tabIdx'); await page.waitForTimeout(500)
+      check(`${tag}: the indexes page draws each index with the two lines`, (await page.isVisible('#idxView')) && !(await page.isVisible('#listView')) && (await page.locator('#idxList .panel').count()) === 2 && (await page.locator('#idxList svg path').count()) >= 6 && /Test Index/.test(await page.textContent('#idxList')) && (await page.getAttribute('#tabIdx', 'aria-current')) === 'page', (await page.textContent('#idxList')).slice(0, 160))
+      check(`${tag}: no sideways scroll on the indexes page`, await noScroll())
       // the signals
       await page.click('#tabAll'); await page.waitForTimeout(300); await page.click('#segMarket button[data-v="us"]'); await page.click('#segKind button[data-v="all"]'); await page.fill('#search', ''); await page.waitForTimeout(400)
       const before = await page.locator('#rows .row').count()
-      check(`${tag}: eight signals are offered as checkboxes`, (await page.locator('#sigs input[type=checkbox]').count()) === 8 && /Tick a signal/.test(await page.textContent('#sigWhy')))
+      check(`${tag}: eight signals are offered as checkboxes`, (await page.locator('#sigs input[type=checkbox]').count()) === 10 && /Tick a signal/.test(await page.textContent('#sigWhy')))
       await page.check('#sigs input[data-k="mom"]'); await page.waitForTimeout(300)
       const momRows = await page.locator('#rows .row').allTextContents(), momN = snap.stocks.filter((o) => o.m === 'us' && o.sg && 'mom' in o.sg).length
       check(`${tag}: ticking a signal shows only its stocks, each with its own numbers, and the rule`, momN > 0 && momRows.length === Math.min(50, momN) && momRows.every((t) => /over 12 months/.test(t)) && /above where it stood 12 months ago/.test(await page.textContent('#sigWhy')), [before, momRows.length, momN, momRows[0]])
@@ -119,7 +127,8 @@ const mk = (i) => {
       check(`${tag}: the three measures each show a number or a reason, and the one used is marked`, vt.length === 12 && vt.slice(3).every((t, i) => i % 3 === 0 || /\d|[a-z]{4}/.test(t)) && vt.filter((t) => /read on this/.test(t)).length === 1, vt)
       if (vp.width > 700) { await page.hover('#val', { position: { x: 300, y: 120 } }); check(`${tag}: pointing at the chart names the month`, /^[A-Z][a-z]{2} 20\d\d: P\/E \d/.test(await page.textContent('#valTip')) && (await page.isVisible('#valTip')), await page.textContent('#valTip')); await page.mouse.move(0, 0) }
       const sg = await page.locator('#sigList .sg').evaluateAll((els) => els.map((e) => ({ chip: e.querySelector('.chip').textContent, num: e.querySelector('.num').textContent, rule: e.querySelectorAll('.mwhy').length })))
-      check(`${tag}: every signal says applies, does not apply or why it cannot be read, with its rule and meaning`, sg.length === 8 && sg.every((x) => /^(applies|does not apply|cannot be read)$/.test(x.chip) && x.num.length > 12 && x.rule === 2 && !/undefined|NaN|null/.test(x.num)), sg)
+      check(`${tag}: every signal says applies, does not apply or why it cannot be read, with its rule and meaning`, sg.length === 10 && sg.every((x) => /^(applies|does not apply|cannot be read)$/.test(x.chip) && x.num.length > 12 && x.rule === 2 && !/undefined|NaN|null/.test(x.num)), sg)
+      check(`${tag}: the growth and risk lines are drawn with their verdicts`, (await page.locator('#paceBox svg path').count()) >= 3 && /8% a year plus inflation/.test(await page.textContent('#paceBox')) && /under the −40% line/.test(await page.textContent('#paceBox')), (await page.textContent('#paceBox')).slice(0, 200))
       check(`${tag}: the share-count panel says the direction and draws a bar a year`, /shares [+−]?\d/.test(await page.textContent('#bbHead')) && (await page.locator('#bb path').count()) > 6, await page.textContent('#bbHead'))
       check(`${tag}: the yearly chart is drawn`, (await page.locator('#years path').count()) > 4)
       check(`${tag}: no sideways scroll on the stock's page`, await noScroll())

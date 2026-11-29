@@ -165,6 +165,11 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
 .fam{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-top:14px;padding:3px 10px;background:color-mix(in srgb,var(--sticker) 55%,transparent);border:2px solid var(--ink);border-radius:8px 4px 7px 5px/5px 7px 4px 8px}
 .fam b{font:800 15px var(--f)}.fam span{font:700 13.5px var(--f);color:var(--mut)}
 .fam:first-child{margin-top:6px}
+/* the growth and risk lines */
+.pace svg{display:block;width:100%;height:300px;touch-action:pan-y}
+.pace .vwrap{margin-top:6px}
+#idxList{display:flex;flex-direction:column;gap:18px}
+@media (max-width:700px){.pace svg{height:250px}}
 /* signals */
 .sigs{display:flex;flex-wrap:wrap;gap:6px 8px;margin-top:10px}
 .sigs label{display:inline-flex;align-items:center;gap:6px;font:700 14px var(--f);padding:3px 10px;border:2px solid var(--ink);border-radius:9px 4px 8px 5px/5px 8px 4px 9px;background:var(--card);cursor:pointer}
@@ -218,6 +223,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     <nav class="tabs" aria-label="Pages">
       <a href="#all" id="tabAll">All stocks</a>
       <a href="#favourites" id="tabFav">Favourites</a>
+      <a href="#indexes" id="tabIdx">Indexes</a>
     </nav>
     <span class="pill live" id="asof"></span>
     <!--PILL--><span class="pill">Design preview</span><!--/PILL-->
@@ -300,6 +306,14 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     </section>
   </main>
 
+  <main id="idxView" class="grid" hidden>
+    <section class="panel s12">
+      <span class="tag b">Two lines for every index</span>
+      <div class="cap">Growth: has it grown 8% a year on top of consumer prices? Risk: how far is it under its highest point, that point carried up with consumer prices, and how long did it stay more than 40% under? The idea is Cory Cramer's "two most important metrics"; he reads them on a whole portfolio, here they are read on an index, and on each stock's own page.</div>
+    </section>
+    <div class="s12" id="idxList"></div>
+  </main>
+
   <main id="stockView" class="grid" hidden>
     <div class="s12"><a class="back" id="back" href="#all">← Back to the list</a></div>
     <section class="panel s5">
@@ -316,6 +330,10 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       <span class="tag">Its signals, one by one</span>
       <div class="cap">Each signal is a written rule read from this stock's saved numbers. A signal is a fact about the stock, not advice to buy or sell it.</div>
       <div class="siglist" id="sigList"></div>
+    </section>
+    <section class="panel s12" id="pacePanel">
+      <span class="tag g">Fast enough, and how deep has it fallen?</span>
+      <div id="paceBox"></div>
     </section>
     <section class="panel s12" id="valPanel">
       <span class="tag b">Cheap or expensive against its own history?</span>
@@ -592,7 +610,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     $('shot').disabled = true // until its models are loaded, which the image lists
     $('modelsCap').textContent = 'Opening its numbers…'
     $('models').innerHTML = ''; $('keys').innerHTML = ''; $('years').textContent = ''; $('yearsCap').textContent = ''
-    for (const id of ['valHead', 'zbar', 'valCap', 'valTable', 'bbHead', 'bbCap', 'sigList']) $(id).innerHTML = ''
+    for (const id of ['valHead', 'zbar', 'valCap', 'valTable', 'bbHead', 'bbCap', 'sigList', 'paceBox']) $(id).innerHTML = ''
     $('bb').textContent = ''; $('bb').style.height = '0'
     $('val').textContent = ''; $('val').style.height = '0'
     let d = null
@@ -601,7 +619,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     if (!d) { $('modelsCap').textContent = 'No detailed numbers are saved for this stock yet.'; return }
     openDetail = d
     $('shot').disabled = false
-    drawModels(o, d); drawSig(o, d); drawVal(o, d); drawBb(o, d); drawKeys(o, d); drawYears(o, d)
+    drawModels(o, d); drawSig(o, d); paceBlock($('paceBox'), d.pace, `$${o.s}`); drawVal(o, d); drawBb(o, d); drawKeys(o, d); drawYears(o, d)
   }
   function drawModels(o, d) {
     const used = d.models.filter((m) => m.used), top = Math.max(o.c ?? 0, ...d.models.map((m) => m.v ?? 0)) || 1
@@ -712,9 +730,13 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     cyc: { name: 'Cyclical earnings', rule: 'In its last 10 saved fiscal years (5 at least): a loss year, or profit per share down by half or more in one year.', means: 'A warning. Its P/E is lowest when earnings are at their peak, just before they fall; a low P/E on it is not a bargain by itself.', text: record },
     acc: { name: 'In its accumulation zones', rule: 'Today its valuation multiple sits in the two lowest fifths of its own history (the chart below).', means: 'It is priced low against its own past. That says nothing about the business being sound: check the other signals.', text: zoneText },
     sell: { name: 'In its selling zones', rule: 'Today its valuation multiple sits in the two highest fifths of its own history (the chart below).', means: 'It is priced high against its own past. Great growth can justify that for a while; a stall in growth usually does not forgive it.', text: zoneText },
+    g8: { name: 'Beat 8% a year plus inflation', rule: 'Over its own saved months (36 at least) its price grew at least 8% a year on top of US consumer prices.', means: 'It has paid its owners more than the pace a good long-term investor aims for. The price here has no dividends in it, so a dividend payer did a little better than shown.',
+      text: (v) => `${rate(v.n)} a year since ${mon(v.from)}, ${rate(v.c)} a year after inflation` },
+    dd40: { name: 'Deep under its real peak', rule: 'Today it is 40% or more under its highest point, that point carried up with consumer prices since.', means: 'A warning. The rule this comes from allows no more than 12 quarters (36 months) under that line; the numbers say how long it has been there.',
+      text: (v) => `${rate(v.d)} against its inflation-adjusted peak${v.u ? `, under the −40% line for ${v.u} month${v.u === 1 ? '' : 's'} now` : ''}; its longest stay there was ${v.l} month${v.l === 1 ? '' : 's'}${v.l > 36 ? ' (over the 36-month limit)' : ''}` },
     bb: { name: 'Buying back its shares', rule: 'Its share count fell by 1% a year or more over the last 5 fiscal years.', means: 'Each share left owns more of the company, which lifts profit per share without the business growing.', text: (v) => `shares ${rate(v.y)} a year over ${v.n} fiscal years` },
   }
-  const ORDER = ['ret', 'mom', 'steady', 'acc', 'bb', 'sell', 'cyc', 'debt']
+  const ORDER = ['ret', 'g8', 'mom', 'steady', 'acc', 'bb', 'sell', 'cyc', 'dd40', 'debt']
   $('sigs').innerHTML = ORDER.map((k) => `<label><input type="checkbox" data-k="${k}"> ${SIG[k].name}</label>`).join('')
   $('sigs').addEventListener('change', () => { view.sig = [...$('sigs').querySelectorAll('input:checked')].map((i) => i.dataset.k); view.shown = 50; drawSigWhy(); drawRows() })
   function drawSigWhy() { $('sigWhy').innerHTML = view.sig.length ? view.sig.map((k) => `<div><b>${SIG[k].name}.</b> ${esc(SIG[k].rule)}</div>`).join('') : 'Tick a signal to see only the stocks it applies to, each with its own numbers. Tick two and both must apply.' }
@@ -726,6 +748,41 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       <div class="mh"><b>${SIG[k].name}</b><span class="chip ${x.on == null ? 'w' : x.on ? (warn ? 'r' : 'g') : ''}">${x.on == null ? 'cannot be read' : x.on ? 'applies' : 'does not apply'}</span></div>
       <div class="num">${esc(x.on == null ? x.why : SIG[k].text(x.v))}${k === 'ret' && x.on != null ? ` · ${x.v.band === 'buy' ? 'in the buying band (12% or more)' : x.v.band === 'sell' ? 'in the selling band (under 4%)' : 'in the holding band (4% to 12%)'}` : ''}</div>
       <div class="mwhy"><b>Rule:</b> ${esc(SIG[k].rule)}</div><div class="mwhy"><b>What it means:</b> ${esc(SIG[k].means)}</div></div>` }).join('')
+  }
+  // ---- the growth line and the risk line (scripts/site/pace.js), for a stock and for an index
+  function paceBlock(el, p, what) {
+    if (!p || p.none) { el.innerHTML = `<div class="lbl why">${esc(p?.none ?? 'No monthly prices are saved yet')}.</div>`; return }
+    const n = p.ret.length, m0 = +p.from.slice(0, 4) * 12 + +p.from.slice(5, 7) - 1, mOf = (i) => { const m = m0 + i; return `${Math.floor(m / 12)}-${String(m % 12 + 1).padStart(2, '0')}` }
+    const full = (x) => `${x >= 0 ? '+' : '−'}${Math.abs(100 * x).toFixed(0)}%`
+    el.className = 'pace'
+    el.innerHTML = `<div class="vnow"><span class="chip ${p.beat ? 'g' : 'r'}">${p.beat ? 'Ahead of 8% a year plus inflation' : 'Behind 8% a year plus inflation'}</span><span>${esc(what)} grew <b>${rate(p.cagr)}</b> a year since ${mon(p.from)}</span><span>${rate(p.real)} a year after inflation</span></div>
+      <div class="vnow"><span class="chip ${p.dd <= -0.4 ? 'r' : ''}">${p.dd >= -0.005 ? 'At its real peak' : `${rate(p.dd)} under its real peak`}</span><span>deepest ${rate(p.worst)}</span><span>longest stay under the −40% line: ${p.longest} month${p.longest === 1 ? '' : 's'}${p.longest > 36 ? ', over the 36-month limit' : p.longest ? ', within the 36-month limit' : ''}</span></div>
+      <div class="vwrap"><svg role="img" aria-label="Price, the 8% plus inflation line and the 40% under the real peak line"></svg><div class="vtip" hidden></div></div>
+      <div class="cap">Ink: the price, as growth since ${mon(p.from)} (no dividends). Green: 8% a year on top of consumer prices, compounded. Red: 40% under its highest point so far, that point raised with consumer prices. The scale is in equal steps of growth, so a doubling is the same height everywhere. The latest months use the last consumer-price level published.</div>`
+    const svg = el.querySelector('svg'), tip = el.querySelector('.vtip'), W = svg.clientWidth, H = svg.clientHeight, rc = rough.svg(svg), L = 52, R = 14, T = 12, B = H - 24
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`)
+    const all = [...p.ret, ...p.base, ...p.floor].map((x) => Math.log(Math.max(0.02, 1 + x))), lo = Math.min(...all) - 0.05, hi = Math.max(...all) + 0.08
+    const X = (i) => L + (W - L - R) * i / Math.max(1, n - 1), Y = (x) => T + (B - T) * (hi - Math.log(Math.max(0.02, 1 + x))) / (hi - lo)
+    for (const g of [-0.9, -0.75, -0.5, 0, 1, 3, 9, 29, 99, 299, 999]) { const y = Y(g); if (y < T + 6 || y > B - 4) continue; svg.appendChild(svgEl('line', { x1: L, x2: W - R, y1: y, y2: y, stroke: C.ink, 'stroke-opacity': g === 0 ? 0.5 : 0.18, 'stroke-width': 1.1 })); label(svg, L - 6, y + 4, full(g), 12, C.mut, 'end', 700) }
+    const step = Math.ceil(n / 12 / Math.max(2, Math.floor((W - L - R) / 62)))
+    for (let y = Math.ceil(m0 / 12); y * 12 <= m0 + n - 1; y += 1) if (y % step === 0) label(svg, X(y * 12 - m0), H - 6, y, 12, C.mut)
+    const line = (arr, stroke, width, seed) => svg.appendChild(rc.linearPath(arr.map((v, i) => [X(i), Y(v)]), { stroke, strokeWidth: width, roughness: 0.5, bowing: 0.3, seed }))
+    line(p.floor, C.down, 2, 31); line(p.base, C.up, 2.2, 32); line(p.ret, C.ink, 2.4, 33)
+    svg.appendChild(rc.rectangle(L, T, W - L - R, B - T, { stroke: C.ink, strokeWidth: 2, roughness: 0.9, seed: 4 }))
+    const cross = svg.appendChild(svgEl('line', { y1: T, y2: B, stroke: C.ink, 'stroke-width': 1.5, visibility: 'hidden' }))
+    svg.onpointermove = (e) => {
+      const r = svg.getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, Math.round(((e.clientX - r.left) * W / r.width - L) / (W - L - R) * (n - 1)))), x = X(i)
+      cross.setAttribute('x1', x); cross.setAttribute('x2', x); cross.setAttribute('visibility', 'visible')
+      tip.textContent = `${mon(mOf(i))}: price ${full(p.ret[i])}, target ${full(p.base[i])}, risk line ${full(p.floor[i])}`
+      tip.hidden = false; tip.style.left = `${Math.max(0, Math.min(r.width - tip.offsetWidth, x * r.width / W - tip.offsetWidth / 2))}px`
+    }
+    svg.onpointerleave = () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden') }
+  }
+  function drawIdx() {
+    const box = $('idxList')
+    if (!SNAP.idx) { box.innerHTML = '<section class="panel"><div class="lbl why">No index series has been uploaded yet.</div></section>'; return }
+    box.innerHTML = Object.keys(SNAP.idx).map((k) => `<section class="panel"><span class="tag">${esc(SNAP.idx[k].name)}</span><div data-k="${k}"></div><div class="cap">Source: ${esc(SNAP.idx[k].src)}; consumer prices: ${esc(SNAP.cpiSrc ?? '')}. Fetched ${esc(SNAP.marketAt ?? '')}.</div></section>`).join('')
+    for (const el of box.querySelectorAll('[data-k]')) paceBlock(el, SNAP.idx[el.dataset.k], `The ${SNAP.idx[el.dataset.k].name}`)
   }
   // ---- its share count year by year (the snapshot's `bb`; scripts/site/buybacks.js)
   function drawBb(o, d) {
@@ -824,17 +881,20 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
 
   // ---- pages: #all, #favourites, #s-<stock>
   function route() {
-    const h = location.hash.slice(1), o = h.startsWith('s-') ? SLUG.get(h.slice(2)) : null
+    const h = location.hash.slice(1), o = h.startsWith('s-') ? SLUG.get(h.slice(2)) : null, idx = h === 'indexes'
     if ($('dlg').open) $('dlg').close()
-    $('listView').hidden = !!o; $('stockView').hidden = !o
+    $('listView').hidden = !!o || idx; $('stockView').hidden = !o; $('idxView').hidden = !idx
+    $('tabIdx').setAttribute('aria-current', idx ? 'page' : 'false')
+    if (idx) { view.stock = null; view.wasIdx = true; for (const id of ['tabAll', 'tabFav']) $(id).setAttribute('aria-current', 'false'); drawIdx(); scrollTo(0, 0); return }
     if (o) { view.stock = o; drawStock(o); scrollTo(0, 0); return }
-    const fav = h === 'favourites', had = view.stock
+    const fav = h === 'favourites', had = view.stock || view.wasIdx
+    view.wasIdx = false
     view.stock = null
     if (fav !== view.fav || !ring.length || had) { if (fav !== view.fav) { view.shown = 50; sel = null } view.fav = fav; drawList() }
   }
   addEventListener('hashchange', route)
   let rz = 0
-  new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(() => { if (view.stock) { const o = view.stock; drawGauge($('sfv'), o); if (openDetail) { drawModels(o, openDetail); drawVal(o, openDetail); drawBb(o, openDetail); drawYears(o, openDetail) } } else { layout(); frame(); drawHist(); if (sel) drawGauge($('fv'), sel) } }, 150) }).observe(document.querySelector('.wrap'))
+  new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(() => { if (view.stock) { const o = view.stock; drawGauge($('sfv'), o); if (openDetail) { drawModels(o, openDetail); paceBlock($('paceBox'), openDetail.pace, `$${o.s}`); drawVal(o, openDetail); drawBb(o, openDetail); drawYears(o, openDetail) } } else { layout(); frame(); drawHist(); if (sel) drawGauge($('fv'), sel) } }, 150) }).observe(document.querySelector('.wrap'))
 
   const start = () => { route(); if (!still) requestAnimationFrame(loop) }
   ;(document.fonts?.ready ?? Promise.resolve()).then(start, start)
