@@ -14,6 +14,7 @@ import { valuationChart, multipleHistory, listing, flatRun, fullHist } from '../
 import { deSpac } from '../scripts/site/listing.js'
 import { forwardRow } from '../scripts/site/fwdlog.js'
 import { buybacks } from '../scripts/site/buybacks.js'
+import { signals, applying } from '../scripts/site/signals.js'
 
 const { privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } })
 
@@ -273,3 +274,32 @@ test('buybacks: the yearly change in the share count over five years, what it di
   assert.equal(buybacks({ hist, q: { market_cap_basic: 400, close: 10 } }).now, null) // today's count is far from the last year's: another share basis
   assert.match(buybacks({ hist: hist.slice(0, 2) }).none, /Only 2 fiscal years/); assert.match(buybacks({ hist: [] }).none, /No fiscal year/)
 })
+
+test('signals: each rule applies, does not apply, or says why it cannot be read', () => {
+  const closes = Array.from({ length: 30 }, (_, i) => 10 + i) // rising to 39; the quote (2026-11-27) follows the last bar (2026-10)
+  const base = charted(closes, { in: { ebitda: 50 }, q: { ...charted(closes).q, close: 40, net_debt_fq: 100, market_cap_basic: 400 } })
+  const val = { k: 'pe', name: 'P/E', now: 20, median: 20, zone: 1 }, sig = signals(base, val, { kind: 'buying', year: -0.03, span: 5 })
+  // momentum: 40 against 28 twelve months ago (+42.9%) and against the average of the last ten month ends, 31..39 and 40 (35.5)
+  assert.deepEqual(sig.mom, { on: true, v: { r: 0.4286, a: 0.1268 } })
+  assert.equal(signals({ ...base, q: { ...base.q, close: 20 } }, val, null).mom.on, false) // below both
+  assert.match(signals({ ...base, quoteAt: Date.UTC(2027, 1, 1) }, val, null).mom.why, /too stale/); assert.match(signals(charted(closes.slice(0, 8)), val, null).mom.why, /13 are needed/)
+  // debt: 100 of net debt on 50 of EBITDA is 2 times (not heavy); on 25 it is 4 times (heavy); net cash is never heavy; a bank is not read
+  assert.deepEqual(sig.debt, { on: false, v: { e: 2, c: 0.25 } }); assert.equal(signals({ ...base, in: { ebitda: 25 } }, val, null).debt.on, true)
+  assert.equal(signals({ ...base, in: { ebitda: -5 } }, val, null).debt.on, false); assert.equal(signals({ ...base, in: { ebitda: -5 }, q: { ...base.q, net_debt_fq: 130 } }, val, null).debt.on, true) // no EBITDA: 25%, then 32.5% of market value
+  assert.equal(signals({ ...base, q: { ...base.q, net_debt_fq: -1 } }, val, null).debt.v.cash, true); assert.match(signals({ ...base, fair: { profile: 'Financial' } }, val, null).debt.why, /bank or insurer/)
+  // the earnings record: 7 flat profitable years are neither steady (not higher at the end) nor cyclical
+  assert.deepEqual([sig.steady.on, sig.cyc.on, sig.steady.v.n, sig.steady.v.l], [false, false, 7, 0])
+  const grow = { ...base, hist: base.hist.map((r, k) => ({ ...r, eps: 1 + k * 0.1, ni: 10 + k })) }; assert.equal(signals(grow, val, null).steady.on, true)
+  const lossy = { ...base, hist: base.hist.map((r, k) => (k === 3 ? { ...r, eps: -1 } : r)) }; assert.deepEqual([signals(lossy, val, null).cyc.on, signals(lossy, val, null).cyc.v.l, signals(lossy, val, null).cyc.v.w], [true, 1, -1])
+  assert.match(signals({ ...base, hist: base.hist.slice(0, 3) }, val, null).steady.why, /Only 3 fiscal years/)
+  // zones and buybacks
+  assert.deepEqual([sig.acc.on, sig.sell.on, sig.bb.on], [true, false, true]); assert.match(signals(base, { none: 'No saved price for this stock yet' }, null).acc.why, /No saved price/)
+  // expected return: P/E 20 at its usual 20 (no sentiment), earnings yield 5% with flat net income: 1 earns 0.5 in ten years, (1.5)^(1/10) - 1 = 4.14% a year
+  assert.deepEqual([sig.ret.v.s, sig.ret.v.b, sig.ret.v.t, sig.ret.v.g, sig.ret.v.band, sig.ret.on], [0, 0.0414, 0.0414, 0, 'hold', false])
+  const cheap = signals(grow, { ...val, now: 10, median: 20 }, null).ret // P/E 10 against a usual 20: 2^(1/10) - 1 = 7.18% a year from sentiment alone
+  assert.equal(cheap.v.s, 0.0718); assert.equal(cheap.on, true); assert.equal(cheap.v.g, r4t((16 / 10) ** (1 / 6) - 1))
+  assert.match(signals(base, { ...val, k: 'ps', name: 'P/S' }, null).ret.why, /read on its P\/S/); assert.match(signals({ ...base, hist: base.hist.map((r) => ({ ...r, ni: -5 })) }, val, null).ret.why, /not positive at both ends/)
+  assert.match(signals(grow, { ...val, median: 54 }, null).ret.why, /middle P\/E of its history is 54/)
+  assert.deepEqual(Object.keys(applying(sig)).sort(), ['acc', 'bb', 'mom'])
+})
+const r4t = (x) => +x.toFixed(4)

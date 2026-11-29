@@ -165,6 +165,20 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
 .fam{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-top:14px;padding:3px 10px;background:color-mix(in srgb,var(--sticker) 55%,transparent);border:2px solid var(--ink);border-radius:8px 4px 7px 5px/5px 7px 4px 8px}
 .fam b{font:800 15px var(--f)}.fam span{font:700 13.5px var(--f);color:var(--mut)}
 .fam:first-child{margin-top:6px}
+/* signals */
+.sigs{display:flex;flex-wrap:wrap;gap:6px 8px;margin-top:10px}
+.sigs label{display:inline-flex;align-items:center;gap:6px;font:700 14px var(--f);padding:3px 10px;border:2px solid var(--ink);border-radius:9px 4px 8px 5px/5px 8px 4px 9px;background:var(--card);cursor:pointer}
+.sigs label:has(input:checked){background:var(--sticker)}
+.sigs input{width:17px;height:17px;accent-color:var(--up)}
+.sigwhy{font:500 13.5px/1.55 var(--f);color:var(--mut);margin-top:6px}
+.sigwhy b{color:var(--ink)}
+.row .sgl{grid-column:1/-1;font:600 13px/1.45 var(--f);color:var(--mut)}
+.siglist{display:flex;flex-direction:column}
+.sg{padding:9px 0;border-bottom:2px dashed color-mix(in srgb,var(--ink) 28%,transparent)}
+.sg:last-child{border-bottom:0}
+.sg .mh b{min-width:190px}
+.sg .num{font:700 14.5px/1.5 var(--f);margin-top:2px}
+.sg.none .mh b{color:var(--mut)}
 /* the valuation chart */
 .vnow{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;margin-top:8px;font:600 15px var(--f)}
 .vnow b{font:800 26px var(--f)}
@@ -265,7 +279,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
           <button type="button" data-v="us">US</button><button type="button" data-v="sa">Saudi</button>
         </div>
         <div class="seg" id="segKind" role="group" aria-label="Kind of company">
-          <button type="button" data-v="all">All</button><button type="button" data-v="p">Profitable</button><button type="button" data-v="n">Not yet profitable</button><button type="button" data-v="b">Buying back shares</button>
+          <button type="button" data-v="all">All</button><button type="button" data-v="p">Profitable</button><button type="button" data-v="n">Not yet profitable</button>
         </div>
         <label class="field"><span>Search</span><input id="search" type="search" placeholder="Ticker or name" autocomplete="off"></label>
         <label class="field"><span>Sort</span>
@@ -278,6 +292,8 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
           </select>
         </label>
       </div>
+      <div class="sigs" id="sigs" role="group" aria-label="Signals"></div>
+      <div class="sigwhy" id="sigWhy"></div>
       <div class="rows" id="rows"></div>
       <div class="cap" id="rowsCap"></div>
       <button class="more" id="more" type="button">Show 50 more</button>
@@ -295,6 +311,11 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       <span class="tag b">Every model, one by one</span>
       <div class="cap" id="modelsCap"></div>
       <div class="models" id="models"></div>
+    </section>
+    <section class="panel s12" id="sigPanel">
+      <span class="tag">Its signals, one by one</span>
+      <div class="cap">Each signal is a written rule read from this stock's saved numbers. A signal is a fact about the stock, not advice to buy or sell it.</div>
+      <div class="siglist" id="sigList"></div>
     </section>
     <section class="panel s12" id="valPanel">
       <span class="tag b">Cheap or expensive against its own history?</span>
@@ -374,7 +395,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   $('foot').textContent = `${/*PREVIEW*/'This is a first preview of how the site will look. '}Aziz Value is the average of five families of valuation models. Nine models come from the tested engine of the stocks page; the eight added on 29 Nov are standard formulas that have not been backtested.${lastPrice ? ` Prices were last updated ${day(lastPrice)}.` : ''} My own opinion, not advice.`
 
   // ---- what is shown: the page (all stocks or favourites), the market, the filters
-  const view = { fav: false, market: 'us', kind: 'all', q: '', sort: 'gap', shown: 50, stock: null }
+  const view = { fav: false, market: 'us', kind: 'all', q: '', sort: 'gap', shown: 50, stock: null, sig: [] }
   const scope = () => ALL.filter((o) => (view.fav ? o.fav : o.m === view.market))
   const valued = () => scope().filter((o) => o.g != null)
   let sel = null, pinnedUntil = 0, ring = [], cycle = []
@@ -443,11 +464,11 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   const SORT = { gap: (a, b) => (b.g ?? -9) - (a.g ?? -9), gapr: (a, b) => (a.g ?? 9) - (b.g ?? 9), sym: (a, b) => (a.s < b.s ? -1 : a.s > b.s ? 1 : 0), models: (a, b) => (b.u ?? 0) - (a.u ?? 0) || (b.g ?? -9) - (a.g ?? -9), bb: (a, b) => (a.b ?? 9) - (b.b ?? 9) }
   function rowsNow() {
     const q = view.q.trim().toLowerCase()
-    return scope().filter((o) => (view.kind === 'all' || (view.kind === 'b' ? o.b != null && o.b <= -0.01 : view.kind === 'p' ? o.p === true : o.p === false)) && (!q || o.s.toLowerCase().includes(q) || o.n.toLowerCase().includes(q))).sort(SORT[view.sort])
+    return scope().filter((o) => (view.kind === 'all' || (view.kind === 'p' ? o.p === true : o.p === false)) && view.sig.every((k) => o.sg && k in o.sg) && (!q || o.s.toLowerCase().includes(q) || o.n.toLowerCase().includes(q))).sort(SORT[view.sort])
   }
   function drawRows() {
     const items = rowsNow()
-    $('rows').innerHTML = items.slice(0, view.shown).map((o) => `<a class="row" href="#s-${slug(o)}"><span class="t">$${esc(o.s)}</span><span class="pf">${esc(o.n)}${o.g == null ? '' : ` · ${money(o, o.c)} → ${money(o, o.az)}`}${(view.kind === 'b' || view.sort === 'bb') && o.b != null ? ` · shares ${rate(o.b)} a year` : ''}</span>${o.g == null ? `<span class="chip w">${esc(o.note ?? 'no value')}</span>` : `<span class="chip ${o.g >= 0 ? 'g' : 'r'}">${pct(o.g)}</span>`}</a>`).join('')
+    $('rows').innerHTML = items.slice(0, view.shown).map((o) => `<a class="row" href="#s-${slug(o)}"><span class="t">$${esc(o.s)}</span><span class="pf">${esc(o.n)}${o.g == null ? '' : ` · ${money(o, o.c)} → ${money(o, o.az)}`}${view.sort === 'bb' && o.b != null && !view.sig.includes('bb') ? ` · shares ${rate(o.b)} a year` : ''}</span>${o.g == null ? `<span class="chip w">${esc(o.note ?? 'no value')}</span>` : `<span class="chip ${o.g >= 0 ? 'g' : 'r'}">${pct(o.g)}</span>`}${view.sig.length ? `<span class="sgl">${view.sig.map((k) => esc(SIG[k].text(o.sg[k]))).join(' · ')}</span>` : ''}</a>`).join('')
     $('rowsCap').textContent = items.length ? `Showing ${Math.min(view.shown, items.length)} of ${items.length}.` : 'No stock matches. Clear the search or pick another filter.'
     $('more').hidden = items.length <= view.shown
   }
@@ -571,7 +592,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     $('shot').disabled = true // until its models are loaded, which the image lists
     $('modelsCap').textContent = 'Opening its numbers…'
     $('models').innerHTML = ''; $('keys').innerHTML = ''; $('years').textContent = ''; $('yearsCap').textContent = ''
-    for (const id of ['valHead', 'zbar', 'valCap', 'valTable', 'bbHead', 'bbCap']) $(id).innerHTML = ''
+    for (const id of ['valHead', 'zbar', 'valCap', 'valTable', 'bbHead', 'bbCap', 'sigList']) $(id).innerHTML = ''
     $('bb').textContent = ''; $('bb').style.height = '0'
     $('val').textContent = ''; $('val').style.height = '0'
     let d = null
@@ -580,7 +601,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     if (!d) { $('modelsCap').textContent = 'No detailed numbers are saved for this stock yet.'; return }
     openDetail = d
     $('shot').disabled = false
-    drawModels(o, d); drawVal(o, d); drawBb(o, d); drawKeys(o, d); drawYears(o, d)
+    drawModels(o, d); drawSig(o, d); drawVal(o, d); drawBb(o, d); drawKeys(o, d); drawYears(o, d)
   }
   function drawModels(o, d) {
     const used = d.models.filter((m) => m.used), top = Math.max(o.c ?? 0, ...d.models.map((m) => m.v ?? 0)) || 1
@@ -675,6 +696,36 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       tip.hidden = false; tip.style.left = `${Math.max(0, Math.min(r.width - tip.offsetWidth, x * r.width / W - tip.offsetWidth / 2))}px`
     }
     svg.onpointerleave = () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden') }
+  }
+  // ---- the signals (scripts/site/signals.js holds the rules; the same words are shown to the owner here)
+  const ZONE_WORD = ['very cheap for it', 'cheap for it', 'in its usual range', 'expensive for it', 'very expensive for it']
+  const zoneText = (v) => `${v.k === 'pe' ? 'P/E' : v.k === 'ps' ? 'P/S' : 'P/FCF'} ${v.now >= 100 ? v.now.toFixed(0) : v.now.toFixed(1)}× against a middle value of ${v.m >= 100 ? v.m.toFixed(0) : v.m.toFixed(1)}×: ${ZONE_WORD[v.z]}`
+  const record = (v) => `${v.n} fiscal years from ${v.from}: ${v.l ? `${v.l} with a loss` : 'no loss year'}${v.w == null ? '' : `, worst year for profit per share ${v.w <= -1 ? 'a fall into a loss' : rate(v.w)}`}`
+  const SIG = {
+    ret: { name: 'Expected return 12%+ a year', rule: 'Expected yearly return over 10 years = what it gains or loses if its P/E goes back to its own middle value, plus what its earnings pay at their past growth rate (held between −10% and +20% a year). It applies at 12% a year or more; under 4% is the selling line. It is not read when its middle P/E is over 40: such a level comes from years of thin earnings, not one to count on returning to.', means: 'A high number means you pay little for earnings that have been growing. It leans on the past: a growth rate that will not repeat makes it too high.',
+      text: (v) => `${rate(v.t)} a year expected (${rate(v.s)} from its P/E ${v.pe.toFixed(1)}× going to ${v.m.toFixed(1)}×, ${rate(v.b)} from earnings growing ${rate(v.g)} a year${v.raw !== v.g ? `, held down from ${rate(v.raw)}` : ''} over ${v.span} years)` },
+    mom: { name: 'Positive momentum', rule: 'The price is above where it stood 12 months ago AND above the average of its last 10 month-end closes.', means: 'Buyers have been in control for a year. A cheap stock without it can stay cheap, or get cheaper, for a long time.',
+      text: (v) => `${rate(v.r)} over 12 months, ${rate(v.a)} against its 10-month average` },
+    debt: { name: 'Heavy debt', rule: 'Net debt is more than 3 times its yearly EBITDA; or, when EBITDA is not positive, more than 30% of its market value. Banks and insurers are not read this way.', means: 'A warning. Its P/E can look cheap only because lenders own much of the business; read it on a multiple that counts debt (EV/EBITDA) and watch its interest bill.',
+      text: (v) => (v.cash ? 'more cash than debt' : `net debt ${v.e != null ? `${v.e.toFixed(1)} times its yearly EBITDA` : 'with no positive EBITDA'}${v.c != null ? `, ${(100 * v.c).toFixed(0)}% of its market value` : ''}`) },
+    steady: { name: 'Steady earnings', rule: 'At least 5 saved fiscal years (the last 10 at most), no loss year, profit per share never down more than 20% in one year, and higher at the end than at the start.', means: 'Its past earnings are a fair guide to its future ones, so a multiple of earnings means something for it.', text: record },
+    cyc: { name: 'Cyclical earnings', rule: 'In its last 10 saved fiscal years (5 at least): a loss year, or profit per share down by half or more in one year.', means: 'A warning. Its P/E is lowest when earnings are at their peak, just before they fall; a low P/E on it is not a bargain by itself.', text: record },
+    acc: { name: 'In its accumulation zones', rule: 'Today its valuation multiple sits in the two lowest fifths of its own history (the chart below).', means: 'It is priced low against its own past. That says nothing about the business being sound: check the other signals.', text: zoneText },
+    sell: { name: 'In its selling zones', rule: 'Today its valuation multiple sits in the two highest fifths of its own history (the chart below).', means: 'It is priced high against its own past. Great growth can justify that for a while; a stall in growth usually does not forgive it.', text: zoneText },
+    bb: { name: 'Buying back its shares', rule: 'Its share count fell by 1% a year or more over the last 5 fiscal years.', means: 'Each share left owns more of the company, which lifts profit per share without the business growing.', text: (v) => `shares ${rate(v.y)} a year over ${v.n} fiscal years` },
+  }
+  const ORDER = ['ret', 'mom', 'steady', 'acc', 'bb', 'sell', 'cyc', 'debt']
+  $('sigs').innerHTML = ORDER.map((k) => `<label><input type="checkbox" data-k="${k}"> ${SIG[k].name}</label>`).join('')
+  $('sigs').addEventListener('change', () => { view.sig = [...$('sigs').querySelectorAll('input:checked')].map((i) => i.dataset.k); view.shown = 50; drawSigWhy(); drawRows() })
+  function drawSigWhy() { $('sigWhy').innerHTML = view.sig.length ? view.sig.map((k) => `<div><b>${SIG[k].name}.</b> ${esc(SIG[k].rule)}</div>`).join('') : 'Tick a signal to see only the stocks it applies to, each with its own numbers. Tick two and both must apply.' }
+  drawSigWhy()
+  function drawSig(o, d) {
+    const g = d.sig
+    if (!g) { $('sigList').innerHTML = '<div class="lbl why">No signals are saved for this stock yet.</div>'; return }
+    $('sigList').innerHTML = ORDER.map((k) => { const x = g[k], warn = k === 'debt' || k === 'cyc' || k === 'sell'; return `<div class="sg${x.on == null ? ' none' : ''}">
+      <div class="mh"><b>${SIG[k].name}</b><span class="chip ${x.on == null ? 'w' : x.on ? (warn ? 'r' : 'g') : ''}">${x.on == null ? 'cannot be read' : x.on ? 'applies' : 'does not apply'}</span></div>
+      <div class="num">${esc(x.on == null ? x.why : SIG[k].text(x.v))}${k === 'ret' && x.on != null ? ` · ${x.v.band === 'buy' ? 'in the buying band (12% or more)' : x.v.band === 'sell' ? 'in the selling band (under 4%)' : 'in the holding band (4% to 12%)'}` : ''}</div>
+      <div class="mwhy"><b>Rule:</b> ${esc(SIG[k].rule)}</div><div class="mwhy"><b>What it means:</b> ${esc(SIG[k].means)}</div></div>` }).join('')
   }
   // ---- its share count year by year (the snapshot's `bb`; scripts/site/buybacks.js)
   function drawBb(o, d) {

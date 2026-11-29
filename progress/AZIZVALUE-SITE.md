@@ -205,6 +205,18 @@ read from search summaries of his Seeking Alpha articles. The owner then decided
 | 12 | Quick sifting of stocks | did not understand | explained in chat |
 | 13 | "The two most important metrics" (https://youtu.be/fSaowyD21_U) | the most important one to him: apply it exactly, reverse-engineer it | BLOCKED: the video's content is not known; he was asked for its transcript |
 
+Later the same evening he approved 1, 5, 7, 12, 10 and 11, and asked for every indicator to be explained, written on
+every stock it applies to, and offered as CHECKBOXES in the list («أضغط ويطلع لي المؤشر على طول مع الشرط حق السهم»),
+with everything checked for accuracy. Built: `scripts/site/signals.js` (the rules are in its header) and, on the page,
+eight checkboxes over the list (ticked signals must all apply; each row then shows the stock's own numbers) and a
+"Its signals, one by one" panel on each stock (applies / does not apply / cannot be read with the reason, the rule, what
+it means). Signals: expected 10-year return 12%+ (#1, OUR build of the full-cycle idea, formula on the page), positive
+momentum (#7), heavy debt (#5), steady earnings and cyclical earnings (#12, #3), accumulation zones and selling zones
+(#11), buybacks (#4). First run, 974 stocks: expected return applies to 39 (48 before the P/E-over-40 guard), momentum 153,
+heavy debt 128, steady 48, cyclical 549, accumulation 277, selling 201, buybacks 129.
+Still open from his list: #10 (index zones for the S&P 500 and the Nasdaq, with the test on past years), #9
+(dividend-yield valuation), announced buyback programmes, and #13 (blocked on the transcript).
+
 He also said: no invented history (a stock listed in 2016 has no 2015), and the chart of an old stock must be long.
 
 ## First data, and every update

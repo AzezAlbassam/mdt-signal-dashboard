@@ -19,7 +19,7 @@ const mk = (i) => {
   const base = { sym: `${i % 2 ? 'NYSE' : 'NASDAQ'}:T${String.fromCharCode(65 + (i % 26))}${String.fromCharCode(65 + ((i * 7) % 26))}`, fav: i % 3 === 0, market: 'us', quoteAt: Date.UTC(2026, 10, 27), hasFin: true, noFin: false, months: 60, peNow: 18 + i, score: 5 + (i % 5),
     q: { description: `Test ${i} Corp`, close, change: i % 2 ? 1.2 : -0.8, currency: 'USD', sector: ['Tech', 'Health', 'Energy'][i % 3], industry: 'Testing', market_cap_basic: 5e9 * (i + 1), price_book_fq: 3, return_on_equity: 18, net_debt_fq: -2e8, net_income_ttm: 4e8, total_revenue_ttm: 3e9, earnings_per_share_diluted_ttm: 4, free_cash_flow_ttm: 3e8, gross_margin: 55, price_52_week_high: close * 1.3, price_52_week_low: close * 0.7, dividends_yield: i % 4 ? 0 : 1.5, price_target_1y: i % 5 ? close * 1.2 : null },
     fyEnd: Date.UTC(2025, 11, 31) / 1000, hist: [2019, 2020, 2021, 2022, 2023, 2024, 2025].map((y, k) => ({ y, rev: 1.5e9 + k * 2.5e8, ni: 2e8 + k * 3e7, eps: 2 + k * 0.3, fcf: 2e8, shares: 1e8 })),
-    px: { t: Array.from({ length: 60 }, (_, k) => Date.UTC(2021, 10 + k, 1) / 1000), c: Array.from({ length: 60 }, (_, k) => close * (0.6 + 0.5 * Math.abs(Math.sin(k / 7)) + k / 150)) },
+    px: { t: Array.from({ length: 60 }, (_, k) => Date.UTC(2021, 10 + k, 1) / 1000), c: Array.from({ length: 60 }, (_, k) => (i % 2 ? close * (0.6 + 0.5 * Math.abs(Math.sin(k / 7)) + k / 150) : close * (0.45 + k / 118 + 0.04 * Math.sin(k))) ) }, // odd ones wander, even ones climb to today's price
     in: { eps: 4, rev: 3e9, ebitda: 9e8, fcf: 3e8, epsNorm: 3.5, g: 0.15 }, years: [2022, 2023, 2024, 2025].map((y, k) => ({ y, rev: 2e9 + k * 4e8, ni: k === 1 ? -1e8 : 2e8 + k * 1e8, eps: 3, fcf: 2e8 })),
     fair: { profile: 'Growth / tech', blend: close * 1.05, capped: [], reit: false, values: { pe: close * (0.7 + i * 0.03), pen: close * 1.1, peg: close * 0.9, dcf: close * 1.2, graham: close * 0.25, ev: close * 1.15, ps: close, pbj: close * 0.95, cash: 2 } } }
   if (kind === 4) return { ...base, q: { ...base.q, earnings_per_share_diluted_ttm: -2, net_income_ttm: -3e8 }, peNow: null, in: { eps: -2, rev: 1e9, ebitda: -2e8, fcf: -3e8, epsNorm: -2, g: 0.4 }, fair: { profile: 'Unprofitable growth', blend: close * 1.3, capped: [], values: { ps: close * 1.3 } } }
@@ -89,6 +89,18 @@ const mk = (i) => {
       const favs = snap.stocks.filter((o) => o.fav)
       check(`${tag}: the favourites page lists only favourites`, (await page.textContent('#rowsCap')).includes(`of ${favs.length}.`) && !(await page.isVisible('#segMarket')), await page.textContent('#rowsCap'))
       check(`${tag}: no sideways scroll on the list`, await noScroll())
+      // the signals
+      await page.click('#tabAll'); await page.waitForTimeout(300); await page.click('#segMarket button[data-v="us"]'); await page.click('#segKind button[data-v="all"]'); await page.fill('#search', ''); await page.waitForTimeout(400)
+      const before = await page.locator('#rows .row').count()
+      check(`${tag}: eight signals are offered as checkboxes`, (await page.locator('#sigs input[type=checkbox]').count()) === 8 && /Tick a signal/.test(await page.textContent('#sigWhy')))
+      await page.check('#sigs input[data-k="mom"]'); await page.waitForTimeout(300)
+      const momRows = await page.locator('#rows .row').allTextContents(), momN = snap.stocks.filter((o) => o.m === 'us' && o.sg && 'mom' in o.sg).length
+      check(`${tag}: ticking a signal shows only its stocks, each with its own numbers, and the rule`, momN > 0 && momRows.length === Math.min(50, momN) && momRows.every((t) => /over 12 months/.test(t)) && /above where it stood 12 months ago/.test(await page.textContent('#sigWhy')), [before, momRows.length, momN, momRows[0]])
+      await page.check('#sigs input[data-k="debt"]'); await page.waitForTimeout(300)
+      check(`${tag}: two ticked signals must both apply`, (await page.locator('#rows .row').count()) === Math.min(50, snap.stocks.filter((o) => o.m === 'us' && o.sg && 'mom' in o.sg && 'debt' in o.sg).length))
+      await page.uncheck('#sigs input[data-k="mom"]'); await page.uncheck('#sigs input[data-k="debt"]'); await page.waitForTimeout(200)
+      check(`${tag}: no sideways scroll with the signals`, await noScroll())
+      await page.click('#tabFav'); await page.waitForTimeout(500)
       // a stock's page
       const first = snap.stocks.find((o) => o.fav && o.az > 0 && !o.sus)
       await page.click(`#rows a[href="#s-${first.sym.replace(/[^A-Za-z0-9]/g, '-')}"]`); await page.waitForTimeout(700)
@@ -106,6 +118,8 @@ const mk = (i) => {
       const vt = await page.locator('#valTable > div').allTextContents()
       check(`${tag}: the three measures each show a number or a reason, and the one used is marked`, vt.length === 12 && vt.slice(3).every((t, i) => i % 3 === 0 || /\d|[a-z]{4}/.test(t)) && vt.filter((t) => /read on this/.test(t)).length === 1, vt)
       if (vp.width > 700) { await page.hover('#val', { position: { x: 300, y: 120 } }); check(`${tag}: pointing at the chart names the month`, /^[A-Z][a-z]{2} 20\d\d: P\/E \d/.test(await page.textContent('#valTip')) && (await page.isVisible('#valTip')), await page.textContent('#valTip')); await page.mouse.move(0, 0) }
+      const sg = await page.locator('#sigList .sg').evaluateAll((els) => els.map((e) => ({ chip: e.querySelector('.chip').textContent, num: e.querySelector('.num').textContent, rule: e.querySelectorAll('.mwhy').length })))
+      check(`${tag}: every signal says applies, does not apply or why it cannot be read, with its rule and meaning`, sg.length === 8 && sg.every((x) => /^(applies|does not apply|cannot be read)$/.test(x.chip) && x.num.length > 12 && x.rule === 2 && !/undefined|NaN|null/.test(x.num)), sg)
       check(`${tag}: the share-count panel says the direction and draws a bar a year`, /shares [+−]?\d/.test(await page.textContent('#bbHead')) && (await page.locator('#bb path').count()) > 6, await page.textContent('#bbHead'))
       check(`${tag}: the yearly chart is drawn`, (await page.locator('#years path').count()) > 4)
       check(`${tag}: no sideways scroll on the stock's page`, await noScroll())

@@ -1,0 +1,90 @@
+// The signals of a stock: each one a written rule, read from its saved numbers, that either applies, does not apply,
+// or cannot be read (with the reason). The owner, 2026-11-29: a checkbox per signal in the list, and on a stock's page
+// every signal with the stock's own numbers; «لازم نكون دقيقين جدا». The rules, all fixed before the first run:
+//   ret    expected yearly return over 10 years, built the way Cory Cramer's public "10-year, full-cycle" articles
+//          describe it (Claude could not watch his videos, so this is OUR build of that idea, not a copy of his sheet):
+//          sentiment = (its usual P/E / today's P/E)^(1/10) - 1, the usual P/E being the middle value of its own P/E
+//          history (scripts/site/zones.js); business = what 1 of price earns in 10 years at today's earnings yield,
+//          growing at its past net-income growth (the longest span of 5 to 10 saved fiscal years, held between -10%
+//          and +20% a year), plus the 1 back, as a yearly rate. Expected = sentiment + business.
+//          It applies at 12% a year or more (his "buy" line); under 4% is his "sell" line.
+//          POST-HOC (first run on the real list): not read when the usual P/E is over 40. Stocks came out as "buy" only
+//          because a middle P/E of 54 or 84, left by years of thin earnings, was assumed to come back.
+//   mom    positive momentum: the price is above where it was 12 months ago AND above the average of its last 10
+//          month-end closes.
+//   debt   heavy debt: net debt over 3 times its yearly EBITDA; or, with no positive EBITDA, net debt over 30% of its
+//          market value. Not read for a bank or insurer.
+//   steady steady earnings: at least 5 saved fiscal years (the last 10 at most), no loss year, profit per share never
+//          down more than 20% in a year, and higher at the end than at the start.
+//   cyc    cyclical earnings: in those years, a loss year, or profit per share down by half or more in one year.
+//   acc    in its accumulation zones: the two lowest fifths of its own valuation history.   sell: the two highest.
+//   bb     buying back its shares: the share count down 1% a year or more (scripts/site/buybacks.js).
+import { fullHist } from './zones.js'
+const pos = (x) => Number.isFinite(x) && x > 0
+const r4 = (x) => +x.toFixed(4)
+
+export function signals(s, val, bb) {
+  const q = s.q ?? {}, out = {}
+  const set = (k, on, v, why) => { out[k] = on == null ? { on: null, why } : { on, v } }
+
+  // ---- the earnings record (steady, cyc), shared with the expected return
+  const hist = fullHist(s).filter((r) => Number.isFinite(r.eps)).slice(-10)
+  if (hist.length < 5) { for (const k of ['steady', 'cyc']) set(k, null, null, `Only ${hist.length} fiscal years of profit per share are saved: 5 are needed`) } else {
+    const losses = hist.filter((r) => r.eps <= 0).length
+    const moves = hist.slice(1).map((r, i) => (hist[i].eps > 0 ? r.eps / hist[i].eps - 1 : null)).filter((x) => x != null), worst = moves.length ? Math.min(...moves) : null
+    const v = { n: hist.length, l: losses, w: worst == null ? null : r4(Math.max(-1, worst)), from: hist[0].y } // a fall into a loss counts as -100%
+    set('steady', losses === 0 && worst > -0.2 && hist.at(-1).eps > hist[0].eps, v)
+    set('cyc', losses > 0 || (worst != null && worst <= -0.5), v)
+  }
+
+  // ---- momentum
+  // The saved bars are month-end closes; the last one is the month in progress at the time they were fetched. Today's
+  // price replaces it when the quote is of that same month, and follows it when the quote is of the next month. Prices
+  // older than that are too stale to call a trend.
+  const c = s.px?.c ?? [], mi = (ms) => { const d = new Date(ms); return d.getUTCFullYear() * 12 + d.getUTCMonth() }
+  const gap = c.length && s.quoteAt ? mi(s.quoteAt) - mi(s.px.t.at(-1) * 1000) : null
+  const series = gap === 0 ? [...c.slice(0, -1), q.close] : gap === 1 ? [...c, q.close] : null
+  if (!pos(q.close)) set('mom', null, null, 'No saved price for this stock yet')
+  else if (!series) set('mom', null, null, c.length ? 'Its saved monthly prices are more than a month older than its quote, too stale to read a trend' : 'No monthly prices are saved for this stock')
+  else if (series.length < 13) set('mom', null, null, `Only ${series.length} monthly closes are saved: 13 are needed to look back 12 months`)
+  else {
+    const now = q.close, ago = series.at(-13), avg = series.slice(-10).reduce((a, b) => a + b, 0) / 10
+    set('mom', now > ago && now > avg, { r: r4(now / ago - 1), a: r4(now / avg - 1) })
+  }
+
+  // ---- heavy debt
+  const nd = q.net_debt_fq, cap = q.market_cap_basic, ebitda = s.in?.ebitda
+  if (s.fair?.profile === 'Financial') set('debt', null, null, 'A bank or insurer borrows as its business, so its debt is not read this way')
+  else if (!Number.isFinite(nd)) set('debt', null, null, 'Its net debt is not reported')
+  else if (nd <= 0) set('debt', false, { e: null, c: null, cash: true })
+  else if (pos(ebitda)) set('debt', nd / ebitda > 3, { e: +(nd / ebitda).toFixed(2), c: pos(cap) ? r4(nd / cap) : null })
+  else if (pos(cap)) set('debt', nd / cap > 0.3, { e: null, c: r4(nd / cap) })
+  else set('debt', null, null, 'It has no positive EBITDA and no saved market value to set its debt against')
+
+  // ---- its valuation zones
+  if (!val || val.none) { for (const k of ['acc', 'sell']) set(k, null, null, val?.none ?? 'No valuation history is saved for this stock') } else {
+    const v = { z: val.zone, k: val.k, now: val.now, m: val.median }
+    set('acc', val.zone <= 1, v); set('sell', val.zone >= 3, v)
+  }
+
+  // ---- buybacks
+  if (!bb || bb.none) set('bb', null, null, bb?.none ?? 'No share counts are saved for this stock'); else set('bb', bb.kind === 'buying', { y: bb.year, n: bb.span })
+
+  // ---- expected 10-year return
+  const ni = fullHist(s).filter((r) => Number.isFinite(r.ni)).slice(-11)
+  if (!val || val.none || val.k !== 'pe') set('ret', null, null, val?.k && val.k !== 'pe' ? `It is read on its ${val.name}, not its P/E, so its earnings cannot carry this estimate` : 'It needs a P/E today and at least 36 months of P/E history')
+  else if (val.median > 40) set('ret', null, null, `The middle P/E of its history is ${val.median}: a level that comes from years of thin earnings, not one to count on returning to, so no estimate is made`)
+  else if (ni.length < 6 || !pos(ni[0].ni) || !pos(ni.at(-1).ni)) set('ret', null, null, ni.length < 6 ? `Only ${ni.length} fiscal years of net income are saved: 6 are needed for a 5-year growth rate` : 'Its net income was not positive at both ends of the saved years, so no growth rate can be read')
+  else {
+    const span = ni.at(-1).y - ni[0].y, raw = (ni.at(-1).ni / ni[0].ni) ** (1 / span) - 1, g = Math.max(-0.1, Math.min(0.2, raw))
+    const sent = (val.median / val.now) ** 0.1 - 1
+    let earned = 0
+    for (let t = 1; t <= 10; t += 1) earned += (1 / val.now) * (1 + g) ** t
+    const biz = (1 + earned) ** 0.1 - 1, total = sent + biz
+    set('ret', total >= 0.12, { t: r4(total), s: r4(sent), b: r4(biz), g: r4(g), raw: r4(raw), span, pe: val.now, m: val.median, band: total >= 0.12 ? 'buy' : total < 0.04 ? 'sell' : 'hold' })
+  }
+  return out
+}
+
+/** For the list: { key: the signal's numbers } for the signals that apply to the stock. */
+export const applying = (sig) => Object.fromEntries(Object.entries(sig).filter(([, x]) => x.on === true).map(([k, x]) => [k, x.v]))
