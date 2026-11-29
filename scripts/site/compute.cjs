@@ -75,19 +75,21 @@ html = html.replace(HOOK, () => '  window.__az = { state, compute, weakFair, pre
       const q = state.quotes[sym], f = state.fair[sym], s = state.scores[sym]
       const known = s?.known ?? [], f0 = s?.f0 ?? known[known.length - 1] ?? null
       const eps5 = known.map((k) => k.eps).filter((x) => x != null).slice(-5)
-      stocks.push({ sym, fav: fav.has(sym), market: sym.startsWith('TADAWUL:') ? 'sa' : 'us', quoteAt: q?.__at ?? null, error: err ?? state.errors[sym] ?? null, hasFin: !!state.cache[sym]?.fin, noFin: !!state.cache[sym]?.missing,
+      stocks.push({ sym, fav: fav.has(sym), market: sym.startsWith('TADAWUL:') ? 'sa' : 'us', quoteAt: q?.__at ?? null, error: err ?? state.errors[sym] ?? null, hasFin: !!state.cache[sym]?.fin, fyEnd: fin(state.cache[sym]?.fyEnd), noFin: !!state.cache[sym]?.missing,
         q: q ? Object.fromEntries(['description', 'close', 'change', 'currency', 'sector', 'industry', 'market_cap_basic', 'price_earnings_ttm', 'non_gaap_price_to_earnings_per_share_forecast_next_fy', 'price_sales_current', 'price_book_fq', 'enterprise_value_ebitda_ttm', 'price_free_cash_flow_ttm', 'return_on_equity', 'return_on_invested_capital_fy', 'gross_margin', 'debt_to_equity', 'net_debt_fq', 'total_revenue_ttm', 'net_income_ttm', 'free_cash_flow_ttm', 'earnings_per_share_diluted_ttm', 'price_52_week_high', 'price_52_week_low', 'dividends_yield', 'beta_5_year', 'price_target_1y', 'earnings_release_next_date', 'total_shares_outstanding', 'earnings_per_share_forecast_next_fy', 'revenue_forecast_next_fy', 'oper_income_ttm', 'dividend_payout_ratio_ttm', 'cash_n_short_term_invest_fq', 'total_debt_fq', 'cash_f_operating_activities_ttm'].map((k) => [k, q[k] ?? null])) : null,
         peNow: q ? fin(peNow(sym)) : null, months: closesN(sym), preProfit: q ? preProfit(sym) : null,
         fair: f ? { values: f.values, weights: f.weights, profile: f.profile, blend: fin(f.fair), dropped: f.dropped ?? [], capped: f.capped ?? [], coverage: fin(f.coverage), reit: !!f.reit, weak: weakFair(sym) } : null,
         in: f0 ? { eps: fin(f0.eps), rev: fin(f0.rev), ebitda: fin(f0.ebitda), fcf: fin(f0.fcf), epsNorm: eps5.length ? eps5.reduce((a, b) => a + b, 0) / eps5.length : null, g: fin(s?.detail?.epsG ?? s?.detail?.revG), shares: fin(f0.shares) } : null,
         // for the models built outside the page (scripts/site/models.js): every saved fiscal year, the monthly closes, the revenue DCF
-        hist: known.map((k) => ({ y: k.year, fcf: fin(k.fcf), gp: fin(k.gp), shares: fin(k.shares) })), px: state.cache[sym]?.px?.t ? { t: state.cache[sym].px.t, c: state.cache[sym].px.c } : null,
+        hist: known.map((k) => ({ y: k.year, fcf: fin(k.fcf), gp: fin(k.gp), shares: fin(k.shares), eps: fin(k.eps), rev: fin(k.rev), ni: fin(k.ni) })), px: state.cache[sym]?.px?.t ? { t: state.cache[sym].px.t, c: state.cache[sym].px.c } : null,
         rdcf: state.rdcf[sym] ? { v: fin(state.rdcf[sym].value), why: state.rdcf[sym].why ?? null, m: fin(state.rdcf[sym].m), G: fin(state.rdcf[sym].G) } : null,
         score: fin(s?.total), years: known.slice(-6).map((k) => ({ y: k.year, rev: fin(k.rev), ni: fin(k.ni), eps: fin(k.eps), fcf: fin(k.fcf) })) })
     }
     return { stocks, lists: { us: state.lists.us.length, sa: state.lists.sa.length, fav: state.lists.fav.length } }
   })
   await browser.close()
+  // the month each former blank-cheque company began trading as itself (scripts/site/listing.js; document meta/azlisted)
+  for (const s of out.stocks) s.listed = store['meta/azlisted']?.map?.[s.sym] ?? null
   if (logs.length) { console.error(logs.slice(0, 5).join('\n')); process.exit(1) }
   fs.writeFileSync(outFile, JSON.stringify({ computedAt: new Date().toISOString(), ...out }))
   const withFair = out.stocks.filter((s) => s.fair?.values && Object.values(s.fair.values).some((v) => v > 0)).length

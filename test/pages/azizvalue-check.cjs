@@ -18,6 +18,8 @@ const mk = (i) => {
   const close = 40 + i * 7, kind = i % 10
   const base = { sym: `${i % 2 ? 'NYSE' : 'NASDAQ'}:T${String.fromCharCode(65 + (i % 26))}${String.fromCharCode(65 + ((i * 7) % 26))}`, fav: i % 3 === 0, market: 'us', quoteAt: Date.UTC(2026, 10, 27), hasFin: true, noFin: false, months: 60, peNow: 18 + i, score: 5 + (i % 5),
     q: { description: `Test ${i} Corp`, close, change: i % 2 ? 1.2 : -0.8, currency: 'USD', sector: ['Tech', 'Health', 'Energy'][i % 3], industry: 'Testing', market_cap_basic: 5e9 * (i + 1), price_book_fq: 3, return_on_equity: 18, net_debt_fq: -2e8, net_income_ttm: 4e8, total_revenue_ttm: 3e9, earnings_per_share_diluted_ttm: 4, free_cash_flow_ttm: 3e8, gross_margin: 55, price_52_week_high: close * 1.3, price_52_week_low: close * 0.7, dividends_yield: i % 4 ? 0 : 1.5, price_target_1y: i % 5 ? close * 1.2 : null },
+    fyEnd: Date.UTC(2025, 11, 31) / 1000, hist: [2019, 2020, 2021, 2022, 2023, 2024, 2025].map((y, k) => ({ y, rev: 1.5e9 + k * 2.5e8, ni: 2e8 + k * 3e7, eps: 2 + k * 0.3, fcf: 2e8, shares: 1e8 })),
+    px: { t: Array.from({ length: 60 }, (_, k) => Date.UTC(2021, 10 + k, 1) / 1000), c: Array.from({ length: 60 }, (_, k) => close * (0.6 + 0.5 * Math.abs(Math.sin(k / 7)) + k / 150)) },
     in: { eps: 4, rev: 3e9, ebitda: 9e8, fcf: 3e8, epsNorm: 3.5, g: 0.15 }, years: [2022, 2023, 2024, 2025].map((y, k) => ({ y, rev: 2e9 + k * 4e8, ni: k === 1 ? -1e8 : 2e8 + k * 1e8, eps: 3, fcf: 2e8 })),
     fair: { profile: 'Growth / tech', blend: close * 1.05, capped: [], reit: false, values: { pe: close * (0.7 + i * 0.03), pen: close * 1.1, peg: close * 0.9, dcf: close * 1.2, graham: close * 0.25, ev: close * 1.15, ps: close, pbj: close * 0.95, cash: 2 } } }
   if (kind === 4) return { ...base, q: { ...base.q, earnings_per_share_diluted_ttm: -2, net_income_ttm: -3e8 }, peNow: null, in: { eps: -2, rev: 1e9, ebitda: -2e8, fcf: -3e8, epsNorm: -2, g: 0.4 }, fair: { profile: 'Unprofitable growth', blend: close * 1.3, capped: [], values: { ps: close * 1.3 } } }
@@ -98,6 +100,12 @@ const mk = (i) => {
       check(`${tag}: the five families are shown with their values`, fams.length === 5 && fams.filter((t) => /\$\d/.test(t)).length >= 2 && fams.every((t) => /\$\d|no model of this family/.test(t)), fams)
       const keys = await page.locator('#keys .key').allTextContents()
       check(`${tag}: every key number shows a value or its reason`, keys.length >= 18 && keys.every((t) => /\d|[a-z]{4}/.test(t.replace(/^[^0-9$]*?(value|P\/E|P\/S|P\/B|EBITDA|months|margin|equity|yield|years\)|target|high|low|Industry|10\)|results)/, '')) && !/—|NaN|undefined|null/.test(t)) && keys.some((t) => /pays no dividend|No analyst/.test(t)), keys.slice(0, 4))
+      const zc = await page.locator('#zbar .zc').allTextContents()
+      check(`${tag}: the valuation chart is drawn with its five zones, one of them today's`, (await page.locator('#val path').count()) >= 2 && (await page.locator('#val rect').count()) >= 3 && zc.length === 5 && (await page.locator('#zbar .zc.on').count()) === 1 && zc.every((t) => /\$\d/.test(t)) && /P\/E today \d/.test(await page.textContent('#valHead')), [zc, await page.textContent('#valHead')])
+      check(`${tag}: its note says where the history starts and what a zone is not`, /first month of trading/.test(await page.textContent('#valCap')) && /not that the business is sound/.test(await page.textContent('#valCap')), await page.textContent('#valCap'))
+      const vt = await page.locator('#valTable > div').allTextContents()
+      check(`${tag}: the three measures each show a number or a reason, and the one used is marked`, vt.length === 12 && vt.slice(3).every((t, i) => i % 3 === 0 || /\d|[a-z]{4}/.test(t)) && vt.filter((t) => /read on this/.test(t)).length === 1, vt)
+      if (vp.width > 700) { await page.hover('#val', { position: { x: 300, y: 120 } }); check(`${tag}: pointing at the chart names the month`, /^[A-Z][a-z]{2} 20\d\d: P\/E \d/.test(await page.textContent('#valTip')) && (await page.isVisible('#valTip')), await page.textContent('#valTip')); await page.mouse.move(0, 0) }
       check(`${tag}: the yearly chart is drawn`, (await page.locator('#years path').count()) > 4)
       check(`${tag}: no sideways scroll on the stock's page`, await noScroll())
       await page.click('#shot'); await page.waitForTimeout(400)

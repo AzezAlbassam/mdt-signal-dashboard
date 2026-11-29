@@ -164,6 +164,37 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
 .fam{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-top:14px;padding:3px 10px;background:color-mix(in srgb,var(--sticker) 55%,transparent);border:2px solid var(--ink);border-radius:8px 4px 7px 5px/5px 7px 4px 8px}
 .fam b{font:800 15px var(--f)}.fam span{font:700 13.5px var(--f);color:var(--mut)}
 .fam:first-child{margin-top:6px}
+/* the valuation chart */
+.vnow{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;margin-top:8px;font:600 15px var(--f)}
+.vnow b{font:800 26px var(--f)}
+.chip.z0,.chip.z1{background:color-mix(in srgb,var(--up) 30%,var(--card))}.chip.z3,.chip.z4{background:color-mix(in srgb,var(--down) 30%,var(--card))}
+.chip.z0,.chip.z4{font-size:15px;border-width:2.5px}
+.vwrap{position:relative;margin-top:6px}
+#val{display:block;width:100%;height:320px;touch-action:pan-y}
+.vtip{position:absolute;top:4px;pointer-events:none;background:var(--card);border:2px solid var(--ink);border-radius:8px 4px 7px 5px/5px 7px 4px 8px;padding:4px 10px;font:700 13px/1.4 var(--f);white-space:nowrap}
+.zbar{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:10px}
+.zc{border:2px solid var(--ink);border-radius:9px 4px 8px 5px/5px 8px 4px 9px;padding:6px 8px;min-width:0;background:var(--card)}
+.zc b{display:block;font:800 13.5px var(--f)}.zc span{display:block;font:700 15px var(--f)}.zc em{display:block;font:500 12px var(--f);font-style:normal;color:var(--mut)}
+.zc.z0{background:color-mix(in srgb,var(--up) 34%,var(--card))}.zc.z1{background:color-mix(in srgb,var(--up) 15%,var(--card))}
+.zc.z3{background:color-mix(in srgb,var(--down) 15%,var(--card))}.zc.z4{background:color-mix(in srgb,var(--down) 34%,var(--card))}
+.zc.on{border-width:3.5px;box-shadow:3px 4px 0 color-mix(in srgb,var(--ink) 80%,transparent);transform:rotate(-.6deg)}
+.zc .here{display:inline-block;margin-top:3px;padding:0 7px;background:var(--sticker);border:2px solid var(--ink);border-radius:6px;font:800 12.5px var(--f)}
+.vh3{font:800 17px var(--f);margin:18px 0 6px}
+.vtable{display:grid;grid-template-columns:auto 1fr 1fr;gap:0 14px;font:600 14.5px var(--f)}
+.vtable>div{padding:6px 0;border-bottom:2px dashed color-mix(in srgb,var(--ink) 28%,transparent);min-width:0}
+.vtable .th{font:700 12.5px var(--f);color:var(--mut)}
+.vtable b{font:800 17px var(--f)}.vtable em{font:500 13px/1.4 var(--f);font-style:normal;color:var(--mut)}
+.vtable .pick{display:inline-block;margin-inline-start:6px;padding:0 7px;background:var(--sticker);border:2px solid var(--ink);border-radius:6px;font:800 12px var(--f)}
+@media (max-width:700px){.zbar{grid-template-columns:1fr 1fr}#val{height:260px}}
+/* the whole page as a PDF: one panel a sheet */
+@media print{
+  @page{size:A4 landscape;margin:10mm}
+  body{background:#fff!important}
+  .bar .tabs,.tape,#listView,.back,.btn,#foot,dialog,.vtip{display:none!important}
+  #stockView{display:block!important}
+  #stockView .panel{animation:none;break-inside:avoid;margin:0 0 8mm;box-shadow:none;transform:none}
+  #valPanel{break-before:page;break-after:page}
+}
 </style>
 
 <div class="wrap" lang="en">
@@ -256,11 +287,21 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     <section class="panel s5">
       <article class="fv big" id="sfv"></article>
       <button class="btn" id="shot" type="button">Save the card as an image</button>
+      <button class="btn sm" id="deck" type="button">Save the whole page as a PDF</button>
     </section>
     <section class="panel s7">
       <span class="tag b">Every model, one by one</span>
       <div class="cap" id="modelsCap"></div>
       <div class="models" id="models"></div>
+    </section>
+    <section class="panel s12" id="valPanel">
+      <span class="tag b">Cheap or expensive against its own history?</span>
+      <div id="valHead"></div>
+      <div class="vwrap"><svg id="val" role="img" aria-label="Its valuation multiple month by month, over the five zones of its own history"></svg><div class="vtip" id="valTip" hidden></div></div>
+      <div class="zbar" id="zbar"></div>
+      <div class="cap" id="valCap"></div>
+      <h3 class="vh3">Which measure fits it?</h3>
+      <div class="vtable" id="valTable"></div>
     </section>
     <section class="panel s12">
       <span class="tag">Key numbers</span>
@@ -521,13 +562,15 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     $('shot').disabled = true // until its models are loaded, which the image lists
     $('modelsCap').textContent = 'Opening its numbers…'
     $('models').innerHTML = ''; $('keys').innerHTML = ''; $('years').textContent = ''; $('yearsCap').textContent = ''
+    for (const id of ['valHead', 'zbar', 'valCap', 'valTable']) $(id).innerHTML = ''
+    $('val').textContent = ''; $('val').style.height = '0'
     let d = null
     try { d = await getDetail(o.sym) } catch (e) { if (openSym === o.sym) $('modelsCap').textContent = `Could not load its numbers: ${e.message}` ; return }
     if (openSym !== o.sym) return // another stock was opened meanwhile
     if (!d) { $('modelsCap').textContent = 'No detailed numbers are saved for this stock yet.'; return }
     openDetail = d
     $('shot').disabled = false
-    drawModels(o, d); drawKeys(o, d); drawYears(o, d)
+    drawModels(o, d); drawVal(o, d); drawKeys(o, d); drawYears(o, d)
   }
   function drawModels(o, d) {
     const used = d.models.filter((m) => m.used), top = Math.max(o.c ?? 0, ...d.models.map((m) => m.v ?? 0)) || 1
@@ -545,6 +588,83 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       svg.appendChild(rc.rectangle(4, 5, Math.max(3, x(m.v) - 4), 14, { fill: m.used ? (m.v >= o.c ? C.up : C.down) : C.weak, fillStyle: 'hachure', hachureGap: 4, fillWeight: 2, stroke: C.ink, strokeWidth: 1.6, roughness: 1.2, seed: 21 + +svg.dataset.i }))
       if (o.c > 0) svg.appendChild(rc.line(x(o.c), 1, x(o.c), 23, { stroke: C.ink, strokeWidth: 2.6, roughness: 0.8, seed: 5 }))
     }
+  }
+  // ---- cheap or expensive against its own history (the snapshot's `val`; the rules are in scripts/site/zones.js)
+  const ZONES = ['Very cheap for it', 'Cheap for it', 'Its usual range', 'Expensive for it', 'Very expensive for it']
+  const ZFILL = [[C.up, 0.4], [C.up, 0.17], [C.weak, 0.2], [C.down, 0.17], [C.down, 0.4]]
+  const FIG = { pe: 'earnings', ps: 'sales', pfcf: 'free cash flow' }
+  const HALO = `paint-order:stroke;stroke:${C.paper};stroke-width:4px;stroke-linejoin:round` // a label stays readable where it crosses the line
+  const mon = (m) => `${MONTHS[+m.slice(5, 7) - 1]} ${m.slice(0, 4)}`
+  const times = (x) => `${x >= 100 ? x.toFixed(0) : x.toFixed(1)}×`
+  function listNote(l, first) {
+    if (!l) return ''
+    // the line can start later than the prices: the saved yearly statements begin later, or the first months had a loss
+    if (first && first > l.from && l.kind !== 'flat') return `${l.kind === 'sec' ? `It began trading as itself in ${mon(l.from)}${l.was ? ` (before that the ticker was a blank-cheque shell, ${l.was})` : ''}; from its SEC record: ${l.src}. ` : ''}The line starts in ${mon(first)}: the months before have no usable figure in the saved yearly statements. A longer history would move the zones.`
+    if (l.kind === 'sec') return `Its history here starts in ${mon(l.from)}, when it began trading as itself${l.was ? `: before that the ticker was a blank-cheque shell, ${l.was}` : ''}.${l.cut ? ` The ${l.cut} month${l.cut === 1 ? '' : 's'} before are left out.` : ''} From its SEC record: ${l.src}.`
+    if (l.kind === 'flat') return `Its first ${l.cut} months sat near $10 without moving, the mark of a blank-cheque shell, so they are left out and its history starts in ${mon(l.from)}. This is read from the price alone: no SEC record confirms it.`
+    if (l.kind === 'first') return `Its saved prices begin in ${mon(l.from)}, its first month of trading.`
+    return `The saved prices go back to ${mon(l.from)} only, so "its own history" means the months since then. A longer history would move the zones.`
+  }
+  function drawVal(o, d) {
+    const v = d.val, svg = $('val'), tip = $('valTip')
+    svg.textContent = ''; tip.hidden = true; svg.onpointermove = svg.onpointerleave = null
+    const cell = (x, why) => (x == null ? `<em>${esc(why)}</em>` : `<b>${times(x)}</b>`)
+    $('valTable').innerHTML = v?.table ? `<div class="th">Measure</div><div class="th">Today, on the last 12 months</div><div class="th">On next year's forecast</div>` +
+      v.table.map((r) => `<div><b>${r.name}</b>${r.k === v.k ? '<span class="pick">read on this</span>' : ''}</div><div>${cell(r.trail, r.whyTrail)}</div><div>${cell(r.fwd, r.whyFwd)}</div>`).join('') : '<div class="th">No measure can be computed without a price and yearly statements.</div>'
+    if (!v || v.none) {
+      svg.style.height = '0'; $('zbar').innerHTML = ''
+      $('valHead').innerHTML = `<div class="lbl why">${esc(v?.none ?? 'No valuation history is saved for this stock yet')}.</div>`
+      $('valCap').textContent = listNote(v?.list)
+      return
+    }
+    const n = v.points.length, fig = FIG[v.k]
+    $('valHead').innerHTML = `<div class="vnow"><span class="chip z${v.zone}">${ZONES[v.zone]}</span><span>${v.name} today <b>${times(v.now)}</b></span><span>its middle value over ${n} months: ${times(v.median)}</span></div><div class="mwhy">${esc(v.why)}</div>`
+    // the five zones as prices: where today's 12-month figure would put the price
+    const range = (i, f) => (i === 0 ? `under ${f(v.levels[0], v.bands[0])}` : i === 4 ? `over ${f(v.levels[3], v.bands[3])}` : `${f(v.levels[i - 1], v.bands[i - 1])} to ${f(v.levels[i], v.bands[i])}`)
+    $('zbar').innerHTML = ZONES.map((name, i) => `<div class="zc z${i}${i === v.zone ? ' on' : ''}"><b>${name}</b><span>${range(i, (p) => money(o, p))}</span><em>${v.name} ${range(i, (p, m) => times(m))}</em>${i === v.zone ? `<span class="here">Today ${money(o, o.c)}</span>` : ''}</div>`).join('')
+    $('valCap').textContent = `Each zone holds a fifth of its months: the lowest fifth is the accumulation side, the highest the selling side. One point a month: the closing price over its ${fig} of the 12 months to that date, read between its annual reports. The prices are what each zone means on today's ${fig}. ${v.fwd ? `On next year's forecast its ${v.name} would be ${times(v.fwd)}; forecasts have no saved history, so that number is not given a zone. ` : ''}${listNote(v.list, v.points[0][0])} A cheap zone says the price is low against its own past, not that the business is sound.`
+    // the chart
+    svg.style.height = ''
+    const W = svg.clientWidth, H = svg.clientHeight, rc = rough.svg(svg), L = 44, R = 66, T = 12, B = H - 24
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`)
+    const idx = (m) => +m.slice(0, 4) * 12 + +m.slice(5, 7) - 1, vals = v.points.map((p) => p[1]).sort((a, b) => a - b)
+    const m0 = idx(v.points[0][0]), m1 = Math.max(idx(v.points[n - 1][0]), o.at ? idx(o.at.slice(0, 7)) : 0)
+    const hi = Math.max(v.now, v.fwd ?? 0, v.bands[3] * 1.12, vals[Math.floor((n - 1) * 0.97)]) * 1.08, lo = Math.max(0, Math.min(vals[0], v.now, v.fwd ?? v.now) * 0.82)
+    const X = (m) => L + (W - L - R) * (m - m0) / Math.max(1, m1 - m0), Y = (x) => T + (B - T) * (hi - Math.min(hi, Math.max(lo, x))) / (hi - lo)
+    const edges = [lo, ...v.bands, hi]
+    ZFILL.forEach(([col, op], i) => { if (edges[i + 1] <= lo || edges[i] >= hi) return; const y1 = Y(edges[i + 1]), y0 = Y(edges[i]); svg.appendChild(svgEl('rect', { x: L, y: y1, width: W - L - R, height: Math.max(0, y0 - y1), fill: col, 'fill-opacity': op })) })
+    let lastY = Infinity
+    v.bands.forEach((b, i) => {
+      if (b <= lo || b >= hi) return
+      svg.appendChild(svgEl('line', { x1: L, x2: W - R, y1: Y(b), y2: Y(b), stroke: C.ink, 'stroke-opacity': 0.35, 'stroke-width': 1.2, 'stroke-dasharray': '5 5' }))
+      if (lastY - Y(b) < 14) return // too close to the label below it: the boxes under the chart carry every number
+      lastY = Y(b)
+      label(svg, L - 6, Y(b) + 4, times(b), 12, C.mut, 'end', 700); label(svg, W - R + 6, Y(b) + 4, money(o, v.levels[i]), 12, C.ink, 'start', 800)
+    })
+    const step = Math.ceil((m1 - m0) / 12 / Math.max(2, Math.floor((W - L - R) / 62)))
+    for (let y = Math.ceil(m0 / 12); y * 12 <= m1; y += 1) if (y % step === 0) label(svg, X(y * 12), H - 6, y, 12, C.mut)
+    // the line, broken where months are missing (a loss, or a multiple too large to mean anything)
+    let seg = []
+    const flush = () => { if (seg.length > 1) svg.appendChild(rc.linearPath(seg, { stroke: C.ink, strokeWidth: 2.3, roughness: 0.55, bowing: 0.4, seed: 17 })); else if (seg.length) svg.appendChild(svgEl('circle', { cx: seg[0][0], cy: seg[0][1], r: 1.8, fill: C.ink })); seg = [] }
+    v.points.forEach((p, i) => { if (i && idx(p[0]) - idx(v.points[i - 1][0]) > 1) flush(); seg.push([X(idx(p[0])), Y(p[1])]) }); flush()
+    svg.appendChild(rc.rectangle(L, T, W - L - R, B - T, { stroke: C.ink, strokeWidth: 2, roughness: 0.9, seed: 4 }))
+    // today, and next year's forecast beside it
+    const up = v.fwd == null || v.now >= v.fwd, xn = X(m1)
+    if (v.fwd != null) { svg.appendChild(svgEl('circle', { cx: xn, cy: Y(v.fwd), r: 6, fill: C.card, stroke: C.ink, 'stroke-width': 2.2 })); label(svg, xn - 11, Math.min(B - 5, Math.max(T + 12, Y(v.fwd) + (up ? 17 : -9))), `forecast ${times(v.fwd)}`, 12.5, C.ink, 'end', 700).setAttribute('style', HALO) }
+    svg.appendChild(rc.circle(xn, Y(v.now), 17, { fill: ZFILL[v.zone][0], fillStyle: 'solid', stroke: C.ink, strokeWidth: 2.4, roughness: 0.9, seed: 9 }))
+    label(svg, xn - 13, Math.min(B - 5, Math.max(T + 13, Y(v.now) + (up ? -9 : 17))), `today ${times(v.now)}`, 14, C.ink, 'end', 800).setAttribute('style', HALO)
+    // pointing at a month names it
+    const cross = svg.appendChild(svgEl('line', { y1: T, y2: B, stroke: C.ink, 'stroke-width': 1.5, visibility: 'hidden' })), dot = svg.appendChild(svgEl('circle', { r: 5, fill: C.ink, stroke: C.card, 'stroke-width': 2, visibility: 'hidden' }))
+    svg.onpointermove = (e) => {
+      const r = svg.getBoundingClientRect(), mx = (e.clientX - r.left) * W / r.width
+      let best = v.points[0]
+      for (const p of v.points) if (Math.abs(X(idx(p[0])) - mx) < Math.abs(X(idx(best[0])) - mx)) best = p
+      const x = X(idx(best[0]))
+      cross.setAttribute('x1', x); cross.setAttribute('x2', x); cross.setAttribute('visibility', 'visible'); dot.setAttribute('cx', x); dot.setAttribute('cy', Y(best[1])); dot.setAttribute('visibility', 'visible')
+      tip.textContent = `${mon(best[0])}: ${v.name} ${times(best[1])}, ${ZONES[v.bands.filter((b) => best[1] > b).length].toLowerCase()}`
+      tip.hidden = false; tip.style.left = `${Math.max(0, Math.min(r.width - tip.offsetWidth, x * r.width / W - tip.offsetWidth / 2))}px`
+    }
+    svg.onpointerleave = () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden') }
   }
   function drawKeys(o, d) {
     const show = (r) => (r.unit === 'money' ? big(o, r.v) : r.unit === 'price' ? money(o, r.v) : r.unit === '%' ? `${r.v.toFixed(1)}%` : r.unit === 'years' ? `${r.v.toFixed(1)} years` : r.v.toFixed(r.v >= 100 ? 0 : 1))
@@ -604,6 +724,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     }
   }
   const redrawShot = () => { const o = BY.get(openSym); if (o) drawShot(o, openDetail, $('withHandle').checked) }
+  $('deck').addEventListener('click', () => window.print())
   $('shot').addEventListener('click', async () => { $('shotMsg').textContent = ''; await document.fonts?.ready; redrawShot(); $('dlg').showModal() })
   $('withHandle').addEventListener('change', redrawShot)
   $('closeShot').addEventListener('click', () => $('dlg').close())
@@ -631,7 +752,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   }
   addEventListener('hashchange', route)
   let rz = 0
-  new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(() => { if (view.stock) { const o = view.stock; drawGauge($('sfv'), o); if (openDetail) { drawModels(o, openDetail); drawYears(o, openDetail) } } else { layout(); frame(); drawHist(); if (sel) drawGauge($('fv'), sel) } }, 150) }).observe(document.querySelector('.wrap'))
+  new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(() => { if (view.stock) { const o = view.stock; drawGauge($('sfv'), o); if (openDetail) { drawModels(o, openDetail); drawVal(o, openDetail); drawYears(o, openDetail) } } else { layout(); frame(); drawHist(); if (sel) drawGauge($('fv'), sel) } }, 150) }).observe(document.querySelector('.wrap'))
 
   const start = () => { route(); if (!still) requestAnimationFrame(loop) }
   ;(document.fonts?.ready ?? Promise.resolve()).then(start, start)

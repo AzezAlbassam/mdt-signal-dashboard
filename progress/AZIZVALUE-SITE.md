@@ -103,12 +103,38 @@ mcp-tv-get-symbol-data-batch per batch-NN.json, each answer saved as <w>/resp-NN
 refusal); `node scripts/site/quotes.js ingest <w>`; save each <w>/azq/*.json as the document azq/<its name> with
 ArtifactData (a new document each, so no version is needed) and copy them into <export>/azq/; then steps 3-4 below.
 
+## Cheap or expensive against its own history (2026-11-29)
+
+The owner's most wanted panel: a chart of the multiple that fits each stock, with its accumulation and selling zones,
+and never history from before the company itself was listed (his test: RKLB).
+
+- `scripts/site/zones.js` (the rules are in its header): P/S for a loss-maker, P/E otherwise, falling back to P/FCF
+  then P/S under 36 usable months; one point a month (close over the 12-month figure at that time, read between the
+  annual reports); the zones are fifths of those points, shown as prices on today's figure. The snapshot carries it as
+  `val` in each stock's details; the page draws it (`drawVal`).
+- Two rules were changed the same day after the first run on the real list, and are marked POST-HOC in the header: the
+  zone no longer mixes a forecast P/E with trailing history, and the 12-month figure is no longer held flat for a year
+  (that made 39% of stocks "very cheap").
+- `scripts/site/listing.js` reads, from each company's own SEC record, the month it began trading as itself: a shell
+  name that ended, an 8-K with item 5.06, or a registrant born through a merger filing that then filed 8-A12B. Run on
+  2026-11-29: 701 US companies checked, 68 came through a shell (RKLB: 2021-08, 9 shell months cut). It needs
+  SEC_USER_AGENT. The result holds tickers, so it is the artifact document `meta/azlisted`, never a committed file;
+  `compute.cjs` reads it from the export. Re-run it when stocks are added:
+  `node scripts/site/listing.js <scratchpad>/computed.json <scratchpad>/sdb <scratchpad>/sec`, then set `meta/azlisted`
+  from `<scratchpad>/sdb/meta/azlisted.json`.
+- Limits, told to the owner: he asked for history from 2000, but the saved monthly prices start in 2020-11 for most
+  stocks (2016-11 for 126, 2005-12 for 25) and the yearly statements in 2010; the page says on each chart how far its
+  history goes. Deeper prices need one TradingView call a stock. A history of forecast (forward) multiples exists
+  nowhere we can reach. A company that changed its business without a shell (Nebius, once Yandex) is not caught.
+- "Save the whole page as a PDF" prints the stock's page, one panel a sheet (print styles). A first version of the
+  presentation he asked for; he is sending more examples.
+
 ## First data, and every update
 
 1. (Done once.) The workflow prints the service account's PUBLIC key; it is saved as `site/data/public-key.pem`.
 2. Export the stocks page's database (https://claude.ai/artifact/TUkdHCEyfRfBorus6K5MDa) with ArtifactData `list`,
    query {limit: 1000} and every `next_cursor`, `out_dir` <scratchpad>/sdb, for the collections `cache`, `q`, `qsnap`,
-   `lists`, `meta`, `fvlog`. Give this to a subagent: the listings are long.
+   `lists`, `meta` (it holds `azlisted`, the listing months), `fvlog`, `azq`. Give this to a subagent: the listings are long.
 3. `node scripts/build-stocks-page.js`, then `NODE_PATH=$(npm root -g) node scripts/site/compute.cjs <scratchpad>/sdb
    <scratchpad>/computed.json`, then `node scripts/site/snapshot.js <scratchpad>/computed.json > <scratchpad>/snapshot.json`.
    The plain files stay in the scratchpad: never commit them.

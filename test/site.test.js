@@ -10,6 +10,8 @@ import { buildSnapshot, bucketOf, keyNumbers, suspect } from '../scripts/site/sn
 import { hostedPage } from '../scripts/site/build.js'
 import { documentsOf } from '../scripts/site/upload.js'
 import { planFor, rowsOf } from '../scripts/site/quotes.js'
+import { valuationChart, multipleHistory, listing, flatRun } from '../scripts/site/zones.js'
+import { deSpac } from '../scripts/site/listing.js'
 
 const { privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } })
 
@@ -173,4 +175,69 @@ test('the rules template gives the site documents to the owner only', () => {
   const rules = fs.readFileSync('site/firestore.rules.template', 'utf8')
   assert.match(rules, /match \/site\/\{doc\}[\s\S]*email_verified == true[\s\S]*== "__OWNER_EMAIL__"[\s\S]*allow write: if false/)
   assert.match(rules, /match \/\{document=\*\*\}[\s\S]*allow read, write: if false/)
+})
+
+// ---- the valuation chart (scripts/site/zones.js, scripts/site/listing.js)
+const monthT = (y, m) => Date.UTC(y, m, 1) / 1000
+// `n` monthly bars ending 2026-10; a company with a December year end, steady 100 sales and 10 profit on 10 shares
+const charted = (closes, over = {}) => {
+  const t = closes.map((_, i) => monthT(2026, 9 - (closes.length - 1 - i)))
+  const hist = [2019, 2020, 2021, 2022, 2023, 2024, 2025].map((y) => ({ y, rev: 100, ni: 10, eps: 1, fcf: 8, shares: 10 }))
+  return { sym: 'NASDAQ:ZZZ', market: 'us', hasFin: true, quoteAt: Date.UTC(2026, 10, 27), fyEnd: Date.UTC(2025, 11, 31) / 1000, peNow: 20, hist, px: { t, c: closes }, fair: { profile: 'Profitable' },
+    q: { close: 20, earnings_per_share_diluted_ttm: 1, total_revenue_ttm: 100, free_cash_flow_ttm: 8, market_cap_basic: 200, total_shares_outstanding: 10, price_sales_current: 2, price_free_cash_flow_ttm: 25, earnings_per_share_forecast_next_fy: 1.25, revenue_forecast_next_fy: 125 }, ...over }
+}
+
+test('the valuation chart: the multiple that fits, its five zones as prices, and the forecast only as a side number', () => {
+  const closes = Array.from({ length: 50 }, (_, i) => 10 + i * 0.4) // P/E from 10 up to 29.6
+  const v = valuationChart(charted(closes))
+  assert.equal(v.k, 'pe'); assert.equal(v.points.length, 50); assert.deepEqual(v.points[0], ['2022-09', 10]); assert.deepEqual(v.points.at(-1), ['2026-10', 29.6])
+  assert.deepEqual(v.bands, [13.92, 17.84, 21.76, 25.68]) // the 20th, 40th, 60th and 80th percentiles of 10 … 29.6
+  assert.deepEqual(v.levels, [13.92, 17.84, 21.76, 25.68]) // times today's earnings per share of 1
+  assert.equal(v.now, 20); assert.equal(v.zone, 2); assert.equal(v.fwd, 16) // 20 / 1.25, shown, never placed in a zone
+  assert.equal(v.list.kind, 'first'); assert.equal(v.list.from, '2022-09')
+  // a loss-maker is read on its sales; price x shares / sales
+  const loss = valuationChart(charted(closes, { peNow: null, q: { ...charted(closes).q, earnings_per_share_diluted_ttm: -1 } }))
+  assert.equal(loss.k, 'ps'); assert.equal(loss.points[0][1], 1); assert.match(loss.why, /not profitable/)
+  assert.equal(loss.table.find((r) => r.k === 'pe').trail, null); assert.match(loss.table.find((r) => r.k === 'pe').whyTrail, /lost money/)
+  // too little history says so, with the count; no sales says so
+  assert.match(valuationChart(charted(closes.slice(0, 20))).none, /Only 20 months/)
+  assert.match(valuationChart(charted(closes, { fair: { profile: 'Pre-revenue' } })).none, /no sales/)
+  // profitable, but its earnings history is too short: falls back to free cash flow and says why
+  const young = charted(closes); young.hist = young.hist.map((r) => (r.y < 2025 ? { ...r, eps: -1 } : r))
+  const fb = valuationChart(young); assert.equal(fb.k, 'pfcf'); assert.match(fb.why, /read on its P\/FCF instead/)
+})
+
+test('the 12-month figure moves between annual reports, and never looks ahead of the first one', () => {
+  const s = charted(Array.from({ length: 40 }, () => 30))
+  s.hist = [{ y: 2024, eps: 1, rev: 100, shares: 10 }, { y: 2025, eps: 3, rev: 100, shares: 10 }]; s.q.earnings_per_share_diluted_ttm = 3
+  const h = Object.fromEntries(multipleHistory(s, 'pe').points)
+  assert.equal(h['2024-12'], undefined) // before the first fiscal year end: no figure yet
+  assert.ok(Math.abs(h['2025-01'] - 30) < 0.3, h['2025-01']); assert.ok(Math.abs(h['2025-07'] - 15) < 0.4, h['2025-07']); assert.equal(h['2026-06'], 10) // earnings 1, about 2, then 3
+})
+
+test('a company that came through a shell starts at its own listing: by its SEC record, else by a price that sat still', () => {
+  const spac = [9.95, 10.1, 10.4, 10.2, 11.8, 10.5, 10, 10.9, 10.2, 10.0, 16, 14, 16, 12, ...Array.from({ length: 59 }, (_, i) => 5 + i)] // 73 months: nine as a shell, with an announcement jump
+  const s = charted(spac, { q: { ...charted(spac).q, earnings_per_share_diluted_ttm: -1 }, peNow: null })
+  assert.equal(listing(s).kind, 'first') // the price alone cannot tell (the jump at the announcement breaks the still run)
+  const sub = { name: 'Rocket Co', formerNames: [{ name: 'Vector Acquisition Corp', from: '2020-08-07T00:00:00.000Z', to: '2021-07-30T00:00:00.000Z' }],
+    filings: { recent: { form: ['10-K', '8-K', '8-K'], items: ['', '1.01,2.01,5.06,9.01', '7.01'], filingDate: ['2026-02-20', '2021-07-31', '2020-10-01'] } } }
+  const first = new Date(s.px.t[0] * 1000).toISOString().slice(0, 10)
+  const hit = deSpac(sub, first); assert.equal(hit.from, '2021-07'); assert.equal(hit.was, 'Vector Acquisition Corp'); assert.match(hit.src, /5\.06.*2021-07-31/)
+  const v = valuationChart({ ...s, listed: hit })
+  assert.equal(v.list.kind, 'sec'); assert.equal(v.list.cut, 9); assert.equal(v.points[0][0], '2021-07'); assert.ok(v.points.every((p) => p[0] >= '2021-07'))
+  // a plain rename, or a shell 8-K from before the saved prices, is not a listing
+  assert.equal(deSpac({ ...sub, formerNames: [{ name: 'Rocket Company Inc', to: '2023-01-01T00:00:00.000Z' }], filings: { recent: { form: ['8-K'], items: ['5.06'], filingDate: ['2015-01-01'] } } }, first), null)
+  // no SEC record: a series from its first trade, starting near $10 and still for 8 months
+  const still = charted([10, 10.02, 10.05, 10.01, 10.1, 10.12, 10.15, 10.2, 6, 7, ...Array.from({ length: 40 }, (_, i) => 8 + i)])
+  assert.equal(flatRun(still.px.c), 8); assert.deepEqual([listing(still).kind, listing(still).i], ['flat', 8])
+  // a series as long as the saved window is not a first trade, and a still start there is not read as a shell
+  const windowed = charted([10, 10.02, 10.05, 10.01, 10.1, 10.12, 10.15, 10.2, ...Array.from({ length: 64 }, (_, i) => 12 + i)])
+  assert.equal(windowed.px.c.length, 72); assert.equal(listing(windowed).kind, 'window')
+})
+
+test('in its listing year the share count is the first full year\'s, not the average diluted by the months before', () => {
+  const closes = Array.from({ length: 40 }, () => 10), s = charted(closes, { listed: { from: '2023-07' } })
+  s.hist = [{ y: 2022, rev: 100, shares: 2 }, { y: 2023, rev: 100, shares: 5 }, { y: 2024, rev: 100, shares: 10 }, { y: 2025, rev: 100, shares: 10 }]
+  const h = Object.fromEntries(multipleHistory(s, 'ps').points)
+  assert.equal(h['2023-07'], 1); assert.equal(h['2024-03'], 1) // 10 x 10 shares / 100, from the listing on
 })
