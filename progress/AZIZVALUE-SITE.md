@@ -41,22 +41,45 @@ The default `firebase-adminsdk` service account may NOT deploy rules or Hosting 
 firebaserules.googleapis.com). The owner gave it the role "Firebase Admin" (console.cloud.google.com → IAM → the
 `firebase-adminsdk-...` row → Edit → Add another role); the role took about a minute to apply, then the deploy passed.
 
+## Aziz Value, all stocks, a page per stock (2026-11-29)
+
+The owner: all his stocks on the first page and the favourites on a second; «نغير الفير فاليو نخليها العزيز فاليو …
+ناخذ الافرج حق كل الموديلات»; a page per stock with its details; «إذا ما في بيانات للسهم تكتب ليش … مو داش ولا
+صفر»; the card saved as an image, with or without his X account @AzizzUnited; and the site in English.
+
+- `scripts/site/compute.cjs`: runs the real stocks page (pages/stocks.html) headless over an export of its database,
+  TradingView answering "quota spent", and dumps what the page computed for every stock (each model's value, the
+  inputs, the quote). No valuation code is re-implemented.
+- `scripts/site/aziz.js`: Aziz Value = the plain average of the models with a value. Two guards, each named on the
+  stock's page: a model that does not fit the company (a bank's DCF; net cash, a floor) is not counted, and a model
+  over 3 times, or under a third of, the models' median is left out (the stocks page's own outlier rule). Every model
+  without a value says why (`whyMissing`). 9 models are shown: `pb` has no value for any stock yet.
+- `scripts/site/snapshot.js`: version 2: `stocks` (a short row per stock) and `details` in 32 buckets (models, key
+  numbers each with a value or a reason, yearly sales and profit). An Aziz Value over 3 times the price or under a
+  third of it is shown but not ranked (`sus`): nearly always a split the statements have not caught up with.
+- `scripts/site/upload.js`: Firestore `site/snapshot` (the list) and `site/d-b00 … d-b31` (details, read on opening
+  a stock). The sealed file is gzipped first.
+- The page: `#all` (US / Saudi, filters, search, sort), `#favourites`, `#s-<EXCHANGE>-<TICKER>`; the image is drawn
+  on a 1080 x 1350 canvas and saved by the browser (the share sheet on a phone).
+
+First run: 974 stocks; 701 US stocks valued from quotes saved to 2026-11-27 (632 with an Aziz Value, 74 of them not
+ranked); the 271 Saudi stocks have no saved quote in the page's database, so they say so until a run with fresh quotes.
+
 ## First data, and every update
 
-1. The first workflow run prints the service account's PUBLIC key in the step "Upload the snapshot". Save it as
-   `site/data/public-key.pem` (read the job log with the GitHub tools) and commit it.
-2. Export the stocks page's database (https://claude.ai/artifact/TUkdHCEyfRfBorus6K5MDa) with ArtifactData `list` and
-   `out_dir` <scratchpad>/sdb for the collections `meta`, `fvlog`, `qsnap`.
-3. `node scripts/site/snapshot.js <scratchpad>/sdb [fresh-quotes.json] > <scratchpad>/snapshot.json` (favourites with a
-   saved quote and a logged fair value; a fair value more than 60% from the price is marked weak, the page's own rule).
-   The plain snapshot stays in the scratchpad: never commit it.
+1. (Done once.) The workflow prints the service account's PUBLIC key; it is saved as `site/data/public-key.pem`.
+2. Export the stocks page's database (https://claude.ai/artifact/TUkdHCEyfRfBorus6K5MDa) with ArtifactData `list`,
+   query {limit: 1000} and every `next_cursor`, `out_dir` <scratchpad>/sdb, for the collections `cache`, `q`, `qsnap`,
+   `lists`, `meta`, `fvlog`. Give this to a subagent: the listings are long.
+3. `node scripts/build-stocks-page.js`, then `NODE_PATH=$(npm root -g) node scripts/site/compute.cjs <scratchpad>/sdb
+   <scratchpad>/computed.json`, then `node scripts/site/snapshot.js <scratchpad>/computed.json > <scratchpad>/snapshot.json`.
+   The plain files stay in the scratchpad: never commit them.
 4. `node scripts/site/seal.js site/data/public-key.pem <scratchpad>/snapshot.json > site/data/snapshot.enc.json`,
    commit, push. The workflow uploads it; the site shows it on the next visit.
 
-Known limits of this first version: fair values are the ones the stocks page logged (first computation of each
-month), so many read as weak late in a month; quotes are as fresh as the page's last visit unless step 3 is given
-today's quotes. Next: recompute fair values headless with the page's engine in the daily run; a page per stock; the
-fair-value card as a downloadable image.
+Known limits: quotes are as fresh as the stocks page's last visit (no TradingView call is made here yet), so Saudi
+stocks have none; each update adds about 1 MB to this repository's history (a data branch without history would fix
+that). Next: fresh quotes in a daily run; the page's other analyses (projection, Shariah verdict) on the stock's page.
 
 ## Checks
 

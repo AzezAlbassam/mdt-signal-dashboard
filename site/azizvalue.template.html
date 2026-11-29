@@ -20,10 +20,14 @@ bdi,.n{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
 
 /* header */
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
-.brand{font:800 34px/1 var(--f);letter-spacing:-.5px}
+.brand{font:800 34px/1 var(--f);letter-spacing:-.5px;color:var(--ink);text-decoration:none}
 .brand i{font-style:normal;color:var(--up)}
 .brand::after{content:"";display:block;height:7px;margin-top:3px;background:var(--acc);border-radius:60% 40% 70% 30%/90% 60% 80% 50%;transform:rotate(-1deg)}
-.say{font:600 15px var(--f);color:var(--mut);flex:1;min-width:180px}
+.tabs{display:flex;gap:8px;flex:1;min-width:200px}
+.tabs a{font:800 15px var(--f);color:var(--ink);text-decoration:none;padding:4px 14px;border:2.5px solid transparent;border-radius:14px 5px 12px 6px/6px 12px 5px 14px}
+.tabs a:hover{border-color:color-mix(in srgb,var(--ink) 35%,transparent)}
+.tabs a[aria-current="page"]{background:var(--sticker);border-color:var(--ink);transform:rotate(-1.2deg)}
+.tabs a:focus-visible,.brand:focus-visible,.back:focus-visible,.open:focus-visible{outline:2.5px solid var(--blue);outline-offset:3px}
 .pill{font:700 13px var(--f);padding:3px 12px;border:2px solid var(--ink);border-radius:14px 4px 12px 5px/5px 12px 4px 14px;background:var(--card)}
 .pill.live::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--down);margin-inline-end:7px;animation:blink 1.6s steps(2) infinite}
 @keyframes blink{50%{opacity:.25}}
@@ -67,7 +71,7 @@ bdi,.n{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
 
 /* stats */
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.stat b{display:block;font:800 40px/1.1 var(--f)}
+.stat b{display:block;font:800 clamp(24px,3vw,34px)/1.15 var(--f)}
 .stat span{font:600 13.5px/1.45 var(--f);color:var(--mut);display:block}
 .stat.g b{color:var(--up)} .stat.o b{color:var(--acc)}
 #hist{display:block;width:100%;height:170px;margin-top:6px}
@@ -83,7 +87,7 @@ bdi,.n{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
 
 /* lists */
 .rows{display:flex;flex-direction:column}
-.row{all:unset;box-sizing:border-box;display:grid;grid-template-columns:minmax(74px,auto) minmax(0,1fr) auto;align-items:center;gap:10px;padding:7px 4px;cursor:pointer;border-bottom:2px dashed color-mix(in srgb,var(--ink) 28%,transparent);font:600 14px var(--f)}
+.row{all:unset;box-sizing:border-box;display:grid;grid-template-columns:minmax(84px,auto) minmax(0,1fr) auto;align-items:center;gap:10px;padding:7px 4px;cursor:pointer;border-bottom:2px dashed color-mix(in srgb,var(--ink) 28%,transparent);font:600 14px var(--f)}
 .row:last-child{border-bottom:0}
 .row:hover,.row:focus-visible{background:color-mix(in srgb,var(--sticker) 40%,transparent)}
 .row:focus-visible{outline:2.5px solid var(--blue);outline-offset:1px}
@@ -103,25 +107,82 @@ footer{font:500 13px/1.7 var(--f);color:var(--mut)}
   .stat b{font-size:32px}
 }
 @media (prefers-reduced-motion:reduce){.tape .run,.pill.live::before{animation:none}}
+
+/* list tools */
+.tools{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end;margin:4px 0 10px}
+.seg{display:inline-flex;border:2.5px solid var(--ink);border-radius:12px 5px 10px 6px/6px 10px 5px 12px;overflow:hidden;background:var(--card)}
+.seg button{all:unset;cursor:pointer;font:700 13.5px var(--f);padding:5px 12px}
+.seg button+button{border-inline-start:2px solid var(--ink)}
+.seg button[aria-pressed="true"]{background:var(--sticker)}
+.seg button:focus-visible{outline:2.5px solid var(--blue);outline-offset:-3px}
+.field{display:flex;flex-direction:column;gap:2px;font:700 12px var(--f);color:var(--mut);min-width:0}
+.field input,.field select{font:600 14.5px var(--f);color:var(--ink);background:var(--card);border:2.5px solid var(--ink);border-radius:10px 5px 9px 6px/6px 9px 5px 10px;padding:5px 10px;max-width:100%}
+.field input{width:210px}
+.field input:focus-visible,.field select:focus-visible{outline:2.5px solid var(--blue);outline-offset:2px}
+.chip.w{white-space:normal;text-align:end;max-width:46ch}
+.btn{font:800 16px var(--f);color:var(--ink);background:var(--sticker);border:2.5px solid var(--ink);border-radius:14px 5px 12px 6px/6px 12px 5px 14px;padding:8px 22px;cursor:pointer;box-shadow:3px 4px 0 color-mix(in srgb,var(--ink) 20%,transparent)}
+.btn:hover{background:color-mix(in srgb,var(--sticker) 80%,var(--acc))}
+.btn:focus-visible{outline:2.5px solid var(--blue);outline-offset:3px}
+.btn.sm{font-size:13px;padding:3px 12px;background:var(--card);box-shadow:none}
+/* cards */
+.gauge{display:block;width:100%;height:56px;margin-top:4px}
+.lbl.why{color:var(--mut);font:600 15px/1.55 var(--f);margin-top:10px}
+.open{display:inline-block;margin-top:10px;font:800 14px var(--f);color:var(--blue);text-decoration:underline wavy;text-underline-offset:4px}
+.fv .chip{margin-top:4px}
+.fv.big{transform:none;margin-bottom:14px}
+.fv.big h2{font-size:52px}.fv.big .gap{font-size:70px}
+.back{font:800 15px var(--f);color:var(--blue);text-decoration:underline wavy;text-underline-offset:4px}
+/* a stock's page */
+.models{display:flex;flex-direction:column;margin-top:6px}
+.model{padding:8px 0;border-bottom:2px dashed color-mix(in srgb,var(--ink) 28%,transparent)}
+.model:last-child{border-bottom:0}
+.mh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;font:600 14.5px var(--f)}
+.mh b{font-weight:800;flex:1;min-width:150px}
+.mv{font:800 16px var(--f)}
+.model.off .mh b,.model.off .mv{color:var(--mut)}
+.mbar{display:block;width:100%;height:24px;margin-top:3px}
+.mwhy{font:500 13.5px/1.5 var(--f);color:var(--mut);margin-top:2px}
+.keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.key{background:var(--card);border:2px solid var(--ink);border-radius:10px 5px 9px 6px/6px 9px 5px 10px;padding:8px 12px;min-width:0}
+.key span{display:block;font:700 12.5px var(--f);color:var(--mut)}
+.key b{font:800 20px var(--f)}
+.key em{display:block;font:500 13px/1.45 var(--f);font-style:normal;color:var(--mut)}
+.key.none{border-style:dashed}
+#years{display:block;width:100%;height:230px;margin-top:6px}
+#stockView .panel{animation:rise .45s ease both}
+#stockView .panel:nth-of-type(2){animation-delay:.06s}#stockView .panel:nth-of-type(3){animation-delay:.12s}#stockView .panel:nth-of-type(4){animation-delay:.18s}
+@keyframes rise{from{opacity:.2;transform:translateY(10px)}}
+/* the image dialog */
+dialog{border:3px solid var(--ink);border-radius:16px 8px 14px 9px/9px 14px 8px 16px;background:var(--paper);color:var(--ink);padding:16px;max-width:min(92vw,460px);font-family:var(--f)}
+dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
+#shotCv{display:block;width:100%;height:auto;border:2px solid var(--ink)}
+.check{display:flex;align-items:center;gap:8px;font:700 15px var(--f);margin:12px 0}
+.check input{width:20px;height:20px;accent-color:var(--up)}
+.dlgBtns{display:flex;gap:10px;align-items:center}
+@media (max-width:860px){.field input{width:160px}.fv.big h2{font-size:40px}.fv.big .gap{font-size:54px}.tabs{order:3;flex-basis:100%}}
+@media (prefers-reduced-motion:reduce){#stockView .panel{animation:none}}
 </style>
 
 <div class="wrap" lang="en">
   <header class="bar">
-    <div class="brand">Aziz<i>Value</i></div>
-    <div class="say">Fair value for my stocks. What is each one really worth?</div>
+    <a class="brand" href="#all">Aziz<i>Value</i></a>
+    <nav class="tabs" aria-label="Pages">
+      <a href="#all" id="tabAll">All stocks</a>
+      <a href="#favourites" id="tabFav">Favourites</a>
+    </nav>
     <span class="pill live" id="asof"></span>
     <!--PILL--><span class="pill">Design preview</span><!--/PILL-->
   </header>
 
   <div class="tape" aria-hidden="true"><div class="run" id="tape"></div></div>
 
-  <main class="grid">
-    <section class="panel core s12" id="core" aria-label="Stock wheel and fair value card">
+  <main id="listView" class="grid">
+    <section class="panel core s12" id="core" aria-label="Stock wheel and Aziz Value card">
       <canvas id="cv"></canvas>
       <div class="in">
         <div class="wheelbox" id="wheel">
-          <span class="tag">My stock wheel</span>
-          <span class="hint">Each dot is a stock: tap one. Green is below fair value, red is above, grey is a weak estimate.</span>
+          <span class="tag" id="wheelTag">Stock wheel</span>
+          <span class="hint">Each dot is a stock: tap one. Green is priced below its Aziz Value, red is above. The longer the hair, the wider the gap.</span>
         </div>
         <article class="fv" id="fv" aria-live="polite"></article>
       </div>
@@ -133,167 +194,242 @@ footer{font:500 13px/1.7 var(--f);color:var(--mut)}
     </section>
 
     <section class="panel s7">
-      <span class="tag b">Where do the stocks sit against fair value?</span>
-      <svg id="hist" role="img" aria-label="Stocks by their gap to fair value"></svg>
+      <span class="tag b">Where do the stocks sit against their Aziz Value?</span>
+      <svg id="hist" role="img" aria-label="Stocks by their gap to Aziz Value"></svg>
       <div class="cap" id="histcap"></div>
     </section>
 
     <section class="panel s12">
-      <span class="tag">How we work out fair value: 10 methods, 6 company types</span>
+      <span class="tag">What is Aziz Value?</span>
       <div class="how">
         <div>
-          <h3>Profitable companies</h3>
+          <h3>One number from every model that fits</h3>
           <ul>
-            <li><b>Mature:</b> <span class="m">P/E 30% + DCF 30% + EV/EBITDA 25% + Graham 15%</span></li>
-            <li><b>Growth and tech:</b> <span class="m">PEG 30% + DCF 30% + P/E 20% + P/S 20%</span></li>
-            <li><b>Heavy and cyclical:</b> <span class="m">EV/EBITDA 40% + P/B 30% + P/E</span> on 5-year average earnings <span class="m">30%</span></li>
-            <li><b>Banks and financials:</b> <span class="m">P/E 50% + P/B 50%</span></li>
+            <li>We value each stock with <b>9 models</b>, then take the plain <b>average</b> of the ones that give a value. That average is its Aziz Value.</li>
+            <li>A model with no value for a stock always says why: no earnings, negative cash flow, too little history.</li>
+            <li>A model far from the rest (over 3 times their middle value, or under a third) is left out, and the stock's page says so.</li>
           </ul>
         </div>
         <div>
-          <h3>Not yet profitable</h3>
+          <h3>The 9 models</h3>
           <ul>
-            <li><b>Sells but loses money:</b> no earnings to measure against, so we value it on its sales, <span class="m">P/S 100%</span></li>
-            <li><b>On top of that:</b> we work out the growth today's price assumes, and ask if it is believable</li>
-            <li><b>No sales yet:</b> no fair value from us, only the cash it holds</li>
+            <li><span class="m">P/E</span> and <span class="m">P/E on 5-year average earnings</span>, each against the stock's own history</li>
+            <li><span class="m">PEG</span> (Lynch), <span class="m">DCF</span> on free cash flow, <span class="m">Graham number</span></li>
+            <li><span class="m">EV/EBITDA</span> and <span class="m">P/S</span> against their own history, <span class="m">P/B justified by ROE</span></li>
+            <li><span class="m">Net cash per share</span>: a floor, shown but never averaged in</li>
           </ul>
         </div>
       </div>
     </section>
 
-    <section class="panel s6">
-      <span class="tag g">Profitable companies</span>
-      <div class="rows" id="listP"></div>
-      <button class="more" id="moreP" type="button"></button>
+    <section class="panel s12" id="tablePanel">
+      <span class="tag g" id="tableTag">All stocks</span>
+      <div class="tools">
+        <div class="seg" id="segMarket" role="group" aria-label="Market">
+          <button type="button" data-v="us">US</button><button type="button" data-v="sa">Saudi</button>
+        </div>
+        <div class="seg" id="segKind" role="group" aria-label="Kind of company">
+          <button type="button" data-v="all">All</button><button type="button" data-v="p">Profitable</button><button type="button" data-v="n">Not yet profitable</button>
+        </div>
+        <label class="field"><span>Search</span><input id="search" type="search" placeholder="Ticker or name" autocomplete="off"></label>
+        <label class="field"><span>Sort</span>
+          <select id="sort">
+            <option value="gap">Cheapest against Aziz Value</option>
+            <option value="gapr">Most expensive against Aziz Value</option>
+            <option value="sym">Ticker A to Z</option>
+            <option value="models">Most models</option>
+          </select>
+        </label>
+      </div>
+      <div class="rows" id="rows"></div>
+      <div class="cap" id="rowsCap"></div>
+      <button class="more" id="more" type="button">Show 50 more</button>
     </section>
+  </main>
 
-    <section class="panel s6">
-      <span class="tag r">Not yet profitable</span>
-      <div class="rows" id="listN"></div>
-      <button class="more" id="moreN" type="button"></button>
+  <main id="stockView" class="grid" hidden>
+    <div class="s12"><a class="back" id="back" href="#all">← Back to the list</a></div>
+    <section class="panel s5">
+      <article class="fv big" id="sfv"></article>
+      <button class="btn" id="shot" type="button">Save the card as an image</button>
+    </section>
+    <section class="panel s7">
+      <span class="tag b">Every model, one by one</span>
+      <div class="cap" id="modelsCap"></div>
+      <div class="models" id="models"></div>
+    </section>
+    <section class="panel s12">
+      <span class="tag">Key numbers</span>
+      <div class="keys" id="keys"></div>
+    </section>
+    <section class="panel s12">
+      <span class="tag g">Sales and profit by year</span>
+      <svg id="years" role="img" aria-label="Sales and profit by fiscal year"></svg>
+      <div class="cap" id="yearsCap"></div>
     </section>
   </main>
 
   <footer id="foot"></footer>
 </div>
 
+<dialog id="dlg" aria-label="Save the card as an image">
+  <canvas id="shotCv" width="1080" height="1350"></canvas>
+  <label class="check"><input type="checkbox" id="withHandle" checked> Add my X account, @AzizzUnited</label>
+  <div class="dlgBtns">
+    <button class="btn" id="saveShot" type="button">Save image</button>
+    <button class="btn sm" id="closeShot" type="button">Close</button>
+  </div>
+  <p class="cap" id="shotMsg"></p>
+</dialog>
+
 <!--ROUGH--><script src="https://cdn.jsdelivr.net/npm/roughjs@4.6.6/bundled/rough.js"></script><!--/ROUGH-->
 <script>
 ;(() => {
-  const DATA = /*DATA*/[]
+  const SNAP = /*DATA*/null, DETAILS = /*DETAILS*/null
+  const getDetail = async (sym) => DETAILS?.[bucketOf(sym)]?.[sym] ?? null
+  const HANDLE = '@AzizzUnited'
+  const SHORT = { pe: 'P/E vs its history', pen: 'P/E, 5-year earnings', peg: 'PEG (Lynch)', dcf: 'Cash flow (DCF)', graham: 'Graham number', ev: 'EV/EBITDA vs history', ps: 'P/S vs its history', pbj: 'P/B by ROE' }
   const $ = (id) => document.getElementById(id)
   const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim()
-  const C = { ink: css('--ink'), mut: css('--mut'), up: css('--up'), down: css('--down'), blue: css('--blue'), acc: css('--acc'), sticker: css('--sticker'), weak: css('--weak'), card: css('--card') }
+  const C = { ink: css('--ink'), mut: css('--mut'), up: css('--up'), down: css('--down'), blue: css('--blue'), acc: css('--acc'), sticker: css('--sticker'), weak: css('--weak'), card: css('--card'), paper: css('--paper'), grid: css('--grid') }
+  const FONT = css('--f')
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
   const day = (iso) => `${MONTHS[+iso.slice(5, 7) - 1]} ${+iso.slice(8, 10)}`
-  const usd = (x) => `$${x >= 1 ? x.toFixed(2) : x.toFixed(4)}`
+  const unit = (o) => (o.cur === 'USD' ? '$' : `${o.cur} `)
+  const money = (o, x) => `${unit(o)}${Math.abs(x) >= 1 ? x.toFixed(2) : x.toFixed(4)}`
+  const big = (o, x) => { const a = Math.abs(x), [d, s] = a >= 1e12 ? [1e12, 'T'] : a >= 1e9 ? [1e9, 'B'] : a >= 1e6 ? [1e6, 'M'] : [1, '']; return `${x < 0 ? '−' : ''}${unit(o)}${(a / d).toFixed(d === 1 ? 0 : a / d >= 100 ? 0 : a / d >= 10 ? 1 : 2)}${s}` }
   const pct = (x) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(100 * x).toFixed(0)}%`
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const bucketOf = (sym) => `b${String([...sym].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 32).padStart(2, '0')}`
+  const svgEl = (tag, attrs, text) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text != null) e.textContent = text; return e }
+  const label = (svg, x, y, s, size, fill, anchor = 'middle', weight = 800) => svg.appendChild(svgEl('text', { x, y, 'text-anchor': anchor, 'font-size': size, 'font-weight': weight, fill, 'font-family': FONT }, s))
 
-  const D = DATA.map((o) => ({ ...o, g: o.f / o.c - 1 }))
-  const good = D.filter((o) => !o.w).sort((a, b) => Math.abs(b.g) - Math.abs(a.g)) // the fair values we stand behind
-  const SECT = [...new Set(D.map((o) => o.sec))]
-  const ring = [...D].sort((a, b) => SECT.indexOf(a.sec) - SECT.indexOf(b.sec) || b.g - a.g)
-  const tone = (o) => (o.w ? C.weak : o.g >= 0 ? C.up : C.down)
-  const lastPrice = D.map((o) => o.at).sort().pop()
-  const fairDay = D.map((o) => o.fd).sort().pop()
+  const ALL = SNAP.stocks.map((o) => ({ ...o, g: o.az > 0 && o.c > 0 && !o.sus ? o.az / o.c - 1 : null }))
+  const BY = new Map(ALL.map((o) => [o.sym, o]))
+  const slug = (o) => o.sym.replace(/[^A-Za-z0-9]/g, '-')
+  const SLUG = new Map(ALL.map((o) => [slug(o), o]))
+  const tone = (o) => (o.g == null ? C.weak : o.g >= 0 ? C.up : C.down)
+  const gapWord = (o) => (o.g >= 0 ? 'below its Aziz Value' : 'above its Aziz Value')
+  const lastPrice = ALL.map((o) => o.at).filter(Boolean).sort().pop()
 
   // ---- header, tape, footer
-  $('asof').textContent = `Prices as of ${day(lastPrice)}`
-  const tapeHtml = D.map((o) => `<span><b>$${esc(o.s)}</b> ${o.c.toFixed(2)} <span class="${o.ch >= 0 ? 'u' : 'd'}">${o.ch >= 0 ? '▲' : '▼'}${Math.abs(o.ch).toFixed(1)}%</span></span>`).join('')
+  $('asof').textContent = lastPrice ? `Prices as of ${day(lastPrice)}` : 'No prices saved yet'
+  const tapeOf = ALL.filter((o) => o.fav && o.c > 0)
+  const tapeHtml = tapeOf.map((o) => `<span><b>$${esc(o.s)}</b> ${o.c.toFixed(2)}${o.ch == null ? '' : ` <span class="${o.ch >= 0 ? 'u' : 'd'}">${o.ch >= 0 ? '▲' : '▼'}${Math.abs(o.ch).toFixed(1)}%</span>`}</span>`).join('')
   $('tape').innerHTML = tapeHtml + tapeHtml
-  $('foot').textContent = `${/*PREVIEW*/'This is a first preview of how the site will look. '}Prices were last updated ${day(lastPrice)}; fair values were computed ${day(fairDay)}. A weak estimate means the methods disagree widely or sit far from the price, so we do not rely on it. My own opinion, not advice.`
+  $('foot').textContent = `${/*PREVIEW*/'This is a first preview of how the site will look. '}Aziz Value is the average of the valuation models that give a value for a stock.${lastPrice ? ` Prices were last updated ${day(lastPrice)}.` : ''} My own opinion, not advice.`
 
-  // ---- stats
-  const under = good.filter((o) => o.g > 0).length
-  const med = (() => { const v = good.map((o) => o.g).sort((a, b) => a - b); return v.length ? (v[(v.length - 1) >> 1] + v[v.length >> 1]) / 2 : 0 })()
-  $('stats').innerHTML = `
-    <div class="stat"><b>${D.length}</b><span>stocks in my favourites</span></div>
-    <div class="stat g"><b>${under}/${good.length}</b><span>below fair value, of the estimates we rely on</span></div>
-    <div class="stat o"><b>${pct(med)}</b><span>median gap between fair value and price</span></div>`
+  // ---- what is shown: the page (all stocks or favourites), the market, the filters
+  const view = { fav: false, market: 'us', kind: 'all', q: '', sort: 'gap', shown: 50, stock: null }
+  const scope = () => ALL.filter((o) => (view.fav ? o.fav : o.m === view.market))
+  const valued = () => scope().filter((o) => o.g != null)
+  let sel = null, pinnedUntil = 0, ring = [], cycle = []
 
-  // ---- histogram (rough.js, drawn once and on resize)
-  const BINS = [[-Infinity, -0.4, 'below −40%'], [-0.4, -0.2, '−40 to −20'], [-0.2, 0, '−20 to 0'], [0, 0.2, '0 to +20'], [0.2, 0.4, '+20 to +40'], [0.4, Infinity, 'above +40%']]
-  function drawHist() {
-    const svg = $('hist'), W = svg.clientWidth, H = svg.clientHeight
-    svg.setAttribute('viewBox', `0 0 ${W} ${H}`)
+  // ---- the Aziz Value card (the list's small one and the stock page's big one)
+  function cardHtml(o, bigCard) {
+    const head = `<span class="tag">Aziz Value</span><h2>$${esc(o.s)}</h2><div class="nm">${esc(o.n)}</div>`
+    if (o.g == null) return `${head}<div class="lbl why">${esc(o.note ?? 'No Aziz Value for this stock')}</div>${o.c > 0 ? `<dl><dt>Price</dt><dd>${money(o, o.c)}</dd>${o.az > 0 ? `<dt>Computed value</dt><dd>${money(o, o.az)}</dd>` : ''}</dl>` : ''}${bigCard ? '' : `<a class="open" href="#s-${slug(o)}">Open its page →</a>`}`
+    return `${head}
+      <div class="gap">${pct(o.g)}</div>
+      <div class="lbl">${gapWord(o)}</div>
+      <dl><dt>Price</dt><dd>${money(o, o.c)}</dd><dt>Aziz Value</dt><dd>${money(o, o.az)}</dd></dl>
+      <svg class="gauge" role="img" aria-label="Price against Aziz Value"></svg>
+      <span class="chip ${o.p ? 'g' : o.p === false ? 'r' : ''}">${o.p ? 'Profitable' : o.p === false ? 'Not yet profitable' : 'Profit not reported'}</span>
+      <span class="chip">Average of ${o.u} model${o.u === 1 ? '' : 's'}</span>
+      <div class="foot">Price from ${day(o.at)}</div>
+      ${bigCard ? '' : `<a class="open" href="#s-${slug(o)}">Open its page →</a>`}`
+  }
+  function drawGauge(el, o) {
+    const svg = el.querySelector('.gauge'); if (!svg) return
+    const W = svg.clientWidth || 280, H = 56, rc = rough.svg(svg)
     svg.textContent = ''
-    const rc = rough.svg(svg), counts = BINS.map(([a, b]) => good.filter((o) => o.g >= a && o.g < b).length), max = Math.max(1, ...counts)
-    const bw = W / BINS.length, base = H - 30
-    BINS.forEach(([a, , label], i) => {
-      const h = (base - 26) * counts[i] / max, x = i * bw + bw * 0.16, col = a >= 0 ? C.up : C.down
-      if (counts[i]) svg.appendChild(rc.rectangle(x, base - h, bw * 0.68, h, { fill: col, fillStyle: 'hachure', hachureGap: 5, fillWeight: 2.2, stroke: C.ink, strokeWidth: 2, roughness: 1.3, seed: 7 + i }))
-      const t = (y, s, w, fill) => { const e = document.createElementNS('http://www.w3.org/2000/svg', 'text'); e.setAttribute('x', i * bw + bw / 2); e.setAttribute('y', y); e.setAttribute('text-anchor', 'middle'); e.setAttribute('font-size', w); e.setAttribute('font-weight', 800); e.setAttribute('fill', fill); e.setAttribute('font-family', css('--f')); e.textContent = s; svg.appendChild(e) }
-      t(base - h - 7, counts[i], 17, C.ink)
-      t(H - 8, W < 480 ? ['<−40', '−40', '−20', '+20', '+40', '>+40'][i] : label, W < 480 ? 11 : 12, C.mut)
-    })
-    svg.appendChild(rc.line(4, base, W - 4, base, { stroke: C.ink, strokeWidth: 2.4, roughness: 1.2, seed: 3 }))
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`)
+    const lo = Math.min(o.c, o.az), hi = Math.max(o.c, o.az), pad = (hi - lo) * 0.25 || hi * 0.1
+    const x = (v) => 14 + (W - 28) * (v - (lo - pad)) / (hi - lo + 2 * pad)
+    svg.appendChild(rc.line(8, 26, W - 8, 26, { stroke: C.ink, strokeWidth: 2.2, roughness: 1.4, seed: 5 }))
+    svg.appendChild(rc.line(x(o.c), 26, x(o.az), 26, { stroke: tone(o), strokeWidth: 6, roughness: 1.6, seed: 9 }))
+    const mark = (v, col, text) => { svg.appendChild(rc.circle(x(v), 26, 15, { fill: col, fillStyle: 'solid', stroke: C.ink, strokeWidth: 2, roughness: 1, seed: 11 })); label(svg, Math.min(W - 40, Math.max(40, x(v))), 52, text, 12, C.mut, 'middle', 700) }
+    mark(o.c, C.ink, 'price'); mark(o.az, tone(o), 'Aziz Value')
   }
-  $('histcap').textContent = `Upside to fair value for the ${good.length} stocks whose estimates we rely on. Right is cheaper than fair value, left is more expensive.`
-
-  // ---- lists
-  const sorted = (p) => D.filter((o) => o.p === p).sort((a, b) => a.w - b.w || b.g - a.g)
-  const rowHtml = (o) => `<button class="row" type="button" data-s="${esc(o.s)}"><span class="t">$${esc(o.s)}</span><span class="pf">${usd(o.c)} → fair ${usd(o.f)}</span>${o.w ? '<span class="chip w">weak estimate</span>' : `<span class="chip ${o.g >= 0 ? 'g' : 'r'}"><bdi>${pct(o.g)}</bdi></span>`}</button>`
-  function list(id, moreId, items) {
-    let open = false
-    const paint = () => {
-      $(id).innerHTML = (open ? items : items.slice(0, 8)).map(rowHtml).join('')
-      $(moreId).hidden = items.length <= 8
-      $(moreId).textContent = open ? 'Show fewer' : `All ${items.length} stocks`
-    }
-    $(moreId).addEventListener('click', () => { open = !open; paint() })
-    $(id).addEventListener('click', (e) => { const b = e.target.closest('.row'); if (b) { select(D.find((o) => o.s === b.dataset.s), true); $('core').scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' }) } })
-    paint()
-  }
-  list('listP', 'moreP', sorted(true))
-  list('listN', 'moreN', sorted(false))
-
-  // ---- the fair-value card
-  let sel = good[0] ?? D[0]
-  let pinnedUntil = 0
   function select(o, pin) {
     if (!o) return
     sel = o
     if (pin) pinnedUntil = Date.now() + 25000
-    const t = tone(o)
-    $('fv').style.setProperty('--tone', t)
-    $('fv').innerHTML = `
-      <span class="tag">Fair value card</span>
-      <h2>$${esc(o.s)}</h2>
-      <div class="nm">${esc(o.n)}</div>
-      <div class="gap">${pct(o.g)}</div>
-      <div class="lbl">${o.w ? 'Weak estimate, not relied on' : o.g >= 0 ? 'below fair value' : 'above fair value'}</div>
-      <dl><dt>Price</dt><dd>${usd(o.c)}</dd><dt>Fair value</dt><dd>${usd(o.f)}</dd></dl>
-      <svg id="gauge" role="img" aria-label="Price against fair value"></svg>
-      <span class="chip ${o.p ? 'g' : 'r'}">${o.p ? 'Profitable' : 'Not yet profitable'}</span>
-      <div class="foot">Price from ${day(o.at)} · fair value computed ${day(o.fd)}</div>`
-    drawGauge(o)
+    $('fv').style.setProperty('--tone', tone(o))
+    $('fv').innerHTML = cardHtml(o, false)
+    drawGauge($('fv'), o)
   }
-  function drawGauge(o) {
-    const svg = $('gauge'); if (!svg) return
-    const W = svg.clientWidth || 280, H = 56, rc = rough.svg(svg)
+
+  // ---- stats and histogram of the page's stocks
+  const BINS = [[-Infinity, -0.4, 'below −40%'], [-0.4, -0.2, '−40 to −20'], [-0.2, 0, '−20 to 0'], [0, 0.2, '0 to +20'], [0.2, 0.4, '+20 to +40'], [0.4, Infinity, 'above +40%']]
+  function drawStats() {
+    const all = scope(), v = valued(), under = v.filter((o) => o.g > 0).length
+    const gs = v.map((o) => o.g).sort((a, b) => a - b), med = gs.length ? (gs[(gs.length - 1) >> 1] + gs[gs.length >> 1]) / 2 : null
+    $('stats').innerHTML = `
+      <div class="stat"><b>${all.length}</b><span>${view.fav ? 'stocks in my favourites' : view.market === 'sa' ? 'Saudi stocks' : 'US stocks'}</span></div>
+      <div class="stat g"><b>${v.length ? `${under}/${v.length}` : '0'}</b><span>${v.length ? 'priced below their Aziz Value, of those that have one' : 'have an Aziz Value yet'}</span></div>
+      <div class="stat o">${med == null ? '<b>…</b><span>no gap to show until prices are saved</span>' : `<b>${pct(med)}</b><span>middle gap between Aziz Value and price</span>`}</div>`
+  }
+  function drawHist() {
+    const svg = $('hist'), W = svg.clientWidth, H = svg.clientHeight, v = valued()
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`)
-    const lo = Math.min(o.c, o.f), hi = Math.max(o.c, o.f), pad = (hi - lo) * 0.25 || hi * 0.1
-    const x = (v) => 14 + (W - 28) * (v - (lo - pad)) / (hi - lo + 2 * pad)
-    svg.appendChild(rc.line(8, 26, W - 8, 26, { stroke: C.ink, strokeWidth: 2.2, roughness: 1.4, seed: 5 }))
-    svg.appendChild(rc.line(x(o.c), 26, x(o.f), 26, { stroke: tone(o), strokeWidth: 6, roughness: 1.6, seed: 9 }))
-    const mark = (v, col, label) => {
-      svg.appendChild(rc.circle(x(v), 26, 15, { fill: col, fillStyle: 'solid', stroke: C.ink, strokeWidth: 2, roughness: 1, seed: 11 }))
-      const e = document.createElementNS('http://www.w3.org/2000/svg', 'text')
-      e.setAttribute('x', Math.min(W - 26, Math.max(26, x(v)))); e.setAttribute('y', 52); e.setAttribute('text-anchor', 'middle'); e.setAttribute('font-size', 12); e.setAttribute('font-weight', 700); e.setAttribute('fill', C.mut); e.setAttribute('font-family', css('--f')); e.textContent = label
-      svg.appendChild(e)
-    }
-    mark(o.c, C.ink, 'price'); mark(o.f, tone(o), 'fair')
+    svg.textContent = ''
+    const rc = rough.svg(svg), counts = BINS.map(([a, b]) => v.filter((o) => o.g >= a && o.g < b).length), max = Math.max(1, ...counts), bw = W / BINS.length, base = H - 30
+    BINS.forEach(([a, , text], i) => {
+      const h = (base - 26) * counts[i] / max, x = i * bw + bw * 0.16
+      if (counts[i]) svg.appendChild(rc.rectangle(x, base - h, bw * 0.68, h, { fill: a >= 0 ? C.up : C.down, fillStyle: 'hachure', hachureGap: 5, fillWeight: 2.2, stroke: C.ink, strokeWidth: 2, roughness: 1.3, seed: 7 + i }))
+      label(svg, i * bw + bw / 2, base - h - 7, counts[i], 17, C.ink)
+      label(svg, i * bw + bw / 2, H - 8, W < 480 ? ['<−40', '−40', '−20', '+20', '+40', '>+40'][i] : text, W < 480 ? 11 : 12, C.mut)
+    })
+    svg.appendChild(rc.line(4, base, W - 4, base, { stroke: C.ink, strokeWidth: 2.4, roughness: 1.2, seed: 3 }))
+    $('histcap').textContent = v.length ? `Gap to Aziz Value for ${v.length} stocks. Right is priced below its Aziz Value, left is above.` : 'No stock here has an Aziz Value yet, so there is nothing to chart.'
+  }
+
+  // ---- the table
+  const SORT = { gap: (a, b) => (b.g ?? -9) - (a.g ?? -9), gapr: (a, b) => (a.g ?? 9) - (b.g ?? 9), sym: (a, b) => (a.s < b.s ? -1 : a.s > b.s ? 1 : 0), models: (a, b) => b.u - a.u || (b.g ?? -9) - (a.g ?? -9) }
+  function rowsNow() {
+    const q = view.q.trim().toLowerCase()
+    return scope().filter((o) => (view.kind === 'all' || (view.kind === 'p' ? o.p === true : o.p === false)) && (!q || o.s.toLowerCase().includes(q) || o.n.toLowerCase().includes(q))).sort(SORT[view.sort])
+  }
+  function drawRows() {
+    const items = rowsNow()
+    $('rows').innerHTML = items.slice(0, view.shown).map((o) => `<a class="row" href="#s-${slug(o)}"><span class="t">$${esc(o.s)}</span><span class="pf">${esc(o.n)}${o.g == null ? '' : ` · ${money(o, o.c)} → ${money(o, o.az)}`}</span>${o.g == null ? `<span class="chip w">${esc(o.note ?? 'no value')}</span>` : `<span class="chip ${o.g >= 0 ? 'g' : 'r'}">${pct(o.g)}</span>`}</a>`).join('')
+    $('rowsCap').textContent = items.length ? `Showing ${Math.min(view.shown, items.length)} of ${items.length}.` : 'No stock matches. Clear the search or pick another filter.'
+    $('more').hidden = items.length <= view.shown
+  }
+  const seg = (id, key) => {
+    $(id).addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; view[key] = b.dataset.v; view.shown = 50; key === 'market' ? drawList() : (paintSeg(), drawRows()) })
+  }
+  const paintSeg = () => { for (const [id, key] of [['segMarket', 'market'], ['segKind', 'kind']]) for (const b of $(id).children) b.setAttribute('aria-pressed', b.dataset.v === view[key]) }
+  seg('segMarket', 'market'); seg('segKind', 'kind')
+  $('search').addEventListener('input', (e) => { view.q = e.target.value; view.shown = 50; drawRows() })
+  $('sort').addEventListener('change', (e) => { view.sort = e.target.value; drawRows() })
+  $('more').addEventListener('click', () => { view.shown += 50; drawRows() })
+
+  function drawList() {
+    $('tabAll').setAttribute('aria-current', view.fav ? 'false' : 'page'); $('tabFav').setAttribute('aria-current', view.fav ? 'page' : 'false')
+    $('segMarket').hidden = view.fav
+    $('tableTag').textContent = view.fav ? 'My favourites' : view.market === 'sa' ? 'Saudi stocks' : 'US stocks'
+    $('wheelTag').textContent = view.fav ? 'My favourites wheel' : 'Stock wheel'
+    paintSeg()
+    const v = valued()
+    const SECT = [...new Set(v.map((o) => o.sec))]
+    ring = [...v].sort((a, b) => SECT.indexOf(a.sec) - SECT.indexOf(b.sec) || b.g - a.g)
+    cycle = v.filter((o) => o.u >= 3).sort((a, b) => Math.abs(b.g) - Math.abs(a.g)).slice(0, 40)
+    if (!cycle.length) cycle = [...v]
+    if (ring.length) select(ring.includes(sel) ? sel : cycle[0])
+    else { sel = null; $('fv').style.setProperty('--tone', C.weak); $('fv').innerHTML = `<span class="tag">Aziz Value</span><div class="lbl why">${view.market === 'sa' && !view.fav ? 'No Saudi stock has a saved price yet, so none has an Aziz Value. They fill in with the next price update.' : 'No stock here has an Aziz Value yet.'}</div>` }
+    drawStats(); layout(); frame(); drawHist(); drawRows()
   }
 
   // ---- the wheel: pencil strands between the stocks. Every frame is drawn from the clock (requestAnimationFrame), so
-  // it turns and sways smoothly; each strand has its own slow sway instead of random jitter. Light on purpose: one
-  // canvas, ~300 strokes a frame, and it stops when the tab or the wheel is out of sight.
-  const cv = $('cv'), ctx = cv.getContext('2d'), N = ring.length, STEPS = [7, 13, 23, 31]
-  const PH = ring.map((_, i) => STEPS.map((k) => ((i * 97 + k * 31) % 628) / 100)) // a fixed phase per strand
+  // it turns and sways smoothly. Light on purpose: one canvas, a few hundred strokes a frame however many stocks there
+  // are (a long list draws a strand for every few stocks), and it stops when the tab or the wheel is out of sight.
+  const cv = $('cv'), ctx = cv.getContext('2d'), FR = [0.1, 0.186, 0.33, 0.44]
   let geo = null, rot = -Math.PI / 2, time = 0, visible = true, pos = [], nextAt = 5.5
   function layout() {
+    if ($('listView').hidden) return
     const core = $('core').getBoundingClientRect(), w = $('wheel').getBoundingClientRect(), f = $('fv').getBoundingClientRect()
     const dpr = Math.min(2, devicePixelRatio || 1)
     cv.width = Math.round(core.width * dpr); cv.height = Math.round(core.height * dpr)
@@ -304,36 +440,37 @@ footer{font:500 13px/1.7 var(--f);color:var(--mut)}
   }
   function frame() {
     if (!geo) return
-    const { W, H, cx, cy, R } = geo, sway = still ? 0 : 1
+    const { W, H, cx, cy, R } = geo, sway = still ? 0 : 1, N = ring.length
     ctx.clearRect(0, 0, W, H)
+    if (!N) return
     pos = ring.map((o, i) => { const a = rot + (i / N) * Math.PI * 2; return [cx + R * Math.cos(a), cy + R * 0.95 * Math.sin(a), a] })
     const hx = cx + R * 0.22 * Math.cos(time * 0.21), hy = cy + R * 0.18 * Math.sin(time * 0.17) // the knot the strands lean to
+    const steps = FR.map((f) => Math.max(1, Math.round(f * N))), stride = Math.max(1, Math.ceil(N / 90)), si = ring.indexOf(sel)
     ctx.lineCap = 'round'
-    const strand = (i, n, hot) => {
-      const j = (i + STEPS[n]) % N, [x1, y1] = pos[i], [x2, y2] = pos[j], ph = PH[i][n]
+    const strand = (i, n) => {
+      const j = (i + steps[n]) % N, [x1, y1] = pos[i], [x2, y2] = pos[j], ph = ((i * 97 + n * 131) % 628) / 100
       ctx.beginPath(); ctx.moveTo(x1, y1)
       ctx.quadraticCurveTo(((x1 + x2) / 2) * 0.24 + hx * 0.76 + sway * 9 * Math.sin(time * 0.9 + ph), ((y1 + y2) / 2) * 0.24 + hy * 0.76 + sway * 9 * Math.cos(time * 0.7 + ph * 1.3), x2, y2)
       ctx.stroke()
     }
-    ctx.strokeStyle = C.ink; ctx.globalAlpha = 0.11; ctx.lineWidth = 1
-    ring.forEach((o, i) => STEPS.forEach((k, n) => { if (o !== sel && ring[(i + k) % N] !== sel) strand(i, n) }))
-    ctx.strokeStyle = tone(sel); ctx.globalAlpha = 0.75; ctx.lineWidth = 1.8
-    ring.forEach((o, i) => STEPS.forEach((k, n) => { if (o === sel || ring[(i + k) % N] === sel) strand(i, n) }))
-    // each stock: a hair as long as its gap to fair value, and a crayon dot
+    ctx.strokeStyle = C.ink; ctx.globalAlpha = N > 200 ? 0.08 : 0.11; ctx.lineWidth = 1
+    for (let i = 0; i < N; i += stride) for (let n = 0; n < 4; n += 1) strand(i, n)
+    if (si >= 0) {
+      ctx.strokeStyle = tone(sel); ctx.globalAlpha = 0.75; ctx.lineWidth = 1.8
+      for (let n = 0; n < 4; n += 1) { strand(si, n); strand((si - steps[n] + N) % N, n) }
+    }
+    // each stock: a hair as long as its gap to Aziz Value, and a crayon dot
+    const dot = N > 200 ? 2 : 4
     ring.forEach((o, i) => {
-      const [x, y, a] = pos[i], len = o.w ? 7 : 9 + Math.min(1, Math.abs(o.g)) * 30
-      ctx.globalAlpha = o.w ? 0.55 : 0.95
-      ctx.strokeStyle = tone(o); ctx.lineWidth = o.w ? 1.4 : 2.4
-      ctx.setLineDash(o.w ? [3, 3] : [])
+      const [x, y, a] = pos[i], len = 6 + Math.min(1, Math.abs(o.g)) * (N > 200 ? 22 : 30)
+      ctx.globalAlpha = 0.95; ctx.strokeStyle = tone(o); ctx.lineWidth = N > 200 ? 1.4 : 2.4
       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); ctx.stroke()
-      ctx.setLineDash([])
-      ctx.fillStyle = tone(o); ctx.beginPath(); ctx.arc(x, y, o === sel ? 7 : 4, 0, 7); ctx.fill()
-      if (o === sel) { ctx.globalAlpha = 1; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(x, y, 11 + sway * Math.sin(time * 4), 0, 7); ctx.stroke() }
+      ctx.fillStyle = tone(o); ctx.beginPath(); ctx.arc(x, y, i === si ? 7 : dot, 0, 7); ctx.fill()
     })
     ctx.globalAlpha = 1
-    const si = ring.indexOf(sel)
     if (si >= 0) {
       const [x, y, a] = pos[si], { ax, ay, stacked } = geo
+      ctx.strokeStyle = C.ink; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(x, y, 11 + sway * Math.sin(time * 4), 0, 7); ctx.stroke()
       // the pencil line from the stock to its card, and a dot that runs along it
       const c1 = [x + Math.cos(a) * 60, y + Math.sin(a) * 60], c2 = stacked ? [ax, ay - 70] : [ax - 90, ay]
       const bez = (t, p) => (1 - t) ** 3 * [x, y][p] + 3 * (1 - t) ** 2 * t * c1[p] + 3 * (1 - t) * t * t * c2[p] + t ** 3 * [ax, ay][p]
@@ -343,12 +480,12 @@ footer{font:500 13px/1.7 var(--f);color:var(--mut)}
       ctx.fillStyle = C.acc; ctx.beginPath(); ctx.arc(bez(t, 0), bez(t, 1), 6, 0, 7); ctx.fill()
       ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6; ctx.stroke()
       // its name on a sticker, outside the ring
-      const label = `$${sel.s}`, lx = x + Math.cos(a) * 46, ly = y + Math.sin(a) * 46
-      ctx.font = `800 15px ${css('--f')}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
-      const tw = ctx.measureText(label).width + 16, bx = Math.min(W - tw / 2 - 6, Math.max(tw / 2 + 6, lx)), by = Math.min(H - 18, Math.max(18, ly))
+      const text = `$${sel.s}`, lx = x + Math.cos(a) * 46, ly = y + Math.sin(a) * 46
+      ctx.font = `800 15px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+      const tw = ctx.measureText(text).width + 16, bx = Math.min(W - tw / 2 - 6, Math.max(tw / 2 + 6, lx)), by = Math.min(H - 18, Math.max(18, ly))
       ctx.fillStyle = C.sticker; ctx.strokeStyle = C.ink; ctx.lineWidth = 2
       ctx.beginPath(); ctx.rect(bx - tw / 2, by - 13, tw, 26); ctx.fill(); ctx.stroke()
-      ctx.fillStyle = C.ink; ctx.fillText(label, bx, by + 1)
+      ctx.fillStyle = C.ink; ctx.fillText(text, bx, by + 1)
     }
   }
   let prev = 0
@@ -356,9 +493,9 @@ footer{font:500 13px/1.7 var(--f);color:var(--mut)}
     requestAnimationFrame(loop)
     const dt = Math.min(0.05, (now - prev) / 1000 || 0) // a long gap (tab was away) does not jump the wheel
     prev = now
-    if (!visible || document.hidden) return
+    if (!visible || document.hidden || $('listView').hidden) return
     time += dt; rot += dt * 0.06
-    if (time > nextAt) { nextAt = time + 5.5; if (Date.now() > pinnedUntil && good.length) select(good[(good.indexOf(sel) + 1) % good.length]) }
+    if (time > nextAt) { nextAt = time + 5.5; if (Date.now() > pinnedUntil && cycle.length) select(cycle[(cycle.indexOf(sel) + 1) % cycle.length]) }
     frame()
   }
   $('wheel').addEventListener('click', (e) => {
@@ -368,12 +505,130 @@ footer{font:500 13px/1.7 var(--f);color:var(--mut)}
     if (best >= 0) { select(ring[best], true); frame() }
   })
   new IntersectionObserver(([e]) => { visible = e.isIntersecting }).observe($('core'))
-  let rz = 0
-  const redraw = () => { layout(); frame(); drawHist(); drawGauge(sel) }
-  new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(redraw, 120) }).observe($('core'))
 
-  select(sel)
-  const start = () => { redraw(); if (!still) requestAnimationFrame(loop) }
+  // ---- a stock's own page
+  let openSym = null, openDetail = null
+  async function drawStock(o) {
+    openSym = o.sym; openDetail = null
+    $('back').href = view.fav ? '#favourites' : '#all'
+    $('sfv').style.setProperty('--tone', tone(o))
+    $('sfv').innerHTML = cardHtml(o, true)
+    drawGauge($('sfv'), o)
+    $('shot').hidden = o.g == null
+    $('shot').disabled = true // until its models are loaded, which the image lists
+    $('modelsCap').textContent = 'Opening its numbers…'
+    $('models').innerHTML = ''; $('keys').innerHTML = ''; $('years').textContent = ''; $('yearsCap').textContent = ''
+    let d = null
+    try { d = await getDetail(o.sym) } catch (e) { if (openSym === o.sym) $('modelsCap').textContent = `Could not load its numbers: ${e.message}` ; return }
+    if (openSym !== o.sym) return // another stock was opened meanwhile
+    if (!d) { $('modelsCap').textContent = 'No detailed numbers are saved for this stock yet.'; return }
+    openDetail = d
+    $('shot').disabled = false
+    drawModels(o, d); drawKeys(o, d); drawYears(o, d)
+  }
+  function drawModels(o, d) {
+    const used = d.models.filter((m) => m.used), top = Math.max(o.c ?? 0, ...d.models.map((m) => m.v ?? 0)) || 1
+    $('modelsCap').textContent = o.g == null ? (o.note ?? '') : `Aziz Value ${money(o, o.az)} is the average of the ${used.length} model${used.length === 1 ? '' : 's'} marked "counted". The pencil tick on each bar is today's price, ${money(o, o.c)}.${d.blend ? ` Weighted by the kind of company instead (${d.profile}), the stocks page gets ${money(o, d.blend)}.` : ''}`
+    $('models').innerHTML = d.models.map((m, i) => `<div class="model${m.used ? '' : ' off'}">
+        <div class="mh"><b>${esc(m.name)}</b>${m.v == null ? '' : `<span class="mv">${money(o, m.v)}</span>`}${m.v == null ? '' : `<span class="chip ${m.used ? (m.v >= o.c ? 'g' : 'r') : 'w'}">${m.used ? 'counted' : 'not counted'}</span>`}</div>
+        ${m.v == null ? '' : `<svg class="mbar" data-i="${i}"></svg>`}
+        ${m.why ? `<div class="mwhy">${esc(m.why)}</div>` : ''}
+      </div>`).join('')
+    for (const svg of $('models').querySelectorAll('.mbar')) {
+      const m = d.models[+svg.dataset.i], W = svg.clientWidth || 300, rc = rough.svg(svg), x = (v) => 4 + (W - 8) * v / top
+      svg.setAttribute('viewBox', `0 0 ${W} 24`)
+      svg.appendChild(rc.rectangle(4, 5, Math.max(3, x(m.v) - 4), 14, { fill: m.used ? (m.v >= o.c ? C.up : C.down) : C.weak, fillStyle: 'hachure', hachureGap: 4, fillWeight: 2, stroke: C.ink, strokeWidth: 1.6, roughness: 1.2, seed: 21 + +svg.dataset.i }))
+      if (o.c > 0) svg.appendChild(rc.line(x(o.c), 1, x(o.c), 23, { stroke: C.ink, strokeWidth: 2.6, roughness: 0.8, seed: 5 }))
+    }
+  }
+  function drawKeys(o, d) {
+    const show = (r) => (r.unit === 'money' ? big(o, r.v) : r.unit === 'price' ? money(o, r.v) : r.unit === '%' ? `${r.v.toFixed(1)}%` : r.v.toFixed(r.v >= 100 ? 0 : 1))
+    const extra = [d.ind ? { label: 'Industry', text: d.ind } : null, d.score != null ? { label: 'Quality score (the stocks page, out of 10)', text: d.score.toFixed(1) } : null,
+      d.earn * 1000 > Date.now() ? { label: 'Next results', text: new Date(d.earn * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) } : { label: 'Next results', why: 'No date is announced yet' }].filter(Boolean)
+    $('keys').innerHTML = [...d.key.map((r) => (r.v == null ? { label: r.label, why: r.why } : { label: r.label, text: show(r) })), ...extra]
+      .map((r) => `<div class="key${r.text == null ? ' none' : ''}"><span>${esc(r.label)}</span>${r.text == null ? `<em>${esc(r.why)}</em>` : `<b>${esc(r.text)}</b>`}</div>`).join('')
+  }
+  function drawYears(o, d) {
+    const svg = $('years'), ys = d.years.filter((y) => y.rev != null || y.ni != null)
+    svg.textContent = ''
+    if (!ys.length) { svg.setAttribute('viewBox', '0 0 10 1'); svg.style.height = '0'; $('yearsCap').textContent = 'No yearly statements are saved for this stock, so there is no history to draw.'; return }
+    svg.style.height = ''
+    const W = svg.clientWidth, H = svg.clientHeight, rc = rough.svg(svg)
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`)
+    const vals = ys.flatMap((y) => [y.rev, y.ni]).filter((v) => v != null), hi = Math.max(0, ...vals), lo = Math.min(0, ...vals), top = 24, bot = H - (lo < 0 ? 44 : 26)
+    const yv = (v) => top + (bot - top) * (hi - v) / (hi - lo || 1), gw = W / ys.length, bw = Math.min(46, gw * 0.3)
+    ys.forEach((y, i) => {
+      const cx0 = i * gw + gw / 2
+      const bar = (v, x, col, seed) => { if (v == null) return; const y0 = yv(Math.max(0, v)), h = Math.max(2, Math.abs(yv(v) - yv(0))); svg.appendChild(rc.rectangle(x, y0, bw, h, { fill: col, fillStyle: 'hachure', hachureGap: 5, fillWeight: 2, stroke: C.ink, strokeWidth: 1.8, roughness: 1.2, seed })); label(svg, x + bw / 2, v >= 0 ? y0 - 5 : y0 + h + 13, big(o, v), W < 520 ? 9.5 : 11.5, C.ink, 'middle', 700) }
+      bar(y.rev, cx0 - bw - 3, C.blue, 40 + i); bar(y.ni, cx0 + 3, y.ni >= 0 ? C.up : C.down, 60 + i)
+      label(svg, cx0, H - 6, y.y, 13, C.mut)
+    })
+    svg.appendChild(rc.line(4, yv(0), W - 4, yv(0), { stroke: C.ink, strokeWidth: 2.2, roughness: 1.1, seed: 3 }))
+    $('yearsCap').textContent = 'Blue is sales. Green is profit, red is a loss. Fiscal years as the company reports them.'
+  }
+
+  // ---- the card as an image (1080 x 1350, the size of the X cards), with the X account or without it
+  function drawShot(o, d, withHandle) {
+    const c = $('shotCv'), g = c.getContext('2d'), W = 1080, H = 1350, rc = rough.canvas(c), t = tone(o)
+    g.fillStyle = C.paper; g.fillRect(0, 0, W, H)
+    g.strokeStyle = C.grid; g.globalAlpha = 0.5; g.lineWidth = 1.6
+    for (let x = 22; x < W; x += 45) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke() }
+    for (let y = 12; y < H; y += 45) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke() }
+    g.globalAlpha = 1
+    const text = (s, x, y, size, col = C.ink, weight = 800, align = 'left') => { g.font = `${weight} ${size}px ${FONT}`; g.fillStyle = col; g.textAlign = align; g.textBaseline = 'alphabetic'; g.fillText(s, x, y) }
+    rc.rectangle(64, 70, 330, 74, { fill: C.sticker, fillStyle: 'solid', stroke: C.ink, strokeWidth: 3, roughness: 1.4, seed: 2 })
+    text('Aziz Value', 229, 122, 44, C.ink, 800, 'center')
+    text(`Prices from ${day(o.at)}`, W - 64, 120, 30, C.mut, 600, 'right')
+    text(`$${o.s}`, 64, 300, 150)
+    g.font = `600 38px ${FONT}`; let name = o.n; while (g.measureText(name).width > W - 128 && name.length > 4) name = name.slice(0, -2); text(name === o.n ? name : `${name.trim()}…`, 64, 362, 38, C.mut, 600)
+    text(pct(o.g), 64, 590, 210, t)
+    rc.line(64, 622, 64 + Math.min(W - 128, 560), 626, { stroke: t, strokeWidth: 9, roughness: 2.2, seed: 8 })
+    text(gapWord(o), 64, 690, 44, t, 700)
+    text('Price', 64, 800, 44, C.mut, 600); text(money(o, o.c), W - 64, 800, 62, C.ink, 800, 'right')
+    text('Aziz Value', 64, 890, 44, C.mut, 600); text(money(o, o.az), W - 64, 890, 62, t, 800, 'right')
+    rc.line(64, 930, W - 64, 932, { stroke: C.ink, strokeWidth: 3, roughness: 1.6, seed: 4 })
+    const used = (d?.models ?? []).filter((m) => m.used)
+    text(`Average of ${o.u} valuation model${o.u === 1 ? '' : 's'}`, 64, 995, 36, C.ink, 800)
+    used.slice(0, 8).forEach((m, i) => { const x = 64 + (i % 2) * 490, y = 1050 + (i >> 1) * 50; text(SHORT[m.k] ?? m.name, x, y, 27, C.mut, 600); text(money(o, m.v), x + 462, y, 28, C.ink, 800, 'right') })
+    rc.line(64, 1262, W - 64, 1260, { stroke: C.ink, strokeWidth: 3, roughness: 1.6, seed: 6 })
+    text('Not advice', W - 64, 1312, 30, C.mut, 600, 'right')
+    if (withHandle) {
+      rc.rectangle(64, 1278, 50, 50, { fill: C.ink, fillStyle: 'solid', stroke: C.ink, strokeWidth: 2, roughness: 0.8, seed: 9 })
+      g.strokeStyle = C.paper; g.lineWidth = 4.5; g.lineCap = 'round'; g.beginPath(); g.moveTo(77, 1291); g.lineTo(101, 1315); g.moveTo(101, 1291); g.lineTo(77, 1315); g.stroke()
+      text(HANDLE, 130, 1314, 36, C.ink, 800)
+    }
+  }
+  const redrawShot = () => { const o = BY.get(openSym); if (o) drawShot(o, openDetail, $('withHandle').checked) }
+  $('shot').addEventListener('click', async () => { $('shotMsg').textContent = ''; await document.fonts?.ready; redrawShot(); $('dlg').showModal() })
+  $('withHandle').addEventListener('change', redrawShot)
+  $('closeShot').addEventListener('click', () => $('dlg').close())
+  $('saveShot').addEventListener('click', () => {
+    const o = BY.get(openSym), name = `AzizValue-${o.s}.png`
+    $('shotCv').toBlob(async (blob) => {
+      const file = new File([blob], name, { type: 'image/png' })
+      // on a phone the share sheet is the way to "Save Image"; elsewhere the browser downloads the file
+      if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); $('shotMsg').textContent = 'Shared.'; return } catch (e) { if (e.name === 'AbortError') return } }
+      const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name })
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000)
+      $('shotMsg').textContent = `Saved as ${name}.`
+    }, 'image/png')
+  })
+
+  // ---- pages: #all, #favourites, #s-<stock>
+  function route() {
+    const h = location.hash.slice(1), o = h.startsWith('s-') ? SLUG.get(h.slice(2)) : null
+    if ($('dlg').open) $('dlg').close()
+    $('listView').hidden = !!o; $('stockView').hidden = !o
+    if (o) { view.stock = o; drawStock(o); scrollTo(0, 0); return }
+    const fav = h === 'favourites', had = view.stock
+    view.stock = null
+    if (fav !== view.fav || !ring.length || had) { if (fav !== view.fav) { view.shown = 50; sel = null } view.fav = fav; drawList() }
+  }
+  addEventListener('hashchange', route)
+  let rz = 0
+  new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(() => { if (view.stock) { const o = view.stock; drawGauge($('sfv'), o); if (openDetail) { drawModels(o, openDetail); drawYears(o, openDetail) } } else { layout(); frame(); drawHist(); if (sel) drawGauge($('fv'), sel) } }, 150) }).observe(document.querySelector('.wrap'))
+
+  const start = () => { route(); if (!still) requestAnimationFrame(loop) }
   ;(document.fonts?.ready ?? Promise.resolve()).then(start, start)
 })()
 </script>

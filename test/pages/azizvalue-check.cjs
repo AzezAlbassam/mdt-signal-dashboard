@@ -1,7 +1,8 @@
 // Manual browser check of the hosted AzizValue page (not part of npm test):
 //   NODE_PATH=$(npm root -g) node test/pages/azizvalue-check.cjs
-// Builds the page, serves it to Chromium with a fake Firebase (the reserved /__/firebase/ URLs), and walks the
-// three ways a visit can go: the owner signs in and sees the notebook; another account is refused; no data yet.
+// Builds the page, serves it to Chromium with a fake Firebase (the reserved /__/firebase/ URLs) holding a snapshot
+// made by the real builder, and walks a visit: signed out; the owner signs in, uses both pages and a stock's page and
+// saves its card as an image; another account is refused; no data yet.
 const { chromium } = require('playwright')
 const { execFileSync } = require('child_process')
 const fs = require('fs')
@@ -11,25 +12,44 @@ const root = path.join(__dirname, '../../')
 const out = fs.mkdtempSync(path.join(os.tmpdir(), 'azizvalue-'))
 execFileSync('node', ['scripts/site/build.js', out], { cwd: root })
 
-const stocks = Array.from({ length: 24 }, (_, i) => ({ s: `T${String.fromCharCode(65 + i)}K`, x: 'NASDAQ', n: `Test ${i} Corp`, sec: ['Tech', 'Health', 'Energy'][i % 3], c: 100 + i, ch: i % 2 ? 1.2 : -0.8, f: (100 + i) * (0.7 + i * 0.03), fd: '2026-11-10', w: i % 5 === 0, p: i % 3 !== 0, at: '2026-11-27' }))
-const fake = (mode) => `window.firebase = (() => {
-  let user = null, cb = () => {}
-  const auth = { onAuthStateChanged: (f) => { cb = f; setTimeout(() => f(user), 0) }, signInWithPopup: async () => { user = { email: 'owner@example.com' }; cb(user) }, signOut: async () => { user = null; window.__signedOut = true } }
-  const f = () => auth; f.GoogleAuthProvider = function () {}
-  return { auth: f, firestore: () => ({ doc: (p) => ({ get: async () => {
-    if (${JSON.stringify(mode)} === 'denied') throw Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' })
-    return ${JSON.stringify(mode)} === 'empty' ? { exists: false } : { exists: true, data: () => ({ json: ${JSON.stringify(JSON.stringify({ v: 1, builtAt: '2026-11-28T00:00:00Z', stocks }))} }) }
-  } }) }) }
-})()`
-
+// 30 computed stocks, as scripts/site/compute.cjs writes them: profitable ones, loss-makers, a bank, one with no sales,
+// one after a split (not ranked), Saudi ones with no saved price.
+const mk = (i) => {
+  const close = 40 + i * 7, kind = i % 10
+  const base = { sym: `${i % 2 ? 'NYSE' : 'NASDAQ'}:T${String.fromCharCode(65 + (i % 26))}${String.fromCharCode(65 + ((i * 7) % 26))}`, fav: i % 3 === 0, market: 'us', quoteAt: Date.UTC(2026, 10, 27), hasFin: true, noFin: false, months: 60, peNow: 18 + i, score: 5 + (i % 5),
+    q: { description: `Test ${i} Corp`, close, change: i % 2 ? 1.2 : -0.8, currency: 'USD', sector: ['Tech', 'Health', 'Energy'][i % 3], industry: 'Testing', market_cap_basic: 5e9 * (i + 1), price_book_fq: 3, return_on_equity: 18, net_debt_fq: -2e8, net_income_ttm: 4e8, total_revenue_ttm: 3e9, earnings_per_share_diluted_ttm: 4, free_cash_flow_ttm: 3e8, gross_margin: 55, price_52_week_high: close * 1.3, price_52_week_low: close * 0.7, dividends_yield: i % 4 ? 0 : 1.5, price_target_1y: i % 5 ? close * 1.2 : null },
+    in: { eps: 4, rev: 3e9, ebitda: 9e8, fcf: 3e8, epsNorm: 3.5, g: 0.15 }, years: [2022, 2023, 2024, 2025].map((y, k) => ({ y, rev: 2e9 + k * 4e8, ni: k === 1 ? -1e8 : 2e8 + k * 1e8, eps: 3, fcf: 2e8 })),
+    fair: { profile: 'Growth / tech', blend: close * 1.05, capped: [], reit: false, values: { pe: close * (0.7 + i * 0.03), pen: close * 1.1, peg: close * 0.9, dcf: close * 1.2, graham: close * 0.25, ev: close * 1.15, ps: close, pbj: close * 0.95, cash: 2 } } }
+  if (kind === 4) return { ...base, q: { ...base.q, earnings_per_share_diluted_ttm: -2, net_income_ttm: -3e8 }, peNow: null, in: { eps: -2, rev: 1e9, ebitda: -2e8, fcf: -3e8, epsNorm: -2, g: 0.4 }, fair: { profile: 'Unprofitable growth', blend: close * 1.3, capped: [], values: { ps: close * 1.3 } } }
+  if (kind === 7) return { ...base, in: { eps: -1, rev: 0, ebitda: -1e8, fcf: -1e8, epsNorm: -1, g: null }, fair: { profile: 'Pre-revenue', blend: 2, capped: [], values: { cash: 2 } } }
+  if (kind === 8) return { ...base, q: { ...base.q, close: close / 12 } } // a split the statements have not caught up with
+  if (kind === 9) return { ...base, sym: `TADAWUL:${1000 + i}`, market: 'sa', fav: false, q: null, fair: null, in: null, quoteAt: null, years: [] }
+  return base
+}
 ;(async () => {
+  const { buildSnapshot, bucketOf } = await import(root + 'scripts/site/snapshot.js')
+  const { documentsOf } = await import(root + 'scripts/site/upload.js')
+  const snap = buildSnapshot({ stocks: Array.from({ length: 30 }, (_, i) => mk(i)) }, Date.UTC(2026, 10, 28))
+  const docs = Object.fromEntries(documentsOf(snap))
+  const fake = (mode) => `window.firebase = (() => {
+    const DOCS = ${JSON.stringify(docs)}
+    let user = null, cb = () => {}
+    window.__reads = []
+    const auth = { onAuthStateChanged: (f) => { cb = f; setTimeout(() => f(user), 0) }, signInWithPopup: async () => { user = { email: 'owner@example.com' }; cb(user) }, signOut: async () => { user = null; window.__signedOut = true } }
+    const f = () => auth; f.GoogleAuthProvider = function () {}
+    return { auth: f, firestore: () => ({ doc: (p) => ({ get: async () => {
+      window.__reads.push(p)
+      if (${JSON.stringify(mode)} === 'denied') throw Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' })
+      return ${JSON.stringify(mode)} === 'empty' || !DOCS[p] ? { exists: false } : { exists: true, data: () => DOCS[p] }
+    } }) }) }
+  })()`
   const browser = await chromium.launch()
   let bad = 0
   const check = (name, ok, got) => { if (!ok) bad += 1; console.log(`CHECK ${name}: ${ok ? 'ok' : 'FAILED'}${ok ? '' : ` (got ${JSON.stringify(got)})`}`) }
   for (const [mode, vp] of [['owner', { width: 1280, height: 900 }], ['owner', { width: 390, height: 844 }], ['denied', { width: 390, height: 844 }], ['empty', { width: 390, height: 844 }]]) {
-    const page = await browser.newPage({ viewport: vp })
+    const page = await browser.newPage({ viewport: vp, acceptDownloads: true })
     const logs = []
-    page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') logs.push(m.text()) })
+    page.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !m.text().includes('willReadFrequently')) logs.push(m.text()) }) // that warning is about this check's own pixel reads
     page.on('pageerror', (e) => logs.push(`PAGEERROR: ${e.message}`))
     await page.route('http://az.test/**', (r) => {
       const u = new URL(r.request().url()).pathname
@@ -43,19 +63,59 @@ const fake = (mode) => `window.firebase = (() => {
     await page.goto('http://az.test/')
     await page.waitForTimeout(300)
     const tag = `${mode} ${vp.width}px`
+    const noScroll = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
     check(`${tag}: signed out shows the gate, hides the notebook`, await page.isVisible('#gate') && !(await page.isVisible('#app')) && !(await page.content()).includes('Test 3 Corp'))
     await page.click('#in')
     await page.waitForTimeout(1200)
     const msg = await page.textContent('#gmsg')
     if (mode === 'owner') {
       check(`${tag}: the owner sees the notebook`, await page.isVisible('#app') && !(await page.isVisible('#gate')))
-      check(`${tag}: a fair value card is shown`, /^\$T[A-Z]K$/.test(await page.textContent('#fv h2')), await page.textContent('#fv h2'))
-      check(`${tag}: both lists are filled`, (await page.locator('#listP .row').count()) > 0 && (await page.locator('#listN .row').count()) > 0)
-      const first = await page.textContent('#listP .row .t')
-      await page.click('#listP .row')
-      check(`${tag}: a tapped stock opens its card`, (await page.textContent('#fv h2')) === first, first)
+      check(`${tag}: only the list was read at first`, JSON.stringify(await page.evaluate(() => window.__reads)) === '["site/snapshot"]', await page.evaluate(() => window.__reads))
+      const us = snap.stocks.filter((o) => o.m === 'us')
+      check(`${tag}: all US stocks are listed`, (await page.textContent('#rowsCap')).includes(`of ${us.length}.`), await page.textContent('#rowsCap'))
+      check(`${tag}: a card is shown for a ranked stock`, /^\$T[A-Z]{2}$/.test(await page.textContent('#fv h2')) && /Aziz Value/.test(await page.textContent('#fv')), await page.textContent('#fv h2'))
       check(`${tag}: the wheel is drawn`, await page.evaluate(() => { const c = document.getElementById('cv'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i]) return true; return false }))
-      check(`${tag}: no sideways scroll`, await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth))
+      const rowsText = await page.textContent('#rows')
+      check(`${tag}: a stock with no value says why, never a dash`, /no sales yet/.test(rowsText) && /over 3 times the price/.test(rowsText) && !/—|NaN|undefined|null/.test(rowsText), rowsText.slice(0, 200))
+      await page.fill('#search', 'Test 12'); await page.waitForTimeout(150)
+      check(`${tag}: search narrows the list`, (await page.locator('#rows .row').count()) === 1, await page.locator('#rows .row').count())
+      await page.fill('#search', ''); await page.click('#segKind button[data-v="n"]'); await page.waitForTimeout(150)
+      check(`${tag}: "not yet profitable" filters`, (await page.locator('#rows .row').count()) === us.filter((o) => o.p === false).length, await page.locator('#rows .row').count())
+      await page.click('#segKind button[data-v="all"]'); await page.click('#segMarket button[data-v="sa"]'); await page.waitForTimeout(300)
+      check(`${tag}: Saudi stocks say they have no saved price`, /No saved price/.test(await page.textContent('#rows')) && /No Saudi stock has a saved price/.test(await page.textContent('#fv')), (await page.textContent('#fv')).slice(0, 120))
+      await page.click('#tabFav'); await page.waitForTimeout(400)
+      const favs = snap.stocks.filter((o) => o.fav)
+      check(`${tag}: the favourites page lists only favourites`, (await page.textContent('#rowsCap')).includes(`of ${favs.length}.`) && !(await page.isVisible('#segMarket')), await page.textContent('#rowsCap'))
+      check(`${tag}: no sideways scroll on the list`, await noScroll())
+      // a stock's page
+      const first = snap.stocks.find((o) => o.fav && o.az > 0 && !o.sus)
+      await page.click(`#rows a[href="#s-${first.sym.replace(/[^A-Za-z0-9]/g, '-')}"]`); await page.waitForTimeout(700)
+      check(`${tag}: a stock's page opens`, await page.isVisible('#stockView') && !(await page.isVisible('#listView')) && (await page.textContent('#sfv h2')) === `$${first.s}`, await page.textContent('#sfv h2'))
+      check(`${tag}: its details came from its own bucket`, (await page.evaluate(() => window.__reads)).includes(`site/d-${bucketOf(first.sym)}`), await page.evaluate(() => window.__reads))
+      const models = await page.locator('#models .model').allTextContents()
+      check(`${tag}: every model shows a value or its reason`, models.length === 9 && models.every((t) => /\$\d/.test(t) || /[a-z]{4}/.test(t.replace(/^[^$]*?(history|earnings|\(Lynch\)|flow|number|ROE|share)/, ''))) && models.some((t) => /under a third/.test(t)) && models.some((t) => /floor/.test(t)), models.map((t) => t.replace(/\s+/g, ' ').slice(0, 60)))
+      const keys = await page.locator('#keys .key').allTextContents()
+      check(`${tag}: every key number shows a value or its reason`, keys.length >= 18 && keys.every((t) => /\d|[a-z]{4}/.test(t.replace(/^[^0-9$]*?(value|P\/E|P\/S|P\/B|EBITDA|months|margin|equity|yield|years\)|target|high|low|Industry|10\)|results)/, '')) && !/—|NaN|undefined|null/.test(t)) && keys.some((t) => /pays no dividend|No analyst/.test(t)), keys.slice(0, 4))
+      check(`${tag}: the yearly chart is drawn`, (await page.locator('#years path').count()) > 4)
+      check(`${tag}: no sideways scroll on the stock's page`, await noScroll())
+      await page.click('#shot'); await page.waitForTimeout(400)
+      const px = () => page.evaluate(() => { const c = document.getElementById('shotCv'); return Array.from(c.getContext('2d').getImageData(60, 1270, 420, 70).data).reduce((a, b) => a + b, 0) })
+      const withHandle = await px()
+      await page.click('#withHandle'); await page.waitForTimeout(150)
+      check(`${tag}: the X account can be left off the image`, (await px()) !== withHandle && (await page.evaluate(() => document.getElementById('shotCv').width)) === 1080)
+      if (vp.width > 600) {
+        const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#saveShot')])
+        const file = await dl.path()
+        check(`${tag}: the image is saved as a PNG`, dl.suggestedFilename() === `AzizValue-${first.s}.png` && fs.readFileSync(file).subarray(1, 4).toString() === 'PNG' && fs.statSync(file).size > 20000, dl.suggestedFilename())
+      }
+      await page.click('#closeShot')
+      await page.click('#back'); await page.waitForTimeout(400)
+      check(`${tag}: back returns to the favourites`, await page.isVisible('#listView') && (await page.getAttribute('#tabFav', 'aria-current')) === 'page')
+      // a stock that is not ranked still opens, with its reason
+      const sus = snap.stocks.find((o) => o.sus)
+      await page.goto(`http://az.test/#s-${sus.sym.replace(/[^A-Za-z0-9]/g, '-')}`); await page.waitForTimeout(500)
+      await page.click('#in').catch(() => {}); await page.waitForTimeout(900)
+      check(`${tag}: a link to a stock opens it after sign-in, and a suspect value is explained`, /over 3 times the price/.test(await page.textContent('#sfv')) && !(await page.isVisible('#shot')), (await page.textContent('#sfv')).slice(0, 100))
       check(`${tag}: no preview wording`, !(await page.content()).includes('preview'))
       await page.click('#out'); await page.waitForTimeout(300)
       check(`${tag}: sign out works`, await page.evaluate(() => window.__signedOut === true || document.getElementById('gate') !== null))

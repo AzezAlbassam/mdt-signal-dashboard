@@ -1,19 +1,35 @@
 // Runs in the deploy workflow only (it needs the service account): opens site/data/snapshot.enc.json and writes it to
-// Firestore as site/snapshot, the one document the site reads. Also prints the service account's PUBLIC key, which the
-// snapshot builder needs to seal the next snapshot.
+// Firestore: site/snapshot (one short row per stock, read when the site opens) and site/d-b00 … d-b31 (the stocks'
+// details, each read the first time one of its stocks is opened). Also prints the service account's PUBLIC key, which
+// the snapshot builder needs to seal the next snapshot.
 import fs from 'node:fs'
+import zlib from 'node:zlib'
 import { open, publicFromPrivate } from './crypto.js'
 
-const sa = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)
-console.log('Public key for sealing snapshots (safe to publish; save it as site/data/public-key.pem):')
-console.log(publicFromPrivate(sa.private_key))
-const file = 'site/data/snapshot.enc.json'
-if (!fs.existsSync(file)) { console.log('No sealed snapshot in the repository yet: nothing to upload.'); process.exit(0) }
-const json = open(sa.private_key, JSON.parse(fs.readFileSync(file, 'utf8'))).toString('utf8')
-const snap = JSON.parse(json)
-if (!Array.isArray(snap.stocks) || !snap.stocks.length) throw new Error('the snapshot has no stocks')
-if (Buffer.byteLength(json) > 900e3) throw new Error('the snapshot is over 900 KB: a Firestore document holds 1 MB')
-const { default: admin } = await import('firebase-admin')
-admin.initializeApp({ credential: admin.credential.cert(sa) })
-await admin.firestore().doc('site/snapshot').set({ json, builtAt: snap.builtAt, stocks: snap.stocks.length })
-console.log(`Uploaded ${snap.stocks.length} stocks (built ${snap.builtAt}).`)
+const LIMIT = 900e3 // a Firestore document holds 1 MB
+/** The Firestore documents of a snapshot: [[path, fields], ...]. */
+export function documentsOf(snap) {
+  if (snap.v !== 2 || !Array.isArray(snap.stocks) || !snap.stocks.length || !snap.details) throw new Error('not a version-2 snapshot with stocks')
+  const docs = [['site/snapshot', { json: JSON.stringify({ v: snap.v, builtAt: snap.builtAt, stocks: snap.stocks }), builtAt: snap.builtAt, stocks: snap.stocks.length }]]
+  for (const [bucket, stocks] of Object.entries(snap.details)) {
+    if (!/^b\d\d$/.test(bucket)) throw new Error(`unexpected details bucket ${bucket}`)
+    docs.push([`site/d-${bucket}`, { json: JSON.stringify(stocks), builtAt: snap.builtAt }])
+  }
+  for (const [path, d] of docs) if (Buffer.byteLength(d.json) > LIMIT) throw new Error(`${path} is over ${LIMIT / 1e3} KB`)
+  return docs
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const sa = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)
+  console.log('Public key for sealing snapshots (safe to publish; saved as site/data/public-key.pem):')
+  console.log(publicFromPrivate(sa.private_key))
+  const file = 'site/data/snapshot.enc.json'
+  if (!fs.existsSync(file)) { console.log('No sealed snapshot in the repository yet: nothing to upload.'); process.exit(0) }
+  const docs = documentsOf(JSON.parse(zlib.gunzipSync(open(sa.private_key, JSON.parse(fs.readFileSync(file, 'utf8')))).toString('utf8')))
+  const { default: admin } = await import('firebase-admin')
+  admin.initializeApp({ credential: admin.credential.cert(sa) })
+  const db = admin.firestore()
+  // the details first, the list last: a visitor never opens a new list whose details are not there yet
+  for (const [path, d] of [...docs.slice(1), docs[0]]) await db.doc(path).set(d)
+  console.log(`Uploaded ${docs[0][1].stocks} stocks in ${docs.length} documents (built ${docs[0][1].builtAt}).`)
+}

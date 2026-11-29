@@ -1,38 +1,67 @@
-// Builds the AzizValue snapshot from an export of the stocks page's database (ArtifactData out_dir): the owner's
-// favourites, each with its last saved quote (qsnap) and its last logged fair value (fvlog).
-//   node scripts/site/snapshot.js <export dir> [fresh-quotes.json] > snapshot.json
-// fresh-quotes.json (optional): { "<EXCHANGE:TICKER>": <TradingView row>, ... } fetched today; it replaces the saved quote.
+// Builds the AzizValue snapshot from what the stocks page's engine computed (scripts/site/compute.cjs):
+//   node scripts/site/snapshot.js <computed.json> > snapshot.json
+// { v: 2, builtAt, stocks: [one short row per stock, for the lists and the wheel],
+//   details: { <bucket>: { <symbol>: the stock's page: every model, the key numbers, the yearly history } } }
+// The plain snapshot holds TradingView's numbers for the owner's own use: it stays out of the repository
+// (scripts/site/seal.js seals it for the deploy workflow).
 import fs from 'node:fs'
-import path from 'node:path'
+import { azizValue } from './aziz.js'
 
-const WEAK_GAP = 0.6 // the stocks page's own rule (weakFair): a fair value more than 60% from the price is not relied on
-
-const body = (f) => { const d = JSON.parse(fs.readFileSync(f, 'utf8')); return d.data ?? d }
-const docs = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => body(path.join(dir, f))) : [])
+const fin = (x) => (Number.isFinite(x) ? x : null)
+const r4 = (x) => (Number.isFinite(x) ? +x.toPrecision(6) : null)
 const day = (ms) => new Date(ms).toISOString().slice(0, 10)
+// An Aziz Value over 3 times the price, or under a third of it, is nearly always a share split the statements have not
+// caught up with, or a data error (SNDK after its split: $3,332 against a $73.61 price). It is shown, not ranked.
+export const suspect = (az, close) => (!(az > 0 && close > 0) ? null : az > 3 * close ? 'Its Aziz Value comes out over 3 times the price. That usually means a share split or a data error, so it is not ranked' : az < close / 3 ? 'Its Aziz Value comes out under a third of the price. That usually means a share split or a data error, so it is not ranked' : null)
+// the stocks page's bucket of a symbol (qsnap), so a stock's details are one small document
+export const bucketOf = (sym) => `b${String([...sym].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 32).padStart(2, '0')}`
 
-export function buildSnapshot({ favourites, fvlog, qsnap, fresh = {}, now = Date.now() }) {
-  const fair = {}
-  for (const doc of fvlog) for (const month of Object.values(doc)) for (const v of Object.values(month ?? {})) if (v?.sym && v.fair > 0 && !(fair[v.sym]?.day >= v.day)) fair[v.sym] = v
-  const quote = {}
-  for (const doc of qsnap) for (const v of Object.values(doc.rows ?? {})) if (v?.sym && v.row && !(quote[v.sym]?.at > v.at)) quote[v.sym] = v
-  for (const [sym, row] of Object.entries(fresh)) if (row?.close > 0) quote[sym] = { sym, at: now, row }
-  const stocks = [], skipped = []
-  for (const sym of favourites) {
-    const q = quote[sym], f = fair[sym]
-    if (!(q?.row?.close > 0) || !f) { skipped.push(sym); continue }
-    const r = q.row, gap = f.fair / r.close - 1
-    stocks.push({ s: sym.split(':')[1], x: sym.split(':')[0], n: r.description ?? '', sec: r.sector ?? '', c: r.close, ch: +(r.change ?? 0).toFixed(2), f: f.fair, fd: f.day,
-      w: !!f.weak || Math.abs(gap) > WEAK_GAP, p: r.net_income_ttm > 0, at: day(q.at) })
+/** The key numbers of a stock, each with its value or the reason it has none. */
+export function keyNumbers(s) {
+  const q = s.q ?? {}, lost = Number.isFinite(q.earnings_per_share_diluted_ttm) && q.earnings_per_share_diluted_ttm <= 0
+  const N = 'Not reported by the data source'
+  const row = (k, label, v, unit, why) => ({ k, label, v: fin(v), unit, why: Number.isFinite(v) ? null : why })
+  const margin = Number.isFinite(q.net_income_ttm) && q.total_revenue_ttm > 0 ? (100 * q.net_income_ttm) / q.total_revenue_ttm : null
+  return [
+    row('cap', 'Market value', q.market_cap_basic, 'money', N),
+    row('pe', 'P/E', s.peNow, 'x', lost ? 'It lost money over the last 12 months, so there is no P/E' : N),
+    row('fpe', 'Forward P/E', q.non_gaap_price_to_earnings_per_share_forecast_next_fy > 0 ? q.non_gaap_price_to_earnings_per_share_forecast_next_fy : null, 'x', 'No analyst forecast of positive earnings for next year'),
+    row('ps', 'P/S', q.price_sales_current, 'x', q.total_revenue_ttm > 0 ? N : 'It has no sales yet'),
+    row('pb', 'P/B', q.price_book_fq > 0 ? q.price_book_fq : null, 'x', 'Book value is negative or not reported'),
+    row('ev', 'EV/EBITDA', q.enterprise_value_ebitda_ttm > 0 ? q.enterprise_value_ebitda_ttm : null, 'x', 'EBITDA is negative or not reported'),
+    row('rev', 'Sales, last 12 months', q.total_revenue_ttm, 'money', N),
+    row('ni', 'Profit, last 12 months', q.net_income_ttm, 'money', N),
+    row('margin', 'Net margin', margin, '%', q.total_revenue_ttm > 0 ? N : 'It has no sales yet'),
+    row('gm', 'Gross margin', q.gross_margin, '%', N),
+    row('fcf', 'Free cash flow, last 12 months', q.free_cash_flow_ttm, 'money', N),
+    row('roe', 'Return on equity', q.return_on_equity, '%', N),
+    row('de', 'Debt to equity', q.debt_to_equity, 'x', N),
+    row('div', 'Dividend yield', q.dividends_yield > 0 ? q.dividends_yield : null, '%', 'It pays no dividend'),
+    row('beta', 'Beta (5 years)', q.beta_5_year, 'x', N),
+    row('target', "Analysts' 1-year target", q.price_target_1y, 'price', 'No analyst publishes a target for it'),
+    row('hi', '52-week high', q.price_52_week_high, 'price', N),
+    row('lo', '52-week low', q.price_52_week_low, 'price', N),
+  ]
+}
+
+export function buildSnapshot(computed, now = Date.now()) {
+  const stocks = [], details = {}
+  for (const s of computed.stocks) {
+    const q = s.q ?? {}, a = azizValue(s), [x, t] = s.sym.split(':')
+    stocks.push({ sym: s.sym, s: t, x, m: s.market, fav: !!s.fav, n: q.description ?? '', sec: q.sector ?? '', cur: q.currency ?? (s.market === 'sa' ? 'SAR' : 'USD'), c: fin(q.close), ch: Number.isFinite(q.change) ? +q.change.toFixed(2) : null,
+      az: r4(a.az), u: a.used, note: a.note ?? suspect(a.az, q.close), sus: !a.note && !!suspect(a.az, q.close), p: Number.isFinite(q.net_income_ttm) ? q.net_income_ttm > 0 : null, at: s.quoteAt ? day(s.quoteAt) : null })
+    ;(details[bucketOf(s.sym)] ??= {})[s.sym] = { models: a.models.map((m) => ({ k: m.k, name: m.name, v: r4(m.v), used: m.used, why: m.why })), profile: s.fair?.profile ?? null, blend: r4(s.fair?.blend), ind: q.industry ?? '',
+      key: keyNumbers(s), years: s.years ?? [], score: Number.isFinite(s.score) ? +s.score.toFixed(1) : null, earn: fin(q.earnings_release_next_date) }
   }
-  return { v: 1, builtAt: new Date(now).toISOString(), stocks, skipped }
+  return { v: 2, builtAt: new Date(now).toISOString(), stocks, details }
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const [dir, freshFile] = process.argv.slice(2)
-  if (!dir) { console.error('usage: node scripts/site/snapshot.js <export dir> [fresh-quotes.json]'); process.exit(1) }
-  const snap = buildSnapshot({ favourites: body(path.join(dir, 'meta/favorites.json')).symbols ?? [], fvlog: docs(path.join(dir, 'fvlog')), qsnap: docs(path.join(dir, 'qsnap')), fresh: freshFile ? JSON.parse(fs.readFileSync(freshFile, 'utf8')) : {} })
-  if (snap.stocks.length < 5) { console.error(`only ${snap.stocks.length} stocks: the export looks incomplete`); process.exit(1) }
-  console.error(`${snap.stocks.length} stocks, skipped ${snap.skipped.length}: ${snap.skipped.join(' ')}`)
+  const file = process.argv[2]
+  if (!file) { console.error('usage: node scripts/site/snapshot.js <computed.json>'); process.exit(1) }
+  const snap = buildSnapshot(JSON.parse(fs.readFileSync(file, 'utf8')))
+  const valued = snap.stocks.filter((o) => o.az > 0).length
+  if (snap.stocks.length < 5 || !valued) { console.error(`only ${snap.stocks.length} stocks, ${valued} valued: the computation looks incomplete`); process.exit(1) }
+  console.error(`${snap.stocks.length} stocks, ${valued} with an Aziz Value (${snap.stocks.filter((o) => o.sus).length} of them not ranked), ${snap.stocks.filter((o) => o.fav).length} favourites`)
   process.stdout.write(JSON.stringify(snap))
 }

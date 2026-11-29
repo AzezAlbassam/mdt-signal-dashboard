@@ -12,10 +12,6 @@ const GATE = `
 .gate{min-height:70vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px 16px}
 .gate .brand{font-size:46px}
 .gate p{margin:0;font:600 16px/1.6 var(--f);color:var(--mut);max-width:34ch}
-.btn{font:800 16px var(--f);color:var(--ink);background:var(--sticker);border:2.5px solid var(--ink);border-radius:14px 5px 12px 6px/6px 12px 5px 14px;padding:8px 22px;cursor:pointer;box-shadow:3px 4px 0 color-mix(in srgb,var(--ink) 20%,transparent)}
-.btn:hover{background:color-mix(in srgb,var(--sticker) 80%,var(--acc))}
-.btn:focus-visible{outline:2.5px solid var(--blue);outline-offset:3px}
-.btn.sm{font-size:13px;padding:3px 12px;background:var(--card);box-shadow:none}
 </style>
 <div class="gate" id="gate" lang="en">
   <div class="brand">Aziz<i>Value</i></div>
@@ -45,12 +41,17 @@ const LOADER = `
     if (!user) return say('A private notebook. Sign in to open it.')
     say('Opening the notebook…')
     try {
-      const snap = await firebase.firestore().doc('site/snapshot').get()
+      const db = firebase.firestore()
+      const snap = await db.doc('site/snapshot').get()
       if (!snap.exists) return say('You are signed in, but no data has been uploaded yet.')
       const data = JSON.parse(snap.data().json)
+      // a stock's details live in one of 32 small documents, read the first time one of its stocks is opened
+      const bucketOf = (sym) => 'b' + String([...sym].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 32).padStart(2, '0')
+      const buckets = {}
+      const getDetail = async (sym) => (await (buckets[bucketOf(sym)] ??= db.doc('site/d-' + bucketOf(sym)).get().then((d) => (d.exists ? JSON.parse(d.data().json) : {}))))[sym] ?? null
       started = true
       $('gate').hidden = true; $('app').hidden = false
-      window.azStart(data.stocks)
+      window.azStart(data, getDetail)
     } catch (e) {
       say(e.code === 'permission-denied' ? 'This notebook is private, and this account has no access to it.' : 'Could not load the data: ' + e.message)
     }
@@ -66,7 +67,7 @@ export function hostedPage(template) {
   cut('<!--ROUGH-->', '<!--/ROUGH-->', '')
   swap("${/*PREVIEW*/'This is a first preview of how the site will look. '}", '')
   swap('<div class="wrap" lang="en">', `${GATE}\n<div class="wrap" lang="en" id="app" hidden>`)
-  swap(';(() => {\n  const DATA = /*DATA*/[]\n', 'window.azStart = (DATA) => {\n')
+  swap(';(() => {\n  const SNAP = /*DATA*/null, DETAILS = /*DETAILS*/null\n  const getDetail = async (sym) => DETAILS?.[bucketOf(sym)]?.[sym] ?? null\n', 'window.azStart = (SNAP, getDetail) => {\n')
   swap('})()\n</script>', `}\n</script>${LOADER}`)
   return `<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n<meta name="robots" content="noindex,nofollow">\n<style>[hidden]{display:none!important}img{max-width:100%}</style>\n</head>\n<body>\n${t}\n</body>\n</html>\n`
 }
