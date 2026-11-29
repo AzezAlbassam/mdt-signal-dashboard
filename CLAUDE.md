@@ -7,3 +7,8 @@
 - Tests: `npm test`.
 - AzizValue site (https://azizvalue.web.app): the plan to finish it is `progress/AZIZVALUE-PLAN.md`; resume from its
   first unchecked step. How the site is built and updated is in `progress/AZIZVALUE-SITE.md`.
+- Charts (the owner's rule, 2026-11-29): every chart, graph, dashboard tile, table with a message and presentation
+  visual in this project is built with his `five-c-charts` skill, loaded BEFORE any chart code or colour choice. No
+  other chart style, no library defaults. If the skill is not available in the session, tell him before drawing
+  anything. The audit of the existing charts and his open decisions are in `progress/FIVE-C-CHARTS.md`; nothing
+  existing is rebuilt without his approval.
