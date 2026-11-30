@@ -44,6 +44,25 @@ export function whyMissing(k, s) {
   return 'The engine could not compute this model from the saved data'
 }
 
+/** Why model `k` reads far from the other models for the computed stock `s`, from the inputs it was built on. */
+export function whyFar(k, s) {
+  const q = s.q ?? {}, i = s.in ?? {}, $ = (x) => `$${x.toFixed(2)}`, pc = (x) => `${(+x).toFixed(1)}%`
+  const sh = pos(q.total_shares_outstanding) ? q.total_shares_outstanding : pos(i.shares) ? i.shares : null
+  if (k === 'graham' && pos(i.eps) && pos(q.price_book_fq) && pos(q.close)) {
+    const roe = Number.isFinite(q.return_on_equity) ? `, a return on equity of ${pc(q.return_on_equity)}` : ''
+    return `Graham's formula, the square root of 22.5 x earnings ${$(i.eps)} x book value ${$(q.close / q.price_book_fq)} a share, allows at most 15 times earnings and 1.5 times book value. Its book value is small beside its profit (price ${q.price_book_fq.toFixed(1)} times book${roe}), as happens when a company buys back its shares or its assets are not on its balance sheet, so the formula reads it low. The stocks page uses Graham as a check, never as a fair value.`
+  }
+  if (k === 'epv' && pos(q.oper_income_ttm) && Number.isFinite(q.net_debt_fq) && sh) {
+    const op = (q.oper_income_ttm * 0.79) / sh, g = Number.isFinite(i.g) ? ` Its profit per share grew ${pc(i.g * 100)} a year over the years the stocks page measures.` : ''
+    return `It assumes no growth at all: today's operating profit after 21% tax, ${$(op)} a share, kept for ever at 9% is worth ${$(op / 0.09)} a share, less net debt of ${$(q.net_debt_fq / sh)} a share. That is its value if it never grows again, a floor for a growing company.${g}`
+  }
+  if (k === 'ddm' && pos(q.dividends_yield) && Number.isFinite(q.dividend_payout_ratio_ttm) && pos(q.close)) {
+    const pay = q.dividend_payout_ratio_ttm
+    return `It counts only the dividend: ${$((q.dividends_yield / 100) * q.close)} a share a year, ${pay.toFixed(0)}% of its profit, growing at most 5% a year and discounted at 9%. The ${(100 - pay).toFixed(0)}% of profit it keeps and reinvests is not counted.`
+  }
+  return ''
+}
+
 /** { az, used, families: [{ k, name, v, n }], models: [{ k, name, fam, v, used, why }], note } for one computed stock. */
 export function azizValue(s, peers = {}, now = Date.now()) {
   const blank = (note) => ({ az: null, used: 0, families: [], note, models: MODELS.map(([k, name, fam]) => ({ k, name, fam, v: null, used: false, why: note })) })
@@ -62,10 +81,17 @@ export function azizValue(s, peers = {}, now = Date.now()) {
   const live = models.filter((m) => m.used)
   if (live.length >= 3) {
     const med = median(live.map((m) => m.v))
-    for (const m of live) if (m.v > OUT * med || m.v < med / OUT) { m.used = false; m.why = `Left out of the average: it is ${m.v > med ? 'more than 3 times' : 'under a third of'} the models' middle value` }
+    const far = live.filter((m) => m.v > OUT * med || m.v < med / OUT)
+    for (const m of far) m.used = false
+    for (const m of far) {
+      const alt = azOf(models.filter((x) => x.used || x === m))
+      m.why = `Left out of the average: $${m.v.toFixed(2)} is ${m.v > med ? 'more than 3 times' : 'under a third of'} the middle value of its ${live.length} models ($${med.toFixed(2)}). ${whyFar(m.k, s)} Counted, it would move the Aziz Value to $${alt.toFixed(2)}.`.replace(/  +/g, ' ')
+    }
   }
   const used = models.filter((m) => m.used)
   if (!used.length) return { az: null, used: 0, families: [], note: 'No valuation model gives a value for it', models }
-  const families = Object.entries(FAMILIES).map(([k, name]) => { const v = used.filter((m) => m.fam === k).map((m) => m.v); return v.length ? { k, name, v: mean(v), n: v.length } : null }).filter(Boolean)
+  const families = famsOf(used)
   return { az: mean(families.map((x) => x.v)), used: used.length, families, note: null, models }
 }
+const famsOf = (used) => Object.entries(FAMILIES).map(([k, name]) => { const v = used.filter((m) => m.fam === k).map((m) => m.v); return v.length ? { k, name, v: mean(v), n: v.length } : null }).filter(Boolean)
+const azOf = (used) => mean(famsOf(used).map((x) => x.v))

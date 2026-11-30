@@ -242,14 +242,18 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   .whatif{display:block!important}.whatif>*{display:block!important}
   #stockView{display:block!important}
   /* the cover */
-  .pcover{display:flex!important;flex-direction:column;justify-content:center;min-height:150mm;break-after:page}
+  .pcover{display:flex!important;flex-direction:column;justify-content:center;min-height:70mm;margin-bottom:6mm;padding-bottom:8mm;border-bottom:1.5px solid var(--axis)}
   .pcover .brand{font:800 46px var(--f);color:var(--ink)}.pcover .brand i{font-style:normal;color:var(--acc)}
   .pcover h1{font:800 40px/1.15 var(--f);margin:14mm 0 3mm;color:var(--ink)}.pcover p{font:500 15px/1.6 var(--f);color:var(--mut);margin:0}
-  .pcover .claimc{font:800 22px/1.3 var(--f);color:var(--acc);margin-top:8mm}
-  /* each panel starts on its sheet; long tables may run on, but a title never sits alone at the foot */
+  /* panels follow each other on the sheet (no half-empty pages); a title never sits alone at the foot, and no chart,
+     tile row or table row is cut in two */
   #stockView .panel{margin:0;box-shadow:none;padding:0;background:transparent}
-  #stockView .panel~.panel{break-before:page}
+  #stockView .panel~.panel{margin-top:9mm;padding-top:7mm;border-top:1.5px solid var(--axis)}
+  #stockView .model,#stockView .sg,#stockView .zc,#stockView .fam,#stockView tr{break-inside:avoid}
   #stockView .claim,#stockView .eyebrow,#stockView .sub{break-after:avoid}
+  #stockView .keep{break-inside:avoid}
+  #stockView svg.chart,#stockView #val{max-height:66mm}
+  #stockView .keys>*{break-inside:avoid}
   #stockView svg,#stockView .tiles,#stockView .tile{break-inside:avoid}
   /* quieter tables: names in the body colour, not heavy ink */
   #stockView .model b,#stockView .zc b,#stockView .sg .mh b,#stockView .vtable b,#stockView .fam b{font-weight:600;color:var(--mut)}
@@ -383,7 +387,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   </main>
 
   <main id="stockView" class="grid" hidden>
-    <style id="pageCss"></style><section class="pcover" aria-hidden="true"><div class="brand">Aziz<i>Value</i></div><h1 id="pcTitle"></h1><p id="pcName"></p><div class="claimc" id="pcClaim"></div><p id="pcDate" style="margin-top:6mm"></p></section>
+    <style id="pageCss"></style><section class="pcover" aria-hidden="true"><div class="brand">Aziz<i>Value</i></div><h1 id="pcTitle"></h1><p id="pcName"></p><p id="pcDate" style="margin-top:6mm"></p></section>
     <div class="s12"><a class="back" id="back" href="#all">← Back to the list</a></div>
     <section class="panel s12">
       <article class="fv big" id="sfv"></article>
@@ -393,48 +397,60 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       </div>
     </section>
     <section class="panel s12" id="modelsPanel">
+      <div class="keep">
       <div class="eyebrow">Every model, one by one</div>
       <h2 class="claim" id="modelsTitle"></h2>
       <p class="sub" id="modelsCap"></p>
       <svg class="chart" id="modelsSvg" role="img" aria-label="What each counted model says a share is worth, against today's price"></svg>
+      </div>
       <div class="tiles" id="modelsTiles"></div>
       <div class="models" id="models"></div>
       <div class="src" id="modelsSrc"></div>
     </section>
     <section class="panel s12" id="sigPanel">
+      <div class="keep">
       <div class="eyebrow">Its signals, one by one</div>
       <h2 class="claim" id="sigTitle"></h2>
       <p class="sub">Each signal is a written rule read from this stock's saved numbers. A signal is a fact about the stock, not advice to buy or sell it.</p>
       <div class="tiles" id="sigTiles"></div>
+      </div>
       <div class="siglist" id="sigList"></div>
     </section>
     <section class="panel s12" id="debtPanel" hidden>
+      <div class="keep">
       <div class="eyebrow">Debt and cash</div>
       <h2 class="claim" id="debtTitle"></h2>
       <p class="sub" id="debtSub"></p>
       <svg class="chart" id="debtSvg" role="img" aria-label="Capital expenditures and cash from operations by fiscal year"></svg>
+      </div>
       <div class="tiles" id="debtTiles"></div>
       <div class="src" id="debtSrc"></div>
     </section>
     <section class="panel s12" id="shPanel">
+      <div class="keep">
       <div class="eyebrow">Shariah screen and purification</div>
       <h2 class="claim" id="shTitle"></h2>
       <p class="sub" id="shSub"></p>
       <div id="shWhy"></div>
+      </div>
       <div class="shtab" id="shRows"></div>
       <div id="shCalc"></div>
       <div class="src" id="shSrc"></div>
       <div id="shNotes"></div>
     </section>
     <section class="panel s12" id="pacePanel">
+      <div class="keep">
       <div class="eyebrow">Growth and risk</div>
       <div id="paceBox"></div>
+      </div>
     </section>
     <section class="panel s12" id="valPanel">
+      <div class="keep">
       <div class="eyebrow">Valuation against its own history</div>
       <h2 class="claim" id="valTitle"></h2>
       <p class="sub" id="valSub"></p>
       <div class="vwrap"><svg id="val" role="img" aria-label="Its valuation multiple month by month, with its middle value and the zone it is in today"></svg><div class="vtip" id="valTip" hidden></div></div>
+      </div>
       <div class="tiles" id="valTiles"></div>
       <div class="ztable" id="zbar"></div>
       <details class="whatif" id="valWhat"><summary>What if it goes back? The price at each edge of its history</summary><div id="valWhatBody"></div></details>
@@ -443,23 +459,29 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       <div class="vtable" id="valTable"></div>
     </section>
     <section class="panel s12" id="bbPanel">
+      <div class="keep">
       <div class="eyebrow">Its own shares</div>
       <h2 class="claim" id="bbTitle"></h2>
       <p class="sub" id="bbSub"></p>
       <svg class="chart" id="bb" role="img" aria-label="Its share count by fiscal year"></svg>
+      </div>
       <div class="tiles" id="bbTiles"></div>
       <div class="src" id="bbCap"></div>
     </section>
     <section class="panel s12">
+      <div class="keep">
       <div class="eyebrow">Key numbers</div>
       <h2 class="claim" id="keysTitle"></h2>
+      </div>
       <div class="keys" id="keys"></div>
     </section>
     <section class="panel s12">
+      <div class="keep">
       <div class="eyebrow">Sales and profit by year</div>
       <h2 class="claim" id="yearsTitle"></h2>
       <p class="sub" id="yearsSub"></p>
       <svg class="chart" id="years" role="img" aria-label="Sales and profit by fiscal year"></svg>
+      </div>
       <div class="tiles" id="yearsTiles"></div>
       <div class="src" id="yearsCap"></div>
     </section>
@@ -742,7 +764,6 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     $('pcTitle').textContent = `$${o.s}`; $('pcName').textContent = o.n; $('pcDate').textContent = `A report from AzizValue${o.at ? `, prices as of ${day(o.at)}, ${o.at.slice(0, 4)}` : ''}. Every figure names its source on its page.`
     $('back').href = view.fav ? '#favourites' : '#all'
     $('sfv').innerHTML = cardHtml(o, true)
-    $('pcClaim').textContent = $('sfv').querySelector('h2')?.textContent ?? ''
     drawGauge($('sfv'), o)
     $('shot').hidden = o.g == null
     $('shot').disabled = true // until its models are loaded, which the image lists
@@ -902,8 +923,9 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   $('sigs').addEventListener('change', () => { view.sig = [...$('sigs').querySelectorAll('input:checked')].map((i) => i.dataset.k); view.shown = 50; drawSigWhy(); drawRows() })
   function drawSigWhy() { $('sigWhy').innerHTML = view.sig.length ? view.sig.map((k) => `<div><b>${SIG[k].name}.</b> ${esc(SIG[k].rule)}</div>`).join('') : 'Tick a signal to see only the stocks it applies to, each with its own numbers. Tick two and both must apply.' }
   drawSigWhy()
+  const SORDER = ORDER.filter((k) => k !== 'sh') // the stock's own Shariah panel says it in full
   function drawSig(o, d) {
-    const g = d.sig, S = `$${o.s}`
+    const g = d.sig, S = `$${o.s}`, ORDER = SORDER
     if (!g) { $('sigTitle').textContent = `No signals are saved for ${S} yet`; $('sigTiles').innerHTML = ''; $('sigList').innerHTML = ''; return }
     const on = ORDER.filter((k) => g[k].on === true), warn = on.filter((k) => WARN.has(k)), fine = on.filter((k) => !WARN.has(k)), none = ORDER.filter((k) => g[k].on == null), N = ORDER.length
     const names = (ks) => ks.map((k) => SIG[k].name).join(', ')

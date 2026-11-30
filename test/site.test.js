@@ -49,6 +49,8 @@ test('Aziz Value is the average of the families, each the average of its counted
   assert.equal(a.az, (110 + 127.5 + 115) / 3)
   assert.equal(a.note, null)
   assert.match(by.graham.why, /under a third/) // 30 against a middle of 115
+  assert.match(by.graham.why, /earnings \$5\.00 x book value \$20\.00 a share/) // close 100 / P/B 5
+  assert.match(by.graham.why, /Aziz Value to \$110\.83\./) // earnings family (120+110+100+30)/4 = 90; (90+127.5+115)/3
   assert.equal(by.graham.used, false)
   assert.match(by.cash.why, /floor/)
   assert.match(by.pbj.why, /P\/B is above 4/)
