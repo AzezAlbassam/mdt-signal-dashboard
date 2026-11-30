@@ -545,3 +545,10 @@ test('interesting: every one of the last 4 quarters above a year earlier, sales 
   assert.match(interesting({ ...base, quarters: { ...base.quarters, eps: base.quarters.eps.slice(2) } }).why, /8 in a row are needed/)
   assert.match(interesting({ ...base, q: { ...base.q, earnings_release_date: Date.UTC(2026, 10, 20) / 1000 }, quarters: { ...base.quarters, fetched: Date.UTC(2026, 10, 10) } }).why, /after its quarterly results were saved/) // reported on the 20th, saved on the 10th
 })
+
+test('logos: the file name is the company name, with legal suffixes off or whole, never shortened further', async () => {
+  const { candidates } = await import('../scripts/site/logos.js')
+  assert.deepEqual(candidates('Oracle Corporation'), ['oracle', 'oracle-corporation'])
+  assert.deepEqual(candidates('Hims & Hers Health, Inc.'), ['hims-and-hers-health', 'hims-and-hers-health-inc'])
+  assert.deepEqual(candidates('Alphabet Inc. Class A'), ['alphabet', 'alphabet-inc-class-a'])
+})

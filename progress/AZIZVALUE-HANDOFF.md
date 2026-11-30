@@ -14,7 +14,7 @@ in order. Report to him in Saudi dialect, short, tickers as `$TICKER`.
    push, wait for the "azizvalue" workflow to succeed and check the live page; Firestore must still answer 403 to a
    visitor who is not signed in.
 2. Update steps (all in AZIZVALUE-SITE.md): export the stocks artifact database to a scratchpad folder (a subagent;
-   collections cache, q, qsnap, lists, meta, fvlog, azq, azfwd, azdeep, azdebt, sh), `node scripts/site/market.js`,
+   collections cache, q, qsnap, lists, meta, fvlog, azq, azfwd, azdeep, azdebt, sh, azlogo), `node scripts/site/market.js`,
    `node scripts/site/debt.js …` when statements changed, `compute.cjs`, `snapshot.js`, `fwdlog.js`,
    `compute.cjs --shariah-check` (must report no difference), `seal.js`, commit, push.
 3. The repository is PUBLIC. His stock list and anything that names his stocks stay in the scratchpad, in private
@@ -106,6 +106,13 @@ already reads them).
   Limit: quarters come from TradingView saves, which no longer refresh; a statements source (SEC) would keep it fresh.
 - Stock PDF redesigned: cover with the wordmark and the stock's claim, running head (AzizValue, ticker, price date) and
   foot (site, sources, @AzizzUnited, page number) as @page margin boxes, one panel per sheet, quieter table text.
+
+- Logos (2026-11-30, his request): TradingView's logo files, loaded by the browser from s3-symbol-logo.tradingview.com;
+  which file belongs to which stock is the document azlogo/map in the stocks database (it names his stocks, so never in
+  the repo), built by `NODE_USE_ENV_PROXY=1 node scripts/site/logos.js <computed.json>` (exact company-name match, 517
+  of 701 quoted stocks). Re-run it when stocks are added and write the result to azlogo/map. Better: TradingView's own
+  logo id per symbol, when its connection's allowance permits (it was spent on 2026-11-30).
+- Colours (his request): page #ECE0C2, cards #F4EAD2 (a darker cream); the PDF prints on the card colour.
 
 ## Waiting for his answer (ask once, do not decide for him)
 

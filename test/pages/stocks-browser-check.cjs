@@ -27,6 +27,7 @@ for (const k of ['net_income', 'eps']) fixtures['NASDAQ:AAPL'].fin.series[k] = f
 // split guard compares them; audit round 2), and the daily bars are trading days
 { const a = JSON.parse(fs.readFileSync(root + 'data/shariah/sec-inputs.json', 'utf8')).stocks.AAPL; fixtures.cap = { 'NASDAQ:AAPL': 250 * (a.sharesMV ?? a.shares) } }
 // TradingView's AAPL revenue, net income and EPS histories (get-symbol-data-batch, 2026-10-19).
+fixtures.jpmIn = JSON.parse(fs.readFileSync(root + 'data/shariah/sec-inputs.json', 'utf8')).stocks.JPM
 fixtures.hist = JSON.parse(fs.readFileSync(path.join(__dirname, 'aapl-h.json'), 'utf8'))
 
 ;(async () => {
@@ -55,6 +56,9 @@ fixtures.hist = JSON.parse(fs.readFileSync(path.join(__dirname, 'aapl-h.json'), 
       // (since 2026-11-23 the chip is recomputed from the page's saved quarter average, so the stale verdict here is one the
       // current rules do not give)
       'sh/NASDAQ:META': { sym: 'NASDAQ:META', state: 'غير جائز', failed: ['R2'], period: { end: '2026-09-30' }, seenAt: Date.now() - 864e5 },
+      // 2026-11-30: SEC inputs of a stock outside data/fq come from the database (secx/bN, scripts/shariah/sec-extra.js):
+      // NOPE takes a bank's (JPM's), so it must show «غير جائز»; AAPL's built-in entry must win over the one here
+      'secx/b3': { at: Date.now(), rows: { NOPE: { t: 'NOPE', in: fx.jpmIn }, AAPL: { t: 'AAPL', in: { error: 'no CIK' } } } },
     }
     window.__calls = []
     window.__store = store
@@ -132,6 +136,15 @@ fixtures.hist = JSON.parse(fs.readFileSync(path.join(__dirname, 'aapl-h.json'), 
   const staleChip = await page.evaluate(() => document.querySelector('#rows tr.row[data-sym="NASDAQ:META"] .shc')?.textContent ?? '')
   console.log('STALE CHIP CHECK:', staleChip !== '✕' ? 'ok' : 'FAILED', JSON.stringify({ staleChip }))
   if (staleChip === '✕') process.exitCode = 1
+  // 2026-11-30: a stock outside data/fq (NOPE) gets its verdict from the database collection secx
+  await page.fill('#filter', 'nope'); await page.waitForTimeout(200)
+  await page.click('#rows tr.row[data-sym="NASDAQ:NOPE"]'); await page.waitForTimeout(300)
+  const sx = await page.evaluate(() => ({ chip: document.querySelector('#rows tr.row[data-sym="NASDAQ:NOPE"] .shc')?.textContent ?? '', block: document.querySelector('#rows .part.sh .shs')?.textContent ?? '' }))
+  await page.click('#rows tr.row[data-sym="NASDAQ:NOPE"]'); await page.waitForTimeout(200)
+  await page.fill('#filter', ''); await page.waitForTimeout(200)
+  const okSx = sx.chip === '✕' && sx.block === 'غير جائز'
+  console.log('SECX CHECK:', okSx ? 'ok' : 'FAILED', JSON.stringify(sx))
+  if (!okSx) process.exitCode = 1
   await page.selectOption('#group', 'Investments')
   console.log('GROUP Investments:', await rows())
   await page.selectOption('#group', '')

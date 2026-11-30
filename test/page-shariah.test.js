@@ -78,7 +78,7 @@ test('final check: the debt row says what each figure is: the liabilities bound 
   assert.equal(P.debtWords({ debt: null, debtUpperBound: 8517.7 }, { debtUpper: true }, big), 'USD 8517.7 (أعلى حد: كل الالتزامات ناقص الإيجارات)');
   assert.equal(P.debtWords({ debt: 100 }, {}, big), 'USD 100');
   // the page data keeps the flag
-  const src = readFileSync(new URL('../scripts/build-stocks-page.js', import.meta.url), 'utf8');
+  const src = readFileSync(new URL('../scripts/shariah/sec-lib.js', import.meta.url), 'utf8');   // (KEEP moved there 2026-11-30)
   assert.match(src.match(/const KEEP = (\[[^\]]*\])/)[1], /'debtPartial'/);
 });
 test('final check: an open interest reading purifies its exact figure as a floor, and says so (Ford, ADP)', () => {
@@ -162,4 +162,14 @@ test('2026-11-23: a stock whose TradingView data did not arrive gets no earnings
   const src = readFileSync(new URL('../pages/stocks.app.js', import.meta.url), 'utf8');
   assert.match(src, /ehsHasData\(e\) \? \{ \.\.\.e, letter:/);
   assert.match(src, /ما وصلت بيانات هذا السهم من TradingView/);
+});
+test('2026-11-30: a US stock outside data/fq takes its SEC inputs and saved-bar average from the database documents secx/bN; a built-in entry wins', () => {
+  const { addSecx } = pageFns(['addSecx']);
+  const sh = { stocks: { AAPL: { cik: 'built' } }, avg: { AAPL: { a: 1 } } };
+  addSecx(sh, [{ at: 1, rows: { ZZQ_C: { t: 'ZZQ.C', in: { cik: '1', period: { end: '2026-09-30' } }, avg: { a: 9 } }, AAPL: { t: 'AAPL', in: { error: 'no CIK' }, avg: { a: 2 } } } }, null, { rows: { ZZQA: { t: 'ZZQA', in: { error: 'no CIK' } } } }]);
+  assert.deepEqual(sh.stocks, { AAPL: { cik: 'built' }, 'ZZQ.C': { cik: '1', period: { end: '2026-09-30' } }, ZZQA: { error: 'no CIK' } });
+  assert.deepEqual(sh.avg, { AAPL: { a: 1 }, 'ZZQ.C': { a: 9 } });
+  const noAvg = { stocks: {} };
+  addSecx(noAvg, [{ rows: { X: { t: 'X', in: { cik: '3' }, avg: { a: 4 } } } }]);
+  assert.deepEqual(noAvg.avg, { X: { a: 4 } });
 });

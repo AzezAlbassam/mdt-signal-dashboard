@@ -154,6 +154,8 @@ html = html.replace(HOOK, () => '  window.__az = { state, compute, weakFair, pre
   const debt = {}
   for (const k of Object.keys(store).filter((x) => x.startsWith('azdebt/'))) Object.assign(debt, store[k].rows ?? {})
   for (const s of out.stocks) s.debtFacts = debt[s.sym] ?? null
+  // each stock's logo on TradingView's logo server (document azlogo/map, written by scripts/site/logos.js)
+  { const m = store['azlogo/map']?.m ?? {}; for (const s of out.stocks) s.logo = m[s.sym] ?? null }
   // the saved quarterly results (documents q/<sym>, written by the stocks page from TradingView) for the "Interesting" signal
   for (const s of out.stocks) { const d = store[`q/${s.sym}`]; s.quarters = d?.fq?.labels?.length ? { labels: d.fq.labels, eps: (d.fq.series?.eps ?? []).map((x) => x?.value ?? null), rev: (d.fq.series?.revenue ?? []).map((x) => x?.value ?? null), end: d.fqEnd ?? null, fetched: d.fetchedAt ?? null } : null }
   if (logs.length) { console.error(logs.slice(0, 5).join('\n')); process.exit(1) }

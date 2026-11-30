@@ -74,8 +74,7 @@ test('fix review: an average from the saved bars is not checked against a report
   assert.deepEqual(out.rejected.map((r) => r.t), ['BBB']);
 });
 test('fix review: the page keeps every input field the engine reads (dropping debtHigh or illicitHigh from the page data changed verdicts unnoticed)', async () => {
-  const src = readFileSync(new URL('../scripts/build-stocks-page.js', import.meta.url), 'utf8');
-  const keep = JSON.parse(src.match(/const KEEP = (\[[^\]]*\])/)[1].replace(/'/g, '"'));
+  const { KEEP: keep } = await import('../scripts/shariah/sec-lib.js');   // (since 2026-11-30 shared with the database's inputs)
   const { screenStock, purificationIllicit } = await import('../engine/shariah.js');
   const sic = JSON.parse(readFileSync(new URL('../data/shariah/sic-activity.json', import.meta.url), 'utf8'));
   const stocks = JSON.parse(readFileSync(new URL('../data/shariah/sec-inputs.json', import.meta.url), 'utf8')).stocks;
@@ -285,4 +284,42 @@ test('2026-11-23: a quarter average from saved daily bars needs the whole quarte
   assert.equal(barsQuarterAvg(bars('2026-06-01', '2026-09-04'), '2026-07-01', '2026-09-30'), null);   // the bars end inside the quarter
   assert.equal(barsQuarterAvg(bars('2026-07-20', '2026-10-06'), '2026-07-01', '2026-09-30'), null);   // they start inside it
   assert.equal(barsQuarterAvg(bars('2026-06-01', '2026-10-06'), '2026-09-01', '2026-09-30'), null);   // under 40 trading days
+});
+test('2026-11-30: the stocks of his list that data/fq does not hold are read from a database export, without Saudi ones or a repeat', async () => {
+  const { extraTickers } = await import('../scripts/shariah/sec-lib.js');
+  const d = mkdtempSync(join(tmpdir(), 'secx-'));
+  mkdirSync(join(d, 'lists'));
+  writeFileSync(join(d, 'lists/us.json'), JSON.stringify({ symbols: ['NASDAQ:AAPL', 'NYSE:ZZQA', 'NASDAQ:ZZQB', 'NYSE:ZZQA', 'TADAWUL:1120'] }));
+  writeFileSync(join(d, 'lists/sa.json'), JSON.stringify({ data: { symbols: ['TADAWUL:2222', 'NYSE:ZZQ.C'] } })); // (an export may wrap a document in data)
+  assert.deepEqual(extraTickers(d, ['AAPL']), ['ZZQ.C', 'ZZQA', 'ZZQB']);
+  // an export without the lists, or with empty ones, stops the run: it would empty the collection
+  writeFileSync(join(d, 'lists/us.json'), JSON.stringify({ symbols: [] })); writeFileSync(join(d, 'lists/sa.json'), JSON.stringify({ symbols: [] }));
+  assert.throws(() => extraTickers(d, []), /no stock/);
+  assert.throws(() => extraTickers(join(d, 'none'), []));
+});
+test('2026-11-30: the extra stocks go into a fixed set of documents, keyed safely, and read back as the same inputs; last week\'s are read for the stop on lost numbers', async () => {
+  const { secxDocs, prevSecx, SECX_DOCS } = await import('../scripts/shariah/sec-lib.js');
+  const stocks = { 'ZZQ.C': { cik: '1', period: { end: '2026-09-30' } }, ZZQA: { error: 'no CIK' }, ZZQB: { cik: '2', sic: '1000' } };
+  const docs = secxDocs(stocks, { ZZQB: { a: 10, n: 63, s: '2026-07-01', e: '2026-09-30' } }, 5);
+  assert.equal(docs.length, SECX_DOCS);
+  const rows = docs.flatMap((x) => { assert.equal(x.at, 5); return Object.entries(x.rows); });
+  assert.equal(rows.length, 3);
+  for (const [k, x] of rows) { assert.match(k, /^[A-Za-z0-9_-]+$/); assert.deepEqual(x.in, stocks[x.t]); }
+  assert.deepEqual(rows.find(([, x]) => x.t === 'ZZQB')[1].avg, { a: 10, n: 63, s: '2026-07-01', e: '2026-09-30' });
+  assert.equal('avg' in rows.find(([, x]) => x.t === 'ZZQA')[1], false);
+  assert.deepEqual(secxDocs(stocks, {}, 5).map((x) => Object.keys(x.rows)), secxDocs(stocks, {}, 6).map((x) => Object.keys(x.rows))); // same document each week
+  const d = mkdtempSync(join(tmpdir(), 'secx-'));
+  assert.deepEqual(prevSecx(d), {});   // no secx exported yet: nothing to compare with
+  mkdirSync(join(d, 'secx'));
+  docs.forEach((x, i) => writeFileSync(join(d, `secx/b${i}.json`), JSON.stringify(i ? x : { data: x })));
+  assert.deepEqual(prevSecx(d), stocks);
+});
+test('2026-11-30: the inputs kept in the database are cut to the same fields, with the same saved-bar averages, as those built into the page', async () => {
+  const { pageInputs, KEEP } = await import('../scripts/shariah/sec-lib.js');
+  const src = readFileSync(new URL('../scripts/build-stocks-page.js', import.meta.url), 'utf8');
+  assert.match(src, /pageInputs\(d\.stocks\)/);   // one function for both
+  const r = Object.fromEntries([...KEEP, 'name', 'splitRatio'].map((k) => [k, k === 'period' ? { start: '2026-07-01', end: '2026-09-30' } : 1]));
+  const { stocks, avg } = pageInputs({ ZZQA: r });
+  assert.deepEqual(Object.keys(stocks.ZZQA), KEEP);
+  assert.deepEqual(avg, {});
 });

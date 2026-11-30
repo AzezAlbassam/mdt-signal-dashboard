@@ -7,7 +7,7 @@
    with ONE accent (the focus mark; where below or above value is the message, the below-value side), grey context, a
    dashed benchmark, three stat tiles and a small source line. */
 :root{
-  --paper:#F8F1DD; --card:#FFFDF4; --ink:#23211D; --mut:#575141; --axt:#8C8672; --axis:#CFC8B4; --ctx:#A8A291; --bench:#6F6A5A; --acc:#F2762E;
+  --paper:#ECE0C2; --card:#F4EAD2; --ink:#23211D; --mut:#575141; --axt:#7E7865; --axis:#C4BBA2; --ctx:#A8A291; --bench:#6F6A5A; --acc:#F2762E;
   --f:'Playpen Sans','Segoe UI',Tahoma,sans-serif;
   color-scheme:light;
 }
@@ -101,11 +101,14 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{ou
 .how li b,.how .m{font-weight:700;color:var(--ink)}
 .how .m{direction:ltr;unicode-bidi:isolate}
 .rows{display:flex;flex-direction:column;margin-top:8px}
-.row{all:unset;box-sizing:border-box;display:grid;grid-template-columns:minmax(76px,auto) minmax(0,1fr) auto;align-items:baseline;gap:10px;padding:7px 0;cursor:pointer;border-bottom:1px solid var(--axis);font:400 14px var(--f)}
+.row{all:unset;box-sizing:border-box;display:grid;grid-template-columns:minmax(76px,auto) minmax(0,1fr) auto;align-items:center;gap:10px;padding:7px 0;cursor:pointer;border-bottom:1px solid var(--axis);font:400 14px var(--f)}
 .row:last-child{border-bottom:0}
 .row:hover{background:color-mix(in srgb,var(--paper) 55%,transparent)}
 .row:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
-.row .t{font:800 15px var(--f)}
+.row .t{font:800 15px var(--f);display:flex;align-items:center;gap:7px}
+.lg{width:22px;height:22px;border-radius:50%;flex:none;object-fit:contain;background:#fff;vertical-align:middle}
+.fv .nmrow{display:flex;align-items:center;gap:9px}.fv .nmrow .lg{width:30px;height:30px}
+.pcover .pchead{display:flex;align-items:center;gap:6mm;margin:10mm 0 3mm}.pcover .pchead h1{margin:0!important}.pcover .lg{width:60px;height:60px}
 .row .pf{color:var(--mut);font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
 .row .gapc{font:500 13.5px var(--f);color:var(--axt);white-space:nowrap;text-align:end;font-variant-numeric:tabular-nums}
 .row .gapc.lo{font-weight:800;color:var(--acc)}
@@ -236,8 +239,8 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
 @media (prefers-reduced-motion:reduce){.tape .run{animation:none}}
 /* the whole page as a PDF: a stock's panels, one after the other, none split */
 @media print{
-  @page{size:A4 landscape;margin:18mm 14mm 14mm}
-  html,body,#stockView{background:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  @page{size:A4 landscape;margin:18mm 14mm 14mm;background:#F4EAD2}
+  html,body,#stockView{background:var(--card)!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .bar,.tape,#listView,#idxView,#fundsView,.back,.btn,#foot,dialog,.vtip,.whatif summary,.calc input,.seg{display:none!important}
   .whatif{display:block!important}.whatif>*{display:block!important}
   #stockView{display:block!important}
@@ -387,7 +390,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   </main>
 
   <main id="stockView" class="grid" hidden>
-    <style id="pageCss"></style><section class="pcover" aria-hidden="true"><div class="brand">Aziz<i>Value</i></div><h1 id="pcTitle"></h1><p id="pcName"></p><p id="pcDate" style="margin-top:6mm"></p></section>
+    <style id="pageCss"></style><section class="pcover" aria-hidden="true"><div class="brand">Aziz<i>Value</i></div><div class="pchead"><span id="pcLogo"></span><h1 id="pcTitle"></h1></div><p id="pcName"></p><p id="pcDate" style="margin-top:6mm"></p></section>
     <div class="s12"><a class="back" id="back" href="#all">← Back to the list</a></div>
     <section class="panel s12">
       <article class="fv big" id="sfv"></article>
@@ -508,6 +511,10 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   const HANDLE = '@AzizzUnited'
   const $ = (id) => document.getElementById(id)
   const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim()
+  // a stock's logo, from TradingView's logo server; none when it has no saved logo or the image does not load
+  const LOGO = (o) => (o?.lg ? `https://s3-symbol-logo.tradingview.com/${o.lg}.svg` : null)
+  const logoHtml = (o) => (LOGO(o) ? `<img class="lg" src="${LOGO(o)}" alt="" loading="lazy" crossorigin="anonymous" onerror="this.style.visibility='hidden'">` : '')
+  const logoSlot = (o) => logoHtml(o) || '<span class="lg" style="background:none"></span>' // keeps the list's columns in line
   const C = { ink: css('--ink'), mut: css('--mut'), acc: css('--acc'), card: css('--card'), paper: css('--paper'), axt: css('--axt'), axis: css('--axis'), ctx: css('--ctx'), bench: css('--bench') }
   const FONT = css('--f')
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -574,7 +581,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     : Math.abs(o.d) < 0.005 ? `$${o.s} is priced at its Aziz Value of ${money(o, o.az)}` : `$${o.s} is priced ${pc0(o.d)} ${o.d < 0 ? 'below' : 'above'} its Aziz Value of ${money(o, o.az)}`)
   function cardHtml(o, bigCard) {
     const open = bigCard ? '' : `<div><a class="open" href="#s-${slug(o)}">Open its page →</a></div>`, from = o.at ? `Price from ${day(o.at)}` : 'No price is saved'
-    const head = `<div class="eyebrow">Aziz Value</div><h2 class="claim">${esc(cardClaim(o))}</h2><div class="nm">${esc(o.n)}</div>`
+    const head = `<div class="eyebrow">Aziz Value</div><h2 class="claim">${esc(cardClaim(o))}</h2><div class="nm nmrow">${logoHtml(o)}<span>${esc(o.n)}</span></div>`
     if (o.g == null) return `${head}<p class="sub">${esc(o.note ?? 'No Aziz Value for this stock')}.</p><div class="tiles">${tilesHtml([o.c > 0 ? [money(o, o.c), from] : null, o.az > 0 ? [money(o, o.az), 'the value the models compute, not ranked'] : null])}</div>${open}`
     return `${head}
       <p class="sub">Aziz Value is the average of ${o.nf} ${plural(o.nf, 'family', 'families')} of valuation models; ${o.u} ${plural(o.u, 'model counts', 'models count')} for this stock</p>
@@ -640,7 +647,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     const items = rowsNow(), n = items.length, ranked = items.filter((o) => o.g != null).length, k = view.sig.length
     $('tableTitle').textContent = k ? (n ? `${n} ${plural(n, 'stock meets', 'stocks meet')} the ${k === 1 ? 'ticked signal' : `${k} ticked signals`}` : `No stock meets the ${k === 1 ? 'ticked signal' : `${k} ticked signals`}`)
       : n ? `${n} ${scopeWord()} listed, ${ranked} of them with a ranked Aziz Value` : `No ${scopeWord()} match the search and the filters`
-    $('rows').innerHTML = items.slice(0, view.shown).map((o) => `<a class="row" href="#s-${slug(o)}"><span class="t">$${esc(o.s)}</span><span class="pf">${esc(o.n)}${o.g == null ? '' : ` · ${money(o, o.c)} → ${money(o, o.az)}`}${view.sort === 'bb' && o.b != null && !view.sig.includes('bb') ? ` · shares ${rate(o.b)} a year` : ''}</span>${o.g == null ? `<span class="gapc why">${esc(o.note ?? 'no value')}</span>` : `<span class="gapc${low(o) ? ' lo' : ''}">${side(o)}</span>`}${view.sig.length ? `<span class="sgl">${view.sig.map((k) => esc(SIG[k].text(o.sg[k]))).join(' · ')}</span>` : ''}</a>`).join('')
+    $('rows').innerHTML = items.slice(0, view.shown).map((o) => `<a class="row" href="#s-${slug(o)}"><span class="t">${logoSlot(o)}$${esc(o.s)}</span><span class="pf">${esc(o.n)}${o.g == null ? '' : ` · ${money(o, o.c)} → ${money(o, o.az)}`}${view.sort === 'bb' && o.b != null && !view.sig.includes('bb') ? ` · shares ${rate(o.b)} a year` : ''}</span>${o.g == null ? `<span class="gapc why">${esc(o.note ?? 'no value')}</span>` : `<span class="gapc${low(o) ? ' lo' : ''}">${side(o)}</span>`}${view.sig.length ? `<span class="sgl">${view.sig.map((k) => esc(SIG[k].text(o.sg[k]))).join(' · ')}</span>` : ''}</a>`).join('')
     const shN = (cs) => scope().filter((o) => cs.includes(o.sh ?? '-')).length // what the Shariah box leaves out, by verdict
     $('rowsCap').textContent = (items.length ? `Showing ${Math.min(view.shown, items.length)} of ${items.length}. Each row: price → Aziz Value, and how far the price is below or above it.` : 'No stock matches. Clear the search or pick another filter.')
       + (view.sig.includes('sh') ? ` Shariah verdicts of all ${scope().length} ${scopeWord()}: ${shN('pm')} compliant, ${shN('x')} not compliant, ${shN('u')} cannot be judged, ${shN('-')} with no verdict.` : '')
@@ -761,7 +768,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     openSym = o.sym; openDetail = null
     { const q = (x) => `"${String(x).replace(/["\\]/g, '')}"`, box = (pos, txt, extra = '') => `@${pos}{content:${txt};font:600 9pt 'Playpen Sans',sans-serif;color:#575141;${extra}}`
       $('pageCss').textContent = `@media print{@page{${box('top-left', `"AzizValue  ·  " ${q(`$${o.s}  ${o.n}`)}`, 'color:#23211D;font-weight:800;font-size:10.5pt')}${box('top-right', q(o.at ? `Prices as of ${day(o.at)}, ${o.at.slice(0, 4)}` : ''))}${box('bottom-left', '"azizvalue.web.app  ·  figures from the company\'s filings and TradingView prices  ·  not advice"')}${box('bottom-right', '"@AzizzUnited  ·  " counter(page)')}}}` }
-    $('pcTitle').textContent = `$${o.s}`; $('pcName').textContent = o.n; $('pcDate').textContent = `A report from AzizValue${o.at ? `, prices as of ${day(o.at)}, ${o.at.slice(0, 4)}` : ''}. Every figure names its source on its page.`
+    $('pcLogo').innerHTML = logoHtml(o).replace(' loading="lazy"', ''); $('pcTitle').textContent = `$${o.s}`; $('pcName').textContent = o.n; $('pcDate').textContent = `A report from AzizValue${o.at ? `, prices as of ${day(o.at)}, ${o.at.slice(0, 4)}` : ''}. Every figure names its source on its page.`
     $('back').href = view.fav ? '#favourites' : '#all'
     $('sfv').innerHTML = cardHtml(o, true)
     drawGauge($('sfv'), o)
@@ -1310,7 +1317,9 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     for (const w of cardClaim(o).split(' ')) { const t = lines.at(-1) ? `${lines.at(-1)} ${w}` : w; if (g.measureText(t).width > W - 2 * M && lines.at(-1)) lines.push(w); else lines[lines.length - 1] = t }
     lines.forEach((s, i) => text(s, M, 232 + i * 76, 62))
     let y = 232 + (lines.length - 1) * 76 + 58
-    g.font = `500 32px ${FONT}`; let name = o.n; while (g.measureText(name).width > W - 2 * M && name.length > 4) name = name.slice(0, -2); text(name === o.n ? name : `${name.trim()}…`, M, y, 32, C.mut, 500)
+    const im = shotLogo(o), lx = im ? M + 58 : M
+    if (im) { g.save(); g.beginPath(); g.arc(M + 22, y - 11, 22, 0, 7); g.fillStyle = '#fff'; g.fill(); g.clip(); g.drawImage(im, M, y - 33, 44, 44); g.restore() }
+    g.font = `500 32px ${FONT}`; let name = o.n; while (g.measureText(name).width > W - M - lx && name.length > 4) name = name.slice(0, -2); text(name === o.n ? name : `${name.trim()}…`, lx, y, 32, C.mut, 500)
     // price against Aziz Value on one line from zero
     const gy = y + 150, max = Math.max(o.c, o.az) * 1.25, x = (v) => M + (W - 2 * M) * v / max, mid = (s, v, yy, size, col, weight) => { g.font = `${weight} ${size}px ${FONT}`; const half = g.measureText(s).width / 2; text(s, Math.min(W - M - half, Math.max(M + half, x(v))), yy, size, col, weight, 'center') }
     g.strokeStyle = C.axis; g.lineWidth = 2; g.beginPath(); g.moveTo(M, gy); g.lineTo(W - M, gy); g.stroke()
@@ -1329,6 +1338,13 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       g.strokeStyle = C.card; g.lineWidth = 4.5; g.lineCap = 'round'; g.beginPath(); g.moveTo(M + 12, 1250); g.lineTo(M + 34, 1272); g.moveTo(M + 34, 1250); g.lineTo(M + 12, 1272); g.stroke()
       text(HANDLE, M + 62, 1273, 34, C.ink, 800)
     }
+  }
+  const shotImgs = new Map()
+  function shotLogo(o) { // the loaded logo, or null now and a redraw once it loads
+    const u = LOGO(o); if (!u) return null
+    let im = shotImgs.get(u)
+    if (!im) { im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { if (BY.get(openSym) === o) redrawShot() }; im.src = u; shotImgs.set(u, im) }
+    return im.complete && im.naturalWidth ? im : null
   }
   const redrawShot = () => { const o = BY.get(openSym); if (o) drawShot(o, openDetail, $('withHandle').checked) }
   $('deck').addEventListener('click', () => window.print())
