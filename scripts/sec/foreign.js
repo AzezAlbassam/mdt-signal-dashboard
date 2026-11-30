@@ -1,0 +1,337 @@
+// Quarterly statements of foreign private issuers (20-F / 40-F filers), read from the HTML of their 6-K results
+// exhibits. SEC's XBRL holds their annual (20-F/40-F) figures and only the odd 6-K a company chose to tag; the quarter
+// lives in the press release or interim report attached to a 6-K. This file turns those tables into numbers that keep
+// their source (document, table, row label, column header) and their reporting currency: nothing is converted here.
+// A USD figure printed beside the reporting currency (a "convenience translation", PDD) is kept apart, never used.
+
+const ENT = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", mdash: '—', ndash: '–', minus: '−', rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”', euro: '€', yen: '¥', pound: '£' };
+export const text = (h) => h.replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]*>/g, ' ')
+  .replace(/&#x([0-9a-f]+);/gi, (_, x) => String.fromCodePoint(parseInt(x, 16)))
+  .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d))
+  .replace(/&([a-z]+);/gi, (m, n) => ENT[n.toLowerCase()] ?? m)
+  .replace(/[\s   ​]+/g, ' ').trim();
+
+// '1,234' '(1,234)' '(1,234' '−3' '$ 5.2' -> number; a lone dash is a reported zero; anything else null
+export function num(s) {
+  const t = s.replace(/NT\$|US\$|C\$|RMB|[$€£¥*]/g, '').replace(/\s/g, '');
+  if (/^[—–-]$/.test(t)) return 0;
+  const m = /^(\(?)([−-]?)(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?\)?$/.exec(t);
+  if (!m) return null;
+  const v = +(m[3].replace(/,/g, '') + (m[4] ?? ''));
+  return m[1] || m[2] ? -v : v;
+}
+
+// Every <table> as rows of cells {t, c0, c1} (the grid columns a cell spans, colspan expanded), with `pre`: the last
+// 400 characters of text before it (where "(In Thousands of New Taiwan Dollars)" usually sits).
+export function tables(html) {
+  const out = [];
+  for (const m of html.matchAll(/<table\b[\s\S]*?<\/table>/gi)) {
+    const pre = text(html.slice(Math.max(0, m.index - 6000), m.index)).slice(-400); // (title tables included: TSM's units sit in one)
+    const rows = [], down = []; // down[c]: rows a rowspan above still holds column c (Cameco's 'Note' header)
+    for (const [tr] of m[0].matchAll(/<tr\b[\s\S]*?<\/tr>/gi)) {
+      let c = 0; const cells = [];
+      for (const x of tr.matchAll(/<t([dh])\b([^>]*)>([\s\S]*?)<\/t\1>/gi)) {
+        while (down[c] > 0) c++;
+        const span = +(/colspan\s*=\s*["']?(\d+)/i.exec(x[2])?.[1] ?? 1), rs = +(/rowspan\s*=\s*["']?(\d+)/i.exec(x[2])?.[1] ?? 1);
+        for (let k = c; k < c + span; k++) down[k] = rs; // this row's own count is taken off below
+        cells.push({ t: text(x[3]), c0: c, c1: c + span - 1 }); c += span;
+      }
+      for (let k = 0; k < down.length; k++) if (down[k] > 0) down[k]--;
+      if (cells.some((x) => x.t)) rows.push(cells);
+    }
+    if (rows.length) out.push({ rows, pre, n: out.length });
+  }
+  return out;
+}
+
+// Slides published as images carry their figures in a hidden text layer, not in tables (ASML's statements). A run like
+// "Three months ended Sep 28, Dec 31, ... (Unaudited, €, in millions) 2025 2025 2026 ... Net sales 7,516.0 9,718.1 ..."
+// becomes the same {rows, pre} shape: one header row and a row per label followed by exactly one number per column.
+// ponytail: only the "<duration> ended <Mon d,> ... <years>" header shape; others read as no table.
+const NUMTOK = /^(\(?[−-]?[\d,]*\.?\d+\)?|—|–)$/;
+export function textTables(html) {
+  const out = [];
+  const blocks = html.split(/<img\b|page-break-before/i).map(text);
+  const head = /((?:(?:three|six|nine|twelve) months ended\s*)+)((?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d{1,2},?\s*)+)(\([^)]*\)\s*)?((?:20\d\d\s+)+)/gi;
+  for (const b of blocks) {
+    const hs = [...b.matchAll(head)];
+    hs.forEach((h, k) => {
+      const dates = h[2].trim().split(/,\s*|\s+(?=[A-Z][a-z]{2}\b)/).filter(Boolean);
+      const years = h[4].trim().split(/\s+/), durs = h[1].match(/(three|six|nine|twelve) months/gi);
+      if (dates.length !== years.length || years.length < 2) return; // (Spotify's deck layer prints its headers out of order: no table)
+      const n = years.length, per = n / durs.length;
+      const hdr = [{ t: '', c0: 0, c1: 0 }, ...years.map((y, i) => ({ t: `${durs[Math.floor(i / per)] ?? durs.at(-1)} ended ${dates[i]}, ${y} ${h[3] ?? ''}`, c0: i + 1, c1: i + 1 }))];
+      // (ASML's cash flow slide prints its header mid-page: the text before a block's first header reads under it too)
+      const body = `${k ? '' : b.slice(0, h.index)} ${b.slice(h.index + h[0].length, hs[k + 1]?.index ?? b.length)}`.split(' ').filter(Boolean);
+      const rows = [hdr]; let lab = [], run = [];
+      const flush = () => {
+        if (run.length === n || (run.length === n + 1 && /^\d$/.test(run[0]))) rows.push([{ t: [...lab, ...run.slice(0, run.length - n)].join(' '), c0: 0, c1: 0 }, ...run.slice(-n).map((t, i) => ({ t, c0: i + 1, c1: i + 1 }))]);
+        else if (run.length) rows.push([{ t: '?', c0: 0, c1: 0 }]); // figures that do not fit the columns: drop the row, reset the heading
+        else if (lab.length) rows.push([{ t: lab.join(' '), c0: 0, c1: 0 }]);
+        lab = []; run = [];
+      };
+      const SECTION = /^cash flows? (from|used in|provided by) (operating|investing|financing) activities$/i;
+      for (const t of body) {
+        if (NUMTOK.test(t)) run.push(t);
+        else { // 'per share amounts:' and 'Cash flows from investing activities' head the rows below
+          if (run.length) flush(); lab.push(t);
+          const j = lab.findIndex((_, i) => SECTION.test(lab.slice(0, i + 1).join(' ')));
+          if (t.endsWith(':') || j >= 0) { rows.push([{ t: lab.slice(0, j >= 0 ? j + 1 : lab.length).join(' '), c0: 0, c1: 0 }]); lab = j >= 0 ? lab.slice(j + 1) : []; }
+        }
+      }
+      flush();
+      out.push({ rows: rows.filter((r) => r[0].t || r.length > 1), pre: h[3] ?? '', n: `text${out.length}`, text: true });
+    });
+  }
+  return out;
+}
+
+const MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+const iso = (y, m, d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+const lastDay = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+const y4 = (y) => (y.length === 2 ? 2000 + +y : +y);
+const mon = (s) => MON[s.slice(0, 3).toLowerCase()];
+
+// What a column header says: {months, end, ccy}. Reads 'Three months ended September 30, 2026', 'For the three months
+// ended 30 September 2026', 'Sep 30/26', 'Q3 2026', '2026 Q3', '3Q26', 'Nine months ended', 'Year ended', 'H1 2026',
+// and a currency mark (RMB / US$ / NT$ / € / C$) that tells a convenience translation column from the reported one.
+// fyeMonth places 'Q3 FY26' for fiscal years not ending in December.
+export function period(h, fyeMonth = 12) {
+  const s = h.replace(/,/g, ' ').replace(/\s+/g, ' ');
+  let months = /\b(three|3)[- ]months?\b|\bquarter\b|\b[1-4]Q\d{2}\b|\bQ[1-4]\b/i.test(s) ? 3
+    : /\b(six|6)[- ]months?\b|\bhalf[- ]year\b|\bH[12]\b|\bfirst half\b/i.test(s) ? 6
+      : /\b(nine|9)[- ]months?\b/i.test(s) ? 9
+        : /\b(twelve|12)[- ]months?\b|\byears? ended\b|\bfull[- ]year\b|\bfiscal year\b/i.test(s) ? 12 : null;
+  let end = null;
+  const md = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? (\d{1,2})\b(?: (20\d\d)\b|\/(\d\d)\b|.*?\b(20\d\d)\b)/i.exec(s);
+  const dm = /\b(\d{1,2}) (jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? (20\d\d)\b/i.exec(s);
+  const qy = /\bQ([1-4])[ -]?(?:FY)?'?(\d{2}|20\d\d)\b|\b([1-4])Q[ -]?'?(\d{2}|20\d\d)\b|\b(20\d\d) Q([1-4])\b/i.exec(s);
+  if (md) end = iso(y4(md[3] ?? md[4] ?? md[5]), mon(md[1]), +md[2]);
+  else if (dm) end = iso(+dm[3], mon(dm[2]), +dm[1]);
+  else if (qy) {
+    const q = +(qy[1] ?? qy[3] ?? qy[6]), fy = y4(qy[2] ?? qy[4] ?? qy[5]);
+    const m = ((fyeMonth + 3 * q - 1) % 12) + 1, y = m > fyeMonth ? fy - 1 : fy; // quarter q of the fiscal year ending in fyeMonth of fy
+    end = iso(y, m, lastDay(y, m)); months ??= 3;
+  } else {
+    const hy = /\bH([12])[ -]?(20\d\d)\b/i.exec(s), fy = /\b(?:FY ?|year )(20\d\d|\d\d)\b/i.exec(s);
+    if (hy) { const m = hy[1] === '1' ? 6 : 12; end = iso(+hy[2], m, lastDay(+hy[2], m)); months ??= 6; }
+    else if (months === 12 && fy) { const y = y4(fy[1]); end = iso(y, fyeMonth, lastDay(y, fyeMonth)); }
+  }
+  const ccy = /US\$|\bUSD\b|U\.S\. dollars/i.test(s) ? 'USD' : /\bRMB\b|\bCNY\b/.test(s) ? 'CNY' : /NT\$|\bTWD\b/.test(s) ? 'TWD'
+    : /€|\bEUR\b/.test(s) ? 'EUR' : /C\$|\bCAD\b|\$Cdn/.test(s) ? 'CAD' : null;
+  return { months, end, ccy };
+}
+
+// 'in thousands' / 'NT$ million' / '$Cdn thousands' / 'in € millions' -> 1e3 / 1e6; 'expressed in dollars' -> 1; else null
+const SCALE = /(?:\bin|\bof|\(|\$|\bunit:?|\bRMB|€|\bCdn|\beuros?|\bdollars?)\s*(?:NT\$|US\$|RMB|€|\$|Cdn)?\s*(thousand|million|billion)s?\b/gi;
+export function scaleOf(s) {
+  const m = [...s.matchAll(SCALE)].at(-1);
+  if (m) return { thousand: 1e3, million: 1e6, billion: 1e9 }[m[1].toLowerCase()];
+  // small issuers state the currency alone: 'Expressed in Canadian dollars' means whole dollars
+  return /expressed in [a-z. ]*(dollars|euros?)\b|\((?:amounts )?in (?:canadian |u\.?s\.? |united states |australian )?dollars\)/i.test(s) ? 1 : null;
+}
+
+// Which line a row is. ctx = the section heading above it + its own label (TSM: 'NET INCOME ATTRIBUTABLE TO:' +
+// 'Shareholders of the parent'; PDD: 'Earnings per ADS (4 ordinary shares equals 1 ADS):' + '-Diluted').
+const clean = (l) => l.replace(/\(notes? [^)]*\)/gi, '').replace(/^[-–—•\s]+/, '')
+  .replace(/\s*\/?\s*\((loss|losses|income|gain|unaudited)\)\s*|\s*\/\s*(loss|income)\b/gi, ' ') // 'Net income/(loss)', 'Profit/loss'
+  .replace(/[:\s]+$/, '').replace(/\s+\d$/, '').trim();
+// ponytail: English label patterns, first statement in a document wins; a company whose lines read otherwise (no
+// revenue total, 'Net loss and comprehensive loss') yields nothing for that line rather than a guess. Add patterns as
+// the coverage run finds them; a per-company label map only if patterns stop being enough.
+export function concept(heading, label) {
+  const l = clean(label), ctx = `${heading} ${label}`;
+  if (!l || /non-?(gaap|ifrs)|adjusted|pro ?forma|comprehensive|segment/i.test(ctx)) return null;
+  const epsLike = /per (ordinary |common )?(share|ads|adr)\b|earnings per|income per|\beps\b/i;
+  const count = /weighted|number of|shares used|shares outstanding/i;
+  if (/dilut/i.test(l) && !count.test(l) && !/used in|computation/i.test(l) && (epsLike.test(l) || (/^diluted?\b/i.test(l) && epsLike.test(heading) && !count.test(heading))))
+    return /\bAD[SR]s?\b|ADR unit/i.test(ctx) ? 'eps_diluted_ads' : 'eps_diluted';
+  if (/dilut/i.test(l) && /weighted|shares|number of/i.test(ctx) && (count.test(l) || !epsLike.test(l)) && !/^(net|exchangeable|stock options|restricted|dilutive|effect)/i.test(l)) return 'shares_diluted';
+  if (/^(total )?(net )?(sales )?(revenues?|sales|turnover)(, net)?( and other income)?$|^total net (sales|revenues?)$|^revenues? from (products and services|contracts with customers)$|^operating revenues?$/i.test(l)) return 'revenue';
+  if (/^(total )?(costs? of (revenues?|sales|products and services sold|goods sold))$/i.test(l)) return 'cost_of_revenue';
+  if (/^gross (profit|margin)$/i.test(l)) return 'gross_profit';
+  if (/^(total )?(operating (income|profit|earnings)|(income|profit|earnings) from operations|profit from operating activities)$/i.test(l)) return 'operating_income';
+  if (/attributable to/i.test(ctx) && /owners|shareholders|equity holders|stockholders|parent|ordinary|common/i.test(l + ' ' + heading) && /net (income|earnings|profit|loss)|^(profit|loss)\b/i.test(ctx) && !/non-?controlling|minority/i.test(l)) return 'net_income_parent';
+  if (/^net (income|earnings|profit|loss)( for the (period|year))?$|^(profit|loss) for the (period|year)$/i.test(l)) return 'net_income';
+  if (/^net cash\b.*\b(operating activities|operations)$|^cash (generated|provided) (by|from)( \(used in\))? operating activities$|^(net )?cash flows? (from|provided by|generated (from|by))( \(used in\))? operating activities$/i.test(l)) return 'ocf';
+  const ppe = /^(property,? plant,? and equipment|property and equipment|fixed assets)$/i;
+  if (/^(purchases?|acquisitions?|additions?|payments?)( for| of| to)?( (the )?(purchase|acquisition)s? of)? (property,? plant,? and equipment|property and equipment|fixed assets)$/i.test(l)
+    || (ppe.test(l) && /^(purchases?|acquisitions?|payments? for)( of)?:?$/i.test(heading.trim()))) return 'capex'; // TSM: 'Acquisitions of:' / 'Property, plant and equipment'
+  if (/^(purchases?|acquisitions?|additions?|payments? for)( of| to)? (other )?intangible assets$/i.test(l) || (/^(other )?intangible assets$/i.test(l) && /^(purchases?|acquisitions?|payments? for)( of)?:?$/i.test(heading.trim()))) return 'capex_intangible';
+  if (/^capital expenditures?$/i.test(l)) return 'capex_other'; // an MD&A or free-cash-flow line, often not the statement's PP&E purchases (Cameco, Spotify)
+  return null;
+}
+const MONEY = new Set(['revenue', 'cost_of_revenue', 'gross_profit', 'operating_income', 'net_income_parent', 'net_income', 'ocf', 'capex', 'capex_intangible', 'capex_other']);
+
+// A row's label and its numbers, each with the grid columns it sits in. '(1,234' + ')' is one negative number.
+function rowValues(cells) {
+  const li = cells.findIndex((x) => x.t && num(x.t) === null && !/^[$€)%]$/.test(x.t));
+  const vals = [];
+  cells.forEach((x, i) => {
+    if (i === li || !x.t) return;
+    const v = num(x.t);
+    if (v !== null) vals.push({ v, c0: x.c0, c1: x.c1, raw: x.t });
+  });
+  return { label: li < 0 ? '' : cells[li].t, vals };
+}
+const isYear = (v) => Number.isInteger(v.v) && v.v >= 1990 && v.v <= 2100 && !/,/.test(v.raw);
+
+// All the statement figures in one document: [{concept, months, end, ccy, value, raw, scale, label, header, table}].
+// opts.ccy is the reporting currency (from the company's 20-F/40-F XBRL); a column marked with another currency is a
+// convenience translation and goes to `conv` instead.
+export function extract(html, { fyeMonth = 12, ccy = null } = {}) {
+  const facts = [], conv = [], noUnit = [], seen = new Set(), known = new Map();
+  for (const tb of [...tables(html), ...textTables(html)]) {
+    let first = tb.rows.findIndex((r) => { const { label, vals } = rowValues(r); return label && vals.some((v) => !isYear(v)); });
+    if (first < 1) continue;
+    let heading = '';
+    // a lone label just above the first figures is a section heading (TSM: 'NET INCOME ATTRIBUTABLE TO:'), not a header
+    const lone = tb.rows[first - 1];
+    if (first > 1 && lone.filter((c) => c.t).length === 1 && lone[0].t && !period(lone[0].t).months && !/\b20\d\d\b/.test(lone[0].t)) { heading = lone[0].t; first--; }
+    const hdr = tb.rows.slice(0, first);
+    // an annual statement often heads its columns with the year alone; the duration is in its title above
+    const dur = [...tb.pre.matchAll(/\b(?:(?:three|six|nine|twelve) months|years?) ended\b[^,.;()]*/gi)].at(-1)?.[0] ?? '';
+    const all = `${tb.pre} ${hdr.flat().map((c) => c.t).join(' ')}`;
+    const exceptShares = /except[^)]*\bshares?\b(?! amounts| data)|except share/i.test(all);
+    const over = (v) => hdr.map((r) => r.filter((c) => c.t && c.c0 <= v.c1 && c.c1 >= v.c0).map((c) => c.t).join(' ')).filter(Boolean);
+    const rows = [];
+    for (const r of tb.rows.slice(first)) {
+      const { label, vals } = rowValues(r);
+      if (!vals.length) { if (label) heading = label; continue; }
+      const c = concept(heading, label);
+      if (!c) continue;
+      const own = /\(in (thousands|millions)\)/i.exec(`${heading} ${label}`);
+      for (const v of vals) {
+        const hs = over(v), header = hs.join(' ');
+        if (!hs.length || /^(%|percent|change|inc|dec|yoy|qoq|note)/i.test(hs.at(-1))) continue; // ratio, change and note columns
+        let p = period(header, fyeMonth);
+        if (!p.months && dur && /\b20\d\d\b/.test(header)) p = period(`${dur} ${header}`, fyeMonth);
+        // TSM's annual statements: 'STATEMENTS OF COMPREHENSIVE INCOME' over columns '2025' '2024', no duration anywhere
+        const yOnly = /^\D*\b(20\d\d)\b\D*$/.exec(header);
+        if (!p.months && yOnly && /statements? of (consolidated )?(comprehensive )?(income|operations|cash flows|profit or loss|earnings)/i.test(tb.pre))
+          p = period(`year ended ${['', 'jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'][fyeMonth]} ${lastDay(+yOnly[1], fyeMonth)} ${yOnly[1]}`, fyeMonth);
+        if (p.months && p.end) rows.push({ c, v, p, label, header, own });
+      }
+    }
+    // the table's unit: stated above it, else the one that makes a figure it shares with an earlier statement of this
+    // document equal (Cameco's EPS note repeats the thousands of the income statement without saying so), else units
+    let scale = scaleOf(hdr.flat().map((c) => c.t).join(' ')) ?? scaleOf(tb.pre), unit = scale ? 'stated' : null;
+    if (!scale) for (const x of rows) {
+      const k = MONEY.has(x.c) && known.get(`${x.c}|${x.p.months}|${x.p.end}`) / x.v.v;
+      if ([1, 1e3, 1e6, 1e9].includes(k)) { scale = k; unit = 'anchored'; break; }
+    }
+    scale ??= 1;
+    for (const { c, v, p, label, header, own } of rows) {
+      const k = MONEY.has(c) ? scale : c === 'shares_diluted' ? (own ? (/^t/i.test(own[1]) ? 1e3 : 1e6) : exceptShares ? 1 : scale) : 1;
+      const f = { concept: c, months: p.months, end: p.end, ccy: p.ccy ?? ccy, value: +(v.v * k).toPrecision(15), raw: v.raw, scale: k, label, header, table: tb.n };
+      if (!unit && MONEY.has(c)) { noUnit.push(f); continue; } // an amount whose unit the document does not give is not used
+      const isConv = !!(p.ccy && ccy && p.ccy !== ccy), key = `${c}|${p.months}|${p.end}`;
+      if (seen.has(`${key}|${isConv}`)) continue; // the first statement in the document wins (later: notes, SBC splits, non-GAAP bridges)
+      seen.add(`${key}|${isConv}`); (isConv ? conv : facts).push(f);
+      if (!isConv) known.set(key, f.value);
+    }
+  }
+  return { facts, conv, noUnit };
+}
+
+// ADS ratio stated in a document: '4 ordinary shares equals 1 ADS', 'each ADS represents five ordinary shares'
+const WORD = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, eight: 8, ten: 10, twenty: 20 };
+export function adsRatio(t) {
+  const m = /(\w+) (?:ordinary |common |class a ordinary )?shares? (?:equals?|=|represents?) (?:one|1) ADS/i.exec(t)
+    ?? /(?:each|one|1) (?:ADS|ADR|American depositary share)s? (?:unit )?(?:represents?|representing|equals?|=) (\w+) (?:ordinary |common )?shares?/i.exec(t)
+    ?? /(?:ADSs?|ADRs?|American depositary shares?),? each (?:representing|represents) (\w+) (?:ordinary |common )?shares?/i.exec(t);
+  if (!m) return null;
+  return WORD[m[1].toLowerCase()] ?? (+m[1] || null);
+}
+
+// A 52/53-week period end (ASML's Sep 27) and a press release's 'Q3 2026' name the same quarter: both go to the
+// nearest month end.
+export const snap = (end) => {
+  const d = new Date(`${end}T00:00:00Z`), day = d.getUTCDate();
+  if (day > 10 && day < 20) return end;
+  if (day <= 10) d.setUTCDate(0); else d.setUTCMonth(d.getUTCMonth() + 1, 0);
+  return d.toISOString().slice(0, 10);
+};
+
+// Facts from many documents -> one value per (concept, months, end). A document's rank orders sources first (0: the
+// company's own 6-K statements; 1: SEC's XBRL of the 20-F, which TSM prepares on another basis, IFRS as issued by the
+// IASB, than its Taiwan-IFRS quarters), then the finer figure wins (thousands over a press release's rounded millions),
+// then the later document (a restated comparative). Every other source that agrees within its own rounding is counted
+// in `agree`; one that does not is listed in `disagree`.
+export function merge(docs) {
+  const by = new Map();
+  for (const d of docs) for (const f of d.facts) {
+    const end = snap(f.end), key = `${f.concept}|${f.months}|${end}`;
+    (by.get(key) ?? by.set(key, []).get(key)).push({ ...f, end, endReported: f.end, doc: d.doc, filed: d.filed, rank: d.rank ?? 0 });
+  }
+  const out = [];
+  for (const list of by.values()) {
+    list.sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0) || a.scale - b.scale || (b.filed > a.filed ? 1 : b.filed < a.filed ? -1 : 0));
+    const tol = (x) => (x.concept.startsWith('eps') ? 0.0051 : 0.5001 * x.scale * (/\./.test(x.raw) ? 10 ** -(x.raw.split('.')[1].replace(/\D/g, '').length) : 1));
+    const same = (a, b) => Math.abs(a.value - b.value) <= tol(a) + tol(b);
+    // among the equally good sources the value most documents print wins, the latest on a tie: TSM's 4Q25 release
+    // printed 4Q24 operating income as 452,713 where its 4Q24 and 1Q25 releases (and the annual) have 425,713
+    const top = list.filter((x) => (x.rank ?? 0) === (list[0].rank ?? 0) && x.scale === list[0].scale);
+    const best = top.reduce((b, x) => (top.filter((y) => same(x, y)).length > top.filter((y) => same(b, y)).length ? x : b), top[0]);
+    const others = list.filter((x) => x !== best), agree = others.filter((x) => same(x, best));
+    out.push({ ...best, sources: list.length, agree: agree.length, disagree: others.filter((x) => !agree.includes(x)).map((x) => ({ value: x.value, doc: x.doc, label: x.label })) });
+  }
+  return out;
+}
+
+// Quarter values from merged facts: a reported three-month figure, else the difference of two cumulative ones of the
+// same fiscal year (9M - 6M, 12M - 9M: TSM's and Spotify's cash flows, Q4 from the annual), marked derived. Per-share
+// figures and share counts are never derived by subtraction.
+const addM = (end, m) => { const d = new Date(`${end}T00:00:00Z`); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + m); return iso(d.getUTCFullYear(), d.getUTCMonth() + 1, lastDay(d.getUTCFullYear(), d.getUTCMonth() + 1)); };
+const near = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) <= 10 * 864e5; // 52/53-week years end a few days apart
+export function quarterly(merged) {
+  const q = new Map();
+  const find = (c, m, end) => merged.find((x) => x.concept === c && x.months === m && near(x.end, end));
+  for (const x of merged) if (x.months === 3) q.set(`${x.concept}|${x.end}`, { ...x, derived: false });
+  for (const x of merged) {
+    if (x.months === 3 || !MONEY.has(x.concept)) continue;
+    const prev = find(x.concept, x.months - 3, addM(x.end, -3));
+    const key = `${x.concept}|${x.end}`;
+    if (prev && ![...q.keys()].some((k) => k.startsWith(`${x.concept}|`) && near(k.split('|')[1], x.end)))
+      q.set(key, { concept: x.concept, months: 3, end: x.end, ccy: x.ccy, value: +(x.value - prev.value).toPrecision(15), derived: `${x.months}M - ${prev.months}M`, from: [x.doc, prev.doc] });
+  }
+  return [...q.values()].sort((a, b) => a.end.localeCompare(b.end) || a.concept.localeCompare(b.concept));
+}
+
+// One company's documents: every 6-K of at least minSize bytes filed since `since`, each .htm in it (up to 8 MB),
+// read with extract(). get(url, json) is the SEC fetch (scripts/shariah/sec-lib.js getter()); nothing else goes out.
+// ponytail: picks 6-Ks by size, not by content; a results 6-K under 150 KB is missed (lower minSize, more fetches).
+export function collect(cik, get, { ccy, fyeMonth = 12, since = '2024-10-01', minSize = 150e3, maxFilings = 60 } = {}) {
+  const r = get(`https://data.sec.gov/submissions/CIK${cik}.json`).filings.recent, docs = [];
+  const picks = r.form.map((f, i) => i).filter((i) => /^6-K/.test(r.form[i]) && r.filingDate[i] >= since && r.size[i] >= minSize).slice(0, maxFilings);
+  for (const i of picks) {
+    const base = `https://www.sec.gov/Archives/edgar/data/${+cik}/${r.accessionNumber[i].replace(/-/g, '')}/`;
+    for (const it of get(`${base}index.json`)?.directory?.item ?? []) {
+      if (!/\.htm$/i.test(it.name) || /index|^R\d+\.htm$/i.test(it.name) || +it.size > 8e6) continue; // (R*.htm: SEC's XBRL viewer pages)
+      const html = get(base + it.name, false);
+      if (!html || /standalone|parent company only/i.test(text(html.slice(0, 20000)))) continue; // the group, not the parent alone
+      const { facts, conv } = extract(html, { ccy, fyeMonth });
+      if (facts.length) docs.push({ doc: base + it.name, accession: r.accessionNumber[i], filed: r.filingDate[i], facts, conv: conv.length, adsRatio: adsRatio(text(html)) });
+    }
+  }
+  return docs;
+}
+
+// Quarters in the shape of TradingView's saved quarterly data ({labels: ['Q3 2026'], series: {revenue: [{value}]}}),
+// in the reporting currency (ccy says which) with each value's source; EPS per ADS when the ADS ratio is given.
+export function fq(quarters, { ccy, fyeMonth = 12, ads = null } = {}) {
+  const ends = [...new Set(quarters.map((x) => x.end))].sort();
+  const at = (c, e) => quarters.find((x) => x.concept === c && x.end === e);
+  const cell = (x, k = 1) => (x ? { value: x.value * k, derived: x.derived || false, source: x.derived ? x.from : `${x.doc} | table ${x.table} | ${x.label} | ${x.header}` } : null);
+  const series = { revenue: [], gross_profit: [], operating_income: [], net_income: [], eps: [], shares_diluted: [], ocf: [], capex: [], fcf: [] };
+  for (const e of ends) {
+    const ocf = at('ocf', e), capex = at('capex', e);
+    series.revenue.push(cell(at('revenue', e))); series.gross_profit.push(cell(at('gross_profit', e))); series.operating_income.push(cell(at('operating_income', e)));
+    series.net_income.push(cell(at('net_income_parent', e) ?? at('net_income', e)));
+    series.eps.push(at('eps_diluted_ads', e) ? cell(at('eps_diluted_ads', e)) : cell(at('eps_diluted', e), ads ?? 1));
+    series.shares_diluted.push(cell(at('shares_diluted', e))); series.ocf.push(cell(ocf)); series.capex.push(cell(capex));
+    series.fcf.push(ocf && capex ? { value: ocf.value - Math.abs(capex.value), derived: 'ocf - capex' } : null);
+  }
+  const label = (e) => { const [y, m] = e.split('-').map(Number), k = (m - fyeMonth + 12) % 12 || 12; return `Q${Math.ceil(k / 3)} ${m > fyeMonth ? y + 1 : y}`; };
+  return { ccy, eps: ads ? `per ADS (${ads} shares)` : 'per share', labels: ends.map(label), ends, series };
+}

@@ -122,6 +122,13 @@ already reads them).
   scratchpad epsdiff/). Open: extension-tag gaps (capex in 176 stocks, revenue 151, EPS 219) need each filing's own
   XBRL; our quarter labels (histFromBatch) are calendar, not fiscal. Next: the per-stock Aziz Value comparison for him.
 
+- Foreign filers (20-F/40-F/6-K; 105 of his US-listed stocks): `scripts/sec/foreign.js` reads the quarterly numbers
+  from the HTML tables of their 6-K results exhibits (company's own figures; currency kept; FX would be FRED H.10
+  quarterly averages). Prototype exact on TSM, ASML, PDD, CCJ, SPOT (quarters = 9M and = annual; EPS = NI / shares;
+  net income = TradingView at its FX). Not yet general: ~half of 26 untuned companies complete; half-year reporters
+  stay semiannual. Remaining work (~3-5 days): label pass over all 105, currency and ADS ratio from the 20-F, a reader
+  for the 7 that tag quarterly XBRL, and the same checks per company. Evidence in the scratchpad secforeign/.
+
 ## Waiting for his answer (ask once, do not decide for him)
 
 - A statements source to replace TradingView (recommended: SEC company facts, US filers from 2009).
