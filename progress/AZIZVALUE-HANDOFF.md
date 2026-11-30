@@ -38,7 +38,7 @@ in order. Report to him in Saudi dialect, short, tickers as `$TICKER`.
 
 ## Orders, in this order
 
-**W1. The share card (he asked: why "Its industry (2)", what does it mean?).** The card image lists each model family
+**W1. DONE 2026-11-30. The share card (he asked: why "Its industry (2)", what does it mean?).** The card image lists each model family
 with the number of models in brackets and the family's value. Make it readable without explanation: a small heading
 such as "Value by family of models", rows like "Compared with its industry · 2 models", and no bare brackets. Same
 wording wherever families are listed. Done when: a card for $ORCL reads clearly to someone who never saw the site.

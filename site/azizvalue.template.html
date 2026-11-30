@@ -304,7 +304,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
             <li><b>Cash flow:</b> <span class="m">DCF</span>, <span class="m">P/FCF</span>, <span class="m">EV/EBITDA</span>, <span class="m">dividend discount</span>, and for loss-makers a <span class="m">sales DCF at a target margin</span></li>
             <li><b>Sales:</b> <span class="m">P/S</span> on its history and on this fiscal year's forecast, <span class="m">gross profit</span></li>
             <li><b>Assets:</b> <span class="m">P/B justified by ROE</span>. Net cash per share is shown as a floor, never averaged in</li>
-            <li><b>Its industry:</b> the industry's middle <span class="m">P/E</span> and <span class="m">P/S</span></li>
+            <li><b>Compared with its industry:</b> the industry's middle <span class="m">P/E</span> and <span class="m">P/S</span></li>
           </ul>
         </div>
       </div>
@@ -508,7 +508,8 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   const low = (o) => o.g >= 0 // priced below its Aziz Value: the side that takes the accent
   const side = (o) => (Math.abs(o.d) < 0.005 ? 'at its Aziz Value' : `${pc0(o.d)} ${o.d < 0 ? 'below' : 'above'}`)
   const lastPrice = ALL.map((o) => o.at).filter(Boolean).sort().pop()
-  const FAM = [['earn', 'Earnings'], ['cash', 'Cash flow'], ['sales', 'Sales'], ['assets', 'Assets'], ['peers', 'Its industry']]
+  const FAM = [['earn', 'Earnings'], ['cash', 'Cash flow'], ['sales', 'Sales'], ['assets', 'Assets'], ['peers', 'Compared with its industry']]
+  const famName = (k) => FAM.find((f) => f[0] === k)?.[1] ?? k
 
   // ---- header, tape, footer
   $('asof').textContent = lastPrice ? `Prices as of ${day(lastPrice)}` : 'No prices saved yet'
@@ -1221,7 +1222,8 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     // the three numbers, then the families
     const fams = d?.fams ?? [], ty = gy + 190
     ;[[money(o, o.c), 'price'], [money(o, o.az), 'Aziz Value'], [`${o.u}`, `${plural(o.u, 'model')} in ${fams.length} ${plural(fams.length, 'family', 'families')}`]].forEach(([n, t], i) => { const tx = M + i * (W - 2 * M) / 3; text(n, tx, ty, 50, C.ink, 700); text(t, tx, ty + 44, 25, C.mut, 400) })
-    fams.forEach((f, i) => { const fy = ty + 140 + i * 50; text(`${f.name} (${f.n})`, M, fy, 28, C.mut, 400); text(money(o, f.v), W - M, fy, 30, C.ink, 700, 'right'); g.fillStyle = C.axis; g.fillRect(M, fy + 14, W - 2 * M, 1.5) })
+    if (fams.length) text('Value by family of models', M, ty + 128, 26, C.ink, 700)
+    fams.forEach((f, i) => { const fy = ty + 182 + i * 52; text(`${famName(f.k)} · ${f.n} ${plural(f.n, 'model')}`, M, fy, 28, C.mut, 400); text(money(o, f.v), W - M, fy, 30, C.ink, 700, 'right'); g.fillStyle = C.axis; g.fillRect(M, fy + 14, W - 2 * M, 1.5) })
     text('Not advice', W - M, 1272, 26, C.axt, 500, 'right')
     if (withHandle) {
       g.fillStyle = C.ink; g.fillRect(M, 1238, 46, 46)
