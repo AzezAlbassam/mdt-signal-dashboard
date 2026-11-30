@@ -16,7 +16,7 @@ import { forwardRow } from '../scripts/site/fwdlog.js'
 import { buybacks } from '../scripts/site/buybacks.js'
 import { signals, applying } from '../scripts/site/signals.js'
 import { pace, ownSeries } from '../scripts/site/pace.js'
-import { monthly, daily } from '../scripts/site/market.js'
+import { monthly, daily, withOlder } from '../scripts/site/market.js'
 import { race } from '../scripts/site/pace.js'
 
 const { privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } })
@@ -341,4 +341,11 @@ test("this year's chart sets every series to 100 at last year's final close; the
   assert.deepEqual(r.a.p, [['2025-12-31', 100], ['2026-01-02', 105], ['2026-01-05', 95]]); assert.equal(r.a.last, -0.05); assert.equal(r.a.from, '2025-12-31')
   const snap = buildSnapshot({ stocks: [stock({ q: { ...stock().q, market_cap_basic: 1e9, earnings_per_share_forecast_next_fy: 4 } }), stock({ sym: 'NYSE:BBB' })] }, Date.UTC(2026, 10, 28))
   assert.deepEqual([snap.stocks[0].fp, snap.stocks[0].xp], [25, 4e7]); assert.equal(snap.stocks[1].fp, undefined) // price 100 over a forecast of 4; 10 million shares x 4
+})
+
+test('an older series extends FRED only where FRED has nothing, and only when the shared months agree', () => {
+  const fred = { '2017-01': 100, '2017-02': 110 }, older = { '2016-11': 90, '2016-12': 95, '2017-01': 100.05, '2017-02': 140 } // the newest month may still be forming
+  assert.deepEqual(withOlder(fred, older), { '2016-11': 90, '2016-12': 95, '2017-01': 100, '2017-02': 110 })
+  assert.throws(() => withOlder(fred, { ...older, '2017-01': 103, '2017-03': 1 }), /disagrees with FRED in 2017-01/)
+  assert.throws(() => withOlder(fred, { '2016-11': 90, '2016-12': 95 }), /shares no month/)
 })

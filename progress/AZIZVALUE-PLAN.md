@@ -24,19 +24,31 @@ Rules that hold for every step (the owner's, repeated here because a mistake in 
 
 One run does as many steps as TradingView allows, in this order, and stops at the first refusal.
 
-- [ ] A1. Favourites' fiscal years 2006 to 2009. ONE `mcp-tv-get-symbol-data-batch` call: the favourites whose first
+- [ ] A1. BLOCKED (see the 2026-11-30 note under A2). Favourites' fiscal years 2006 to 2009. ONE `mcp-tv-get-symbol-data-batch` call: the favourites whose first
   price bar is before 2010-07 and whose statements start in 2010 or later (31 on 2026-11-29); columns
   `fiscal_period_fy`, `total_revenue_fy_h`, `net_income_fy_h`, `earnings_per_share_diluted_fy_h`,
   `free_cash_flow_fy_h` (newest first; index i is fiscal year `fiscal_period_fy - i`). Save the years before the saved
   ones PLUS the first saved year to the artifact document `azdeep/<date>`.
   Done when: `fullHist` accepts them (the shared year agrees within 2%) and two favourites' valuation charts start
   before 2011 on the live site.
-- [ ] A2. ONE `mcp-tv-get-screener-columns` call: is there a column with the consensus EPS for the fiscal year AFTER
+- [ ] A2. BLOCKED. ONE `mcp-tv-get-screener-columns` call: is there a column with the consensus EPS for the fiscal year AFTER
   the one in progress? Write the column names found here. (Needed by B6.)
-- [ ] A3. S&P 500 month-end closes from 2000. ONE `mcp-tv-get-ohlcv` call (SP:SPX, 1M, from 2000-01-01, columns).
+  2026-11-30: the run made both calls and TradingView answered, without a quota error, that it does not give these.
+  The batch returned an empty row for all 31 symbols with the hint "Values from columns fiscal_period_fy,
+  total_revenue_fy_h, net_income_fy_h, earnings_per_share_diluted_fy_h, free_cash_flow_fy_h cannot be offered within
+  TradingView". The column search for "forecast" matched nothing; the valid groups are bonds, crypto, identity,
+  performance, price, technicals, valuation, volume_liquidity ("estimate" was not searched). So this connection no
+  longer serves statements, estimates, earnings or dividends: A1, A2 and A7 cannot be done through it, the forecast
+  figures saved on 2026-11-27 will not refresh, and the stocks page itself can no longer renew its fundamentals.
+  Prices and price-based columns still work. A replacement source for statements is needed (SEC company facts give
+  US filers from 2009; FMP answers for part of the list only); put the choice to the owner.
+- [x] A3 (2026-11-30). S&P 500 month-end closes from 2000. ONE `mcp-tv-get-ohlcv` call (SP:SPX, 1M, from 2000-01-01, columns).
   Add them to `scripts/site/data/market.json` through `scripts/site/market.js`, naming the source in the file.
   Done when: the months FRED also has (2016-12 on) agree with FRED within 0.1%, and the Market page's S&P 500 starts
   in 2000.
+  Done: 323 months from TradingView, saved as `scripts/site/data/spx-tradingview.json`; 119 of the 120 shared months
+  agree within 0.1% (the 120th is November 2026, still forming on TradingView's side, and FRED's close is used).
+  `market.js` merges only the months before FRED's first one and stops if a shared month disagrees.
 - [ ] A4. Gold. ONE call (TVC:GOLD, 1D, from last year's 20 December) for "This year so far".
   Done when: gold's line is on the Market page with its source, and the caption no longer says it is missing.
 - [ ] A5. Sector funds for the rotation graph: weekly closes, 3 years, of XLB XLC XLE XLF XLI XLK XLP XLRE XLU XLV XLY
@@ -46,7 +58,7 @@ One run does as many steps as TradingView allows, in this order, and stops at th
 - [ ] A6. Quotes: the staged refresh that already exists (`scripts/site/quotes.js`, 6 calls a run: favourites and the
   quarter of the list with the oldest quotes), and `fwdlog.js` after it. This also gives the Saudi stocks their first
   prices. Repeat every run that has allowance left after A1 to A5.
-- [ ] A7. Older fiscal years for the other US stocks (the same five columns, 50 symbols a call, about 13 calls).
+- [ ] A7. BLOCKED like A1. Older fiscal years for the other US stocks (the same five columns, 50 symbols a call, about 13 calls).
 - [ ] A8. Deeper prices for the stocks that only hold 72 or 120 months (about 500; ONE call each, 1M bars back to
   2006). Favourites first, then by market value. Store as artifact documents `azpx/<date>-<nn>` and merge in
   `compute.cjs` the way `azq` is merged (to build with the first batch).

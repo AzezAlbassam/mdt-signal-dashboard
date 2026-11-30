@@ -8,12 +8,23 @@
 // SP500: month-end levels; FRED may only show its last 10 years (S&P's licence), so the S&P 500 starts later here.
 // These are public figures with no stock of the private list in them, so the file is committed.
 import { execFileSync } from 'node:child_process'
-import { writeFileSync } from 'node:fs'
+import { writeFileSync, readFileSync, existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const FRED = 'https://fred.stlouisfed.org/graph/fredgraph.csv'
 /** FRED's CSV (date,value per line; "." for a missing value) -> { 'YYYY-MM': number } */
 export const monthly = (csv) => Object.fromEntries(csv.trim().split('\n').slice(1).map((l) => l.split(',')).filter(([d, v]) => /^\d{4}-\d\d/.test(d) && Number.isFinite(+v) && v !== '').map(([d, v]) => [d.slice(0, 7), +v]))
+
+/** Months older than FRED's first one, taken from another saved series (FRED only shows the S&P 500's last ten years).
+ *  The months both hold must agree within 0.1%, the other series' newest month aside (it may still be forming);
+ *  if one does not, the two are not the same series and this throws. Returns the merged { 'YYYY-MM': close }. */
+export function withOlder(fred, older) {
+  const first = Object.keys(fred).sort()[0], newest = Object.keys(older).sort().at(-1)
+  const bad = Object.keys(older).filter((m) => m !== newest && fred[m] != null && Math.abs(older[m] / fred[m] - 1) > 0.001)
+  if (bad.length) throw new Error(`the older series disagrees with FRED in ${bad.slice(0, 5).join(', ')}`)
+  if (!Object.keys(older).some((m) => m !== newest && fred[m] != null)) throw new Error('the older series shares no month with FRED, so it cannot be checked')
+  return Object.fromEntries(Object.entries({ ...Object.fromEntries(Object.entries(older).filter(([m]) => m < first)), ...fred }).sort(([a], [b]) => (a < b ? -1 : 1)))
+}
 
 /** FRED's daily CSV -> [['YYYY-MM-DD', number], ...], days without a value left out */
 export const daily = (csv) => csv.trim().split('\n').slice(1).map((l) => l.split(',')).filter(([d, v]) => /^\d{4}-\d\d-\d\d$/.test(d) && v !== '' && Number.isFinite(+v)).map(([d, v]) => [d, +v])
@@ -23,6 +34,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const cpi = monthly(get('id=CPIAUCSL&cosd=1995-01-01'))
   const idx = {}
   for (const [k, id, name] of [['spx', 'SP500', 'S&P 500'], ['ndx', 'NASDAQ100', 'Nasdaq-100'], ['comp', 'NASDAQCOM', 'Nasdaq Composite']]) idx[k] = { name, id, src: `FRED ${id}, month-end close`, c: monthly(get(`id=${id}&cosd=1995-01-01&fq=Monthly&fam=eop`)) }
+  // the S&P 500 before FRED's ten-year window: TradingView's month-end closes, saved once (data/spx-tradingview.json)
+  const tvFile = new URL('./data/spx-tradingview.json', import.meta.url)
+  if (existsSync(tvFile)) { const tv = JSON.parse(readFileSync(tvFile, 'utf8')), first = Object.keys(idx.spx.c).sort()[0]; idx.spx.c = withOlder(idx.spx.c, tv.c); idx.spx.src = `${tv.src} for the months before ${first}; FRED SP500 month-end close from ${first}` }
   if (Object.keys(cpi).length < 300 || Object.values(idx).some((x) => Object.keys(x.c).length < 100)) throw new Error('FRED returned too little: nothing written')
   // this year's daily closes, from the last close of last year
   const year = new Date().getUTCFullYear(), ytd = {}
