@@ -65,6 +65,16 @@ title and its source and date. Do not draw an indicator from numbers typed by ha
   (!PRBFISH): NOT built. StockCharts' Chart School says it compares the Dow stocks whose short-term daily KST is in its
   "winter" phase with those in "spring"; the phase definitions are not published there, and rebuilding it needs daily
   bars of the 30 Dow stocks (30 TradingView calls a day). Put to the owner.
+  2026-11-30, the owner: rebuild it only if a test shows it matches the real one; if the gap is large, drop it.
+  First test (scratchpad pring/, files results.json, pring.py, digitize.py): 16 of the 30 Dow members had bars (NVDA
+  fetched, 15 from bars already in data/harmonic and data/swing, ending in October); TradingView refused after 8 calls.
+  Verdict NEAR, history only: Pring's seasons on the zero line and the signal line (spring minus winter, as a share of
+  the stocks, smoothed 10 days) puts all five big lows of the screenshot (late 2018, Mar 2020, May and Oct 2022, Apr
+  2025) in the same months, but its scale was fitted to the picture (x0.46) and the five exact numbers of 20 Nov 2026
+  (-6.80, -6.05, EMA20 -0.95, MA50 -1.49, MA200 -1.23) could not be tested. Also: -6.80 is not a count or share of 30
+  stocks on one day, so StockCharts smooths or rescales. To finish: daily bars from 2016-06 to today for all 30 members
+  (29 get_ohlcv calls; FMP's chart endpoint is refused on the owner's plan), then the five-number test. MATCH needs
+  about 1 point on all five and the same months for the lows; otherwise it is dropped.
 
 **W4. Keep the site fresh.** Today the site changes only when someone runs the update steps. He expects it to keep
 updating (Shariah weekly, market series and the W3 indicators daily). Propose to him ONE scheduled task that runs the
