@@ -331,6 +331,14 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       <div class="tiles" id="sigTiles"></div>
       <div class="siglist" id="sigList"></div>
     </section>
+    <section class="panel s12" id="debtPanel" hidden>
+      <div class="eyebrow">Debt and cash</div>
+      <h2 class="claim" id="debtTitle"></h2>
+      <p class="sub" id="debtSub"></p>
+      <svg class="chart" id="debtSvg" role="img" aria-label="Capital expenditures and cash from operations by fiscal year"></svg>
+      <div class="tiles" id="debtTiles"></div>
+      <div class="src" id="debtSrc"></div>
+    </section>
     <section class="panel s12" id="pacePanel">
       <div class="eyebrow">Growth and risk</div>
       <div id="paceBox"></div>
@@ -643,8 +651,9 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     drawGauge($('sfv'), o)
     $('shot').hidden = o.g == null
     $('shot').disabled = true // until its models are loaded, which the image lists
-    for (const id of ['modelsCap', 'modelsTiles', 'models', 'modelsSrc', 'sigTitle', 'sigTiles', 'sigList', 'paceBox', 'valTitle', 'valSub', 'valTiles', 'zbar', 'valCap', 'valTable', 'bbTitle', 'bbSub', 'bbTiles', 'bbCap', 'keysTitle', 'keys', 'yearsTitle', 'yearsSub', 'yearsTiles', 'yearsCap']) $(id).innerHTML = ''
-    for (const id of ['modelsSvg', 'val', 'bb', 'years']) off($(id))
+    for (const id of ['modelsCap', 'modelsTiles', 'models', 'modelsSrc', 'sigTitle', 'sigTiles', 'sigList', 'debtTitle', 'debtSub', 'debtTiles', 'debtSrc', 'paceBox', 'valTitle', 'valSub', 'valTiles', 'zbar', 'valCap', 'valTable', 'bbTitle', 'bbSub', 'bbTiles', 'bbCap', 'keysTitle', 'keys', 'yearsTitle', 'yearsSub', 'yearsTiles', 'yearsCap']) $(id).innerHTML = ''
+    for (const id of ['modelsSvg', 'debtSvg', 'val', 'bb', 'years']) off($(id))
+    $('debtPanel').hidden = true
     $('modelsTitle').textContent = 'Opening its numbers…'
     let d = null
     try { d = await getDetail(o.sym) } catch (e) { if (openSym === o.sym) $('modelsTitle').textContent = `Could not load its numbers: ${e.message}` ; return }
@@ -655,7 +664,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     drawDetail(o, d)
   }
   const paceSrc = (o) => `The scale is in equal steps of growth, so a doubling is the same height everywhere. The latest months use the last consumer-price level published. Consumer prices: ${SNAP.cpiSrc ?? 'no source saved'}${SNAP.marketAt ? `, fetched ${SNAP.marketAt}` : ''}. ${o.at ? `Price from ${day(o.at)}.` : ''}`
-  function drawDetail(o, d) { drawModels(o, d); drawSig(o, d); paceBlock($('paceBox'), d.pace, `$${o.s}`, paceSrc(o)); drawVal(o, d); drawBb(o, d); drawKeys(o, d); drawYears(o, d) }
+  function drawDetail(o, d) { drawModels(o, d); drawSig(o, d); drawDebt(o, d); paceBlock($('paceBox'), d.pace, `$${o.s}`, paceSrc(o)); drawVal(o, d); drawBb(o, d); drawKeys(o, d); drawYears(o, d) }
 
   // ---- every model: the counted ones as bars against today's price, then all of them in a table, each with its value or its reason
   function drawModels(o, d) {
@@ -797,6 +806,50 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       <div class="mh"><b>${SIG[k].name}</b><span class="st${x.on ? ' on' : ''}">${x.on == null ? 'cannot be read' : x.on ? 'applies' : 'does not apply'}</span>${WARN.has(k) ? '<span class="wtag">a warning when it applies</span>' : ''}</div>
       <div class="num">${esc(x.on == null ? x.why : SIG[k].text(x.v))}${k === 'ret' && x.on != null ? ` · ${x.v.band === 'buy' ? 'in the buying band (12% or more)' : x.v.band === 'sell' ? 'in the selling band (under 4%)' : 'in the holding band (4% to 12%)'}` : ''}</div>
       <div class="mwhy"><b>Rule:</b> ${esc(SIG[k].rule)}</div><div class="mwhy"><b>What it means:</b> ${esc(SIG[k].means)}</div></div>` }).join('')
+  }
+
+  // ---- debt and cash (the snapshot's `debt`, only on a stock that carries the heavy-debt signal; scripts/site/debt.js).
+  // Every number is one the company filed with the SEC. One claim: what it spent on capital expenditures for every $1
+  // of operating cash in its latest fiscal year, against two years earlier. The tiles answer three objections; a tile
+  // without its number says why. No cause is given: the filings do not state one.
+  const dmy = (iso) => `${+iso.slice(8, 10)} ${MONTHS[+iso.slice(5, 7) - 1]} ${iso.slice(0, 4)}`
+  function drawDebt(o, d) {
+    const p = d.debt, svg = $('debtSvg'), S = `$${o.s}`, U = { cur: 'USD' }, usd = (x) => { const a = Math.abs(x); return a >= 1e3 && a < 1e6 ? `${x < 0 ? '−' : ''}$${(a / 1e3).toFixed(a >= 1e5 ? 0 : 1)}K` : big(U, x) } // a small company's thousands, which big() would print as a bare integer
+    $('debtPanel').hidden = !p
+    if (!p) return
+    if (p.none) { off(svg); $('debtTitle').textContent = `${S}'s debt and cash are not drawn from its SEC filings`; $('debtSub').textContent = `${p.none}.`; $('debtTiles').innerHTML = ''; $('debtSrc').textContent = 'This panel is drawn for a stock that carries the heavy-debt signal, from the figures the company itself filed with the SEC.'; return }
+    const L = p.last, E = p.prev, per = (r) => (r < 0.005 ? 'less than $0.01' : `$${r.toFixed(2)}`)
+    $('debtTitle').textContent = L.r == null ? `${S} spent ${usd(L.capex)} on capital expenditures in fiscal ${L.y} while its operations ${L.cfo < 0 ? `used ${usd(-L.cfo)} of cash` : 'brought in no cash'}`
+      : `${S} spent ${per(L.r)} on capital expenditures for every $1 of operating cash in fiscal ${L.y}${!E ? '' : E.r == null ? '; two years earlier its operations used cash' : per(E.r) === per(L.r) ? ', the same as two years earlier' : `, ${L.r > E.r ? 'up' : 'down'} from ${per(E.r)} two years earlier`}`
+    const ys = p.years, n = ys.length
+    $('debtSub').textContent = `Capital expenditures against net cash provided by operating activities, as filed, fiscal ${n > 1 ? `${ys[0][0]} to ${L.y}` : L.y} (the latest year ended ${dmy(p.end)})${p.productive ? '. Where the company does not tag purchases of property and equipment, its payments for productive assets are used' : ''}`
+    // the bars: cash from operations in grey, capital expenditures in the accent, a pair per fiscal year
+    const W = box(svg, 250), H = 250, small = W < 560, R = small ? 100 : 176, vals = ys.flatMap((r) => [r[1], r[2]]).filter((v) => v != null), hi = Math.max(0, ...vals), lo = Math.min(0, ...vals), L0 = (small ? 52 : 54) + (lo < 0 ? 10 : 0) /* room for a minus sign on the scale */, top = 24, bot = H - (lo < 0 ? 44 : 26)
+    const Y = (v) => top + (bot - top) * (hi - v) / (hi - lo || 1), gw = (W - L0 - R) / n, bw = Math.max(3, Math.min(34, gw * 0.36)), step = nice((hi - lo || 1) / 2), tick = (v) => usd(v).replace(/(\.\d*?)0+(?=[A-Z]|$)/, '$1').replace(/\.(?=[A-Z]|$)/, '')
+    let s = [-2, -1, 0, 1, 2].map((m) => m * step).filter((v) => v >= lo && v <= hi).map((v) => T(L0 - 8, Y(v) + 4, 'ax', tick(v), 'end')).join('') // three or four round values, on both sides of zero
+    ys.forEach(([y, capex, cfo], i) => {
+      const cx = L0 + i * gw + gw / 2, bar = (v, x, col) => (v == null ? '' : `<rect x="${f1(x)}" y="${f1(Y(Math.max(0, v)))}" width="${f1(bw)}" height="${f1(Math.max(1.5, Math.abs(Y(v) - Y(0))))}" fill="${col}"/>`)
+      s += bar(cfo, cx - bw - 1.5, C.ctx) + bar(capex, cx + 1.5, C.acc)
+      if (gw >= 40 || (n - 1 - i) % 2 === 0) s += T(cx, H - 6, 'ax', y, 'middle') // on a narrow screen every other year is named, the latest always
+      if (E && E.r != null && L.r != null && y === E.y && gw >= 96) s += (cfo >= 0 ? T(cx - 4, Y(cfo) - 6, 'ctxl', usd(cfo), 'end') : '') + T(cx + 4, Y(capex) - 6, 'focus', usd(capex)) // the pair the title compares with
+    })
+    s += `<line x1="${L0}" x2="${f1(W - R)}" y1="${f1(Y(0))}" y2="${f1(Y(0))}" stroke="${C.axis}"/>`
+    s += endLabels(W - R + 8, [{ y: Y(Math.max(0, L.capex)), cls: 'focus', lines: small ? ['Capital', 'expenditures', usd(L.capex)] : ['Capital expenditures', usd(L.capex)] }, { y: Y(L.cfo), cls: 'ctxl', lines: small ? ['Cash from', 'operations', usd(L.cfo)] : ['Cash from operations', usd(L.cfo)] }], top - 8, H - 10) // the label column has no year names under it
+    svg.innerHTML = s
+    // the tiles: can it pay its interest; what it owes in all; is revenue already under contract (or what is left after the spending)
+    const c = p.cover, k = p.ndl.v != null ? p.ndl : p.nd, times = (x) => `${x.toFixed(x >= 100 ? 0 : 1)}`
+    const cash = k.restricted ? 'cash (restricted cash included) and short-term investments' : 'cash and short-term investments'
+    const later = k.later ? `. Its later balance sheet, ${dmy(k.later)}, does not tag its borrowings in a way this panel reads` : ''
+    $('debtTiles').innerHTML = tilesHtml([
+      c.v != null ? [`${times(c.v)}×`, `Can it pay its interest? Operating income of ${usd(c.oi)} was ${times(c.v)} times its interest expense of ${usd(c.int)} in fiscal ${L.y}`]
+        : [null, `Can it pay its interest? ${c.oi != null ? `It had an operating loss of ${usd(-c.oi)} in fiscal ${L.y}${c.int != null ? `, against interest expense of ${usd(c.int)}` : ''}, so there is no interest cover to read` : `${c.why}, so no interest cover is read`}`],
+      k.v == null ? [null, `What does it owe in all? ${k.why}${k.read != null ? ` (read here: ${usd(k.read)} at ${dmy(k.end)}; the data source: ${usd(k.vendor)})` : ''}`]
+        : k.lease != null ? [usd(k.v), `What does it owe in all? Net debt with leases: borrowings of ${usd(k.debt)} at ${dmy(k.end)}, plus lease liabilities of ${usd(k.lease)}${k.leaseEnd ? ` (as of ${dmy(k.leaseEnd)}, the latest date its filings tag them)` : ''}, less ${cash} of ${usd(k.cash)}${later}`]
+          : [usd(k.v), `What does it owe in all? Net debt without leases: borrowings of ${usd(k.debt)} less ${cash} of ${usd(k.cash)} at ${dmy(k.end)}. ${p.ndl.why}${later}`],
+      p.rpo ? [usd(p.rpo.v), `How much revenue is already under contract? Its remaining performance obligations, contracted revenue not yet recognised, at ${dmy(p.rpo.end)}`]
+        : [usd(p.fcf), `What is left after the spending? Free cash flow in fiscal ${L.y}: cash from operations of ${usd(L.cfo)} less capital expenditures of ${usd(L.capex)}`]])
+    const of = (key) => p.src.find((x) => x.k === key), yr0 = of('year'), bal = of('bal'), ls = of('lease'), rp = of('rpo'), filed = (x) => `Form ${x.form} (filed ${dmy(x.filed)})`
+    $('debtSrc').textContent = `Source: ${p.name ?? 'the company'}'s ${filed(yr0)} for the fiscal year ended ${dmy(yr0.end)} and its earlier annual reports${bal ? `; its balance sheet at ${dmy(bal.end)} from ${filed(bal)}` : ''}${ls ? `; lease liabilities at ${dmy(ls.end)} from ${filed(ls)}` : ''}${rp ? `; remaining performance obligations at ${dmy(rp.end)} from ${filed(rp)}` : ''}. Read through the SEC's XBRL company facts on ${dmy(p.at)}. Orange: capital expenditures. Grey: cash from operations.${p.how ? ` Borrowings are ${p.how}, as tagged; debt shown under other tags is not in them.` : ''} The heavy-debt signal above uses the data source's net debt, so the two can differ. Filed figures, not advice.`
   }
 
   // ---- the growth line and the risk line (scripts/site/pace.js), for a stock and for an index. One claim (the growth

@@ -94,6 +94,10 @@ html = html.replace(HOOK, () => '  window.__az = { state, compute, weakFair, pre
   const deep = {}
   for (const k of Object.keys(store).filter((x) => x.startsWith('azdeep/')).sort()) Object.assign(deep, store[k].rows ?? {})
   for (const s of out.stocks) s.deep = deep[s.sym] ?? null
+  // what each heavy-debt company filed with the SEC (documents azdebt/b00 … b31; scripts/site/debt.js)
+  const debt = {}
+  for (const k of Object.keys(store).filter((x) => x.startsWith('azdebt/'))) Object.assign(debt, store[k].rows ?? {})
+  for (const s of out.stocks) s.debtFacts = debt[s.sym] ?? null
   if (logs.length) { console.error(logs.slice(0, 5).join('\n')); process.exit(1) }
   fs.writeFileSync(outFile, JSON.stringify({ computedAt: new Date().toISOString(), ...out }))
   const withFair = out.stocks.filter((s) => s.fair?.values && Object.values(s.fair.values).some((v) => v > 0)).length

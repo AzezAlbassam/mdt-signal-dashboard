@@ -13,7 +13,12 @@ const out = fs.mkdtempSync(path.join(os.tmpdir(), 'azizvalue-'))
 execFileSync('node', ['scripts/site/build.js', out], { cwd: root })
 
 // 30 computed stocks, as scripts/site/compute.cjs writes them: profitable ones, loss-makers, a bank, one with no sales,
-// one after a split (not ranked), Saudi ones with no saved price.
+// one after a split (not ranked), Saudi ones with no saved price; three with heavy debt (net debt over 3 times EBITDA):
+// one with the figures it filed at the SEC (a row as scripts/site/debt.js writes it), one with a reason, one never read.
+const filed = (v, end, form = '10-K', filedOn = '2026-02-20', tag = 'Tag') => ({ v, end, form, filed: filedOn, tag, accn: '0000000000-26-000001' })
+const debtFacts = { cik: '0000000001', name: 'Test Debt Corp', at: '2026-11-30',
+  fy: [[2021, 2.0e8, 0.5e8], [2022, 2.5e8, 1.0e8], [2023, 3.0e8, 1.5e8], [2024, 3.5e8, 4.0e8], [2025, 4.0e8, 6.0e8]].map(([y, cfo, capex]) => ({ y, end: `${y}-12-31`, cfo: filed(cfo, `${y}-12-31`), capex: filed(capex, `${y}-12-31`), ...(y === 2025 ? { int: filed(5e7, '2025-12-31'), oi: filed(2e8, '2025-12-31') } : {}) })),
+  bal: { end: '2026-09-30', cash: { v: 2e8, parts: [filed(2e8, '2026-09-30', '10-Q', '2026-11-05')] }, debt: { v: 3.2e9, how: 'debt due after a year plus debt due within a year', parts: [filed(3.2e9, '2026-09-30', '10-Q', '2026-11-05')] }, opl: { v: 3e8, parts: [filed(3e8, '2026-09-30', '10-Q', '2026-11-05')] }, finl: null } }
 const mk = (i) => {
   const close = 40 + i * 7, kind = i % 10
   const base = { sym: `${i % 2 ? 'NYSE' : 'NASDAQ'}:T${String.fromCharCode(65 + (i % 26))}${String.fromCharCode(65 + ((i * 7) % 26))}`, fav: i % 3 === 0, market: 'us', quoteAt: Date.UTC(2026, 10, 27), hasFin: true, noFin: false, months: 60, peNow: 18 + i, score: 5 + (i % 5),
@@ -22,6 +27,7 @@ const mk = (i) => {
     px: { t: Array.from({ length: 60 }, (_, k) => Date.UTC(2021, 10 + k, 1) / 1000), c: Array.from({ length: 60 }, (_, k) => (i % 2 ? close * (0.6 + 0.5 * Math.abs(Math.sin(k / 7)) + k / 150) : close * (0.45 + k / 118 + 0.04 * Math.sin(k))) ) }, // odd ones wander, even ones climb to today's price
     in: { eps: 4, rev: 3e9, ebitda: 9e8, fcf: 3e8, epsNorm: 3.5, g: 0.15 }, years: [2022, 2023, 2024, 2025].map((y, k) => ({ y, rev: 2e9 + k * 4e8, ni: k === 1 ? -1e8 : 2e8 + k * 1e8, eps: 3, fcf: 2e8 })),
     fair: { profile: 'Growth / tech', blend: close * 1.05, capped: [], reit: false, values: { pe: close * (0.7 + i * 0.03), pen: close * 1.1, peg: close * 0.9, dcf: close * 1.2, graham: close * 0.25, ev: close * 1.15, ps: close, pbj: close * 0.95, cash: 2 } } }
+  if (kind === 3) return { ...base, q: { ...base.q, net_debt_fq: 3e9 }, ...(i === 3 ? { debtFacts } : i === 13 ? { debtFacts: { at: '2026-11-30', none: 'It files under IFRS; these tags are not read yet' } } : {}) } // 3.3 times its EBITDA of 900 million
   if (kind === 4) return { ...base, q: { ...base.q, earnings_per_share_diluted_ttm: -2, net_income_ttm: -3e8 }, peNow: null, in: { eps: -2, rev: 1e9, ebitda: -2e8, fcf: -3e8, epsNorm: -2, g: 0.4 }, fair: { profile: 'Unprofitable growth', blend: close * 1.3, capped: [], values: { ps: close * 1.3 } } }
   if (kind === 7) return { ...base, in: { eps: -1, rev: 0, ebitda: -1e8, fcf: -1e8, epsNorm: -1, g: null }, fair: { profile: 'Pre-revenue', blend: 2, capped: [], values: { cash: 2 } } }
   if (kind === 8) return { ...base, q: { ...base.q, close: close / 12 } } // a split the statements have not caught up with
@@ -72,7 +78,7 @@ const mk = (i) => {
     const tag = `${mode} ${vp.width}px`
     const noScroll = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
     // the text a reader sees in one view: every claim (title) it shows, and whether any value leaked out unformatted
-    const seen = (id) => page.evaluate((id) => { const el = document.getElementById(id); return { claims: [...el.querySelectorAll('.claim')].map((e) => e.textContent.trim()), leak: (el.innerText.match(/undefined|NaN|\bnull\b|\[object/) ?? [null])[0] } }, id)
+    const seen = (id) => page.evaluate((id) => { const el = document.getElementById(id); return { claims: [...el.querySelectorAll('.claim')].filter((e) => e.offsetParent).map((e) => e.textContent.trim()), leak: (el.innerText.match(/undefined|NaN|\bnull\b|\[object/) ?? [null])[0] } }, id)
     const detailOf = (sym) => snap.details[bucketOf(sym)][sym]
     const gapOf = (o) => Math.abs(100 * (o.c / o.az - 1)).toFixed(0) // how far the price is from the Aziz Value, as the titles say it
     check(`${tag}: signed out shows the gate, hides the notebook`, await page.isVisible('#gate') && !(await page.isVisible('#app')) && !(await page.content()).includes('Test 3 Corp'))
@@ -154,6 +160,7 @@ const mk = (i) => {
       check(`${tag}: the yearly chart draws a bar for every saved figure, under a title with the stock and a number`, (await page.locator('#years rect').count()) === det.years.filter((y) => y.rev != null).length + det.years.filter((y) => y.ni != null).length && new RegExp(`^\\$${first.s}.* \\d`).test(await page.textContent('#yearsTitle')) && (await page.locator('#yearsTiles .tile').count()) === 3, await page.textContent('#yearsTitle'))
       const sv = await seen('stockView')
       check(`${tag}: every panel of the stock's page has its claim, each with the ticker and a number, and nothing unformatted`, sv.leak === null && sv.claims.length === 8 && sv.claims.every((t) => t.includes(`$${first.s}`) && /\d/.test(t.replace(`$${first.s}`, ''))), sv)
+      check(`${tag}: a stock without the heavy-debt signal has no debt panel`, det.sig.debt.on !== true && !('debt' in det) && !(await page.isVisible('#debtPanel')), det.sig.debt)
       check(`${tag}: no sideways scroll on the stock's page`, await noScroll())
       await page.click('#shot'); await page.waitForTimeout(400)
       const px = () => page.evaluate(() => { const c = document.getElementById('shotCv'); return Array.from(c.getContext('2d').getImageData(60, 1270, 420, 70).data).reduce((a, b) => a + b, 0) })
@@ -173,6 +180,23 @@ const mk = (i) => {
       await page.goto(`http://az.test/#s-${sus.sym.replace(/[^A-Za-z0-9]/g, '-')}`); await page.waitForTimeout(500)
       await page.click('#in').catch(() => {}); await page.waitForTimeout(900)
       check(`${tag}: a link to a stock opens it after sign-in, and a suspect value is explained`, /over 3 times the price/.test(await page.textContent('#sfv')) && (await page.textContent('#sfv h2')) === `$${sus.s} is not ranked against its Aziz Value` && !(await page.isVisible('#shot')) && (await seen('stockView')).leak === null, (await page.textContent('#sfv')).slice(0, 100))
+      // the debt panel: only on the stocks with the heavy-debt signal, after the signals; filed figures, or the reason there are none
+      const heavy = snap.stocks.filter((o) => detailOf(o.sym).debt), fullD = heavy.find((o) => !detailOf(o.sym).debt.none), whys = heavy.filter((o) => detailOf(o.sym).debt.none)
+      const open = async (o) => { await page.evaluate((h) => { location.hash = h }, `s-${o.sym.replace(/[^A-Za-z0-9]/g, '-')}`); await page.waitForTimeout(700) }
+      await open(fullD)
+      const dp = await page.evaluate(() => ({ title: document.getElementById('debtTitle').textContent, tiles: [...document.querySelectorAll('#debtTiles .tile')].map((t) => t.innerText.replace(/\n/g, ' ')), bars: document.querySelectorAll('#debtSvg rect').length, svg: document.getElementById('debtSvg').textContent, src: document.getElementById('debtSrc').textContent, sub: document.getElementById('debtSub').textContent, before: document.getElementById('debtPanel').previousElementSibling.id, text: document.getElementById('debtPanel').innerText }))
+      check(`${tag}: a heavy-debt stock gets the debt panel after its signals, its title the claim with the ticker and its filed numbers`, heavy.length === 3 && snap.stocks.filter((o) => o.sg && 'debt' in o.sg).length === 3 && (await page.isVisible('#debtPanel')) && dp.before === 'sigPanel' && dp.title === `$${fullD.s} spent $1.50 on capital expenditures for every $1 of operating cash in fiscal 2025, up from $0.50 two years earlier`, [heavy.length, dp.title, dp.before])
+      check(`${tag}: it draws a pair of bars for each fiscal year and labels the last pair`, dp.bars === 10 && /Capital ?expenditures ?\$600M/.test(dp.svg) && /Cash from ?operations ?\$400M/.test(dp.svg) && /2021/.test(dp.svg) && /2025/.test(dp.svg) && /fiscal 2021 to 2025 \(the latest year ended 31 Dec 2025\)/.test(dp.sub), [dp.bars, dp.svg])
+      check(`${tag}: its three tiles are interest cover, net debt with leases and its date, and free cash flow when no orders are tagged`, dp.tiles.length === 3 && /^4\.0× Can it pay its interest\? Operating income of \$200M was 4\.0 times its interest expense of \$50\.0M in fiscal 2025$/.test(dp.tiles[0]) && /^\$3\.30B What does it owe in all\? Net debt with leases: borrowings of \$3\.20B at 30 Sep 2026, plus lease liabilities of \$300M, less cash and short-term investments of \$200M$/.test(dp.tiles[1]) && /^−\$200M What is left after the spending\? Free cash flow in fiscal 2025: cash from operations of \$400M less capital expenditures of \$600M$/.test(dp.tiles[2]), dp.tiles)
+      check(`${tag}: its source line names the forms, the period ends, the filing dates and the day it was read`, /Test Debt Corp's Form 10-K \(filed 20 Feb 2026\) for the fiscal year ended 31 Dec 2025/.test(dp.src) && /its balance sheet at 30 Sep 2026 from Form 10-Q \(filed 5 Nov 2026\)/.test(dp.src) && /company facts on 30 Nov 2026/.test(dp.src) && /not advice/.test(dp.src), dp.src)
+      const svD = await seen('stockView')
+      check(`${tag}: nothing unformatted in the debt panel, and the stock's page now has nine claims`, !/undefined|NaN|\bnull\b|\[object/.test(dp.text) && svD.leak === null && svD.claims.length === 9 && (await noScroll()), svD)
+      for (const o of whys) {
+        await open(o)
+        const why = detailOf(o.sym).debt.none, got = await page.evaluate(() => ({ title: document.getElementById('debtTitle').textContent, sub: document.getElementById('debtSub').textContent, tiles: document.querySelectorAll('#debtTiles .tile').length, bars: document.querySelectorAll('#debtSvg rect').length, text: document.getElementById('debtPanel').innerText }))
+        check(`${tag}: a heavy-debt stock without filed figures says why (${why.slice(0, 28)}…) and draws nothing`, (await page.isVisible('#debtPanel')) && got.title === `$${o.s}'s debt and cash are not drawn from its SEC filings` && got.sub === `${why}.` && got.tiles === 0 && got.bars === 0 && !/undefined|NaN|\bnull\b/.test(got.text), got)
+      }
+      check(`${tag}: the two reasons are the filed one and the never-read one`, whys.length === 2 && whys.some((o) => /IFRS/.test(detailOf(o.sym).debt.none)) && whys.some((o) => /not been read/.test(detailOf(o.sym).debt.none)), whys.map((o) => detailOf(o.sym).debt.none))
       check(`${tag}: no preview wording`, !(await page.content()).includes('preview'))
       await page.click('#out'); await page.waitForTimeout(300)
       check(`${tag}: sign out works`, await page.evaluate(() => window.__signedOut === true || document.getElementById('gate') !== null))

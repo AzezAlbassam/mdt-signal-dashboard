@@ -248,12 +248,44 @@ https://youtu.be/cCHtdxUaHMs, which Claude cannot watch):
 
 He also said: no invented history (a stock listed in 2016 has no 2015), and the chart of an old stock must be long.
 
+## Debt and cash, for the stocks with the heavy-debt signal (2026-11-30)
+
+The owner approved a preview for Oracle and asked for accuracy: every number from the company's own SEC filings, nothing
+from memory, a reason wherever a number is missing. On a stock's page, after its signals and only when its heavy-debt
+signal applies (128 US stocks on 2026-11-30), a panel "Debt and cash": the claim is what it spent on capital expenditures
+for every $1 of operating cash in its latest fiscal year, against two years earlier (or that its operations used cash);
+a pair of bars per fiscal year, up to 8; three tiles: interest cover, net debt with leases and its date, and remaining
+performance obligations when tagged, else free cash flow. A tile without its number says why.
+
+- `scripts/site/debt.js`: the rules are in its header (those fixed before the first run, and the POST-HOC ones with what
+  the run showed). `extract` reads one company's SEC company facts; `debtPanel` makes what the page draws.
+  `compute.cjs` attaches `s.debtFacts`; `snapshot.js` adds `debt` to a stock's details only when the signal applies.
+- First run: 100 of 128 with a panel; 28 with a reason (7 file under IFRS, 2 in another currency, 17 without capital
+  expenditures under the two tags read, 1 with no annual cash flow tagged, 1 whose latest year at the SEC is too old).
+  Of the 100: interest cover for 43 (37 had an operating loss, 20 do not tag interest expense on its own or operating
+  income); net debt for 70 (17 fail the cross-check against the data source's total debt, 13 tag their borrowings in
+  ways not read); remaining performance obligations for 34.
+- Open, for the owner: capital expenditures and interest under other tags (listed at the end of the header), and adding
+  convertible notes shown apart to the borrowings (today those companies fail the cross-check and show a reason).
+- To refresh (the SEC files are cached; delete `<scratchpad>/sec-facts` to fetch them again; SEC_USER_AGENT must be set):
+  1. `node scripts/site/debt.js <scratchpad>/computed.json <scratchpad>/sdb` writes `<scratchpad>/sdb/azdebt/b00.json … b31.json`.
+  2. `NODE_PATH=$(npm root -g) node scripts/site/compute.cjs <scratchpad>/sdb <scratchpad>/computed.json`
+  3. `node scripts/site/snapshot.js <scratchpad>/computed.json > <scratchpad>/snapshot.json`, then seal as below.
+  Step 1 reads the heavy-debt list from the computed file, so after new quotes: compute, debt.js, compute again.
+- The `azdebt` documents name stocks of the private list: they stay in the scratchpad and are saved with ArtifactData
+  as the documents `azdebt/b00 … b31` of the stocks page's database (set each from its file), never committed. They
+  exist since 2026-11-30 (version 1), so a later write needs each document's version. A new export must include the
+  collection `azdebt`.
+- Seen while checking, not changed: on a phone the Key numbers panel scrolls sideways for a long industry name ("Wireless
+  Telecommunications"); and in the PDF a blank sheet can come before a panel when the signals table ends flush with the
+  sheet (Oracle): `@media print{#sigPanel{padding-bottom:0;margin-bottom:0}}` removed it in a trial.
+
 ## First data, and every update
 
 1. (Done once.) The workflow prints the service account's PUBLIC key; it is saved as `site/data/public-key.pem`.
 2. Export the stocks page's database (https://claude.ai/artifact/TUkdHCEyfRfBorus6K5MDa) with ArtifactData `list`,
    query {limit: 1000} and every `next_cursor`, `out_dir` <scratchpad>/sdb, for the collections `cache`, `q`, `qsnap`,
-   `lists`, `meta` (it holds `azlisted`, the listing months), `fvlog`, `azq`. Give this to a subagent: the listings are long.
+   `lists`, `meta` (it holds `azlisted`, the listing months), `fvlog`, `azq`, `azdebt`. Give this to a subagent: the listings are long.
 3. `node scripts/build-stocks-page.js`, then `NODE_PATH=$(npm root -g) node scripts/site/compute.cjs <scratchpad>/sdb
    <scratchpad>/computed.json`, then `node scripts/site/snapshot.js <scratchpad>/computed.json > <scratchpad>/snapshot.json`.
    The plain files stay in the scratchpad: never commit them.

@@ -18,6 +18,7 @@ import { signals, applying } from '../scripts/site/signals.js'
 import { pace, ownSeries } from '../scripts/site/pace.js'
 import { monthly, daily, withOlder } from '../scripts/site/market.js'
 import { race } from '../scripts/site/pace.js'
+import { extract, debtPanel, balanceAt } from '../scripts/site/debt.js'
 
 const { privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } })
 
@@ -348,4 +349,97 @@ test('an older series extends FRED only where FRED has nothing, and only when th
   assert.deepEqual(withOlder(fred, older), { '2016-11': 90, '2016-12': 95, '2017-01': 100, '2017-02': 110 })
   assert.throws(() => withOlder(fred, { ...older, '2017-01': 103, '2017-03': 1 }), /disagrees with FRED in 2017-01/)
   assert.throws(() => withOlder(fred, { '2016-11': 90, '2016-12': 95 }), /shares no month/)
+})
+
+// ---- debt and cash (scripts/site/debt.js): a hand-made SEC company-facts object, every expected number worked by hand
+const xf = (start, end, val, filed, over = {}) => ({ ...(start ? { start } : {}), end, val, accn: `a-${filed}`, fy: +filed.slice(0, 4) - 1, fp: 'FY', form: '10-K', filed, ...over })
+const yr = (y, val, filed = `${y + 1}-02-20`, over) => xf(`${y}-01-01`, `${y}-12-31`, val, filed, over)
+const usd = (...rows) => ({ units: { USD: rows } })
+const at25 = (val) => xf(null, '2025-12-31', val, '2026-02-20'), atQ1 = (val) => xf(null, '2026-03-31', val, '2026-05-01', { form: '10-Q', fp: 'Q1', fy: 2026 })
+const facts = (over = {}) => ({ cik: 1234, entityName: 'Hand Made Corp', facts: { dei: {}, 'us-gaap': {
+  // 2023 was first filed as 150 and restated to 160 in the next annual report; the 10-Q quarter is not a fiscal year
+  NetCashProvidedByUsedInOperatingActivities: usd(yr(2021, 100), yr(2022, 120), yr(2023, 150), yr(2023, 160, '2025-02-20'), yr(2024, 200), yr(2025, 250), xf('2026-01-01', '2026-03-31', 40, '2026-05-01', { form: '10-Q', fp: 'Q1' })),
+  PaymentsToAcquirePropertyPlantAndEquipment: usd(yr(2021, 30), yr(2022, 40), yr(2023, 45), yr(2025, 500)), // none for 2024
+  PaymentsToAcquireProductiveAssets: usd(yr(2023, 99), yr(2024, 70)),
+  InterestExpense: usd(yr(2024, 18)), InterestExpenseNonoperating: usd(yr(2025, 20)), OperatingIncomeLoss: usd(yr(2024, 80), yr(2025, 90)),
+  // the year end: 800 after a year + 50 maturing + 30 short-term = 880 (LongTermDebt, 850, is the same debt and is not added)
+  LongTermDebtNoncurrent: usd(at25(800), atQ1(790)), LongTermDebtCurrent: usd(at25(50)), ShortTermBorrowings: usd(at25(30)), LongTermDebt: usd(at25(850)), DebtCurrent: usd(atQ1(100)),
+  CashAndCashEquivalentsAtCarryingValue: usd(at25(100), atQ1(90)), ShortTermInvestments: usd(at25(20)),
+  OperatingLeaseLiabilityNoncurrent: usd(at25(60)), OperatingLeaseLiabilityCurrent: usd(at25(10)), FinanceLeaseLiability: usd(at25(5)),
+  RevenueRemainingPerformanceObligation: usd(at25(900), atQ1(1000)), ...over } } })
+
+test('debt and cash: fiscal years from the annual filings, the restated year, the fallback tags, and one balance-sheet date', () => {
+  const row = extract(facts(), '2026-11-30')
+  assert.deepEqual([row.cik, row.name, row.at, row.none], ['0000001234', 'Hand Made Corp', '2026-11-30', undefined])
+  assert.deepEqual(row.fy.map((r) => [r.y, r.end, r.cfo.v, r.capex?.v ?? null]), [[2021, '2021-12-31', 100, 30], [2022, '2022-12-31', 120, 40], [2023, '2023-12-31', 160, 45], [2024, '2024-12-31', 200, 70], [2025, '2025-12-31', 250, 500]])
+  assert.deepEqual(row.fy[2].cfo, { v: 160, end: '2023-12-31', form: '10-K', filed: '2025-02-20', tag: 'NetCashProvidedByUsedInOperatingActivities', accn: 'a-2025-02-20' }) // the latest filing of a restated year
+  assert.deepEqual([row.fy[2].capex.tag, row.fy[3].capex.tag], ['PaymentsToAcquirePropertyPlantAndEquipment', 'PaymentsToAcquireProductiveAssets']) // the second tag only where the first is missing
+  assert.deepEqual([row.fy[3].int.tag, row.fy[4].int.tag, row.fy[4].int.v, row.fy[4].oi.v, row.fy[0].int], ['InterestExpense', 'InterestExpenseNonoperating', 20, 90, undefined])
+  // the latest date with cash AND borrowings is the quarter (790 + 100 of debt due within a year, 90 of cash); it has no leases, the year end does
+  assert.deepEqual([row.bal.end, row.bal.debt.v, row.bal.debt.parts.map((p) => p.tag), row.bal.cash.v, row.bal.opl], ['2026-03-31', 890, ['LongTermDebtNoncurrent', 'DebtCurrent'], 90, null])
+  assert.deepEqual([row.lease.end, row.lease.opl.v, row.lease.opl.parts.map((p) => p.tag), row.lease.finl.v], ['2025-12-31', 70, ['OperatingLeaseLiabilityNoncurrent', 'OperatingLeaseLiabilityCurrent'], 5])
+  const yearEnd = balanceAt(facts(), '2025-12-31')
+  assert.deepEqual([yearEnd.debt.v, yearEnd.debt.how, yearEnd.cash.v, yearEnd.cash.restricted], [880, 'debt due after a year plus debt due within a year', 120, undefined]) // 800 + 50 + 30; cash 100 + 20
+  assert.deepEqual([row.rpo.v, row.rpo.end, row.rpo.form, row.rpo.filed], [1000, '2026-03-31', '10-Q', '2026-05-01'])
+  // the borrowings rule, case by case, at the year end
+  const debt = (over) => balanceAt(facts(over), '2025-12-31').debt, gone = { LongTermDebtNoncurrent: undefined }
+  assert.deepEqual([debt({ DebtLongtermAndShorttermCombinedAmount: usd(at25(900)) }).v, debt({ DebtLongtermAndShorttermCombinedAmount: usd(at25(900)) }).how], [900, 'its own total of long- and short-term debt'])
+  assert.deepEqual([debt(gone).v, debt(gone).how], [880, 'all long-term debt plus short-term borrowings']) // 850, current maturities included, + 30
+  assert.equal(debt({ LongTermDebtCurrent: undefined, ShortTermBorrowings: undefined }).v, 850) // only the after-a-year part is tagged, and LongTermDebt is larger: it stands for both
+  assert.equal(debt({ ...gone, LongTermDebt: undefined }), null)
+  const leased = balanceAt(facts({ ...gone, LongTermDebt: undefined, LongTermDebtAndCapitalLeaseObligations: usd(at25(805)) }), '2025-12-31')
+  assert.deepEqual([leased.debt.v, leased.debt.leaseIn], [885, true]) // 805 + 50 + 30
+  assert.equal(debtPanel({ debtFacts: extract(facts({ ...gone, LongTermDebt: undefined, LongTermDebtAndCapitalLeaseObligations: usd(at25(805), atQ1(795)) }), '2026-11-30') }).ndl.v, 795 + 100 - 90 + 70) // the finance leases are inside that tag: not added again
+  // POST-HOC rules: the same amount under two within-a-year tags is one debt; other short-term borrowings count when ShortTermBorrowings is not tagged; cash under its other tags
+  assert.equal(debt({ ShortTermBorrowings: usd(at25(50)) }).v, 850); assert.equal(debt({ ShortTermBorrowings: undefined, CommercialPaper: usd(at25(7)), OtherShortTermBorrowings: usd(at25(4)) }).v, 861)
+  const cashOf = (over) => balanceAt(facts({ CashAndCashEquivalentsAtCarryingValue: undefined, ...over }), '2025-12-31').cash
+  assert.deepEqual([cashOf({ Cash: usd(at25(95)) }).v, cashOf({ CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents: usd(at25(110)) }).v, cashOf({ CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents: usd(at25(110)) }).restricted, cashOf({})], [115, 130, true, null])
+})
+
+test('debt and cash: the panel numbers behind the claim and the three tiles, each a value or its reason', () => {
+  const p = debtPanel({ debtFacts: extract(facts(), '2026-11-30') })
+  assert.deepEqual(p.years, [[2021, 30, 100], [2022, 40, 120], [2023, 45, 160], [2024, 70, 200], [2025, 500, 250]])
+  assert.deepEqual([p.last, p.prev, p.fcf, p.productive], [{ y: 2025, capex: 500, cfo: 250, r: 2 }, { y: 2023, capex: 45, cfo: 160, r: 0.2813 }, -250, true]) // 500 / 250; 45 / 160
+  assert.deepEqual(p.cover, { v: 4.5, oi: 90, int: 20 }) // 90 / 20
+  assert.deepEqual(p.nd, { v: 800, end: '2026-03-31', debt: 890, cash: 90 })
+  assert.deepEqual(p.ndl, { v: 875, end: '2026-03-31', debt: 890, cash: 90, lease: 75, leaseEnd: '2025-12-31' }) // 800 + the leases of the latest date that tags them, 70 + 5
+  // the cross-check: the filed total stands when it is within 10% of the data source's total debt, with the leases (965) or without (890)
+  const checked = (total) => debtPanel({ q: { total_debt_fq: total }, debtFacts: extract(facts(), '2026-11-30') })
+  assert.deepEqual([checked(1000).nd.v, checked(850).ndl.v, checked(0).nd.v], [800, 875, 800])
+  const off = checked(1300); assert.match(off.nd.why, /do not add up to the total debt the data source reports/); assert.deepEqual([off.nd.read, off.nd.vendor, off.nd.end, off.ndl, off.how, off.src.map((x) => x.k)], [965, 1300, '2026-03-31', off.nd, undefined, ['year', 'rpo']])
+  assert.match(checked(700).ndl.why, /do not add up/)
+  // a lease liability larger than the company's total liabilities is an error in the filing: not read, and said
+  const bad = debtPanel({ debtFacts: extract(facts({ Liabilities: usd(at25(2000)), OperatingLeaseLiability: usd(at25(70000)) }), '2026-11-30') })
+  assert.deepEqual([bad.nd.v, bad.ndl.v], [800, undefined]); assert.match(bad.ndl.why, /for 2025-12-31 is larger than its total liabilities/)
+  assert.deepEqual(p.rpo, { v: 1000, end: '2026-03-31' })
+  assert.deepEqual(p.src, [{ k: 'year', form: '10-K', end: '2025-12-31', filed: '2026-02-20' }, { k: 'bal', form: '10-Q', end: '2026-03-31', filed: '2026-05-01' }, { k: 'lease', form: '10-K', end: '2025-12-31', filed: '2026-02-20' }, { k: 'rpo', form: '10-Q', end: '2026-03-31', filed: '2026-05-01' }])
+  // operating cash was negative: no ratio is read, the panel still stands; two years earlier negative: that year has none either
+  const neg = debtPanel({ debtFacts: extract(facts({ NetCashProvidedByUsedInOperatingActivities: usd(yr(2021, 100), yr(2022, 120), yr(2023, -10), yr(2024, 200), yr(2025, -50)) }), '2026-11-30') })
+  assert.deepEqual([neg.last, neg.prev.r, neg.fcf], [{ y: 2025, capex: 500, cfo: -50, r: null }, null, -550])
+  // no year two before the latest (2023 is not at the SEC, and the years are still named by their dates); an operating loss; no interest tagged; no leases anywhere; no orders tagged
+  const thin = debtPanel({ debtFacts: extract(facts({ NetCashProvidedByUsedInOperatingActivities: usd(yr(2021, 100), yr(2022, 120), yr(2024, 200), yr(2025, 250)), OperatingIncomeLoss: usd(yr(2025, -5)), OperatingLeaseLiabilityNoncurrent: undefined, RevenueRemainingPerformanceObligation: undefined }), '2026-11-30') })
+  assert.deepEqual([thin.years.map((r) => r[0]), thin.prev, thin.rpo, thin.nd.v], [[2021, 2022, 2024, 2025], null, null, 800]); assert.match(thin.cover.why, /no operating income in fiscal 2025/); assert.deepEqual([thin.cover.oi, thin.cover.int], [-5, 20]); assert.match(thin.ndl.why, /No operating lease liability is tagged/)
+  assert.match(debtPanel({ debtFacts: extract(facts({ InterestExpenseNonoperating: undefined }), '2026-11-30') }).cover.why, /interest expense is not tagged on its own for fiscal 2025/)
+  assert.match(debtPanel({ debtFacts: extract(facts({ CashAndCashEquivalentsAtCarryingValue: undefined }), '2026-11-30') }).nd.why, /cash is not tagged at or after 2025-12-31/)
+  assert.match(debtPanel({ debtFacts: extract(facts({ LongTermDebtNoncurrent: undefined, LongTermDebt: undefined }), '2026-11-30') }).ndl.why, /borrowings are not tagged in a way this panel reads/)
+})
+
+test('debt and cash: a company whose numbers cannot be read gets its reason, and only a heavy-debt stock gets the panel', () => {
+  assert.match(extract({}, '2026-11-30').none, /no XBRL facts/); assert.match(debtPanel({}).none, /not been read/); assert.match(debtPanel({ debtFacts: { at: '2026-11-30', none: 'The SEC lists no company number for its ticker' } }).none, /no company number/)
+  const ifrs = { cik: 9, entityName: 'Foreign plc', facts: { dei: {}, 'ifrs-full': { CashFlowsFromUsedInOperatingActivities: usd(yr(2025, 5, '2026-03-01', { form: '20-F' })) } } }
+  assert.equal(extract(ifrs, '2026-11-30').none, 'It files under IFRS; these tags are not read yet'); assert.equal(extract(ifrs, '2026-11-30').fy, undefined)
+  assert.match(extract(facts({ NetCashProvidedByUsedInOperatingActivities: { units: { CAD: [yr(2024, 1), yr(2025, 2)] } } }), '2026-11-30').none, /files in CAD, not US dollars/)
+  assert.match(extract(facts({ PaymentsToAcquirePropertyPlantAndEquipment: usd(yr(2025, 500)), PaymentsToAcquireProductiveAssets: usd(yr(2024, 70)) }), '2026-11-30').none, /^Only 2 of its fiscal years have both .*: 3 are needed$/)
+  assert.match(debtPanel({ debtFacts: extract(facts({ PaymentsToAcquirePropertyPlantAndEquipment: usd(yr(2021, 30), yr(2022, 40), yr(2023, 45)) }), '2026-11-30') }).none, /capital expenditures are not tagged for fiscal 2025/)
+  assert.match(extract(facts({ PaymentsToAcquirePropertyPlantAndEquipment: undefined, PaymentsToAcquireProductiveAssets: undefined }), '2026-11-30').none, /do not tag capital expenditures under either of the two names/)
+  assert.match(debtPanel({ debtFacts: extract(facts(), '2027-09-15') }).none, /year ended 2025-12-31: too old/) // 623 days after the year end
+  // a year that ends in January and that the company's own report calls fiscal 2025: the earlier years count back from it
+  const jan = (y, val) => xf(`${y - 1}-02-01`, `${y}-01-31`, val, `${y}-03-20`, { fy: y - 1 })
+  assert.deepEqual(extract(facts({ NetCashProvidedByUsedInOperatingActivities: usd(jan(2024, 1), jan(2025, 2), jan(2026, 3)), PaymentsToAcquirePropertyPlantAndEquipment: usd(jan(2024, 1), jan(2025, 1), jan(2026, 1)) }), '2026-11-30').fy.map((r) => r.y), [2023, 2024, 2025])
+  // the snapshot: `debt` only where the heavy-debt signal applies (net debt over 3 times EBITDA)
+  const heavy = stock({ sym: 'NYSE:HVY', in: { ...stock().in, ebitda: 100 }, q: { ...stock().q, net_debt_fq: 400 }, debtFacts: extract(facts(), '2026-11-30') }), light = stock({ debtFacts: extract(facts(), '2026-11-30') })
+  const snap = buildSnapshot({ stocks: [heavy, light, stock({ sym: 'NYSE:NOF', in: { ...stock().in, ebitda: 100 }, q: { ...stock().q, net_debt_fq: 400 } })] }, Date.UTC(2026, 10, 30))
+  const d = (sym) => snap.details[bucketOf(sym)][sym]
+  assert.deepEqual([d('NYSE:HVY').sig.debt.on, d('NYSE:HVY').debt.last.r, d('NASDAQ:AAA').sig.debt.on, 'debt' in d('NASDAQ:AAA')], [true, 2, false, false])
+  assert.match(d('NYSE:NOF').debt.none, /not been read/)
 })
