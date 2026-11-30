@@ -201,6 +201,7 @@ test('the valuation chart: the multiple that fits, its five zones as prices, and
   const closes = Array.from({ length: 50 }, (_, i) => 10 + i * 0.4) // P/E from 10 up to 29.6
   const v = valuationChart(charted(closes))
   assert.equal(v.k, 'pe'); assert.equal(v.points.length, 50); assert.deepEqual(v.points[0], ['2022-09', 10]); assert.deepEqual(v.points.at(-1), ['2026-10', 29.6])
+  assert.equal(v.closes.length, 50); assert.equal(v.closes[0], 10); assert.equal(v.closes.at(-1), 29.6) // each month's close beside its multiple (earnings per share of 1)
   assert.deepEqual(v.bands, [13.92, 17.84, 21.76, 25.68]) // the 20th, 40th, 60th and 80th percentiles of 10 … 29.6
   assert.deepEqual(v.levels, [13.92, 17.84, 21.76, 25.68]) // times today's earnings per share of 1
   assert.equal(v.now, 20); assert.equal(v.zone, 2); assert.equal(v.fwd, 16) // 20 / 1.25, shown, never placed in a zone

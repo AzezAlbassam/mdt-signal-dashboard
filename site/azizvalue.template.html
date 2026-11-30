@@ -452,6 +452,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       <div class="eyebrow">Valuation against its own history</div>
       <h2 class="claim" id="valTitle"></h2>
       <p class="sub" id="valSub"></p>
+      <div class="seg" id="valSeg" role="group" aria-label="What the chart shows" style="margin:4px 0 6px"><button type="button" data-v="m" aria-pressed="true">Its multiple</button><button type="button" data-v="p" aria-pressed="false">Its share price</button></div>
       <div class="vwrap"><svg id="val" role="img" aria-label="Its valuation multiple month by month, with its middle value and the zone it is in today"></svg><div class="vtip" id="valTip" hidden></div></div>
       </div>
       <div class="tiles" id="valTiles"></div>
@@ -521,6 +522,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   const day = (iso) => `${MONTHS[+iso.slice(5, 7) - 1]} ${+iso.slice(8, 10)}`
   const unit = (o) => (o.cur === 'USD' ? '$' : `${o.cur} `)
   const money = (o, x) => `${unit(o)}${Math.abs(x) >= 1 ? x.toFixed(2) : x.toFixed(4)}`
+  const mR = (o, x) => (Math.abs(x) >= 100 ? `${unit(o)}${Math.round(x).toLocaleString('en-US')}` : money(o, x)) // a chart label: whole units from 100 up
   const big = (o, x) => { const a = Math.abs(x), [d, s] = a >= 1e12 ? [1e12, 'T'] : a >= 1e9 ? [1e9, 'B'] : a >= 1e6 ? [1e6, 'M'] : [1, '']; return `${x < 0 ? '−' : ''}${unit(o)}${(a / d).toFixed(d === 1 ? 0 : a / d >= 100 ? 0 : a / d >= 10 ? 1 : 2)}${s}` }
   const rate = (x) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(100 * x).toFixed(1)}%`
   const pct = (x) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(100 * x).toFixed(0)}%`
@@ -834,6 +836,8 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   }
   // how today's multiple stands against its middle value, in words that are computed: "twice" only within 2.5% of 2
   const against = (r) => (Math.abs(r - 1) < 0.05 ? 'in line with' : Math.abs(r - 2) < 0.05 ? 'twice' : Math.abs(r - 0.5) < 0.0125 ? 'half' : r > 2 ? `${r.toFixed(1)} times` : `${pc0(r - 1)} ${r < 1 ? 'below' : 'above'}`)
+  let valView = 'm' // the multiple by default; the share price on a tap
+  $('valSeg').onclick = (e) => { const b = e.target.closest('button'); if (!b || b.dataset.v === valView) return; valView = b.dataset.v; for (const x of $('valSeg').children) x.setAttribute('aria-pressed', String(x.dataset.v === valView)); const o = BY.get(openSym); if (o && openDetail) drawVal(o, openDetail) }
   function drawVal(o, d) {
     const v = d.val, svg = $('val'), tip = $('valTip'), S = `$${o.s}`
     tip.hidden = true; svg.onpointermove = svg.onpointerleave = null
@@ -841,7 +845,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     $('valTable').innerHTML = v?.table ? `<div class="th">Measure</div><div class="th">Today, on the last 12 months</div><div class="th">On the forecast for the fiscal year in progress</div>` +
       v.table.map((r) => `<div><b>${r.name}</b>${r.k === v.k ? '<span class="pick">read on this</span>' : ''}</div><div>${cell(r.trail, r.whyTrail)}</div><div>${cell(r.fwd, r.whyFwd)}</div>`).join('') : '<div class="th">No measure can be computed without a price and yearly statements.</div>'
     if (!v || v.none) {
-      off(svg); $('zbar').innerHTML = ''; $('valTiles').innerHTML = ''; $('valWhat').hidden = true
+      off(svg); $('zbar').innerHTML = ''; $('valTiles').innerHTML = ''; $('valWhat').hidden = true; $('valSeg').hidden = true
       $('valTitle').textContent = `No valuation history is charted for ${S}`
       $('valSub').textContent = `${v?.none ?? 'No valuation history is saved for this stock yet'}.`
       $('valCap').textContent = listNote(v?.list)
@@ -849,7 +853,9 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     }
     const n = v.points.length, fig = FIG[v.k], first = v.points[0][0], r = v.now / v.median
     $('valTitle').textContent = `${S} trades at ${times(v.now)} ${fig}, ${against(r)} its middle value of ${times(v.median)}`
-    $('valSub').textContent = `Price over the ${fig} of the 12 months to each date, one point a month, ${mon(first)} to ${mon(v.points[n - 1][0])}. ${v.why}`
+    const pv = valView === 'p' && v.closes?.length === n; $('valSeg').hidden = !(v.closes?.length === n)
+    $('valSub').textContent = pv ? `Its share price at each month-end, ${mon(first)} to ${mon(v.points[n - 1][0])}, inside the prices its usual range of ${v.name} gave each month (the ${fig} of the 12 months to that date times ${times(v.bands[1])} to ${times(v.bands[2])}). ${v.why}`
+      : `Price over the ${fig} of the 12 months to each date, one point a month, ${mon(first)} to ${mon(v.points[n - 1][0])}. ${v.why}`
     const cheaper = v.points.filter((p) => p[1] < v.now).length, back = v.zone <= 1 ? v.levels[1] : v.zone >= 3 ? v.levels[2] : null, l = v.list
     $('valTiles').innerHTML = tilesHtml([[`${Math.round(100 * cheaper / n)}%`, `of its ${n} months were cheaper than today`],
       back ? [money(o, back), `where it is back in its usual range, ${pct(back / o.c - 1)} from today's ${money(o, o.c)}`] : [money(o, o.c), `today, inside its usual range of ${money(o, v.levels[1])} to ${money(o, v.levels[2])}`],
@@ -870,6 +876,8 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     const m0 = idxOf(first), m1 = Math.max(idxOf(v.points[n - 1][0]), o.at ? idxOf(o.at.slice(0, 7)) : 0)
     const X = (m) => L + (W - L - R) * (m - m0) / Math.max(1, m1 - m0), Y = (x) => T0 + (B - T0) * (hi - Math.min(hi, x)) / hi
     const edges = [0, ...v.bands, hi], top = Y(edges[v.zone + 1]), bot = Y(edges[v.zone]), step = nice(hi / 2)
+    const per = o.c / v.now, top3 = v.points.reduce((b, p) => (p[1] > b.m ? { m: p[1], at: p[0] } : b), { m: -1 }), low3 = v.points.reduce((b, p) => (p[1] < b.m ? { m: p[1], at: p[0] } : b), { m: Infinity })
+    const hiLo = [top3, low3].map((p) => `<line x1="${f1(X(idxOf(p.at)))}" x2="${W - R}" y1="${f1(Y(Math.min(hi, p.m)))}" y2="${f1(Y(Math.min(hi, p.m)))}" stroke="${C.ctx}" stroke-dasharray="2 4"/><circle cx="${f1(X(idxOf(p.at)))}" cy="${f1(Y(Math.min(hi, p.m)))}" r="3" fill="${C.ctx}"/>`).join('')
     let lines = '', seg = []
     const flush = () => { if (seg.length > 1) lines += `<path d="${P(seg)}" fill="none" stroke="${C.ctx}" stroke-width="1.6" stroke-linejoin="round"/>`; else if (seg.length) lines += `<circle cx="${f1(seg[0][0])}" cy="${f1(seg[0][1])}" r="1.6" fill="${C.ctx}"/>`; seg = [] }
     v.points.forEach((p, i) => { if (i && idxOf(p[0]) - idxOf(v.points[i - 1][0]) > 1) flush(); seg.push([X(idxOf(p[0])), Y(p[1])]) }); flush() // broken where months are missing (a loss, or a multiple too large to mean anything)
@@ -879,9 +887,34 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       ${T(L + 8, Math.min(B - 5, Math.max(T0 + 12, top + 16)), 'zone halo', `${ZONES[v.zone]}: ${range(v.zone, (p, m) => times(m))}`)}
       <line class="cross" y1="${T0}" y2="${B}" stroke="${C.bench}" visibility="hidden"/><circle class="hov" r="4" fill="${C.ink}" visibility="hidden"/>
       <circle cx="${f1(X(m1))}" cy="${f1(Y(v.now))}" r="5.5" fill="${C.acc}"/>
-      ${endLabels(W - R + 10, [{ y: Y(v.now), cls: 'focus', lines: [`Today ${times(v.now)}`] }, { y: Y(v.median), cls: 'bench', lines: [`${small ? 'Middle' : 'Middle value'} ${times(v.median)}`] }], T0, B)}${yearTicks(m0, m1, (m) => X(m), W - L - R, H - 6)}`
-    $('valCap').textContent = `Each zone holds a fifth of its months: the lowest fifth is the accumulation side, the highest the selling side. The prices in the table are what each zone means on today's ${fig}. ${sorted[n - 1] > hi ? `Months above ${times(hi)} are drawn at the top edge of the chart. ` : ''}${v.fwd ? `On analysts' forecast for the fiscal year in progress${v.fwdEnd ? ` (it ends ${mon(v.fwdEnd)})` : ''} its ${v.name} would be ${times(v.fwd)}. Part of that year is already behind us, and no forecast is saved as it stood on past dates, so that number is not given a zone. ` : ''}${listNote(v.list, first)} A cheap zone says the price is low against its own past, not that the business is sound.${o.at ? ` Price from ${day(o.at)}.` : ''}`
+      ${hiLo}${endLabels(W - R + 10, [{ y: Y(v.now), cls: 'focus', lines: [`Today ${times(v.now)}`] }, { y: Y(v.median), cls: 'bench', lines: [`${small ? 'Middle' : 'Middle value'} ${times(v.median)}`] }, { y: Y(Math.min(hi, top3.m)), cls: 'ctxl', lines: [`Its high ${times(top3.m)}`, `= ${mR(o, top3.m * per)} today`] }, { y: Y(low3.m), cls: 'ctxl', lines: [`Its low ${times(low3.m)}`, `= ${mR(o, low3.m * per)} today`] }], T0, B)}${yearTicks(m0, m1, (m) => X(m), W - L - R, H - 6)}`
+    $('valCap').textContent = `${pv ? `The shaded band is its usual range in dollars each month: it moves with its ${fig}. The dashed step is the move since the last month-end. ` : `The dotted lines carry its highest and lowest ${v.name} to the right, with the price each would mean on today's ${fig}. `}Each zone holds a fifth of its months: the lowest fifth is the accumulation side, the highest the selling side. The prices in the table are what each zone means on today's ${fig}. ${sorted[n - 1] > hi ? `Months above ${times(hi)} are drawn at the top edge of the chart. ` : ''}${v.fwd ? `On analysts' forecast for the fiscal year in progress${v.fwdEnd ? ` (it ends ${mon(v.fwdEnd)})` : ''} its ${v.name} would be ${times(v.fwd)}. Part of that year is already behind us, and no forecast is saved as it stood on past dates, so that number is not given a zone. ` : ''}${listNote(v.list, first)} A cheap zone says the price is low against its own past, not that the business is sound.${o.at ? ` Price from ${day(o.at)}.` : ''}`
     // pointing at a month names it
+    if (pv) { // the share price, with the prices its usual range gave each month (the band moves with the business's figure)
+      const Wp = box(svg, innerWidth < 700 ? 250 : 300), Hp = svg.clientHeight, sm = Wp < 560, Lp = 52, Rp = sm ? 104 : 160, Bp = Hp - 26
+      const fig1 = v.points.map((p, i) => v.closes[i] / p[1]) // the per-share figure behind each month's multiple
+      const lo = v.points.map((p, i) => v.bands[1] * fig1[i]), up = v.points.map((p, i) => v.bands[2] * fig1[i])
+      const top = Math.max(o.c, ...v.closes, ...up.slice(-1)) * 1.08, M0 = idxOf(first), M1 = Math.max(idxOf(v.points[n - 1][0]), o.at ? idxOf(o.at.slice(0, 7)) : 0)
+      const Xp = (m) => Lp + (Wp - Lp - Rp) * (m - M0) / Math.max(1, M1 - M0), Yp = (x) => T0 + (Bp - T0) * (top - Math.min(top, x)) / top, stp = nice(top / 2)
+      const band = `<path d="${P(v.points.map((p, i) => [Xp(idxOf(p[0])), Yp(up[i])]))}L${P(v.points.map((p, i) => [Xp(idxOf(p[0])), Yp(lo[i])]).reverse()).slice(1)}Z" fill="${C.ctx}" fill-opacity="0.22"/>`
+      const pl = `<path d="${P(v.points.map((p, i) => [Xp(idxOf(p[0])), Yp(v.closes[i])]))}" fill="none" stroke="${C.ink}" stroke-width="1.8" stroke-linejoin="round"/>`
+      svg.innerHTML = `${band}${[0, 1, 2, 3].filter((k) => k * stp <= top).map((k) => T(Lp - 8, Yp(k * stp) + 4, 'ax', `${unit(o)}${Math.round(k * stp).toLocaleString('en-US')}`, 'end')).join('')}<line x1="${Lp}" x2="${Wp - Rp}" y1="${Yp(0)}" y2="${Yp(0)}" stroke="${C.axis}"/>${pl}
+        <line x1="${f1(Xp(idxOf(v.points[n - 1][0])))}" y1="${f1(Yp(v.closes[n - 1]))}" x2="${f1(Xp(M1))}" y2="${f1(Yp(o.c))}" stroke="${C.ink}" stroke-width="1.2" stroke-dasharray="3 3"/><circle cx="${f1(Xp(M1))}" cy="${f1(Yp(o.c))}" r="5.5" fill="${C.acc}"/>
+        ${endLabels(Wp - Rp + 10, [{ y: Yp(o.c), cls: 'focus', lines: [`Today ${money(o, o.c)}`] }, { y: Yp((v.levels[1] + v.levels[2]) / 2), cls: 'ctxl', lines: [sm ? 'Usual range' : 'Its usual range', `${mR(o, v.levels[1])} to ${mR(o, v.levels[2])}`] }], T0, Bp)}${yearTicks(M0, M1, (m) => Xp(m), Wp - Lp - Rp, Hp - 6)}
+        <line class="cross" y1="${T0}" y2="${Bp}" stroke="${C.bench}" visibility="hidden"/><circle class="hov" r="4" fill="${C.ink}" visibility="hidden"/>`
+      const cross = svg.querySelector('.cross'), dot = svg.querySelector('.hov')
+      svg.onpointermove = (e) => {
+        const rc = svg.getBoundingClientRect(), mx = (e.clientX - rc.left) * Wp / rc.width
+        let bi = 0
+        v.points.forEach((p, i) => { if (Math.abs(Xp(idxOf(p[0])) - mx) < Math.abs(Xp(idxOf(v.points[bi][0])) - mx)) bi = i })
+        const x = Xp(idxOf(v.points[bi][0]))
+        cross.setAttribute('x1', x); cross.setAttribute('x2', x); cross.setAttribute('visibility', 'visible'); dot.setAttribute('cx', x); dot.setAttribute('cy', Yp(v.closes[bi])); dot.setAttribute('visibility', 'visible')
+        tip.textContent = `${mon(v.points[bi][0])}: ${money(o, v.closes[bi])}, ${v.name} ${times(v.points[bi][1])}; its usual range then ${money(o, lo[bi])} to ${money(o, up[bi])}`
+        tip.hidden = false; tip.style.left = `${Math.max(0, Math.min(rc.width - tip.offsetWidth, x * rc.width / Wp - tip.offsetWidth / 2))}px`
+      }
+      svg.onpointerleave = () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden') }
+    }
+    if (pv) return
     const cross = svg.querySelector('.cross'), dot = svg.querySelector('.hov')
     svg.onpointermove = (e) => {
       const rc = svg.getBoundingClientRect(), mx = (e.clientX - rc.left) * W / rc.width

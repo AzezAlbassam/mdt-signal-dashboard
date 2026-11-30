@@ -86,8 +86,8 @@ const FIELD = { pe: 'eps', ps: 'rev', pfcf: 'fcf' }, TTM = { pe: 'earnings_per_s
 
 /** { points: [[YYYY-MM, multiple], ...], list } for metric k: the stock's own months only. */
 export function multipleHistory(s, k) {
-  const px = s.px, out = []
-  if (!px?.t?.length || !s.hist?.length) return { points: out, list: null }
+  const px = s.px, out = [], closes = []
+  if (!px?.t?.length || !s.hist?.length) return { points: out, closes, list: null }
   const list = listing(s), q = s.q ?? {}, now = (s.quoteAt ?? 0) / 1000, hist = fullHist(s)
   const last = hist.at(-1).y, end = (y) => (s.fyEnd ?? Date.UTC(last, 11, 31) / 1000) - (last - y) * YEAR
   const nodes = (get, today, shift = 0) => {
@@ -102,9 +102,9 @@ export function multipleHistory(s, k) {
     const t = px.t[i], c = px.c[i]
     if (t < FROM || !pos(c)) continue
     const x = lineAt(fig, t), n = count ? sharesAt(count, t, listT) : 1, m = pos(x) && pos(n) ? (c * n) / x : null
-    if (pos(m) && m <= CAP) out.push([ym(t), +m.toFixed(2)])
+    if (pos(m) && m <= CAP) { out.push([ym(t), +m.toFixed(2)]); closes.push(+c.toPrecision(6)) }
   }
-  return { points: out, list }
+  return { points: out, closes, list }
 }
 
 /** The price at each zone edge and at the middle value, on today's per-share figure, and its change from today's price. */
@@ -141,7 +141,7 @@ export function valuationChart(s) {
   if (!now[k]) return { none: `It has no ${NAMES[k]} today to place on its history`, table, list }
   const sorted = h.points.map((p) => p[1]).sort((a, b) => a - b), bands = [0.2, 0.4, 0.6, 0.8].map((p) => +quantile(sorted, p).toFixed(2))
   const per = q.close / now[k] // today's per-share figure behind the multiple
-  return { k, name: NAMES[k], why, table, list, points: h.points, bands, levels: bands.map((b) => +(b * per).toPrecision(5)), median: +quantile(sorted, 0.5).toFixed(2),
+  return { k, name: NAMES[k], why, table, list, points: h.points, closes: h.closes, bands, levels: bands.map((b) => +(b * per).toPrecision(5)), median: +quantile(sorted, 0.5).toFixed(2),
     now: +now[k].toFixed(2), fwd: r2(fwd[k]), fwdEnd: s.fyEnd ? ym(s.fyEnd + YEAR) : null, // TradingView's "next FY" forecast is for the fiscal year in progress (checked against FMP's fiscal years, 2026-11-29)
     zone: bands.filter((b) => now[k] > b).length, // zone 0: very cheap for it … 4: very expensive for it
     targets: whatIf(bands, +quantile(sorted, 0.5).toFixed(2), per, q.close) }
