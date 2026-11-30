@@ -280,15 +280,74 @@ performance obligations when tagged, else free cash flow. A tile without its num
   Telecommunications"); and in the PDF a blank sheet can come before a panel when the signals table ends flush with the
   sheet (Oracle): `@media print{#sigPanel{padding-bottom:0;margin-bottom:0}}` removed it in a trial.
 
+## The Shariah screen and the funds, carried from the stocks page (2026-11-30)
+
+The owner, upset that it was missing from the new site: «حنا سوينا اول حاسبه الشرعية للاسهم كلها ليش شلتها من الموقع». Nothing
+had been deleted: the screen lives on the stocks page (`pages/stocks.app.js` part 7b and 7c, `engine/shariah.js`,
+`scripts/shariah/`, progress/SHARIAH-*.md). It is now shown on AzizValue exactly as that page computes it. No rule,
+threshold or reason is written a second time in `scripts/site/` or in the template.
+
+- Where the results come from. `scripts/site/compute.cjs` exposes the page's own `shIn`, `shJudge`, `shBlock`, `shChip`,
+  `fundCard`, `fundOld`, `wd`, `renderFunds`, `SHARIAH` and `FUNDS` through `window.__az` (no line of `pages/stocks.*`
+  is changed). For each stock it draws the page's own block, `shBlock(sym)`, and reads it back: the verdict word, the
+  sentence of reasons, the four readings (the page's mark ✓ ✕ ؟ —, the value, the limit, the line of figures), the
+  calculator's own inputs (`data-pps`, `data-floor`), the line of dates and flags, the notes; `shJudge(sym)` gives the
+  same result as numbers (failed and missing codes, the price basis). It stops if the two disagree or if the block's
+  layout changes. Funds the same way from `fundCard(f)`, opened, and the page's funds view.
+- The inputs are not in the database export: the page carries them (`/*SHARIAH*/`, `/*FUNDS*/`, built from
+  `data/shariah/` by `scripts/build-stocks-page.js`). The one collection the page reads for the screen is `sh` (a
+  quarter's average price saved by an earlier visit with TradingView answering). It was empty on 2026-11-30; a new
+  export must include it (`sh`, with the others listed below), or a verdict settled by such a saved average would differ.
+- So the snapshot holds what the stocks page shows on a day TradingView does not answer: the verdict on the quarter's
+  average from the daily bars saved with the page, else on what the 52-week low and high prove. With TradingView
+  answering, the stocks page can settle a stock that is «ما ينحكم» for want of a price; the site then follows at its
+  next update.
+- `scripts/site/snapshot.js`: `details.<bucket>.<symbol>.shariah` is that result word for word; the list row carries `sh`
+  (p pure, m compliant with purification, x not compliant, u cannot be judged, null when the stocks page shows no
+  block); `funds` at the top level is each fund's verdict, weights, dates and calculator inputs, and a fund's holdings
+  (its non-compliant ones and its 30 largest, as the card shows them) wait in the details under `fund:<symbol>`, read
+  when the fund is opened (with them the list document would be 740 KB). `upload.js` passes `funds` and `shAt`.
+- `scripts/site/signals.js`: the eleventh signal, `sh` "Shariah-compliant": applies on «مختلط جائز» or «حلال (نقي)»,
+  does not apply on «غير جائز», cannot be read on «ما ينحكم» (the page's own sentence) or with no block. A verdict word
+  this site does not know reads as "cannot be judged", never as a pass.
+- The page: a "Shariah screen and purification" panel on every stock (after the signals and the debt panel): the claim
+  is the verdict in English with the Arabic word beside it and the reading that decided it; the readings as a light
+  table; the page's Arabic sentences under the English, right to left; the dates; the calculator (shares in, the amount
+  out: shares × the page's amount per share, rounded as the page's `fmt` does). A "Funds" tab: every fund with its
+  verdict, weights, purification and holdings date; opened, its reason, its calculator (an amount in) and its holdings.
+  One accent, on the compliant side. English labels and the glosses of the reason codes are written in the template;
+  they are translations beside the original, and the original is always shown.
+- First run on the real list (974 stocks): «مختلط جائز» 172, «غير جائز» 112, «ما ينحكم» 506 (235 US, 271 Saudi), no
+  block on the stocks page 184, «حلال (نقي)» none. The 184 are US stocks the weekly SEC loader never reads: it takes its
+  tickers from `data/fq` (519 files), not from the owner's list. Funds: 40 read («غير جائز» 18, «ما ينحكم» 22, none
+  compliant), 8 the method does not apply to.
+- The acceptance test, to run after every compute and snapshot:
+  `NODE_PATH=$(npm root -g) node scripts/site/compute.cjs --shariah-check <scratchpad>/sdb <scratchpad>/snapshot.json`.
+  It uses the stocks page by hand (every stock's row clicked open, the verdict read off the screen, a number of shares
+  typed into its calculator; every fund's card the same way), then opens the site's page on the snapshot and does the
+  same, and compares: the verdict of every stock and fund on the stocks page, in the snapshot and on the site, and the
+  calculator's amount (the number and whether it is a minimum). It prints the count per verdict and every difference,
+  and exits 1 on any. 2026-11-30: 974 stocks and 40 funds, 337 stock calculators and 27 fund calculators, no
+  difference; a snapshot altered by hand in five places (two verdicts, two amounts, one minimum) was caught five times.
+- Checks: `test/site.test.js` (each verdict state keeps its state, readings, reasons and calculator inputs; the signal's
+  three answers; the funds and the upload) and `test/pages/azizvalue-check.cjs` (the checkbox, the panel for each kind
+  of verdict, the calculator, the funds page; 154 checks).
+- Not done, for the owner: a stock's calculator takes shares only, as on the stocks page (no amount in a currency for a
+  stock); a fund's holdings that cannot be judged are counted, not listed, beyond its 30 largest; the reasons of the
+  funds the method does not apply to are shown in Arabic only.
+
 ## First data, and every update
 
 1. (Done once.) The workflow prints the service account's PUBLIC key; it is saved as `site/data/public-key.pem`.
 2. Export the stocks page's database (https://claude.ai/artifact/TUkdHCEyfRfBorus6K5MDa) with ArtifactData `list`,
    query {limit: 1000} and every `next_cursor`, `out_dir` <scratchpad>/sdb, for the collections `cache`, `q`, `qsnap`,
-   `lists`, `meta` (it holds `azlisted`, the listing months), `fvlog`, `azq`, `azdebt`. Give this to a subagent: the listings are long.
+   `lists`, `meta` (it holds `azlisted`, the listing months), `fvlog`, `azq`, `azdebt`, `sh` (the Shariah screen's saved quarter
+   averages; empty so far). Give this to a subagent: the listings are long.
 3. `node scripts/build-stocks-page.js`, then `NODE_PATH=$(npm root -g) node scripts/site/compute.cjs <scratchpad>/sdb
    <scratchpad>/computed.json`, then `node scripts/site/snapshot.js <scratchpad>/computed.json > <scratchpad>/snapshot.json`.
    The plain files stay in the scratchpad: never commit them.
+   Then the Shariah acceptance test: `NODE_PATH=$(npm root -g) node scripts/site/compute.cjs --shariah-check <scratchpad>/sdb
+   <scratchpad>/snapshot.json` must end with "No difference".
 4. `node scripts/site/seal.js site/data/public-key.pem <scratchpad>/snapshot.json > site/data/snapshot.enc.json`,
    commit, push. The workflow uploads it; the site shows it on the next visit.
 

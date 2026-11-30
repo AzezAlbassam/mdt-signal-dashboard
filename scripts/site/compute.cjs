@@ -3,13 +3,18 @@
 // The real page (pages/stocks.html) is loaded in headless Chromium with a read-only copy of the export as its
 // database and with TradingView answering "quota spent", so it works from its saved quotes exactly as it does on a
 // day the quota is gone. Nothing is re-implemented here: every number is the page's.
+//   NODE_PATH=$(npm root -g) node scripts/site/compute.cjs --shariah-check <export dir> <snapshot.json>
+// The acceptance test of the Shariah screen on the site: the stocks page is used by hand (every stock's row clicked open,
+// its verdict read off the screen, a number of shares typed into its calculator; every fund's card the same way), then
+// the site's page is opened on the snapshot and used the same way, and the two must agree for every stock and fund.
 const { chromium } = require('playwright')
 const fs = require('fs')
 const path = require('path')
 const root = path.join(__dirname, '../../')
-const [dir, outFile] = process.argv.slice(2)
+const CHECK = process.argv[2] === '--shariah-check'
+const [dir, outFile] = process.argv.slice(CHECK ? 3 : 2) // in the check, the second path is the snapshot to compare
 const COLUMNS = dir === '--columns' // print the quote columns the page asks TradingView for, and stop
-if (!COLUMNS && (!dir || !outFile)) { console.error('usage: node scripts/site/compute.cjs <export dir> <out.json>'); process.exit(1) }
+if (!COLUMNS && (!dir || !outFile)) { console.error('usage: node scripts/site/compute.cjs <export dir> <out.json>\n       node scripts/site/compute.cjs --shariah-check <export dir> <snapshot.json>'); process.exit(1) }
 
 const store = {}
 for (const coll of COLUMNS ? [] : fs.readdirSync(dir)) {
@@ -29,7 +34,8 @@ for (const coll of COLUMNS ? [] : fs.readdirSync(dir)) {
 let html = fs.readFileSync(root + 'pages/stocks.html', 'utf8')
 const HOOK = '  async function boot() {'
 if (html.split(HOOK).length !== 2) throw new Error('the page changed: boot() not found exactly once')
-html = html.replace(HOOK, () => '  window.__az = { state, compute, weakFair, preProfit, peNow, closesN, COLS }\n' + HOOK)
+// (the Shariah block's own functions too: nothing of the screen is computed outside the page)
+html = html.replace(HOOK, () => '  window.__az = { state, compute, weakFair, preProfit, peNow, closesN, COLS, SHARIAH, FUNDS, shIn, shJudge, shBlock, shChip, fundCard, fundOld, wd, renderFunds }\n' + HOOK)
 
 ;(async () => {
   const browser = await chromium.launch()
@@ -61,8 +67,57 @@ html = html.replace(HOOK, () => '  window.__az = { state, compute, weakFair, pre
     process.exit(1)
   })
   await page.waitForTimeout(4000) // the saved lists, quotes and histories settle
+  if (CHECK) { const bad = await shariahCheck(browser, page); await browser.close(); process.exit(bad ? 1 : 0) }
   const out = await page.evaluate(() => {
-    const { state, compute, weakFair, preProfit, peNow, closesN } = window.__az
+    const { state, compute, weakFair, preProfit, peNow, closesN, SHARIAH, FUNDS, shIn, shJudge, shBlock, shChip, fundCard, fundOld, wd, renderFunds } = window.__az
+    // ---- the Shariah screen, exactly as the page shows it. Each stock's block is the page's own shBlock(sym), drawn here
+    // and read back: the verdict word, the sentence of reasons, the four readings (name, limit, the page's own mark, the
+    // value, the line of figures), what the calculator multiplies by (the input's data-pps and data-floor), the line of
+    // dates and flags, and the notes. shJudge(sym) gives the same result as numbers. Nothing is decided here.
+    const txt = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : null)
+    const draw = (html) => { const el = document.createElement('div'); el.innerHTML = html; return el }
+    const jsonable = (x) => JSON.parse(JSON.stringify(x ?? null)) // Infinity and NaN become null, as JSON has it
+    const ROWS = ['act', 'debt', 'int', 'pur']
+    function shOf(sym) {
+      const html = shBlock(sym)
+      if (!html) return null // the page shows no Shariah block for this stock
+      const el = draw(html), r = shIn(sym), j = r?.period ? shJudge(sym) : null, inp = el.querySelector('input[data-shq]'), items = [...el.querySelectorAll('.shi')]
+      if (items.length !== 0 && items.length !== ROWS.length) throw new Error(`the Shariah block of ${sym} has ${items.length} readings: the page changed`)
+      const state = txt(el.querySelector('.shs'))
+      if (j && j.state !== state) throw new Error(`${sym}: the block shows ${state}, shJudge says ${j.state}`)
+      const chip = txt(draw(shChip(sym)).querySelector('.shc'))
+      return { state, why: txt(el.querySelector('.shv > span') ?? el.querySelector('.part > p')), chip,
+        rows: items.map((it, i) => { const k = it.querySelector('.shk'), lim = k.querySelector('small'), x = it.querySelector('.shx'), m = x.querySelector('span.hi, span.lo, span.dim'), name = k.cloneNode(true); name.querySelector('small')?.remove()
+          return { id: ROWS[i], k: txt(name), lim: txt(lim), mark: txt(m), cls: m ? m.className : null, v: txt(x.querySelector('b.n')), x: txt(x), det: txt(it.querySelector('.shd')) } }),
+        calc: inp ? { pps: Number(inp.dataset.pps), floor: inp.dataset.floor === '1' } : null,
+        sell: txt(el.querySelector('.shv + p.dim')), dates: txt(el.querySelector('.shq + p.dim, .shl + p.dim')), notes: [...el.querySelectorAll('.shmore p')].map(txt),
+        period: r?.period ?? null, newerFiling: r?.newerFiling ?? null, activityName: r?.sicDescription ?? null,
+        judge: j ? jsonable({ failed: j.failed, missing: j.missing, activity: j.activity, numbers: j.numbers, debtRange: j.debtRange ?? null, bound: j.bound ?? null, band: j.band ?? null, avgClose: j.avgClose ?? null, days: j.days ?? null, avgSrc: j.avgSrc ?? null, debtUpper: !!j.debtUpper }) : null }
+    }
+    // ---- the funds, the same way: each fund's card is the page's own fundCard(f), opened; the funds the method does not
+    // apply to are read from the page's own funds view.
+    function fundsOf() {
+      if (!FUNDS) return null
+      const rowsOf = (t) => (t ? [...t.querySelectorAll('tbody tr')].map((tr) => ({ t: txt(tr.querySelector('th b.n')), n: txt(tr.querySelector('th small.dim')), why: txt(tr.querySelector('.fwhy')), w: txt(tr.children[1]), s: txt(tr.children[2]) })) : [])
+      const list = []
+      for (const f of FUNDS.funds.filter((x) => x.rows)) {
+        state.fundOpen = f.sym; state.fundAll[f.sym] = false
+        const el = draw(fundCard(f)), head = [...el.querySelectorAll('.fhead > span')].map(txt), inp = el.querySelector('input[data-fq]'), h4 = [...el.querySelectorAll('h4')], tables = [...el.querySelectorAll('table.ftbl')]
+        const unk = el.querySelector('details'), top = tables.at(-1), bad = h4.length === 2 ? tables[0] : null // "غير جائز (n)" comes first when there is one; "أكبر المكونات" is always last
+        if (h4.length < 1 || h4.length > 2 || head.length !== 3) throw new Error(`the card of the fund ${f.sym} is not laid out as expected: the page changed`)
+        list.push({ sym: f.sym, state: head[0], old: fundOld(f), as_of: f.as_of, filed: f.filed, n: f.rows.filter((x) => x.k !== 'collateral').length,
+          badWeight: f.badWeight, unknownWeight: f.unknownWeight, wd: wd(f), collateralWeight: f.collateralWeight, purificationPct: f.purificationPct, purificationCoveredWeight: f.purificationCoveredWeight,
+          head: { weights: head[1], pur: head[2], date: txt(el.querySelector('.fhead > small')) }, why: txt(el.querySelector('.fcard > p')),
+          calc: inp ? { p: Number(inp.dataset.p), floor: inp.dataset.floor === '1' } : null, notes: [...el.querySelectorAll('.fcard > p.dim')].map(txt),
+          bad: rowsOf(bad), unknown: unk ? { n: rowsOf(unk.querySelector('table')).length, title: txt(unk.querySelector('summary')) } : null, top: rowsOf(top) })
+      }
+      state.fundOpen = null
+      renderFunds()
+      const none = [...document.querySelectorAll('#fundsView .fnone li')].map((li) => { const b = li.querySelector('b'); return { sym: txt(b), why: txt(li).slice(txt(b).length).replace(/^\s*·\s*/, '') } })
+      const said = [...document.querySelectorAll('#fundsView > p, #fundsView > .shmore p')].map(txt)
+      if (list.length + none.length !== FUNDS.funds.length) throw new Error('the funds view does not list every fund: the page changed')
+      return { built: FUNDS.built, maxAgeDays: FUNDS.maxAgeDays, intro: said[0] ?? null, notes: said.slice(1), list, none }
+    }
     const syms = [...new Set([...state.lists.us, ...state.lists.sa, ...state.lists.fav])]
     const fav = new Set(state.lists.fav)
     const fin = (x) => (Number.isFinite(x) ? x : null)
@@ -83,9 +138,10 @@ html = html.replace(HOOK, () => '  window.__az = { state, compute, weakFair, pre
         // for the models built outside the page (scripts/site/models.js): every saved fiscal year, the monthly closes, the revenue DCF
         hist: known.map((k) => ({ y: k.year, fcf: fin(k.fcf), gp: fin(k.gp), shares: fin(k.shares), eps: fin(k.eps), rev: fin(k.rev), ni: fin(k.ni) })), px: state.cache[sym]?.px?.t ? { t: state.cache[sym].px.t, c: state.cache[sym].px.c } : null,
         rdcf: state.rdcf[sym] ? { v: fin(state.rdcf[sym].value), why: state.rdcf[sym].why ?? null, m: fin(state.rdcf[sym].m), G: fin(state.rdcf[sym].G) } : null,
+        shariah: shOf(sym),
         score: fin(s?.total), years: known.slice(-6).map((k) => ({ y: k.year, rev: fin(k.rev), ni: fin(k.ni), eps: fin(k.eps), fcf: fin(k.fcf) })) })
     }
-    return { stocks, lists: { us: state.lists.us.length, sa: state.lists.sa.length, fav: state.lists.fav.length } }
+    return { stocks, funds: fundsOf(), shariahBuilt: SHARIAH?.built ?? null, lists: { us: state.lists.us.length, sa: state.lists.sa.length, fav: state.lists.fav.length } }
   })
   await browser.close()
   // the month each former blank-cheque company began trading as itself (scripts/site/listing.js; document meta/azlisted)
@@ -103,3 +159,92 @@ html = html.replace(HOOK, () => '  window.__az = { state, compute, weakFair, pre
   const withFair = out.stocks.filter((s) => s.fair?.values && Object.values(s.fair.values).some((v) => v > 0)).length
   console.log(`${out.stocks.length} stocks (us ${out.lists.us}, sa ${out.lists.sa}, favourites ${out.lists.fav}); with at least one model value: ${withFair}; without a quote: ${out.stocks.filter((s) => !s.q).length}`)
 })()
+
+// ---- the Shariah acceptance test (--shariah-check). Shares typed into a stock's calculator, by its place in the list:
+const SHARES = [1, 37, 250, 1000.5, 12345], AMOUNT = [100, 2500.5, 10000]
+async function shariahCheck(browser, page) {
+  // A. the stocks page, by hand
+  const seen = await page.evaluate(async ([SHARES, AMOUNT]) => {
+    const { state } = window.__az, stocks = {}, wait = (ms) => new Promise((r) => setTimeout(r, ms)), type = (inp, n) => { inp.value = String(n); inp.dispatchEvent(new Event('input', { bubbles: true })) }
+    let i = 0
+    for (const m of ['us', 'sa', 'fav']) {
+      document.getElementById(`tab-${m}`).click(); await wait(800)
+      document.querySelector('#rows button[data-all]')?.click(); await wait(800)
+      for (const sym of state.lists[m]) {
+        if (sym in stocks) continue
+        const n = SHARES[i++ % SHARES.length], row = () => document.querySelector(`#rows tr.row[data-sym="${CSS.escape(sym)}"]`)
+        if (!row()) { stocks[sym] = { row: false }; continue }
+        row().click() // its panel opens; the block is read at once, before anything redraws it
+        const part = document.querySelector('#rows .part.sh'), inp = part?.querySelector('input[data-shq]')
+        if (inp) type(inp, n)
+        stocks[sym] = { row: true, state: part ? part.querySelector('.shs').textContent : null, n, amount: inp ? document.querySelector(`[data-sho="${CSS.escape(sym)}"]`).textContent : null }
+        row().click()
+      }
+    }
+    document.getElementById('tab-funds').click(); await wait(500)
+    const funds = {}, syms = [...document.querySelectorAll('#fundsView .fhead')].map((h) => h.dataset.fund)
+    syms.forEach((sym, k) => {
+      document.querySelector(`#fundsView .fhead[data-fund="${CSS.escape(sym)}"]`).click() // the card opens
+      const card = document.querySelector('#fundsView .fcard.open'), inp = card.querySelector('input[data-fq]'), n = AMOUNT[k % AMOUNT.length]
+      if (inp) type(inp, n)
+      funds[sym] = { state: card.querySelector('.fhead .shs').textContent, n, amount: inp ? card.querySelector('[data-fo]').textContent : null }
+    })
+    return { stocks, funds, none: [...document.querySelectorAll('#fundsView .fnone li b')].map((b) => b.textContent) }
+  }, [SHARES, AMOUNT])
+  // B. the site's page on the snapshot, the same way
+  const snap = JSON.parse(fs.readFileSync(outFile, 'utf8')), { details, ...list } = snap
+  const site = await browser.newPage({ viewport: { width: 1280, height: 900 } }), errs = []
+  site.on('pageerror', (e) => errs.push(e.message))
+  await site.route('**/roughjs@4.6.6/**', (r) => r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(root + 'scripts/cards/sketch/rough.js', 'utf8') }))
+  await site.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ contentType: 'text/css', body: '' }))
+  const file = path.join(require('os').tmpdir(), `azizvalue-site-${process.pid}.html`)
+  fs.writeFileSync(file, '<!doctype html><html><head><meta charset="utf-8"><style>[hidden]{display:none!important}</style></head><body>' + fs.readFileSync(root + 'site/azizvalue.template.html', 'utf8').replace('/*DATA*/null', () => JSON.stringify(list)).replace('/*DETAILS*/null', () => JSON.stringify(details)) + '</body></html>')
+  await site.goto('file://' + file); fs.rmSync(file)
+  await site.waitForTimeout(1500)
+  const got = await site.evaluate(async ([asked, fundsAsked]) => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), $ = (id) => document.getElementById(id), type = (inp, n) => { inp.value = String(n); inp.dispatchEvent(new Event('input', { bubbles: true })) }
+    const stocks = {}
+    for (const [sym, s, n] of asked) {
+      $('shTitle').textContent = ''; location.hash = `s-${sym.replace(/[^A-Za-z0-9]/g, '-')}`
+      for (let k = 0; k < 200 && !$('shTitle').textContent.includes(`$${s}`); k += 1) await wait(5)
+      const title = $('shTitle').textContent, inp = $('shN')
+      if (inp) type(inp, n)
+      stocks[sym] = { title, state: /^No Shariah verdict is saved/.test(title) ? null : $('shTitle').querySelector('bdi')?.textContent ?? '(no word)', amount: inp ? $('shOut').textContent : null }
+    }
+    location.hash = 'funds'; await wait(300)
+    const funds = {}
+    for (const d of document.querySelectorAll('#fundsBox details.fund')) { const sym = d.dataset.fund, inp = d.querySelector('input[data-fq]'); if (inp) type(inp, fundsAsked[sym]); funds[sym] = { state: d.querySelector('summary .arw').textContent, amount: inp ? d.querySelector('[data-fo]').textContent : null } }
+    return { stocks, funds, none: [...document.querySelectorAll('#fundsBox .hrow.two b')].map((b) => b.textContent) }
+  }, [snap.stocks.map((o) => [o.sym, o.s, seen.stocks[o.sym]?.n ?? 1]), Object.fromEntries(Object.entries(seen.funds).map(([k, v]) => [k, v.n]))])
+  // C. the comparison. An amount is its number and whether it is a minimum: "عليك على الأقل $7.95 عن هالربع" against "At least $7.95 to purify for this quarter"
+  const amount = (t) => (t == null ? null : t === '' ? '' : `${/على الأقل|^At least/.test(t) ? '>=' : ''}${(t.match(/\$?[\d.]+/) ?? ['?'])[0]}`)
+  const bad = [], count = {}, rows = []
+  const flat = Object.assign({}, ...Object.values(details))
+  for (const o of snap.stocks) {
+    const a = seen.stocks[o.sym], b = got.stocks[o.sym], saved = flat[o.sym]?.shariah?.state ?? null
+    if (!a?.row) { bad.push(`${o.sym}: no row to click on the stocks page`); continue }
+    count[a.state ?? '(no verdict shown)'] = (count[a.state ?? '(no verdict shown)'] ?? 0) + 1
+    if (a.state !== saved || a.state !== b.state) bad.push(`${o.sym}: the stocks page shows ${a.state}, the snapshot holds ${saved}, the site shows ${b.state}`)
+    if (amount(a.amount) !== amount(b.amount) || (a.amount != null && !/\d/.test(a.amount))) bad.push(`${o.sym}: ${a.n} shares give "${a.amount}" on the stocks page and "${b.amount}" on the site`)
+    if (a.amount != null) rows.push([o.s, a.state, a.n, a.amount, b.amount])
+  }
+  if (Object.keys(seen.stocks).length !== snap.stocks.length) bad.push(`the stocks page lists ${Object.keys(seen.stocks).length} stocks, the snapshot ${snap.stocks.length}`)
+  const fcount = {}, frows = []
+  for (const [sym, a] of Object.entries(seen.funds)) {
+    const b = got.funds[sym], saved = snap.funds?.list.find((f) => f.sym === sym)?.state ?? null
+    fcount[a.state] = (fcount[a.state] ?? 0) + 1
+    if (!b || a.state !== saved || a.state !== b.state) bad.push(`fund ${sym}: the stocks page shows ${a.state}, the snapshot holds ${saved}, the site shows ${b?.state}`)
+    else if (amount(a.amount) !== amount(b.amount)) bad.push(`fund ${sym}: ${a.n} gives "${a.amount}" on the stocks page and "${b.amount}" on the site`)
+    if (a.amount != null) frows.push([sym, a.state, a.n, a.amount, b?.amount])
+  }
+  if (Object.keys(got.funds).length !== Object.keys(seen.funds).length || seen.none.join() !== got.none.join()) bad.push(`the funds listed differ: ${Object.keys(seen.funds).length} and ${seen.none.length} without holdings on the stocks page, ${Object.keys(got.funds).length} and ${got.none.length} on the site`)
+  for (const e of errs) bad.push(`the site's page threw: ${e}`)
+  console.log(`Stocks: ${snap.stocks.length} compared, by the verdict the stocks page shows: ${JSON.stringify(count)}`)
+  console.log(`Calculators: ${rows.length} stocks compared, each with its own number of shares.`)
+  const shownStates = [...new Set(rows.map((r) => r[1]))]
+  for (const st of shownStates) for (const r of rows.filter((x) => x[1] === st).filter((x, i, all) => i < 3 || /على الأقل/.test(x[3]) && all.findIndex((y) => /على الأقل/.test(y[3])) === i)) console.log(`  ${r[0].padEnd(6)} ${r[1]} | ${r[2]} shares | stocks page: ${r[3]} | site: ${r[4]}`)
+  console.log(`Funds: ${Object.keys(seen.funds).length} compared: ${JSON.stringify(fcount)}; ${seen.none.length} the method does not apply to. Calculators: ${frows.length} compared.`)
+  for (const r of frows.slice(0, 4)) console.log(`  ${r[0].padEnd(6)} ${r[1]} | ${r[2]} | stocks page: ${r[3]} | site: ${r[4]}`)
+  console.log(bad.length ? `DIFFERENCES (${bad.length}):\n${bad.slice(0, 40).join('\n')}` : 'No difference: every verdict and every calculator amount is the same on both pages.')
+  return bad.length
+}

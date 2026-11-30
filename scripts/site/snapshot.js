@@ -1,7 +1,8 @@
 // Builds the AzizValue snapshot from what the stocks page's engine computed (scripts/site/compute.cjs):
 //   node scripts/site/snapshot.js <computed.json> > snapshot.json
-// { v: 2, builtAt, stocks: [one short row per stock, for the lists and the wheel],
-//   details: { <bucket>: { <symbol>: the stock's page: every model, the key numbers, the yearly history } } }
+// { v: 2, builtAt, stocks: [one short row per stock, for the lists and the wheel], funds: the funds' Shariah results,
+//   details: { <bucket>: { <symbol>: the stock's page: every model, the key numbers, the yearly history, its Shariah
+//   result; `fund:<symbol>`: a fund's holdings } } }
 // The plain snapshot holds TradingView's numbers for the owner's own use: it stays out of the repository
 // (scripts/site/seal.js seals it for the deploy workflow).
 import fs from 'node:fs'
@@ -9,7 +10,7 @@ import { azizValue } from './aziz.js'
 import { peerMedians } from './models.js'
 import { valuationChart } from './zones.js'
 import { buybacks } from './buybacks.js'
-import { signals, applying } from './signals.js'
+import { signals, applying, shCode } from './signals.js'
 import { pace, ownSeries, race } from './pace.js'
 import { listing } from './zones.js'
 import { debtPanel } from './debt.js'
@@ -67,13 +68,18 @@ export function buildSnapshot(computed, now = Date.now(), market = null) {
       : !own ? { none: s.px?.t?.length ? 'Its saved monthly prices are more than a month older than its quote' : 'No monthly prices are saved for this stock' } : own.months.length < 13 ? { none: `Only ${own.months.length} months of its own prices are saved` } : pace(own.months, own.closes, market.cpi)
     const sig = signals(s, val, bb, pc)
     stocks.push({ sym: s.sym, s: t, x, m: s.market, fav: !!s.fav, n: q.description ?? '', sec: q.sector ?? '', cur: q.currency ?? (s.market === 'sa' ? 'SAR' : 'USD'), c: fin(q.close), ch: Number.isFinite(q.change) ? +q.change.toFixed(2) : null,
-      az: r4(a.az), u: a.used, nf: a.families.length, note: a.note ?? suspect(a.az, q.close), sus: !a.note && !!suspect(a.az, q.close), p: Number.isFinite(q.net_income_ttm) ? q.net_income_ttm > 0 : null, b: bb.year ?? null, sg: applying(sig), ...forward(q), at: s.quoteAt ? day(s.quoteAt) : null })
+      az: r4(a.az), u: a.used, nf: a.families.length, note: a.note ?? suspect(a.az, q.close), sus: !a.note && !!suspect(a.az, q.close), p: Number.isFinite(q.net_income_ttm) ? q.net_income_ttm > 0 : null, b: bb.year ?? null, sg: applying(sig), sh: shCode(s.shariah), ...forward(q), at: s.quoteAt ? day(s.quoteAt) : null })
     ;(details[bucketOf(s.sym)] ??= {})[s.sym] = { models: a.models.map((m) => ({ k: m.k, name: m.name, fam: m.fam, v: r4(m.v), used: m.used, why: m.why })), fams: a.families.map((x) => ({ k: x.k, name: x.name, v: r4(x.v), n: x.n })), profile: s.fair?.profile ?? null, blend: r4(s.fair?.blend), ind: q.industry ?? '',
-      val, bb, sig, pace: pc, ...(sig.debt.on === true ? { debt: debtPanel(s) } : {}), key: keyNumbers(s), years: s.years ?? [], score: Number.isFinite(s.score) ? +s.score.toFixed(1) : null, earn: fin(q.earnings_release_next_date) }
+      val, bb, sig, shariah: s.shariah ?? null, pace: pc, ...(sig.debt.on === true ? { debt: debtPanel(s) } : {}), key: keyNumbers(s), years: s.years ?? [], score: Number.isFinite(s.score) ? +s.score.toFixed(1) : null, earn: fin(q.earnings_release_next_date) }
   }
   // the same two lines for the indexes, from 2000 where the series reaches that far
   const idx = market?.idx ? Object.fromEntries(Object.entries(market.idx).map(([k, x]) => { const ms = Object.keys(x.c).filter((m) => m >= '2000-01').sort(); return [k, { name: x.name, src: x.src, ...pace(ms, ms.map((m) => x.c[m]), market.cpi) }] })) : null
-  return { v: 2, builtAt: new Date(now).toISOString(), stocks, details, ...(idx ? { idx, cpiSrc: market.cpiSrc, marketAt: market.fetched, race: race(market.ytd) } : {}) }
+  // The Shariah results are the stocks page's, word for word (compute.cjs): each stock's in its details, the funds here.
+  // A fund's holdings are long (about 330 KB for 40 funds), so they wait in the details under `fund:<symbol>`, read when
+  // the fund is opened; the list keeps each fund's verdict, weights, dates and calculator.
+  const funds = computed.funds ? { ...computed.funds, list: computed.funds.list.map(({ bad, top, ...head }) => head) } : null
+  for (const f of computed.funds?.list ?? []) (details[bucketOf(`fund:${f.sym}`)] ??= {})[`fund:${f.sym}`] = { bad: f.bad, top: f.top }
+  return { v: 2, builtAt: new Date(now).toISOString(), stocks, details, ...(funds ? { funds, shAt: computed.shariahBuilt ?? null } : {}), ...(idx ? { idx, cpiSrc: market.cpiSrc, marketAt: market.fetched, race: race(market.ytd) } : {}) }
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

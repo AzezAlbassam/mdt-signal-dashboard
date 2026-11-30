@@ -23,13 +23,26 @@
 //   dd40   deep real drawdown: today it is 40% or more under its highest point, that point carried up with consumer
 //          prices (his risk metric). The numbers also say how long it has been there, against his 12-quarter limit.
 //   bb     buying back its shares: the share count down 1% a year or more (scripts/site/buybacks.js).
+//   sh     Shariah-compliant (the owner, 2026-11-30). NOT a rule of this file: it is the verdict the stocks page itself
+//          shows (Al Rajhi Capital's method, engine/shariah.js), carried word for word by scripts/site/compute.cjs. It
+//          applies on a compliant verdict («مختلط جائز» or «حلال (نقي)»), does not apply on «غير جائز», and cannot be
+//          read, with the page's own sentence, on «ما ينحكم» or when the page shows no verdict. Nothing is screened here.
 import { fullHist } from './zones.js'
 const pos = (x) => Number.isFinite(x) && x > 0
 const r4 = (x) => +x.toFixed(4)
 
+/** The list's code of a verdict word of the stocks page; any word not known here reads as "cannot be judged". */
+export const SH_CODE = { 'حلال (نقي)': 'p', 'مختلط جائز': 'm', 'غير جائز': 'x', 'ما ينحكم': 'u' }
+export const shCode = (sh) => (sh ? SH_CODE[sh.state] ?? 'u' : null)
+
 export function signals(s, val, bb, pc = null) {
   const q = s.q ?? {}, out = {}
   const set = (k, on, v, why) => { out[k] = on == null ? { on: null, why } : { on, v } }
+
+  // ---- Shariah-compliant: the stocks page's verdict, with the two ratios as the page prints them
+  const sh = s.shariah, code = shCode(sh), shown = (id) => sh.rows?.find((r) => r.id === id)?.v ?? null
+  if (code === 'p' || code === 'm' || code === 'x') set('sh', code !== 'x', { st: sh.state, d: shown('debt'), i: shown('int') })
+  else set('sh', null, null, sh ? sh.why ?? sh.state : 'The stocks page shows no Shariah verdict for this stock: it is not among the companies whose SEC filings the screen has read')
 
   // ---- the earnings record (steady, cyc), shared with the expected return
   const hist = fullHist(s).filter((r) => Number.isFinite(r.eps)).slice(-10)

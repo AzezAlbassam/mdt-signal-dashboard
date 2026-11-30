@@ -443,3 +443,57 @@ test('debt and cash: a company whose numbers cannot be read gets its reason, and
   assert.deepEqual([d('NYSE:HVY').sig.debt.on, d('NYSE:HVY').debt.last.r, d('NASDAQ:AAA').sig.debt.on, 'debt' in d('NASDAQ:AAA')], [true, 2, false, false])
   assert.match(d('NYSE:NOF').debt.none, /not been read/)
 })
+
+// ---- the Shariah screen: the stocks page's own results, carried by compute.cjs; nothing is screened in scripts/site
+const shRows = (marks, vals) => ['act', 'debt', 'int', 'pur'].map((id, i) => ({ id, k: `قراءة ${id}`, lim: id === 'debt' ? 'الحد 30٪' : id === 'int' ? 'الحد 5٪' : null, mark: marks[i], cls: null, v: vals[i], x: `${marks[i] ?? ''} ${vals[i] ?? ''}`.trim(), det: `تفصيل ${id}` }))
+const shOf = (state, over = {}) => ({ state, why: `سبب ${state}`, chip: '✓', rows: shRows(['✓', '✓', '✓', null], [null, '12.3%', '1.09%', '$0.0434']), calc: { pps: 0.043437, floor: false }, sell: null, dates: 'القوائم: الربع المنتهي 26 يوليو 2026', notes: ['ملاحظة 1', 'ملاحظة 2'],
+  period: { start: '2026-04-27', end: '2026-07-26', form: '10-Q', filed: '2026-08-26', derived: false }, newerFiling: null, activityName: 'Semiconductors', judge: { failed: [], missing: [], activity: 'ok', numbers: { debtRatio: 0.123, illicitShare: 0.0109, purificationPerShare: 0.043437, illicitEstimated: false }, debtRange: null, bound: null, band: null, avgClose: 209.13, days: 62, avgSrc: 'bars', debtUpper: false }, ...over })
+const SH_CASES = {
+  'NASDAQ:PURE': shOf('حلال (نقي)', { rows: shRows(['✓', '✓', '✓', null], [null, '0.0%', '0.00%', '$0.0000']), calc: { pps: 0, floor: false } }),
+  'NASDAQ:MIX': shOf('مختلط جائز'),
+  'NYSE:BAD': shOf('غير جائز', { rows: shRows(['✓', '✕', '✓', null], [null, '98.2%', '0.77%', '$0.0372']), sell: 'الراجحي: يُباع في أقرب وقت', judge: { ...shOf('x').judge, failed: ['R2'] } }),
+  'NYSE:UNK': shOf('ما ينحكم', { why: 'ما نقدر نحكم: ناقصنا إيراد الفوائد الكامل.', rows: shRows(['✓', '؟', '—', null], [null, '0.5% إلى 5.6%', '—', '$0.1060']), calc: { pps: 0.106, floor: true }, judge: { ...shOf('x').judge, missing: ['illicitRange'] } }),
+  'TADAWUL:2222': { state: 'ما ينحكم', why: 'للحين ما عندنا مصدر لقوائم الشركات السعودية.', chip: null, rows: [], calc: null, sell: null, dates: null, notes: [], period: null, newerFiling: null, activityName: null, judge: null },
+  'NYSE:ACT': { state: 'غير جائز', why: 'نشاط الشركة محرم (Finance Services)، فما يجوز بغض النظر عن أرقامها.', chip: '✕', rows: [], calc: null, sell: null, dates: null, notes: [], period: null, newerFiling: null, activityName: 'Finance Services', judge: null },
+  'NYSE:NEW': shOf('حكم جديد'), // a verdict word this site does not know
+  'NASDAQ:NONE': null, // the stocks page shows no block for it
+}
+const fundOf = (sym, state, over = {}) => ({ sym, state, old: false, as_of: '2026-09-30', filed: '2026-11-25', n: 3, badWeight: 0.007, unknownWeight: 0.01, wd: 1, collateralWeight: 0, purificationPct: 0.00047786, purificationCoveredWeight: 0.9946, head: { weights: 'غير جائز 0.7٪ · ما ينحكم 1.0٪', pur: 'التطهير عن الربع على الأقل 0.048٪ من مبلغك', date: 'المكونات بتاريخ 30 سبتمبر 2026' }, why: `سبب ${state}`, calc: { p: 0.00047786, floor: true }, notes: ['المصدر: تقرير N-PORT'],
+  bad: [{ t: 'HPE', n: 'Hewlett Packard Enterprise Co', why: 'الديون فوق 30٪', w: '0.48٪', s: 'غير جائز' }], unknown: { n: 1, title: 'ما ينحكم (1)' }, top: [{ t: 'NVDA', n: 'NVIDIA Corp', why: 'بمتوسط سعر الربع', w: '15.47٪', s: 'مختلط جائز' }, { t: 'PLTR', n: 'Palantir Technologies Inc', why: 'النشاط يحتاج مراجعة', w: '2.44٪', s: 'ما ينحكم' }, { t: 'HPE', n: 'Hewlett Packard Enterprise Co', why: 'الديون فوق 30٪', w: '0.48٪', s: 'غير جائز' }], ...over })
+const FUNDS = { built: '2026-11-27T22:38:35.565Z', maxAgeDays: 150, intro: 'حكم الصندوق بقاعدتك أنت', notes: ['ملاحظة الصناديق'], none: [{ sym: 'GLD', why: 'ذهب فعلي، ما فيه شركات' }],
+  list: [fundOf('GOOD', 'مختلط جائز'), fundOf('BADF', 'غير جائز', { badWeight: 0.138 }), fundOf('UNKF', 'ما ينحكم', { unknownWeight: 0.2, calc: null, purificationCoveredWeight: 0.16 })] }
+
+test('Shariah: every verdict of the stocks page reaches the snapshot unchanged, with its readings, reasons and calculator inputs', () => {
+  const computed = { stocks: Object.entries(SH_CASES).map(([sym, shariah]) => stock({ sym, shariah, ...(sym.startsWith('TADAWUL') ? { market: 'sa', q: null, fair: null, quoteAt: null } : {}) })), funds: FUNDS, shariahBuilt: '2026-11-27T22:17:56.714Z' }
+  const before = JSON.stringify(computed), snap = buildSnapshot(computed, Date.UTC(2026, 10, 30))
+  assert.equal(JSON.stringify(computed), before) // the builder does not touch what it was given
+  for (const [sym, sh] of Object.entries(SH_CASES)) assert.deepEqual(snap.details[bucketOf(sym)][sym].shariah, sh, sym) // state, readings, reasons, notes, dates, pps: word for word
+  // the list's code: pure, compliant with purification, not compliant, cannot be judged; none where the page shows none; an unknown word is never a pass
+  assert.deepEqual(Object.fromEntries(snap.stocks.map((o) => [o.sym, o.sh])), { 'NASDAQ:PURE': 'p', 'NASDAQ:MIX': 'm', 'NYSE:BAD': 'x', 'NYSE:UNK': 'u', 'TADAWUL:2222': 'u', 'NYSE:ACT': 'x', 'NYSE:NEW': 'u', 'NASDAQ:NONE': null })
+  // the signal: applies on a compliant verdict, does not apply on غير جائز, cannot be read (the page's own sentence) on ما ينحكم or none
+  const sig = (sym) => snap.details[bucketOf(sym)][sym].sig.sh
+  assert.deepEqual(sig('NASDAQ:MIX'), { on: true, v: { st: 'مختلط جائز', d: '12.3%', i: '1.09%' } })
+  assert.deepEqual(sig('NASDAQ:PURE'), { on: true, v: { st: 'حلال (نقي)', d: '0.0%', i: '0.00%' } })
+  assert.deepEqual(sig('NYSE:BAD'), { on: false, v: { st: 'غير جائز', d: '98.2%', i: '0.77%' } })
+  assert.deepEqual(sig('NYSE:ACT'), { on: false, v: { st: 'غير جائز', d: null, i: null } })
+  assert.deepEqual(sig('NYSE:UNK'), { on: null, why: 'ما نقدر نحكم: ناقصنا إيراد الفوائد الكامل.' })
+  assert.deepEqual(sig('TADAWUL:2222'), { on: null, why: 'للحين ما عندنا مصدر لقوائم الشركات السعودية.' })
+  assert.deepEqual(sig('NYSE:NEW'), { on: null, why: 'سبب حكم جديد' })
+  assert.equal(sig('NASDAQ:NONE').on, null); assert.match(sig('NASDAQ:NONE').why, /shows no Shariah verdict/)
+  // the checkbox filters on the list row: only the compliant ones carry the signal there
+  assert.deepEqual(snap.stocks.filter((o) => o.sg.sh).map((o) => o.sym), ['NASDAQ:PURE', 'NASDAQ:MIX'])
+  // the other signals are what they were without a Shariah result
+  const plain = buildSnapshot({ stocks: [stock({ sym: 'NASDAQ:MIX' })] }, Date.UTC(2026, 10, 30)), { sh, ...rest } = snap.details[bucketOf('NASDAQ:MIX')]['NASDAQ:MIX'].sig, { sh: none, ...rest0 } = plain.details[bucketOf('NASDAQ:MIX')]['NASDAQ:MIX'].sig
+  assert.deepEqual(rest, rest0); assert.equal(none.on, null); assert.equal(plain.funds, undefined)
+})
+
+test('Shariah: the funds keep their verdicts, weights and dates; holdings wait in the details; the upload carries them', () => {
+  const snap = buildSnapshot({ stocks: [stock(), stock({ sym: 'NYSE:BBB' })], funds: FUNDS, shariahBuilt: '2026-11-27T22:17:56.714Z' }, Date.UTC(2026, 10, 30))
+  assert.deepEqual(snap.funds.list.map((f) => [f.sym, f.state]), [['GOOD', 'مختلط جائز'], ['BADF', 'غير جائز'], ['UNKF', 'ما ينحكم']])
+  for (const [i, f] of FUNDS.list.entries()) { const { bad, top, ...head } = f; assert.deepEqual(snap.funds.list[i], head); assert.deepEqual(snap.details[bucketOf(`fund:${f.sym}`)][`fund:${f.sym}`], { bad, top }) }
+  assert.deepEqual([snap.funds.none, snap.funds.maxAgeDays, snap.funds.built, snap.funds.intro, snap.funds.notes, snap.shAt], [FUNDS.none, 150, FUNDS.built, FUNDS.intro, FUNDS.notes, '2026-11-27T22:17:56.714Z'])
+  const docs = Object.fromEntries(documentsOf(snap)), list = JSON.parse(docs['site/snapshot'].json)
+  assert.deepEqual(list.funds, snap.funds); assert.equal(list.shAt, snap.shAt)
+  assert.deepEqual(JSON.parse(docs[`site/d-${bucketOf('fund:BADF')}`].json)['fund:BADF'], { bad: FUNDS.list[1].bad, top: FUNDS.list[1].top })
+  assert.equal('funds' in JSON.parse(Object.fromEntries(documentsOf(buildSnapshot({ stocks: [stock(), stock({ sym: 'NYSE:BBB' })] }, Date.UTC(2026, 10, 30))))['site/snapshot'].json), false)
+})

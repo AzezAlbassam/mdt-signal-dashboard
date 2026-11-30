@@ -109,7 +109,7 @@ then deploy and check the live page.
   and the CDS spread and its history (find a source that publishes it; if none is reachable, say so and ask him for one).
   Then how the site's debt signal and valuation read it. Nothing here is a number yet: none is written from memory.
 
-- [ ] B12. The Shariah verdict on AzizValue (the owner, 2026-11-30, upset that it is not on the new site: «حنا سوينا
+- [x] B12 (2026-11-30). The Shariah verdict on AzizValue (the owner, 2026-11-30, upset that it is not on the new site: «حنا سوينا
   اول حاسبه الشرعية للاسهم كلها ليش شلتها من الموقع»). Nothing was deleted: the whole Shariah work lives on the stocks
   page (`pages/stocks.app.js`, `scripts/shariah/`, `progress/SHARIAH-*.md`, the weekly refresh task) and was simply never
   carried to the new site. Carry it: each stock's verdict with its reasons, readings and purification figure exactly as
