@@ -1,0 +1,97 @@
+# AzizValue: work orders for the week of 2026-11-30
+
+Written 2026-11-30 at the owner's request: he is short of allowance on the model that built the site, so another model
+does this week's work from this file, and the first model reviews the whole site on Sunday 2026-12-06. Read this file,
+then `progress/AZIZVALUE-PLAN.md` (the full list, with a "Done when" per step), `progress/AZIZVALUE-SITE.md` (how the
+site is built and updated) and `progress/FIVE-C-CHARTS.md` (the chart rule and what he decided). Work the orders below
+in order. Report to him in Saudi dialect, short, tickers as `$TICKER`.
+
+## How to work here without breaking anything
+
+1. A push that touches `site/**` or `scripts/site/**` DEPLOYS to https://azizvalue.web.app. Never commit half-done
+   site work. Commit only after `npm test` (655) and `NODE_PATH=$(npm root -g) node test/pages/azizvalue-check.cjs`
+   (154 checks, 1280px and 390px) pass, you have looked at real-data screenshots, and the snapshot is sealed. After the
+   push, wait for the "azizvalue" workflow to succeed and check the live page; Firestore must still answer 403 to a
+   visitor who is not signed in.
+2. Update steps (all in AZIZVALUE-SITE.md): export the stocks artifact database to a scratchpad folder (a subagent;
+   collections cache, q, qsnap, lists, meta, fvlog, azq, azfwd, azdeep, azdebt, sh), `node scripts/site/market.js`,
+   `node scripts/site/debt.js …` when statements changed, `compute.cjs`, `snapshot.js`, `fwdlog.js`,
+   `compute.cjs --shariah-check` (must report no difference), `seal.js`, commit, push.
+3. The repository is PUBLIC. His stock list and anything that names his stocks stay in the scratchpad, in private
+   artifact documents and in the sealed snapshot. Public market series (FRED, index and sector-fund prices) may be
+   committed. His email is never written anywhere; SEC_USER_AGENT is never printed and goes to sec.gov hosts only.
+4. Charts: load his `five-c-charts` skill BEFORE any chart, tile row or message table, and use the look already in
+   the template (eyebrow, claim title computed from the data, grey definition, one orange accent, three computed
+   tiles, source line). No invented causes, numbers or recommendations. The hand-drawn tweet cards are exempt and keep
+   their look. If the skill is not available, tell him before drawing.
+5. Every rule is written in the code's header before its first run on the real list; a change after seeing results
+   is marked POST-HOC with the reason. A value that cannot be shown shows its reason. No history before a company's
+   own listing. Every figure from a source read that day and named; nothing from memory.
+6. The Shariah results are never re-implemented: they come from the stocks page's own functions through
+   `compute.cjs`. «ما ينحكم» stays «ما ينحكم».
+7. Practical traps met so far: a shell heredoc containing JavaScript template text can be refused by the safety check;
+   write the patch as a file with the Write tool and run it. TradingView's connection serves prices only (no
+   statements, estimates, earnings or dividends) and has a small daily allowance: stop at the first refusal. FRED
+   monthly closes need `fam=eop`. YouTube, web.archive.org and stooq.com cannot be reached; do not work around them.
+   Large or multi-file builds went well when given to one subagent with a full brief (the rules above, the files, the
+   acceptance checks, "do not commit") and reviewed afterwards: screenshots read, both checks re-run.
+
+## Orders, in this order
+
+**W1. The share card (he asked: why "Its industry (2)", what does it mean?).** The card image lists each model family
+with the number of models in brackets and the family's value. Make it readable without explanation: a small heading
+such as "Value by family of models", rows like "Compared with its industry · 2 models", and no bare brackets. Same
+wording wherever families are listed. Done when: a card for $ORCL reads clearly to someone who never saw the site.
+
+**W2. "What if it goes back?" on the valuation chart (his request).** A control on the valuation panel: choose a
+target (the middle value, or the edge of each zone above or below today) and see the price that target means on today's
+earnings or sales, and the gain or loss from today's price in per cent. Pure arithmetic on numbers the panel already
+holds (`val.levels`, `val.median`, today's per-share figure); no forecast, no time horizon unless he gives one. Say on
+the panel that it assumes today's earnings stay the same. Unit-test the arithmetic by hand; add a browser check.
+
+**W3. Correction indicators on the Market page, updated daily (his request, with his post
+https://x.com/AzizzUnited/status/2124493752731361330).** First find out exactly which indicators that post used: read
+the tweets database (artifact https://claude.ai/artifact/HxfJc8duiX3H6fcVbp6HNY, the document whose perf.url or links
+hold that status id) and the card data in `scripts/cards/` (the "bottom-indicators" and "annotate-chart" cards cite
+StockCharts readings). Then find a source for each that can be reached from here every day; if none can, tell him
+which and ask where he reads it. Build them as Market panels in the site's look, each with its reading stated as the
+title and its source and date. Do not draw an indicator from numbers typed by hand.
+
+**W4. Keep the site fresh.** Today the site changes only when someone runs the update steps. He expects it to keep
+updating (Shariah weekly, market series and the W3 indicators daily). Propose to him ONE scheduled task that runs the
+update steps (daily for market.js and prices that still work; after the weekly Shariah refresh for the verdicts) and
+create it only on his yes; a daily task was refused once because he had not asked for it in so many words.
+
+**W5. Small faults already known.** The PDF of a stock with a debt panel has a blank sheet before it; on a phone the
+Key numbers panel scrolls sideways on a long industry name; key numbers print a hyphen for negative percentages; a
+stock listed under two years is still annualised ("fell 58.5% a year"): do not annualise under 24 months, say the
+total change instead; rough.js is still loaded but unused (needs `scripts/site/build.js`).
+
+**W6. Checks that need an answer, not a guess.** $ORCL's market value on the site ($379B) against the share count in
+its filings (about 3.11 billion shares, about $323B at $103.88): find which is right and why; if the data source is
+stale, say so on the page. The debt panel hides net debt when the filed total differs from the data source by over
+10% (17 stocks): look at five of them by hand and report which side was right.
+
+**W7. The rest of AZIZVALUE-PLAN.md Part B and A,** in the plan's order, skipping what is blocked: index zones with
+their test on past years (B1), the sector rotation graph (B2; needs 12 TradingView price calls, A5), each stock's
+share of the S&P 500's gain (B3), dividend-yield valuation (B4), announced buybacks from SEC 8-Ks (B5), a choice of
+starting date for the two lines (B7), gold for "This year so far" (A4), the staged quote refresh (A6), deeper prices
+(A8). Blocked until he chooses a statements source: A1, A7, B6, B8 (SEC company facts are the recommendation; debt.js
+already reads them).
+
+## Waiting for his answer (ask once, do not decide for him)
+
+- A statements source to replace TradingView (recommended: SEC company facts, US filers from 2009).
+- Extend the weekly Shariah loader from its fixed 519 tickers to his whole list (184 US stocks have no verdict).
+- Add "not a fatwa" wording to the Shariah panel (the original plan asks for it; neither page has it).
+- Add Oracle's "leases not yet commenced" ($288B, from the text of its 10-Q) to its debt panel by hand.
+- The paid TradingView add-on (500 calls a day) or the slow free allowance for A5 and A8.
+- Al Rajhi Capital has not answered his email on the open Shariah questions (`progress/SHARIAH-PLAN.md` lists them).
+  Until it does: keep the cautious reading the screen already applies, show those points as awaiting their answer,
+  and offer him a second follow-up by another route (their customer service line or their X account, sent by him).
+
+## Sunday 2026-12-06: the review
+
+The first model reviews the whole site: every panel on ten stocks he picks (and on $NVDA, $ORCL, $RKLB, one Saudi
+stock, one stock with no verdict), each number traced to its source, both checks and the Shariah parity check re-run,
+the week's commits read one by one, and each order above marked done, partly done or not done with the evidence.

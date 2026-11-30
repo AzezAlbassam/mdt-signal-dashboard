@@ -14,3 +14,5 @@
   existing is rebuilt without his approval.
   His exception, same day, after seeing three versions: the hand-drawn tweet cards (`scripts/cards/sketch/`) keep their
   own look as it is; do not convert them.
+- This week's work orders for the AzizValue site, and the rules for doing them safely, are in
+  `progress/AZIZVALUE-HANDOFF.md` (written 2026-11-30): read it first.
