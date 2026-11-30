@@ -109,6 +109,14 @@ then deploy and check the live page.
   and the CDS spread and its history (find a source that publishes it; if none is reachable, say so and ask him for one).
   Then how the site's debt signal and valuation read it. Nothing here is a number yet: none is written from memory.
 
+- [ ] B12. The Shariah verdict on AzizValue (the owner, 2026-11-30, upset that it is not on the new site: «حنا سوينا
+  اول حاسبه الشرعية للاسهم كلها ليش شلتها من الموقع»). Nothing was deleted: the whole Shariah work lives on the stocks
+  page (`pages/stocks.app.js`, `scripts/shariah/`, `progress/SHARIAH-*.md`, the weekly refresh task) and was simply never
+  carried to the new site. Carry it: each stock's verdict with its reasons, readings and purification figure exactly as
+  the stocks page computes them (read them from the headless run in `compute.cjs`, do not re-implement the rules), a
+  "Shariah" panel on the stock's page, a checkbox among the signals, the funds' verdicts, and every "ما ينحكم" kept as
+  it is with its reason. Do it right after the debt panel, before any other Part B step.
+
 ## Part C: checking, before anything is called finished
 
 - [ ] C1. An outside comparison for each number family, on five favourites the owner picks: P/E and P/S history against
