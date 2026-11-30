@@ -138,6 +138,8 @@ footer{font:400 12px/1.7 var(--f);color:var(--axt)}
 .ztable{display:flex;flex-direction:column;margin-top:14px}
 .zc{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr);gap:0 14px;align-items:baseline;padding:5px 0;border-bottom:1px solid var(--axis);font:400 13.5px var(--f);color:var(--mut);font-variant-numeric:tabular-nums}
 .zc:last-child{border-bottom:0}
+.whatif{margin-top:14px}.whatif summary{cursor:pointer;font:700 14.5px var(--f);color:var(--ink);text-decoration:underline;text-decoration-color:var(--acc);text-underline-offset:4px}
+.whatif h4{font:800 17px/1.35 var(--f);margin:12px 0 2px}.whatif .zc span{font-variant-numeric:tabular-nums}
 .zc b{font-weight:500}
 .zc span,.zc em{font-style:normal;text-align:end}
 .zc.on,.zc.on b{font-weight:800;color:var(--acc)}
@@ -416,6 +418,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       <div class="vwrap"><svg id="val" role="img" aria-label="Its valuation multiple month by month, with its middle value and the zone it is in today"></svg><div class="vtip" id="valTip" hidden></div></div>
       <div class="tiles" id="valTiles"></div>
       <div class="ztable" id="zbar"></div>
+      <details class="whatif" id="valWhat"><summary>What if it goes back? The price at each edge of its history</summary><div id="valWhatBody"></div></details>
       <div class="src" id="valCap"></div>
       <h3 class="h3">Which measure fits it?</h3>
       <div class="vtable" id="valTable"></div>
@@ -787,7 +790,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     $('valTable').innerHTML = v?.table ? `<div class="th">Measure</div><div class="th">Today, on the last 12 months</div><div class="th">On the forecast for the fiscal year in progress</div>` +
       v.table.map((r) => `<div><b>${r.name}</b>${r.k === v.k ? '<span class="pick">read on this</span>' : ''}</div><div>${cell(r.trail, r.whyTrail)}</div><div>${cell(r.fwd, r.whyFwd)}</div>`).join('') : '<div class="th">No measure can be computed without a price and yearly statements.</div>'
     if (!v || v.none) {
-      off(svg); $('zbar').innerHTML = ''; $('valTiles').innerHTML = ''
+      off(svg); $('zbar').innerHTML = ''; $('valTiles').innerHTML = ''; $('valWhat').hidden = true
       $('valTitle').textContent = `No valuation history is charted for ${S}`
       $('valSub').textContent = `${v?.none ?? 'No valuation history is saved for this stock yet'}.`
       $('valCap').textContent = listNote(v?.list)
@@ -803,6 +806,13 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     // the five zones as prices: where today's 12-month figure would put the price
     const range = (i, f) => (i === 0 ? `under ${f(v.levels[0], v.bands[0])}` : i === 4 ? `over ${f(v.levels[3], v.bands[3])}` : `${f(v.levels[i - 1], v.bands[i - 1])} to ${f(v.levels[i], v.bands[i])}`)
     $('zbar').innerHTML = ZONES.map((name, i) => `<div class="zc${i === v.zone ? ' on' : ''}"><b>${name}${i === v.zone ? `: today ${money(o, o.c)}` : ''}</b><span>${range(i, (p) => money(o, p))}</span><em>${v.name} ${range(i, (p, m) => times(m))}</em></div>`).join('')
+    // what if it goes back: each edge of its history as a price on today's figure (scripts/site/zones.js "targets")
+    const TGT = { b0: 'Edge of very cheap', b1: 'Bottom of its usual range', mid: 'Its middle value', b2: 'Top of its usual range', b3: 'Start of very expensive' }
+    const tg = v.targets ?? [], mid = tg.find((t) => t.k === 'mid'), chg = (c) => (Math.abs(c) < 0.0005 ? 'the same as today' : `${Math.abs(c) < 0.1 ? rate(c) : pct(c)} from today`) // one decimal under 10%, so a small move does not read +0%
+    $('valWhat').hidden = !mid; $('valWhat').open = false // closed again on each stock: it opens on a tap
+    if (mid) $('valWhatBody').innerHTML = `<h4>Back to its middle value of ${times(mid.m)} would put ${esc(S)} at ${money(o, mid.p)}, ${chg(mid.c)}</h4>
+      <p class="sub">On today's ${fig} of the last 12 months, if they stay as they are: a multiple times today's figure. It says nothing about when, or whether, the price gets there.</p>
+      <div class="ztable">${tg.map((t) => `<div class="zc${t.k === 'mid' ? ' on' : ''}"><b>${TGT[t.k]}</b><span>${money(o, t.p)} · ${chg(t.c)}</span><em>${v.name} ${times(t.m)}</em></div>`).join('')}</div>`
     // the chart: the multiple in grey, today as the one accent mark, its middle value dashed, the zone it is in tinted
     const W = box(svg, innerWidth < 700 ? 250 : 300), H = svg.clientHeight, small = W < 560, L = 40, R = small ? 104 : 160, T0 = 12, B = H - 26
     const sorted = v.points.map((p) => p[1]).sort((a, b) => a - b), hi = Math.max(sorted[Math.floor((n - 1) * 0.98)], v.now, v.median) * 1.06

@@ -10,7 +10,7 @@ import { buildSnapshot, bucketOf, keyNumbers, suspect } from '../scripts/site/sn
 import { hostedPage } from '../scripts/site/build.js'
 import { documentsOf } from '../scripts/site/upload.js'
 import { planFor, rowsOf } from '../scripts/site/quotes.js'
-import { valuationChart, multipleHistory, listing, flatRun, fullHist } from '../scripts/site/zones.js'
+import { valuationChart, multipleHistory, listing, flatRun, fullHist, whatIf } from '../scripts/site/zones.js'
 import { deSpac } from '../scripts/site/listing.js'
 import { forwardRow } from '../scripts/site/fwdlog.js'
 import { buybacks } from '../scripts/site/buybacks.js'
@@ -496,4 +496,16 @@ test('Shariah: the funds keep their verdicts, weights and dates; holdings wait i
   assert.deepEqual(list.funds, snap.funds); assert.equal(list.shAt, snap.shAt)
   assert.deepEqual(JSON.parse(docs[`site/d-${bucketOf('fund:BADF')}`].json)['fund:BADF'], { bad: FUNDS.list[1].bad, top: FUNDS.list[1].top })
   assert.equal('funds' in JSON.parse(Object.fromEntries(documentsOf(buildSnapshot({ stocks: [stock(), stock({ sym: 'NYSE:BBB' })] }, Date.UTC(2026, 10, 30))))['site/snapshot'].json), false)
+})
+
+test('what if it goes back: each zone edge and the middle value as a price on today\'s figure, and the change from today', () => {
+  // ORCL on 2026-11-27: P/E 19.65 at $103.88, so $5.2865 of earnings a share; edges 16.8, 18.4, 23.9, 32.0 and a middle of 19.7
+  const per = 103.88 / 19.65, t = whatIf([16.8, 18.4, 23.9, 32], 19.7, per, 103.88)
+  assert.deepEqual(t.map((x) => x.k), ['b0', 'b1', 'mid', 'b2', 'b3'])
+  assert.deepEqual(t.map((x) => x.p), [88.813, 97.272, 104.14, 126.35, 169.17]) // 16.8 x 5.2865 = 88.813, ... 32 x 5.2865 = 169.17
+  assert.deepEqual(t.map((x) => x.c), [-0.145, -0.0636, 0.0025, 0.2163, 0.6285]) // 88.813 / 103.88 - 1 = -14.5%, ... 169.17 / 103.88 - 1 = +62.85%
+  // the chart carries them, and the middle value's price is the middle multiple times today's figure
+  const closes = Array.from({ length: 50 }, (_, i) => 10 + i * 0.4), v = valuationChart(charted(closes))
+  assert.equal(v.targets.length, 5); assert.equal(v.targets[2].m, v.median); assert.equal(v.targets[2].p, +(v.median * 20 / 20).toPrecision(5))
+  assert.deepEqual(v.targets.filter((x) => x.k !== 'mid').map((x) => x.p), v.levels) // the four edges are the zone table's prices
 })

@@ -21,6 +21,10 @@
 //             move more than 4% a month for 6 months or more is a shell, cut the same way and said to be unverified.
 //   zones     the 20th, 40th, 60th and 80th percentiles of the points; each as a price = the multiple x today's
 //             per-share figure.
+//   targets   (the owner, 2026-11-30: «لو بيرجع للرينج اللي فوق كم يصير سعر السهم وكم يعطيني عائد لو يرجع لنصها»)
+//             the four zone edges and the middle value, each as a price on today's per-share figure and as the
+//             change from today's price. Arithmetic only: it assumes the 12-month figure stays as it is today, and
+//             says nothing about when, or whether, the multiple gets there.
 const pos = (x) => Number.isFinite(x) && x > 0
 const CAP = 200, MIN = 36, FROM = Date.UTC(2000, 0, 1) / 1000, YEAR = 365.25 * 86400
 // the lengths of history the stock page asks for: a series exactly this long starts where the saved window starts,
@@ -103,6 +107,10 @@ export function multipleHistory(s, k) {
   return { points: out, list }
 }
 
+/** The price at each zone edge and at the middle value, on today's per-share figure, and its change from today's price. */
+export const whatIf = (bands, median, per, close) => [['b0', bands[0]], ['b1', bands[1]], ['mid', median], ['b2', bands[2]], ['b3', bands[3]]]
+  .map(([k, m]) => { const p = +(m * per).toPrecision(5); return { k, m, p, c: +(p / close - 1).toFixed(4) } })
+
 export function valuationChart(s) {
   const q = s.q ?? {}, f = s.fair ?? {}
   if (!pos(q.close)) return { none: 'No saved price for this stock yet' }
@@ -135,5 +143,6 @@ export function valuationChart(s) {
   const per = q.close / now[k] // today's per-share figure behind the multiple
   return { k, name: NAMES[k], why, table, list, points: h.points, bands, levels: bands.map((b) => +(b * per).toPrecision(5)), median: +quantile(sorted, 0.5).toFixed(2),
     now: +now[k].toFixed(2), fwd: r2(fwd[k]), fwdEnd: s.fyEnd ? ym(s.fyEnd + YEAR) : null, // TradingView's "next FY" forecast is for the fiscal year in progress (checked against FMP's fiscal years, 2026-11-29)
-    zone: bands.filter((b) => now[k] > b).length } // zone 0: very cheap for it … 4: very expensive for it
+    zone: bands.filter((b) => now[k] > b).length, // zone 0: very cheap for it … 4: very expensive for it
+    targets: whatIf(bands, +quantile(sorted, 0.5).toFixed(2), per, q.close) }
 }

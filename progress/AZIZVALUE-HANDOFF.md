@@ -43,7 +43,7 @@ with the number of models in brackets and the family's value. Make it readable w
 such as "Value by family of models", rows like "Compared with its industry · 2 models", and no bare brackets. Same
 wording wherever families are listed. Done when: a card for $ORCL reads clearly to someone who never saw the site.
 
-**W2. "What if it goes back?" on the valuation chart (his request).** A control on the valuation panel: choose a
+**W2. DONE 2026-11-30. "What if it goes back?" on the valuation chart (his request).** A control on the valuation panel: choose a
 target (the middle value, or the edge of each zone above or below today) and see the price that target means on today's
 earnings or sales, and the gain or loss from today's price in per cent. Pure arithmetic on numbers the panel already
 holds (`val.levels`, `val.median`, today's per-share figure); no forecast, no time horizon unless he gives one. Say on
