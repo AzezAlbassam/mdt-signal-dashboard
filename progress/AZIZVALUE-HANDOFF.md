@@ -121,6 +121,12 @@ already reads them).
   Against TradingView within 1%: revenue 84.5%, net income 88.7%, EPS 78.5%, FCF 74.1% (causes in the EPS research,
   scratchpad epsdiff/). Open: extension-tag gaps (capex in 176 stocks, revenue 151, EPS 219) need each filing's own
   XBRL; our quarter labels (histFromBatch) are calendar, not fiscal. Next: the per-stock Aziz Value comparison for him.
+  Capitalised software stays IN capex (the owner, 2026-12-01: «خذ المعلومه من مصدر موثوق وتاكد من اكثر من واحد»):
+  the companies' own definitions in their 10-Ks subtract it: Snowflake FY2026 («purchases of property and equipment
+  and capitalized software development costs»), FactSet FY2026 («PPE and capitalized internal-use software»),
+  Broadridge FY2025 («Capital expenditures as well as Software purchases and capitalized internal use software»).
+  It is a cash investment in a long-lived asset; leaving it out would favour companies that capitalise over those that
+  expense the same work. TradingView is inconsistent (534 of 994 periods without it, 423 with it).
 
 - Foreign filers (20-F/40-F/6-K; 105 of his US-listed stocks): `scripts/sec/foreign.js` reads the quarterly numbers
   from the HTML tables of their 6-K results exhibits (company's own figures; currency kept; FX would be FRED H.10
