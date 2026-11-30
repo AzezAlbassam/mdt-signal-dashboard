@@ -14,7 +14,7 @@ in order. Report to him in Saudi dialect, short, tickers as `$TICKER`.
    push, wait for the "azizvalue" workflow to succeed and check the live page; Firestore must still answer 403 to a
    visitor who is not signed in.
 2. Update steps (all in AZIZVALUE-SITE.md): export the stocks artifact database to a scratchpad folder (a subagent;
-   collections cache, q, qsnap, lists, meta, fvlog, azq, azfwd, azdeep, azdebt, sh, azlogo), `node scripts/site/market.js`,
+   collections cache, q, qsnap, lists, meta, fvlog, azq, azfwd, azdeep, azdebt, sh, azlogo, secx), `node scripts/site/market.js`,
    `node scripts/site/debt.js …` when statements changed, `compute.cjs`, `snapshot.js`, `fwdlog.js`,
    `compute.cjs --shariah-check` (must report no difference), `seal.js`, commit, push.
 3. The repository is PUBLIC. His stock list and anything that names his stocks stay in the scratchpad, in private
@@ -117,7 +117,8 @@ already reads them).
 ## Waiting for his answer (ask once, do not decide for him)
 
 - A statements source to replace TradingView (recommended: SEC company facts, US filers from 2009).
-- Extend the weekly Shariah loader from its fixed 519 tickers to his whole list (184 US stocks have no verdict).
+- (Answered 2026-11-30, «وسع قائمة SEC ويكون مواكب اي شي نضيفه»: the weekly run now also loads the US stocks of his
+  list outside data/fq into the stocks page's database, `secx`; progress/SHARIAH-REFRESH.md step 3b.)
 - Add "not a fatwa" wording to the Shariah panel (the original plan asks for it; neither page has it).
 - Add Oracle's "leases not yet commenced" ($288B, from the text of its 10-Q) to its debt panel by hand.
 - The paid TradingView add-on (500 calls a day) or the slow free allowance for A5 and A8.

@@ -12,6 +12,10 @@ TradingView brief is in progress/SHARIAH-TV-BRIEF.md; step 5 reports debt moves.
 2026-11-22 (final check): SEC's refusals are waited out for about 15 minutes, then the run stops instead of reading
 them as no data (steps 3 and 4: nport.py too); fund-load stops when a fund loses its holdings; step 5 names lost
 industry codes; step 7 pushes without merging, so the page that is published is the one step 6 tested.
+2026-11-30 (owner: «وسع قائمة SEC ويكون مواكب اي شي نضيفه واحتجت للSEC فيه تضيفه بدون ماترجع»): step 3b loads the US
+stocks of his list that data/fq does not hold (184 that day) from his lists in the stocks page's database, and step 8
+writes them to its collection `secx`, which the page reads at load. His list is private and the repository public: those
+inputs never go into data/shariah, the page file or a commit. Done every week without asking him.
 
 ---
 
@@ -30,6 +34,14 @@ the industry table): rules change only with the owner, tests first (progress/SHA
    minutes, and stops with exit 1 if SEC still refuses) and wait for it. It must exit 0 and end with "wrote N", N ≥ 500. It stops
    with exit 1 and leaves the file alone when more than 5 stocks that had SEC numbers last week have none now, or lost
    their industry code (a fetch SEC refused looks like that): report its list.
+3b. The rest of his list. X = <scratchpad>/secx-export, emptied first (`rm -rf X`). Export the stocks page's database
+   (https://claude.ai/artifact/TUkdHCEyfRfBorus6K5MDa) with ArtifactData `list`, query {limit: 1000}, out_dir X, for the
+   collections `lists` and `secx` (secx may be empty the first time); keep the version the listing shows for each secx
+   document. Then, in the background, `node scripts/shariah/sec-extra.js X X` and wait for it (minutes; SEC refusals are
+   waited out as in step 3). It must exit 0 and end with "wrote N stocks … in 8 documents"; N is the US stocks of his lists
+   that data/fq does not hold (184 on 2026-11-30, more when he adds stocks). It stops with exit 1, writing nothing, like
+   step 3 (more than 5 stocks newly without SEC numbers: report its list) and when the export holds no list. Its files
+   X/secx/b0.json … b7.json name his stocks: they stay in the scratchpad, never in the repository.
 4. Funds: fetch the latest holdings, then screen them (the fund loader fetches the held companies that are not on the
    dashboard; it takes up to an hour, run it in the background):
    `curl -s -f -o <scratchpad>/mf.json -H "User-Agent: $SEC_USER_AGENT" https://www.sec.gov/files/company_tickers_mf.json`
@@ -75,9 +87,15 @@ the industry table): rules change only with the owner, tests first (progress/SHA
    stop and report. On a clean merge, run step 6 again on the merged tree; if it passes, commit pages/stocks.html if it
    changed ("Weekly SEC refresh D, rebuilt after merging") and push; if it fails, `git reset -q --hard $PRE`, then stop
    and report.
-8. Publish with the Artifact tool: file_path /home/user/mdt-signal-dashboard/pages/stocks.html,
+8. Write step 3b's documents to the page's database, then publish. ArtifactData `batch`, url
+   https://claude.ai/artifact/TUkdHCEyfRfBorus6K5MDa, 8 writes {op: "set", collection: "secx", doc_id: "bN", file_path:
+   "X/secx/bN.json"} for N = 0 … 7, each with if_version = the version step 3b's listing showed for that document (none
+   for a document that does not exist yet). Write ONLY the collection secx. A version conflict: list secx again and redo
+   the batch once with the new versions; a second failure: report it (the page keeps last week's secx).
+   Then publish with the Artifact tool: file_path /home/user/mdt-signal-dashboard/pages/stocks.html,
    url https://claude.ai/artifact/TUkdHCEyfRfBorus6K5MDa, label "Weekly Shariah refresh D".
 9. Reply in Saudi dialect, short: how many companies have a new quarter (name the well-known ones), which stocks now
    fail for sure and which no longer do, any newly stale or unreadable, big debt moves of well-known companies, funds
-   that changed state, and the page link.
+   that changed state, how many stocks of his list outside data/fq were loaded (step 3b) and any it reported newly
+   without SEC numbers, and the page link.
    If nothing changed, say so in one line.

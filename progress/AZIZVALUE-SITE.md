@@ -295,7 +295,10 @@ threshold or reason is written a second time in `scripts/site/` or in the templa
   same result as numbers (failed and missing codes, the price basis). It stops if the two disagree or if the block's
   layout changes. Funds the same way from `fundCard(f)`, opened, and the page's funds view.
 - The inputs are not in the database export: the page carries them (`/*SHARIAH*/`, `/*FUNDS*/`, built from
-  `data/shariah/` by `scripts/build-stocks-page.js`). The one collection the page reads for the screen is `sh` (a
+  `data/shariah/` by `scripts/build-stocks-page.js`), except for his US stocks outside `data/fq`: since 2026-11-30 their
+  SEC inputs are the documents `secx/b0 … b7` (written weekly by `scripts/shariah/sec-extra.js`, progress/SHARIAH-REFRESH.md
+  step 3b; private, never committed), which the page reads at load and uses as the built-in ones, so the export must
+  include `secx`. The other collection the page reads for the screen is `sh` (a
   quarter's average price saved by an earlier visit with TradingView answering). It was empty on 2026-11-30; a new
   export must include it (`sh`, with the others listed below), or a verdict settled by such a saved average would differ.
 - So the snapshot holds what the stocks page shows on a day TradingView does not answer: the verdict on the quarter's
@@ -342,7 +345,8 @@ threshold or reason is written a second time in `scripts/site/` or in the templa
 2. Export the stocks page's database (https://claude.ai/artifact/TUkdHCEyfRfBorus6K5MDa) with ArtifactData `list`,
    query {limit: 1000} and every `next_cursor`, `out_dir` <scratchpad>/sdb, for the collections `cache`, `q`, `qsnap`,
    `lists`, `meta` (it holds `azlisted`, the listing months), `fvlog`, `azq`, `azdebt`, `sh` (the Shariah screen's saved quarter
-   averages; empty so far). Give this to a subagent: the listings are long.
+   averages; empty so far), `secx` (the SEC inputs of his US stocks outside data/fq; without it those stocks get no
+   Shariah verdict). Give this to a subagent: the listings are long.
 3. `node scripts/build-stocks-page.js`, then `NODE_PATH=$(npm root -g) node scripts/site/compute.cjs <scratchpad>/sdb
    <scratchpad>/computed.json`, then `node scripts/site/snapshot.js <scratchpad>/computed.json > <scratchpad>/snapshot.json`.
    The plain files stay in the scratchpad: never commit them.

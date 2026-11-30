@@ -1,6 +1,7 @@
 // Shared SEC fetch for the stock loader (sec-load.js) and the fund loader (fund-load.js).
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { secInputs } from '../../engine/sec-facts.js';
 
 const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -117,4 +118,70 @@ export function inputsFor(cik, get, avgYield) {
     newerFiling: latest && (r.period ? latest.p > r.period.end : r.stale && latest.p > r.stale)
       ? (r.period ? latest : { ...latest, inData: factsFiledFrom(cf, latest.d) })
       : null };
+}
+
+// The weekly loader's tickers: the US files of data/fq (public; 519 on 2026-11-30)
+export const fqTickers = () => readdirSync('data/fq').map((f) => f.replace('.json', '')).filter((s) => !s.startsWith('TADAWUL_')).map((s) => s.split('_').slice(1).join('_'));
+
+// SEC inputs for each ticker, {error: 'no CIK'} when SEC lists no company under it
+export function loadTickers(tickers, get) {
+  const cikOf = Object.fromEntries(companies(get).map((c) => [c.ticker, c.cik]));
+  const avgYield = yieldAverager(get), stocks = {};
+  for (const t of tickers) {
+    const cik = cikOf[t] ?? cikOf[t.replace('.', '-')];
+    stocks[t] = cik ? inputsFor(cik, get, avgYield) : { error: 'no CIK' };
+    process.stderr.write('.');
+  }
+  return stocks;
+}
+
+// What the stocks page carries per stock: only the fields it reads (fix review 2026-11-22: dropping debtHigh or
+// illicitHigh changed verdicts unnoticed), and each stock's quarter-average close from the daily bars saved in the repo
+// (TradingView 1D, split-adjusted as of their last bar), so the verdict shows without a live price (2026-11-23). Not
+// where a split may fall after the last bar: the share count would be on another basis. The same for the inputs built
+// into the page (build-stocks-page.js) and for those kept in its database (sec-extra.js).
+export const KEEP = ['cik', 'sic', 'sicDescription', 'revenueTag', 'period', 'revenue', 'illicit', 'illicitHigh', 'illicitOpen', 'illicitPublished', 'illicitTag', 'illicitEstimated', 'estimate', 'debt', 'debtHigh', 'debtPartial', 'debtParts', 'debtUpperBound', 'bookEquity', 'shares', 'sharesMV', 'yieldPct', 'newerFiling', 'nonReliance', 'error', 'stale'];
+export function pageInputs(all) {
+  const stocks = Object.fromEntries(Object.entries(all).map(([t, r]) => [t, Object.fromEntries(KEEP.filter((k) => r[k] != null).map((k) => [k, r[k]]))]));
+  const files = new Map();
+  for (const dir of ['data/us/bars', 'data/study11/bars']) if (existsSync(dir)) for (const f of readdirSync(dir)) files.set(f.replace(/\.json\.gz$/, '').replace(/^[A-Z]+_/, '').replace(/\./g, '-'), `${dir}/${f}`);
+  const avg = {};
+  for (const [t, r] of Object.entries(all)) {
+    if (!r.period || !files.has(t)) continue;
+    const b = JSON.parse(gunzipSync(readFileSync(files.get(t)))), q = barsQuarterAvg(b, r.period.start, r.period.end);
+    if (q && !(r.splitRatio && r.splitWindow?.[1] > q.last)) avg[t] = { a: +q.a.toFixed(4), n: q.n, s: r.period.start, e: r.period.end };
+  }
+  return { stocks, avg };
+}
+
+// ---- The US stocks of the owner's list that data/fq does not hold (2026-11-30, «ويكون مواكب اي شي نضيفه»). His list is
+// private and this repository public, so their inputs are kept in the stocks page's database (documents secx/b0 …),
+// never in data/shariah or the built page (sec-extra.js).
+const docOf = (file) => { const d = JSON.parse(readFileSync(file, 'utf8')); return d.data ?? d; };
+// tickers as the page keys them (the part after "EXCHANGE:"), from an export of the database (<dir>/lists/<id>.json)
+export function extraTickers(dir, have = fqTickers()) {
+  const own = new Set(have), all = new Set(), out = new Set();
+  for (const f of readdirSync(`${dir}/lists`).filter((x) => x.endsWith('.json'))) for (const s of docOf(`${dir}/lists/${f}`).symbols ?? []) {
+    if (s.startsWith('TADAWUL:') || !s.includes(':')) continue;
+    const t = s.split(':')[1];
+    all.add(t);
+    if (!own.has(t)) out.add(t);
+  }
+  // (an export that lost the lists would empty the collection)
+  if (!all.size) throw new Error(`no stock in the lists of ${dir}: export the collection lists first`);
+  return [...out].sort();
+}
+// ponytail: fixed buckets, about 0.5 KB a stock; 8 documents hold some 16,000 stocks under 1 MB each
+export const SECX_DOCS = 8;
+const bucket = (t) => [...t].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % SECX_DOCS;
+// a key without dots, as the page keys its saved quotes (qsnap); the ticker itself is in t
+export function secxDocs(stocks, avg, at) {
+  const docs = Array.from({ length: SECX_DOCS }, () => ({ at, rows: {} }));
+  for (const [t, r] of Object.entries(stocks)) docs[bucket(t)].rows[t.replace(/[^A-Za-z0-9_-]/g, '_')] = { t, in: r, ...(avg[t] ? { avg: avg[t] } : {}) };
+  return docs;
+}
+// last week's inputs from the export (<dir>/secx/*.json), for the stop on stocks newly without SEC numbers
+export function prevSecx(dir) {
+  if (!existsSync(`${dir}/secx`)) return {};
+  return Object.fromEntries(readdirSync(`${dir}/secx`).filter((x) => x.endsWith('.json')).flatMap((f) => Object.values(docOf(`${dir}/secx/${f}`).rows ?? {}).map((x) => [x.t, x.in])));
 }

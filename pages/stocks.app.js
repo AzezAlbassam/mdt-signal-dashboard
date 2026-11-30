@@ -292,7 +292,8 @@
     }
   }
   // v33 (audit 3.6): h/ (quarterly histories for the panel's charts) is read when a stock is opened, not at boot.
-  const loadCacheFromDb = () => Promise.all([loadCollection('cache', state.cache), loadCollection('q', state.quarters), loadSnaps(), loadFvlog()])
+  // (2026-11-30: and the SEC inputs of the list's US stocks outside data/fq, secx/; unreadable, those stocks show no block, as before)
+  const loadCacheFromDb = () => Promise.all([loadCollection('cache', state.cache), loadCollection('q', state.quarters), loadSnaps(), loadFvlog(), loadSecx().catch(() => {})])
   async function loadSnaps() {
     if (!db) return
     const snap = await db.collection('qsnap').limit(64).get()
@@ -1422,6 +1423,17 @@
   // daily bars when the panel opens. The result is saved in sh/<sym> so the row chip and the change log keep it.
   const SH_CLS = { 'حلال (نقي)': 'hi', 'مختلط جائز': 'hi', 'غير جائز': 'lo', 'ما ينحكم': 'dim' }
   const shIn = (sym) => (sym.startsWith('TADAWUL:') ? null : SHARIAH?.stocks?.[sym.split(':')[1]] ?? null)
+  // 2026-11-30: the US stocks of the list that data/fq does not hold have their SEC inputs (and saved-bar average) in the
+  // documents secx/bN (scripts/shariah/sec-extra.js, weekly): the list is private, so they are not built into this page.
+  // They join SHARIAH and are used exactly as the built-in ones; a built-in entry wins.
+  function addSecx(sh, docs) {
+    for (const d of docs) for (const x of Object.values(d?.rows ?? {})) if (x?.t && x.in && !Object.hasOwn(sh.stocks, x.t)) { sh.stocks[x.t] = x.in; if (x.avg) (sh.avg ??= {})[x.t] = x.avg }
+  }
+  async function loadSecx() {
+    if (!db || !SHARIAH) return
+    const snap = await db.collection('secx').limit(64).get()
+    addSecx(SHARIAH, snap.docs.map((d) => d.data()))
+  }
   // the filing's share count against today's market value: a split after the filing puts today's split-adjusted
   // bars and the old count on different bases (audit round 2: a 1:10 reverse split passed at 5% instead of failing)
   const shareMismatch = (close, shares, cap) => (close > 0 && shares > 0 && cap > 0 ? close * shares / cap > 1.5 || close * shares / cap < 1 / 1.5 : false)
