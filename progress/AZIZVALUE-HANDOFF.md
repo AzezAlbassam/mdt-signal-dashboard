@@ -114,6 +114,14 @@ already reads them).
   logo id per symbol, when its connection's allowance permits (it was spent on 2026-11-30).
 - Colours (his request): page #ECE0C2, cards #F4EAD2 (a darker cream); the PDF prints on the card colour.
 
+- SEC statements source (2026-11-30, his go-ahead «أبدا إلان»), BUILT AND MEASURED, NOT SWITCHED: `scripts/sec/statements.js`,
+  `load-statements.js <export> <out> [cache]`, `validate.js <out> <export> [golden]`, `fetch.js` (cached, 4/s, contact on
+  stdin). Output (names his stocks) only in the scratchpad (secstmt/out). Golden: 15 companies' cash-flow lines read
+  from the filings, 180/180 to the dollar. FCF = CFO − (PP&E + software + equipment for operating leases); banks none.
+  Against TradingView within 1%: revenue 84.5%, net income 88.7%, EPS 78.5%, FCF 74.1% (causes in the EPS research,
+  scratchpad epsdiff/). Open: extension-tag gaps (capex in 176 stocks, revenue 151, EPS 219) need each filing's own
+  XBRL; our quarter labels (histFromBatch) are calendar, not fiscal. Next: the per-stock Aziz Value comparison for him.
+
 ## Waiting for his answer (ask once, do not decide for him)
 
 - A statements source to replace TradingView (recommended: SEC company facts, US filers from 2009).

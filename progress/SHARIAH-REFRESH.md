@@ -44,7 +44,7 @@ the industry table): rules change only with the owner, tests first (progress/SHA
    X/secx/b0.json … b7.json name his stocks: they stay in the scratchpad, never in the repository.
 4. Funds: fetch the latest holdings, then screen them (the fund loader fetches the held companies that are not on the
    dashboard; it takes up to an hour, run it in the background):
-   `curl -s -f -o <scratchpad>/mf.json -H "User-Agent: $SEC_USER_AGENT" https://www.sec.gov/files/company_tickers_mf.json`
+   `printf "User-Agent: %s\n" "$SEC_USER_AGENT" | curl -s -f -o <scratchpad>/mf.json -H @- https://www.sec.gov/files/company_tickers_mf.json` (the contact on stdin, never on the command line)
    (it must exit 0; if SEC refuses, wait 15 minutes and try once more, else stop)
    `python3 -I scripts/shariah/nport.py <scratchpad>/mf.json $(python3 -I -c "import json;print(' '.join(f['sym'] for f in json.load(open('data/shariah/funds-list.json'))['funds'] if f.get('kind')!='none'))") > <scratchpad>/nport.jsonl`
    nport.py must exit 0: it waits SEC's refusals out like the loaders and stops with exit 1 when they last (a fund it

@@ -26,7 +26,8 @@ export function getter() {
       if (i) sleep(base * 2 ** (i - 1));
       try {
         sleep(150);
-        const out = execFileSync('curl', ['-s', '--max-time', '60', '-w', '\n%{http_code}', ...(ua ? ['-H', `User-Agent: ${ua}`] : []), url], { maxBuffer: 1 << 28 }).toString();
+        // the contact header goes to curl on stdin (-H @-), never on its command line, where `ps` would show it
+        const out = execFileSync('curl', ['-s', '--max-time', '60', '-w', '\n%{http_code}', ...(ua ? ['-H', '@-'] : []), url], { maxBuffer: 1 << 28, ...(ua ? { input: `User-Agent: ${ua}\n` } : {}) }).toString();
         const cut = out.lastIndexOf('\n'), body = out.slice(0, cut);
         code = +out.slice(cut + 1);
         refused ||= code === 403 || code === 429;

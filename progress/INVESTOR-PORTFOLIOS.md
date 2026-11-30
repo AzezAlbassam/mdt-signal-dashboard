@@ -18,7 +18,7 @@ is watching: do not ask questions. Do NOT post on X. Most days nothing is disclo
    https://claude.ai/artifact/HxfJc8duiX3H6fcVbp6HNY, and the tweets docs of the last 14 days.
 2. Look for a disclosure in the last 24 hours:
    a. 13F at the SEC (always on and after the deadlines: 14 Feb, 15 May, 14 Aug, 14 Nov, or the next business day; any
-      day otherwise, they can file early): `curl -s -H "User-Agent: $SEC_USER_AGENT" https://data.sec.gov/submissions/CIK<cik>.json`
+      day otherwise, they can file early): `printf "User-Agent: %s\n" "$SEC_USER_AGENT" | curl -s -H @- https://data.sec.gov/submissions/CIK<cik>.json` (the contact goes on stdin: on the command line `ps` would show it)
       for Berkshire Hathaway 0001067983, Pershing Square 0001336528, Duquesne Family Office 0001536411, Appaloosa
       0001656456, Baupost 0001061768, Himalaya Capital 0001709323, ARK 0001697748. A 13F-HR filed today or yesterday counts.
    b. The investor's own post (Burry's Substack Cassandra Unchained, Ackman on X, Buffett's letter): WebSearch (mode
