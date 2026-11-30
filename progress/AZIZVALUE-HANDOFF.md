@@ -49,13 +49,22 @@ earnings or sales, and the gain or loss from today's price in per cent. Pure ari
 holds (`val.levels`, `val.median`, today's per-share figure); no forecast, no time horizon unless he gives one. Say on
 the panel that it assumes today's earnings stay the same. Unit-test the arithmetic by hand; add a browser check.
 
-**W3. Correction indicators on the Market page, updated daily (his request, with his post
+**W3. PARTLY DONE 2026-11-30 (see the note at the end of this order). Correction indicators on the Market page, updated daily (his request, with his post
 https://x.com/AzizzUnited/status/2124493752731361330).** First find out exactly which indicators that post used: read
 the tweets database (artifact https://claude.ai/artifact/HxfJc8duiX3H6fcVbp6HNY, the document whose perf.url or links
 hold that status id) and the card data in `scripts/cards/` (the "bottom-indicators" and "annotate-chart" cards cite
 StockCharts readings). Then find a source for each that can be reached from here every day; if none can, tell him
 which and ask where he reads it. Build them as Market panels in the site's look, each with its reading stated as the
 title and its source and date. Do not draw an indicator from numbers typed by hand.
+  2026-11-30: the post is tweets/2026-11-22-bottoms and used two StockCharts readings. (1) Nasdaq Record High
+  Percent ($RHCOMPQ): rebuilt from TradingView's own daily counts INDEX:MAHQ and INDEX:MALQ (2 price calls), saved from
+  2016 in the public `scripts/site/data/breadth.json` by `scripts/site/breadth.js`, drawn on the Market page with the
+  owner's 20 line. The two vendors count differently (20 Nov 2026: StockCharts 2.88, TradingView 1.29); the page says
+  so. To keep it daily: call mcp-tv-get-ohlcv for INDEX:MAHQ and INDEX:MALQ (1D, format columns, from a few days back),
+  save both results, `node scripts/site/breadth.js <highs> <lows>`, then snapshot, seal, push. (2) Pring Bottom Fisher
+  (!PRBFISH): NOT built. StockCharts' Chart School says it compares the Dow stocks whose short-term daily KST is in its
+  "winter" phase with those in "spring"; the phase definitions are not published there, and rebuilding it needs daily
+  bars of the 30 Dow stocks (30 TradingView calls a day). Put to the owner.
 
 **W4. Keep the site fresh.** Today the site changes only when someone runs the update steps. He expects it to keep
 updating (Shariah weekly, market series and the W3 indicators daily). Propose to him ONE scheduled task that runs the

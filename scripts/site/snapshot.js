@@ -12,6 +12,7 @@ import { valuationChart } from './zones.js'
 import { buybacks } from './buybacks.js'
 import { signals, applying, shCode } from './signals.js'
 import { pace, ownSeries, race } from './pace.js'
+import { breadthPanel } from './breadth.js'
 import { listing } from './zones.js'
 import { debtPanel } from './debt.js'
 
@@ -79,13 +80,13 @@ export function buildSnapshot(computed, now = Date.now(), market = null) {
   // the fund is opened; the list keeps each fund's verdict, weights, dates and calculator.
   const funds = computed.funds ? { ...computed.funds, list: computed.funds.list.map(({ bad, top, ...head }) => head) } : null
   for (const f of computed.funds?.list ?? []) (details[bucketOf(`fund:${f.sym}`)] ??= {})[`fund:${f.sym}`] = { bad: f.bad, top: f.top }
-  return { v: 2, builtAt: new Date(now).toISOString(), stocks, details, ...(funds ? { funds, shAt: computed.shariahBuilt ?? null } : {}), ...(idx ? { idx, cpiSrc: market.cpiSrc, marketAt: market.fetched, race: race(market.ytd) } : {}) }
+  return { v: 2, builtAt: new Date(now).toISOString(), stocks, details, ...(funds ? { funds, shAt: computed.shariahBuilt ?? null } : {}), ...(idx ? { idx, cpiSrc: market.cpiSrc, marketAt: market.fetched, race: race(market.ytd) } : {}), ...(market?.breadth ? { breadth: { ...breadthPanel(market.breadth), src: market.breadth.src, fetched: market.breadth.fetched } } : {}) }
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const file = process.argv[2]
   if (!file) { console.error('usage: node scripts/site/snapshot.js <computed.json>'); process.exit(1) }
-  const snap = buildSnapshot(JSON.parse(fs.readFileSync(file, 'utf8')), Date.now(), JSON.parse(fs.readFileSync(new URL('./data/market.json', import.meta.url), 'utf8')))
+  const snap = buildSnapshot(JSON.parse(fs.readFileSync(file, 'utf8')), Date.now(), { ...JSON.parse(fs.readFileSync(new URL('./data/market.json', import.meta.url), 'utf8')), ...(fs.existsSync(new URL('./data/breadth.json', import.meta.url)) ? { breadth: JSON.parse(fs.readFileSync(new URL('./data/breadth.json', import.meta.url), 'utf8')) } : {}) })
   const valued = snap.stocks.filter((o) => o.az > 0).length
   if (snap.stocks.length < 5 || !valued) { console.error(`only ${snap.stocks.length} stocks, ${valued} valued: the computation looks incomplete`); process.exit(1) }
   console.error(`${snap.stocks.length} stocks, ${valued} with an Aziz Value (${snap.stocks.filter((o) => o.sus).length} of them not ranked), ${snap.stocks.filter((o) => o.fav).length} favourites`)

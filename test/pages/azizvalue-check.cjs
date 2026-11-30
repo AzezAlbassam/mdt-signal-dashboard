@@ -61,6 +61,7 @@ const mk = (i) => {
   const market = { fetched: '2026-11-28', cpiSrc: 'test CPI', cpi: Object.fromEntries(Array.from({ length: 323 }, (_, k) => [ymOf(k), 100 * 1.03 ** (k / 12)])),
     ytd: { spx: { name: 'S&P 500', src: 'test', d: Array.from({ length: 200 }, (_, k) => [new Date(Date.UTC(2025, 11, 31) + k * 864e5).toISOString().slice(0, 10), 5000 + 3 * k]) }, btc: { name: 'Bitcoin', src: 'test', d: Array.from({ length: 200 }, (_, k) => [new Date(Date.UTC(2025, 11, 31) + k * 864e5).toISOString().slice(0, 10), 90000 - 150 * k]) } },
     idx: { up: { name: 'Test Index Up', src: 'test', c: Object.fromEntries(Array.from({ length: 323 }, (_, k) => [ymOf(k), 1000 * 1.13 ** (k / 12)])) }, down: { name: 'Test Index Down', src: 'test', c: Object.fromEntries(Array.from({ length: 323 }, (_, k) => [ymOf(k), k < 24 ? 1000 + 10 * k : 500 + k])) } } }
+  market.breadth = { src: 'test counts', fetched: '2026-11-28', days: Object.fromEntries(Array.from({ length: 60 }, (_, k) => [new Date(Date.UTC(2026, 8, 1) + k * 864e5).toISOString().slice(0, 10), [10 + (k % 30), 40 + (k % 17)]])) }
   const snap = buildSnapshot({ stocks: Array.from({ length: 30 }, (_, i) => mk(i)), funds: FUNDS, shariahBuilt: '2026-11-27T22:17:56.714Z' }, Date.UTC(2026, 10, 28), market)
   const docs = Object.fromEntries(documentsOf(snap))
   const fake = (mode) => `window.firebase = (() => {
@@ -136,8 +137,9 @@ const mk = (i) => {
       const document_text_fp = await page.textContent('#fpBox')
       const fpPts = snap.stocks.filter((o) => o.fav && !o.sus && o.fp >= 2 && o.xp > 0).sort((a, b) => b.xp - a.xp).slice(0, 14), fpUnder = fpPts.filter((o) => o.fp < 20).length, fpTitle = await page.textContent('#fpBox .claim')
       check(`${tag}: the forecast P/E map plots the favourites with a forecast, and its title counts those under 20 times`, (await page.locator('#fpBox svg circle').count()) === fpPts.length && (await page.locator('#fpBox svg text').count()) >= 8 && /\$T[A-Z]{2} \d/.test(await page.textContent('#fpBox svg')) && fpUnder > 0 && fpUnder < fpPts.length && fpTitle === `${fpUnder} of the ${fpPts.length} largest favourites ${fpUnder === 1 ? 'trades' : 'trade'} under 20 times forecast earnings` && fpPts.every((o) => new RegExp(`\\$${o.s} \\d`).test(document_text_fp)) && /fiscal year in progress/.test(document_text_fp), [fpTitle, fpUnder, fpPts.length])
+      check(`${tag}: the Nasdaq highs-and-lows panel states its reading, draws the line and its 20 mark, and names its source`, /% of the Nasdaq stocks at a 52-week extreme made a new high on /.test(await page.textContent('#brBox h2')) && (await page.locator('#brBox svg path').count()) === 1 && (await page.locator('#brBox .tile').count()) === 3 && /test counts/.test(await page.textContent('#brBox .src')) && !/undefined|NaN|null/.test(await page.textContent('#brBox')), (await page.textContent('#brBox')).slice(0, 200))
       check(`${tag}: no sideways scroll on the indexes page`, await noScroll())
-      check(`${tag}: nothing unformatted on the Market page`, (await seen('idxView')).leak === null && (await seen('idxView')).claims.length === 4, await seen('idxView'))
+      check(`${tag}: nothing unformatted on the Market page`, (await seen('idxView')).leak === null && (await seen('idxView')).claims.length === 5, await seen('idxView'))
       // the signals
       await page.click('#tabAll'); await page.waitForTimeout(300); await page.click('#segMarket button[data-v="us"]'); await page.click('#segKind button[data-v="all"]'); await page.fill('#search', ''); await page.waitForTimeout(400)
       const before = await page.locator('#rows .row').count()

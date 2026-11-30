@@ -10,7 +10,7 @@ const LIMIT = 900e3 // a Firestore document holds 1 MB
 /** The Firestore documents of a snapshot: [[path, fields], ...]. */
 export function documentsOf(snap) {
   if (snap.v !== 2 || !Array.isArray(snap.stocks) || !snap.stocks.length || !snap.details) throw new Error('not a version-2 snapshot with stocks')
-  const docs = [['site/snapshot', { json: JSON.stringify({ v: snap.v, builtAt: snap.builtAt, stocks: snap.stocks, ...(snap.funds ? { funds: snap.funds, shAt: snap.shAt ?? null } : {}), ...(snap.idx ? { idx: snap.idx, cpiSrc: snap.cpiSrc, marketAt: snap.marketAt, race: snap.race } : {}) }), builtAt: snap.builtAt, stocks: snap.stocks.length }]]
+  const docs = [['site/snapshot', { json: JSON.stringify({ v: snap.v, builtAt: snap.builtAt, stocks: snap.stocks, ...(snap.funds ? { funds: snap.funds, shAt: snap.shAt ?? null } : {}), ...(snap.idx ? { idx: snap.idx, cpiSrc: snap.cpiSrc, marketAt: snap.marketAt, race: snap.race, ...(snap.breadth ? { breadth: snap.breadth } : {}) } : {}) }), builtAt: snap.builtAt, stocks: snap.stocks.length }]]
   for (const [bucket, stocks] of Object.entries(snap.details)) {
     if (!/^b\d\d$/.test(bucket)) throw new Error(`unexpected details bucket ${bucket}`)
     docs.push([`site/d-${bucket}`, { json: JSON.stringify(stocks), builtAt: snap.builtAt }])

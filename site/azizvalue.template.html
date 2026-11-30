@@ -347,6 +347,10 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       <div id="raceBox"></div>
     </section>
     <section class="panel s12">
+      <div class="eyebrow">Nasdaq new highs against new lows</div>
+      <div class="vwrap"><div id="brBox"></div></div>
+    </section>
+    <section class="panel s12">
       <div class="eyebrow">Forecast P/E against the profit analysts expect</div>
       <div id="fpBox"></div>
     </section>
@@ -1138,8 +1142,50 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     }
     svg.innerHTML = s + words
   }
+  // ---- the Nasdaq's new highs against its new lows, each trading day (scripts/site/breadth.js)
+  let brSpan = 'y1' // the last year by default; the whole history on a tap
+  function drawBreadth() {
+    const el = $('brBox'), b = SNAP.breadth
+    if (!b || b.none) { el.innerHTML = `<h2 class="claim">No count of Nasdaq highs and lows is saved yet</h2><p class="sub">${esc(b?.none ?? 'It has not been fetched')}.</p>`; return }
+    const longDay = (iso) => `${day(iso)}, ${iso.slice(0, 4)}`, v1 = (x) => x.toFixed(x < 10 ? 1 : 0)
+    const title = b.last == null ? `No Nasdaq stock made a new 52-week high or low on ${longDay(b.to)}`
+      : b.last < b.line ? `Only ${v1(b.last)}% of the Nasdaq stocks at a 52-week extreme made a new high on ${longDay(b.to)}, under the ${b.line} line`
+        : b.under ? `${v1(b.last)}% of the Nasdaq stocks at a 52-week extreme made a new high on ${longDay(b.to)}, after ${b.under} of the last ${b.of} trading days under ${b.line}`
+          : `${v1(b.last)}% of the Nasdaq stocks at a 52-week extreme made a new high on ${longDay(b.to)}, above ${b.line} for the last ${b.of} trading days`
+    const prev = b.episodes.filter((d) => d < b.p.at(-22)?.[0]), lastPrev = prev.at(-1)
+    el.innerHTML = `<h2 class="claim">${esc(title)}</h2><p class="sub">New 52-week highs ÷ (new highs + new lows) among Nasdaq stocks, each trading day since ${esc(longDay(b.from))}. On ${esc(day(b.to))}: ${b.h} new highs, ${b.l} new lows.</p>
+      <div class="seg" id="brSeg" role="group" aria-label="How far back"><button type="button" data-v="y1" aria-pressed="${brSpan === 'y1'}">Last 12 months</button><button type="button" data-v="all" aria-pressed="${brSpan === 'all'}">Since ${b.from.slice(0, 4)}</button></div>
+      <svg class="chart" role="img" aria-label="The share of new highs among Nasdaq stocks at a 52-week extreme, each trading day"></svg><div class="vtip" hidden></div>
+      <div class="tiles">${tilesHtml([[`${b.under} of ${b.of}`, `of the last ${b.of} trading days were under ${b.line}`],
+        [b.low ? `${v1(b.low[1])}%` : '—', b.low ? `its lowest in the last month, on ${longDay(b.low[0])}` : 'no reading in the last month'],
+        [`${b.episodes.length} times`, `it fell under ${b.deep} since ${b.from.slice(0, 4)}${lastPrev ? `; the last time before this month began on ${longDay(lastPrev)}` : ''}`]])}</div>
+      <div class="src">Source: ${esc(b.src)}, fetched ${esc(b.fetched)}. The ${b.line} line is the owner's reading from his post of 22 Nov 2026 ("under 20 = heavy selling"). That post read StockCharts' Nasdaq Record High Percent ($RHCOMPQ), which counts differently: on 20 Nov 2026 it read 2.88 where these counts give 1.29. A low reading says sellers dominate; it does not say when they stop.</div>`
+    const svg = el.querySelector('svg'), tip = el.querySelector('.vtip'), W = box(svg, innerWidth < 700 ? 240 : 300), H = svg.clientHeight, small = W < 560, L = 40, R = small ? 96 : 130, T0 = 12, B = H - 26
+    el.querySelector('#brSeg').onclick = (e) => { const v = e.target.closest('button')?.dataset.v; if (v && v !== brSpan) { brSpan = v; drawBreadth() } }
+    const yAgo = `${+b.to.slice(0, 4) - 1}${b.to.slice(4)}`, from = brSpan === 'y1' ? yAgo : b.from
+    const pts = b.p.filter((x) => x[1] != null && x[0] >= from), dayN = (d) => Date.parse(d) / 864e5, t0 = dayN(pts[0]?.[0] ?? from), t1 = dayN(b.to)
+    const X = (d) => L + (W - L - R) * (dayN(d) - t0) / Math.max(1, t1 - t0), Y = (v) => T0 + (B - T0) * (100 - v) / 100
+    let s = [0, 50, 100].map((g) => T(L - 8, Y(g) + 4, 'ax', `${g}%`, 'end')).join('')
+    if (brSpan === 'y1') { for (let k = 0; k < 13; k += small ? 3 : 2) { const d = new Date(Date.UTC(+yAgo.slice(0, 4), +yAgo.slice(5, 7) - 1 + k, 1)).toISOString().slice(0, 10); if (dayN(d) > t0 && dayN(d) < t1) s += T(X(d), H - 6, 'ax', `${MONTHS[+d.slice(5, 7) - 1]}${d.slice(5, 7) === '01' ? ` ${d.slice(0, 4)}` : ''}`, 'middle') } }
+    else for (let y = +b.from.slice(0, 4) + 1; y <= +b.to.slice(0, 4); y += small ? 2 : 1) s += T(X(`${y}-01-01`), H - 6, 'ax', y, 'middle')
+    s += `<path d="${P(pts.map((x) => [X(x[0]), Y(x[1])]))}" fill="none" stroke="${C.ctx}" stroke-width="${brSpan === 'y1' ? 1.5 : 1}" stroke-linejoin="round"/>`
+    s += `<line x1="${L}" x2="${W - R}" y1="${f1(Y(b.line))}" y2="${f1(Y(b.line))}" stroke="${C.bench}" stroke-dasharray="5 5"/>`
+    const lastPt = pts.at(-1)
+    if (lastPt) s += `<circle cx="${f1(X(lastPt[0]))}" cy="${f1(Y(lastPt[1]))}" r="4.5" fill="${C.acc}"/>`
+    s += endLabels(W - R + 10, [...(lastPt ? [{ y: Y(lastPt[1]), cls: 'focus', lines: [`${day(lastPt[0])}: ${v1(lastPt[1])}%`] }] : []), { y: Y(b.line), cls: 'bench', lines: [small ? `${b.line} line` : `${b.line}: heavy selling`] }], T0, B)
+    svg.innerHTML = s + `<line class="cross" y1="${T0}" y2="${B}" stroke="${C.bench}" visibility="hidden"/>`
+    const cross = svg.querySelector('.cross')
+    svg.onpointermove = (e) => {
+      const r = svg.getBoundingClientRect(), d = t0 + ((e.clientX - r.left) * W / r.width - L) / (W - L - R) * (t1 - t0)
+      let best = pts[0]; for (const x of pts) if (Math.abs(dayN(x[0]) - d) < Math.abs(dayN(best[0]) - d)) best = x
+      const x = X(best[0]); cross.setAttribute('x1', x); cross.setAttribute('x2', x); cross.setAttribute('visibility', 'visible')
+      tip.textContent = `${longDay(best[0])}: ${v1(best[1])}% of the stocks at an extreme made a new high`
+      tip.hidden = false; tip.style.left = `${Math.max(0, Math.min(r.width - tip.offsetWidth, x * r.width / W - tip.offsetWidth / 2))}px`
+    }
+    svg.onpointerleave = () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden') }
+  }
   function drawIdx() {
-    drawRace(); drawFp()
+    drawRace(); drawBreadth(); drawFp()
     const box = $('idxList')
     if (!SNAP.idx) { box.innerHTML = '<section class="panel"><h2 class="claim">No index series has been uploaded yet</h2></section>'; return }
     box.innerHTML = Object.keys(SNAP.idx).map((k) => `<section class="panel"><div class="eyebrow">${esc(SNAP.idx[k].name)}: growth and risk</div><div data-k="${k}"></div></section>`).join('')

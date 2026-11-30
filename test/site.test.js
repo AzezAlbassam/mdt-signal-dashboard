@@ -13,6 +13,7 @@ import { planFor, rowsOf } from '../scripts/site/quotes.js'
 import { valuationChart, multipleHistory, listing, flatRun, fullHist, whatIf } from '../scripts/site/zones.js'
 import { deSpac } from '../scripts/site/listing.js'
 import { forwardRow } from '../scripts/site/fwdlog.js'
+import { merge as mergeBreadth, breadthPanel } from '../scripts/site/breadth.js'
 import { buybacks } from '../scripts/site/buybacks.js'
 import { signals, applying } from '../scripts/site/signals.js'
 import { pace, ownSeries } from '../scripts/site/pace.js'
@@ -508,4 +509,20 @@ test('what if it goes back: each zone edge and the middle value as a price on to
   const closes = Array.from({ length: 50 }, (_, i) => 10 + i * 0.4), v = valuationChart(charted(closes))
   assert.equal(v.targets.length, 5); assert.equal(v.targets[2].m, v.median); assert.equal(v.targets[2].p, +(v.median * 20 / 20).toPrecision(5))
   assert.deepEqual(v.targets.filter((x) => x.k !== 'mid').map((x) => x.p), v.levels) // the four edges are the zone table's prices
+})
+
+test('Nasdaq highs against lows: a share per day, the 20 line, and runs under 5 counted once', () => {
+  const t0 = Date.UTC(2026, 0, 5) / 1000, n = 40, T = Array.from({ length: n }, (_, i) => t0 + i * 86400)
+  const hi = Array.from({ length: n }, (_, i) => (i === 10 ? 1 : i === 39 ? 38 : 30)), lo = Array.from({ length: n }, (_, i) => (i === 10 ? 99 : i === 39 ? 72 : 70))
+  const r = (sym, c) => ({ symbol: sym, interval: '1D', bars: { t: T, c } })
+  const m = mergeBreadth(null, r('INDEX:MAHQ', hi), r('INDEX:MALQ', lo))
+  assert.equal(Object.keys(m.days).length, 40); assert.deepEqual(m.days['2026-01-05'], [30, 70])
+  assert.throws(() => mergeBreadth(null, r('INDEX:MAHN', hi), r('INDEX:MALQ', lo)), /INDEX:MAHQ/) // the NYSE count is refused
+  const b = breadthPanel(m)
+  assert.equal(b.last, 34.55); assert.deepEqual([b.h, b.l], [38, 72]) // 38 / (38 + 72) = 34.55%
+  assert.equal(b.p[0][1], 30); assert.equal(b.p[10][1], 1); assert.deepEqual(b.episodes, ['2026-01-15']) // 1 / (1 + 99): one run under 5
+  assert.deepEqual([b.under, b.of], [0, 10]); assert.deepEqual(b.low, ['2026-01-24', 30]) // the lowest of the last 21 days (from day 19): day 10's 1% is older than that
+  // a later reading replaces the saved one; a day with neither highs nor lows has no share
+  const m2 = mergeBreadth(m, r('INDEX:MAHQ', hi.map(() => 0)), r('INDEX:MALQ', lo.map(() => 0)))
+  assert.equal(breadthPanel(m2).last, null); assert.match(breadthPanel({ days: {} }).none, /Fewer than 30/)
 })
