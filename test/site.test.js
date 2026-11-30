@@ -15,7 +15,7 @@ import { deSpac } from '../scripts/site/listing.js'
 import { forwardRow } from '../scripts/site/fwdlog.js'
 import { merge as mergeBreadth, breadthPanel } from '../scripts/site/breadth.js'
 import { buybacks } from '../scripts/site/buybacks.js'
-import { signals, applying } from '../scripts/site/signals.js'
+import { signals, applying, interesting } from '../scripts/site/signals.js'
 import { pace, ownSeries } from '../scripts/site/pace.js'
 import { monthly, daily, withOlder } from '../scripts/site/market.js'
 import { race } from '../scripts/site/pace.js'
@@ -525,4 +525,21 @@ test('Nasdaq highs against lows: a share per day, the 20 line, and runs under 5 
   // a later reading replaces the saved one; a day with neither highs nor lows has no share
   const m2 = mergeBreadth(m, r('INDEX:MAHQ', hi.map(() => 0)), r('INDEX:MALQ', lo.map(() => 0)))
   assert.equal(breadthPanel(m2).last, null); assert.match(breadthPanel({ days: {} }).none, /Fewer than 30/)
+})
+
+test('interesting: every one of the last 4 quarters above a year earlier, sales up, the price 20% under its high and lower than 6 months ago', () => {
+  const at = Date.UTC(2026, 10, 27), base = {
+    quoteAt: at, px: { c: [100, 100, 100, 100, 100, 100, 100, 90, 80] }, // 6 months ago (7th from the end): 100
+    q: { close: 70, price_52_week_high: 100, earnings_release_next_date: Date.UTC(2027, 1, 20) / 1000 },
+    quarters: { labels: ['Q4 2024', 'Q1 2025', 'Q2 2025', 'Q3 2025', 'Q4 2025', 'Q1 2026', 'Q2 2026', 'Q3 2026'], eps: [1, 1, 1, 1, 1.1, 1.2, 1.3, 1.4], rev: [10, 10, 10, 10, 11, 11, 12, 12], end: Date.UTC(2026, 8, 30) / 1000 } }
+  const x = interesting(base)
+  assert.equal(x.on, true); assert.deepEqual(x.v.g, [0.1, 0.2, 0.3, 0.4]); assert.equal(x.v.r, 0.2); assert.deepEqual([x.v.off, x.v.m6], [-0.3, -0.3]) // 70 / 100 - 1
+  assert.equal(interesting({ ...base, q: { ...base.q, close: 85 } }).on, false) // only 15% under its high
+  assert.equal(interesting({ ...base, quarters: { ...base.quarters, eps: [1, 1, 1, 1, 1.1, 0.9, 1.3, 1.4] } }).on, false) // one quarter below a year earlier
+  assert.equal(interesting({ ...base, quarters: { ...base.quarters, rev: [10, 10, 10, 10, 11, 11, 12, 9] } }).on, false) // sales fell
+  assert.equal(interesting({ ...base, quarters: { ...base.quarters, eps: [-1, 1, 1, 1, 0.5, 1.2, 1.3, 1.4] } }).on, false) // a loss a year earlier is not growth
+  assert.equal(interesting({ ...base, px: { c: [60, 60, 60, 60, 60, 60, 60, 65, 70] } }).on, false) // higher than 6 months ago
+  assert.match(interesting({ ...base, q: { ...base.q, earnings_release_next_date: Date.UTC(2026, 10, 18) / 1000 } }).why, /reported again on 2026-11-18/) // a newer quarter exists
+  assert.match(interesting({ ...base, quarters: { ...base.quarters, eps: base.quarters.eps.slice(2) } }).why, /8 in a row are needed/)
+  assert.match(interesting({ ...base, q: { ...base.q, earnings_release_date: Date.UTC(2026, 10, 20) / 1000 }, quarters: { ...base.quarters, fetched: Date.UTC(2026, 10, 10) } }).why, /after its quarterly results were saved/) // reported on the 20th, saved on the 10th
 })

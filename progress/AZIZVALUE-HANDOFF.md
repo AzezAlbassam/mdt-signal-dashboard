@@ -81,7 +81,7 @@ updating (Shariah weekly, market series and the W3 indicators daily). Propose to
 update steps (daily for market.js and prices that still work; after the weekly Shariah refresh for the verdicts) and
 create it only on his yes; a daily task was refused once because he had not asked for it in so many words.
 
-**W5. Small faults already known.** The PDF of a stock with a debt panel has a blank sheet before it; on a phone the
+**W5. Small faults already known.** (2026-11-30: the PDF blank sheet is gone with the PDF redesign below.) The PDF of a stock with a debt panel has a blank sheet before it; on a phone the
 Key numbers panel scrolls sideways on a long industry name; key numbers print a hyphen for negative percentages; a
 stock listed under two years is still annualised ("fell 58.5% a year"): do not annualise under 24 months, say the
 total change instead; rough.js is still loaded but unused (needs `scripts/site/build.js`).
@@ -97,6 +97,15 @@ share of the S&P 500's gain (B3), dividend-yield valuation (B4), announced buyba
 starting date for the two lines (B7), gold for "This year so far" (A4), the staged quote refresh (A6), deeper prices
 (A8). Blocked until he chooses a statements source: A1, A7, B6, B8 (SEC company facts are the recommendation; debt.js
 already reads them).
+
+## Done outside the orders, 2026-11-30 (his requests)
+
+- "Interesting: earnings up, price down" signal (`interesting()` in `scripts/site/signals.js`, rules in its header):
+  last 4 quarters' EPS each positive and above a year earlier, latest quarter's sales up, price >=20% under its 52-week
+  high and below 6 months ago; not read when a newer quarter was reported than the one saved. 59 stocks on the first run.
+  Limit: quarters come from TradingView saves, which no longer refresh; a statements source (SEC) would keep it fresh.
+- Stock PDF redesigned: cover with the wordmark and the stock's claim, running head (AzizValue, ticker, price date) and
+  foot (site, sources, @AzizzUnited, page number) as @page margin boxes, one panel per sheet, quieter table text.
 
 ## Waiting for his answer (ask once, do not decide for him)
 

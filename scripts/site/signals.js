@@ -35,9 +35,44 @@ const r4 = (x) => +x.toFixed(4)
 export const SH_CODE = { 'حلال (نقي)': 'p', 'مختلط جائز': 'm', 'غير جائز': 'x', 'ما ينحكم': 'u' }
 export const shCode = (sh) => (sh ? SH_CODE[sh.state] ?? 'u' : null)
 
+// "Interesting": earnings up, price down (the owner, 2026-11-30: «للأسهم اللي أرباحهم قاعده تزيد ربع ورا ربع بس السهم ينزل
+// … لازم نسويها بطريقه جداً دقيقه»). Rules, fixed before the first run on the real list:
+//   earnings  at least 8 saved quarters of diluted EPS; each of the last 4 positive and above the same quarter a year
+//             earlier (so the 12-month EPS rose every quarter, with no seasonal flattery); and the latest quarter's
+//             revenue above the same quarter a year earlier (growth not made by buybacks or one-offs alone).
+//   price     today at least 20% under its 52-week high, and under its close of 6 months ago.
+//   fresh     the saved latest quarter must be the latest reported: when the saved next-report date is on or before the
+//             price date, a newer quarter exists that is not saved, and the signal is not read (no stale verdict).
+//             Without a next-report date, the latest quarter must have ended within 100 days of the price date.
+//             And a report dated after the quarters were saved means the newest quarter is missing: not read either.
+export function interesting(s) {
+  const Q = s.quarters, q = s.q ?? {}, close = q.close, at = s.quoteAt ?? null
+  if (!(close > 0)) return { on: null, why: 'No saved price for this stock yet' }
+  if (!Q?.eps?.length) return { on: null, why: 'No quarterly results are saved for this stock' }
+  const n = Q.eps.length, eps = Q.eps, rev = Q.rev ?? []
+  if (n < 8 || eps.slice(-8).some((x) => !Number.isFinite(x))) return { on: null, why: `Only ${eps.filter(Number.isFinite).length} saved quarters with earnings per share: 8 in a row are needed` }
+  const next = q.earnings_release_next_date, endMs = Q.end ? Q.end * 1000 : null
+  if (at && next && next * 1000 <= at) return { on: null, why: `It reported again on ${new Date(next * 1000).toISOString().slice(0, 10)}, after its last saved quarter (${Q.labels.at(-1)}): the newer results are not saved yet` }
+  const lastRep = q.earnings_release_date
+  if (lastRep && Q.fetched && lastRep * 1000 > Q.fetched) return { on: null, why: `It reported on ${new Date(lastRep * 1000).toISOString().slice(0, 10)}, after its quarterly results were saved (${new Date(Q.fetched).toISOString().slice(0, 10)}): the newer quarter is not saved yet` }
+  if (at && !next && endMs && at - endMs > 100 * 864e5) return { on: null, why: `Its last saved quarter (${Q.labels.at(-1)}) ended more than 100 days before the price date, and no next report date is saved` }
+  const hi = q.price_52_week_high
+  if (!(hi > 0)) return { on: null, why: 'Its 52-week high is not saved' }
+  const c = s.px?.c ?? [], ago = c.length >= 7 ? c[c.length - 7] : null
+  if (!(ago > 0)) return { on: null, why: 'Fewer than 7 monthly closes are saved, so the price 6 months ago is not known' }
+  const g = [4, 3, 2, 1].map((k) => { const now = eps[n - k], before = eps[n - k - 4]; return before > 0 && now > 0 ? now / before - 1 : null })
+  const r = Number.isFinite(rev[n - 1]) && rev[n - 5] > 0 ? rev[n - 1] / rev[n - 5] - 1 : null
+  const off = close / hi - 1, m6 = close / ago - 1
+  const earn = g.every((x) => x != null && x > 0) && r != null && r > 0, fall = off <= -0.2 && m6 < 0
+  return { on: earn && fall, v: { g: g.map((x) => (x == null ? null : +x.toFixed(4))), r: r == null ? null : +r.toFixed(4), off: +off.toFixed(4), m6: +m6.toFixed(4), q: Q.labels.at(-1), lo: eps[n - 4] <= 0 } }
+}
+
 export function signals(s, val, bb, pc = null) {
   const q = s.q ?? {}, out = {}
   const set = (k, on, v, why) => { out[k] = on == null ? { on: null, why } : { on, v } }
+
+  // ---- interesting: earnings up, price down
+  { const x = interesting(s); out.int = x.on == null ? { on: null, why: x.why } : { on: x.on, v: x.v } }
 
   // ---- Shariah-compliant: the stocks page's verdict, with the two ratios as the page prints them
   const sh = s.shariah, code = shCode(sh), shown = (id) => sh.rows?.find((r) => r.id === id)?.v ?? null
