@@ -2678,6 +2678,12 @@ return { debtRatio, illicitShare, purificationPerShare, estimateInterest, sharia
       const j = b.t.findIndex((u) => monthKey(u) === monthKey(t))
       return j >= 0 && j < b.t.length - 1 && prev.c[i] > 0 && Math.abs(b.c[j] / prev.c[i] - 1) > 0.01
     })
+    // POST-HOC (2026-12-01b): the month still trading is never saved as a bar. TradingView's last 1M bar is the forming
+    // month, and once saved it was read as that month's close (77 stocks' November bars saved 3-14 Nov, one 206.69
+    // against the 30 Nov close 152.55). Until the month ends the quote stands for it (closesOf); its bar comes with the
+    // next call or from the month's last daily session (scripts/site/quotes.js fillMonths).
+    const cur = monthKey(Date.now() / 1000), n = b?.t?.findIndex((t) => monthKey(t) >= cur) ?? -1
+    if (n >= 0) b = { t: b.t.slice(0, n), c: b.c.slice(0, n) }
     const f = { sym: s, pxTried: true, pxAt: Date.now(), ...(b?.t?.length ? { px: { t: b.t, c: b.c } } : {}), ...(rebase && state.cache[s]?.fin && !recent(state.cache[s]?.fundsAt, FAIL_MS) ? { rebase: true } : {}) } // fundamentals asked minutes ago are already on the new basis
     state.cache[s] = { ...(state.cache[s] ?? {}), ...f }
     await save(`cache/${s}`, f)

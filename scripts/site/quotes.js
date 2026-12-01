@@ -36,6 +36,22 @@
 // a6x/raw), every stock with both, within 0.1% (2026-12-01: 3 of 3 exact; 3 more in the page's own 1 Dec refresh, exact).
 // `node scripts/site/quotes.js months <export dir> <out dir> [cache dir]` writes the same bars as `px` updates for the
 // database (progress/DAILY-QUOTES.md step 9).
+// POST-HOC (2026-12-01b, after the first run): a bar saved while its month was still forming is replaced. The first run
+// found 77 stocks whose November bar the stocks page saved on 3-14 Nov (its last TradingView bar is the forming month);
+// they were 0.55% to 91% off the 30 Nov close (one: 206.69 against 152.55) and fed momentum, the growth and risk lines,
+// the dividend panel and the own-history models as final. A month's bar saved before its last session is not its close:
+// - when an azq document holds a month's LAST session, closed, its close replaces the saved bar of that month (t kept)
+//   when the stock's px was saved (cache pxAt) before that session's close, or at an unknown time (no pxAt);
+// - a bar saved after that close is TradingView's final bar and is kept (a split since the session is adjusted in it,
+//   the azq close is not); one differing by over 0.5% is still reported;
+// - closed months only: the forming month has no closed last session, so it is never replaced (nor added);
+// - every replacement is reported with its old and new value (`replaced`); `months` writes those stocks too.
+// - split guard (both rules, adding and replacing): the azq close is the price of its day, the saved bars are
+//   TradingView's, split-adjusted when fetched. When the stock's newest saved quote (qsnap) gives a 52-week range and the
+//   close, or a saved close of the 335 days before it, lies outside 0.97 x low .. 1.03 x high (the stocks page's own test
+//   that TradingView has adjusted a split since, pxDue), the series is left as it is and the stock is reported (`basis`):
+//   the page's next price call fetches it again. Found on the first run: one November split (a forming bar of 1037.40
+//   against a close of 89.83) and three reverse splits among the bars added.
 import fs from 'node:fs'
 import path from 'node:path'
 import { tradingDays } from './pring.js'
@@ -113,7 +129,12 @@ export function barOpen(ym, market) {
 
 /** compute.cjs's reader, before layQuotes: month bars from month-end sessions (header). Changes `store` in place. */
 export function fillMonths(store, now = Date.now()) {
-  const added = {}, differ = [], gap = new Set()
+  const added = {}, differ = [], replaced = [], gap = new Set(), basis = new Set(), quote = {}
+  for (const [k, q] of Object.entries(store)) if (k.startsWith('qsnap/')) for (const v of Object.values(q.rows ?? {})) if (v?.sym && !(quote[v.sym]?.at > v.at)) quote[v.sym] = v
+  const split = (sym, px, close, at) => { // split guard (header)
+    const lo = quote[sym]?.row?.price_52_week_low, hi = quote[sym]?.row?.price_52_week_high
+    return lo > 0 && hi > 0 && [close, ...px.c.filter((c, i) => px.t[i] > at / 1000 - 335 * 86400)].some((c) => c > 0 && (c < lo * 0.97 || c > hi * 1.03))
+  }
   const ends = Object.entries(store).filter(([k, d]) => /^azq\/\d{4}-\d\d-\d\d-(us|sa)$/.test(k) && k.endsWith(`-${d.market}`) && d.at <= now && d.date === lastSession(d.date.slice(0, 7), d.market))
     .map(([, d]) => d).sort((a, b) => a.at - b.at)
   for (const d of ends) {
@@ -122,16 +143,21 @@ export function fillMonths(store, now = Date.now()) {
       const doc = store[`cache/${sym}`], px = doc?.px
       if (!(row?.close > 0) || !px?.t?.length) continue
       const k = px.t.findIndex((t) => ymOf(t) === month)
+      if (k >= 0 && px.c[k] === row.close) continue
+      if ((k >= 0 || ymOf(px.t.at(-1)) === prevMonth(month)) && split(sym, px, row.close, d.at)) { basis.add(sym); continue }
       if (k >= 0) {
         const pct = +((row.close / px.c[k] - 1) * 100).toFixed(3)
-        if (!(Math.abs(pct) <= 0.5)) differ.push({ sym, month, saved: px.c[k], close: row.close, pct })
+        if (!(doc.pxAt >= d.at)) { // saved before the month's last close (or when unknown): a forming value (POST-HOC 2026-12-01b)
+          doc.px = { ...px, c: px.c.with(k, row.close) }
+          replaced.push({ sym, month, old: px.c[k], new: row.close, pct })
+        } else if (!(Math.abs(pct) <= 0.5)) differ.push({ sym, month, saved: px.c[k], close: row.close, pct })
       } else if (ymOf(px.t.at(-1)) === prevMonth(month)) {
         doc.px = { ...px, t: [...px.t, barOpen(month, d.market)], c: [...px.c, row.close] }
         ;(added[sym] ??= []).push(month)
       } else if (ymOf(px.t.at(-1)) < month) gap.add(sym)
     }
   }
-  return { added, differ, gap: [...gap].sort() }
+  return { added, replaced, differ, gap: [...gap].sort(), basis: [...basis].sort() }
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -168,14 +194,14 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     // the month bars fillMonths adds, as `px` updates for the database: <out dir>/<sym>.json = { px: { t, c } }, built on
     // the cache documents in [cache dir] (default <export dir>/cache: give a fresh read of the documents to be written)
     const store = {}, cdir = c ?? path.join(a, 'cache')
-    for (const f of fs.readdirSync(path.join(a, 'azq'))) if (f.endsWith('.json')) store[`azq/${f.slice(0, -5)}`] = body(path.join(a, 'azq', f))
+    for (const c of ['azq', 'qsnap']) for (const f of fs.readdirSync(path.join(a, c))) if (f.endsWith('.json')) store[`${c}/${f.slice(0, -5)}`] = body(path.join(a, c, f)) // qsnap: the split guard
     for (const f of fs.readdirSync(cdir)) if (f.endsWith('.json')) store[`cache/${f.slice(0, -5)}`] = body(path.join(cdir, f))
     const r = fillMonths(store)
     fs.mkdirSync(b, { recursive: true })
-    for (const sym of Object.keys(r.added)) fs.writeFileSync(path.join(b, `${sym}.json`), JSON.stringify({ px: store[`cache/${sym}`].px }))
+    for (const sym of new Set([...Object.keys(r.added), ...r.replaced.map((x) => x.sym)])) fs.writeFileSync(path.join(b, `${sym}.json`), JSON.stringify({ px: store[`cache/${sym}`].px }))
     fs.writeFileSync(path.join(b, 'report.json'), JSON.stringify(r, null, 1))
     const by = {}
     for (const ms of Object.values(r.added)) by[ms.join(',')] = (by[ms.join(',')] ?? 0) + 1
-    console.log(`month bars added: ${Object.keys(r.added).length} stocks ${JSON.stringify(by)}; a saved bar differing over 0.5%: ${r.differ.length}; series ending before the month before: ${r.gap.length}; files in ${b}`)
+    console.log(`month bars added: ${Object.keys(r.added).length} stocks ${JSON.stringify(by)}; bars saved while forming replaced by their month's close: ${r.replaced.length}; a bar saved after the close differing over 0.5%: ${r.differ.length}; left for a split since (basis): ${r.basis.length}; series ending before the month before: ${r.gap.length}; files in ${b}`)
   } else { console.error('usage: quotes.js plan <export dir> <us|sa> <work dir> | ingest <work dir> | months <export dir> <out dir> [cache dir]'); process.exit(1) }
 }

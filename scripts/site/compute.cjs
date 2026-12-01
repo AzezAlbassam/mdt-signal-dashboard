@@ -17,8 +17,9 @@
 // POST-HOC 2026-12-01 (month bars): before the quotes are laid, each stock's saved monthly closes get the months that
 // ended since they were saved, from the daily quotes' last session of each month (quotes.js fillMonths, rules in its
 // header): the saved series ended in October for 620 of 704 US stocks, so the growth and risk lines, the dividend panel
-// and momentum refused them as more than a month behind their 1 December quote. Saved bars are never changed; the
-// database is not written here (quotes.js `months` writes the same bars back).
+// and momentum refused them as more than a month behind their 1 December quote. The database is not written here
+// (quotes.js `months` writes the same bars back). POST-HOC 2026-12-01b: a bar saved while its month was forming is
+// replaced by the month's last close (77 stocks' November bars, saved 3-14 Nov; quotes.js header).
 const { chromium } = require('playwright')
 const fs = require('fs')
 const path = require('path')
@@ -43,7 +44,7 @@ for (const coll of COLUMNS ? [] : fs.readdirSync(dir)) {
 // the newest US session's closes, before layQuotes folds them in: the Market page's share of the S&P 500's gain (contrib.js C4)
 const US_CLOSE = (() => { const k = Object.keys(store).filter((x) => /^azq\/\d{4}-\d\d-\d\d-us$/.test(x)).sort().at(-1); return k ? { date: store[k].date, rows: Object.fromEntries(Object.entries(store[k].rows ?? {}).filter(([, r]) => r?.close > 0).map(([sym, r]) => [sym, r.close])) } : null })()
 { const m = require('./quotes.js').fillMonths(store), n = Object.keys(m.added).length // POST-HOC 2026-12-01, header
-  console.error(`monthly closes: ${n} stocks got their finished months from the daily quotes; ${m.differ.length} saved bars differ from their month's last close by over 0.5% (kept); ${m.gap.length} series end too early to extend`) }
+  console.error(`monthly closes: ${n} stocks got their finished months from the daily quotes; ${m.replaced.length} bars saved while their month was forming replaced by its last close; ${m.differ.length} bars saved after that close differ from it by over 0.5% (kept); ${m.gap.length} series end too early to extend; ${m.basis.length} left for a split since`) }
 require('./quotes.js').layQuotes(store)
 // the SEC statements in place of TradingView's (scripts/site/shadow.js); `none`: TradingView's saved statements throughout
 const SHADOW = STATEMENTS && STATEMENTS !== 'none' ? require('./shadow.js').applyStatements(store, STATEMENTS) : null

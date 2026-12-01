@@ -56,6 +56,13 @@ and 50 KB (Tadawul). It names the owner's stocks: never in the repository.
    already holding November). Checked first: the 30 Nov closes against TradingView's final November 1M bars (3 in the
    A8 answers, 3 in the page's 1 Dec refresh): 6 of 6 exact. 77 stocks hold a November bar saved while November was
    still forming (pages opened 3-14 Nov), 0.55% to 91% off the 30 Nov close: reported, not changed.
+   POST-HOC 2026-12-01b: a month's bar saved before its last session (`pxAt` earlier than that session's close, or no
+   `pxAt`) is now REPLACED by that session's close (`replaced` in the report; `months` writes those stocks too), unless
+   the split guard holds it (`basis`: a close outside the saved quote's 52-week range; the page's next price call
+   fetches the series again). Written the same day: 51 of the 77 plus one more under 0.5%; 25 had been refreshed by the
+   page on 1 Dec (TradingView's final bar, equal to the close); 1 held by the split guard. The stocks page no longer
+   saves the forming month as a bar (`loadPx`), so from December the forming bars stop; those saved before stay until
+   their month's last session replaces them.
 
 A quote of a newer `qsnap` save (the stocks page opened by the owner) wins over an older `azq` row; an `azq` row
 newer than the stock's saved quote is laid over it, so the saved fundamentals stay and the ratios are moved to the new
