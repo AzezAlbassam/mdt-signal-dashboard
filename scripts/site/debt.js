@@ -81,6 +81,13 @@
 //   a lease error  one filing tags its operating lease liability a thousand times too large. A lease liability larger
 //                  than the company's total liabilities at that date is not read, and the tile says so.
 //   interest cover an operating loss is said first, with the interest expense when it is tagged.
+// POST-HOC, 2026-12-01 (sixth round), the panel only:
+//   notes & loans  debt due after a year adds LongTermNotesAndLoans after LongTermNotesPayable. Oracle tags its
+//                  non-current debt so in every 10-Q since at least Aug 2022 (LongTermNotesPayable only in its 10-Ks),
+//                  so its panel fell back to the 10-K's year end ($129,541m at 31 May 2026) instead of its latest 10-Q
+//                  ($125,337m at 31 Aug 2026). Read only by extract (balanceAt `notes`): the statements (with `face`,
+//                  where the tag is already a balance-sheet line added beside the rule's parts), the loader's
+//                  holdsFor, sector.js and change.js read balanceAt as before, so nothing there is counted twice.
 // NOT changed, left to the owner: capital expenditures under other tags (PaymentsToAcquireOtherProductiveAssets,
 // PaymentsForProceedsFromProductiveAssets, PaymentsToAcquireMachineryAndEquipment, PaymentsForCapitalImprovements…) and
 // interest tagged only net of interest income (InterestIncomeExpenseNonoperatingNet) or as InterestAndDebtExpense,
@@ -124,12 +131,12 @@ const TOTALS = new Set(['DebtLongtermAndShorttermCombinedAmount', 'LongTermDebt'
  *     face of us-gaap lines only, debt due within a year alone, or such lines alone, is the company's whole debt (a
  *     tester maker's $200M of short-term debt, its only borrowing). Extras that would take the borrowings above the
  *     total liabilities are not added. */
-export function balanceAt(cf, end, face = null) {
+export function balanceAt(cf, end, face = null, notes = false) {
   const I = (tag) => instant(cf, tag, end), F = (...tags) => firstOf(instant, cf, tags, end), all = (...p) => p.filter(Boolean)
   const whole = I(CASH[0]), plain = F(...CASH.slice(1))
   const sec = [...SEC_CUR, 'AvailableForSaleSecuritiesCurrent'].map(I).filter(Boolean).sort((a, b) => b.v - a.v)[0]
   const cash = whole ? [whole] : plain ? all(plain, sec) : null
-  const comb = I('DebtLongtermAndShorttermCombinedAmount'), after = F('LongTermDebtNoncurrent', 'LongTermDebtAndCapitalLeaseObligations', 'LongTermNotesPayable')
+  const comb = I('DebtLongtermAndShorttermCombinedAmount'), after = F('LongTermDebtNoncurrent', 'LongTermDebtAndCapitalLeaseObligations', 'LongTermNotesPayable', ...(notes ? ['LongTermNotesAndLoans'] : []))
   const within = I('DebtCurrent'), maturing = F('LongTermDebtCurrent', 'LongTermDebtAndCapitalLeaseObligationsCurrent', 'NotesPayableCurrent')
   const stb = I('ShortTermBorrowings'), short = stb ? (stb.v === maturing?.v ? [] : [stb]) : all(I('CommercialPaper'), I('OtherShortTermBorrowings'))
   const total = F('LongTermDebt', 'LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities')
@@ -179,7 +186,7 @@ export function extract(cf, at) {
   if (both < 3) return { ...base, none: both ? `Only ${both} of its fiscal years ${both === 1 ? 'has' : 'have'} both cash from operations and capital expenditures under the tags this panel reads: 3 are needed`
     : 'Its annual filings do not tag capital expenditures under either of the two names this panel reads (payments to acquire property, plant and equipment; payments to acquire productive assets)' }
   // the balance sheet: the latest date since the year end with cash and borrowings; the leases at the latest date that tags them
-  const dates = [...new Set(CASH.flatMap((t) => units(cf, t).USD ?? []).filter((x) => !x.start && PERIODIC.test(x.form) && x.end >= last).map((x) => x.end))].sort().reverse().map((d) => balanceAt(cf, d))
+  const dates = [...new Set(CASH.flatMap((t) => units(cf, t).USD ?? []).filter((x) => !x.start && PERIODIC.test(x.form) && x.end >= last).map((x) => x.end))].sort().reverse().map((d) => balanceAt(cf, d, null, true))
   const bal = dates.find((b) => b.cash && b.debt), leased = dates.find((b) => b.opl)
   const rpoEnd = (units(cf, 'RevenueRemainingPerformanceObligation').USD ?? []).filter((x) => !x.start && PERIODIC.test(x.form) && x.end >= last).map((x) => x.end).sort().pop()
   const rpo = rpoEnd ? instant(cf, 'RevenueRemainingPerformanceObligation', rpoEnd) : null

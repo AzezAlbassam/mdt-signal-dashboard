@@ -627,3 +627,17 @@ test('SEC statements (the switch): a model or key number whose input is missing 
   assert.deepEqual(statementsSource(s), { kind: 'sec', form: '10-Q', end: '2026-09-30', filed: '2026-11-05', at: '2026-12-01', ebitda: sec.ebitda })
   assert.deepEqual(statementsSource(tv), { kind: 'tradingview' }); assert.equal(statementsSource(base), null)
 })
+
+test('debt and cash (POST-HOC 2026-12-01): a 10-Q that tags its non-current debt LongTermNotesAndLoans is read by the panel, once', () => {
+  // a synthetic company: its 10-K tags LongTermDebtNoncurrent (800 + 50 + 30 = 880 at the year end); its 10-Q only
+  // NotesPayableCurrent 60 and LongTermNotesAndLoans 780 (the way Oracle's 10-Qs do)
+  const q = { LongTermDebtNoncurrent: usd(at25(800)), DebtCurrent: undefined, NotesPayableCurrent: usd(atQ1(60)), LongTermNotesAndLoans: usd(atQ1(780)) }
+  const row = extract(facts(q), '2026-11-30')
+  assert.deepEqual([row.bal.end, row.bal.debt.v, row.bal.debt.parts.map((p) => p.tag), row.bal.later], ['2026-03-31', 840, ['LongTermNotesAndLoans', 'NotesPayableCurrent'], undefined])
+  assert.deepEqual([debtPanel({ debtFacts: row }).nd.v, debtPanel({ debtFacts: row }).nd.end], [840 - 90, '2026-03-31'])
+  // the same debt under LongTermNotesPayable too is read once (the first tag wins)
+  assert.equal(extract(facts({ ...q, LongTermNotesPayable: usd(atQ1(780)) }), '2026-11-30').bal.debt.v, 840)
+  // the others that read balanceAt (statements, loader, sector.js, change.js) are unchanged: no borrowings at the quarter
+  assert.equal(balanceAt(facts(q), '2026-03-31').debt, null)
+})
+
