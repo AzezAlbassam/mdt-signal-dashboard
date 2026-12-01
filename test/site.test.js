@@ -641,3 +641,16 @@ test('debt and cash (POST-HOC 2026-12-01): a 10-Q that tags its non-current debt
   assert.equal(balanceAt(facts(q), '2026-03-31').debt, null)
 })
 
+test('studies (scripts/site/data/studies.json): every figure names a known source and a date; the quarters are numbers', () => {
+  const studies = JSON.parse(fs.readFileSync(new URL('../scripts/site/data/studies.json', import.meta.url), 'utf8'))
+  for (const [sym, p] of Object.entries(studies)) {
+    assert.match(sym, /^[A-Z]+:[A-Z.]+$/); assert.ok(p.title && p.cds && p.read)
+    for (const t of p.tiles) { assert.ok(Number.isFinite(t.v) && ['usd', 'x', 'bp'].includes(t.f), t.head); assert.ok(p.src[t.src] && (!t.also || p.src[t.also]), t.head); assert.match(t.at, /^\d{4}-\d\d-\d\d$/) }
+    for (const q of p.chart.quarters) assert.ok(Number.isFinite(q.cfo) && Number.isFinite(q.capex) && /^Q[1-4] FY\d\d$/.test(q.q), q.q)
+    for (const k of p.chart.src) assert.ok(p.src[k], k)
+  }
+  // Oracle: the six quarters to 31 Aug 2026 (capex 93,242 against operating cash 61,237, $M) and the 10-Q's borrowings
+  const o = studies['NYSE:ORCL'], six = o.chart.quarters.slice(-6), sum = (k) => six.reduce((a, q) => a + q[k], 0)
+  assert.deepEqual([sum('capex'), sum('cfo'), six.every((q) => q.capex > q.cfo), o.chart.quarters.at(-7).capex > o.chart.quarters.at(-7).cfo], [93242e6, 61237e6, true, false])
+  assert.equal(o.tiles[0].v, 125337e6)
+})

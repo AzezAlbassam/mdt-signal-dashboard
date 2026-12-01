@@ -500,6 +500,17 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       <div class="tiles" id="debtTiles"></div>
       <div class="src" id="debtSrc"></div>
     </section>
+    <section class="panel s12" id="stPanel" hidden>
+      <div class="keep">
+      <div class="eyebrow" id="stEye"></div>
+      <h2 class="claim" id="stTitle"></h2>
+      <p class="sub" id="stSub"></p>
+      <svg class="chart" id="stSvg" role="img" aria-label="Capital expenditures and cash from operations by quarter"></svg>
+      </div>
+      <div class="tiles" id="stTiles"></div>
+      <p class="sub" id="stCds" style="margin-top:14px"></p>
+      <div class="src" id="stSrc"></div>
+    </section>
     <section class="panel s12" id="tgPanel" hidden>
       <div class="keep">
       <div class="eyebrow">If it were wound up</div>
@@ -866,9 +877,9 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     if (o.dl) { const nx = o.dl.successor && BY.get(o.dl.successor); $('dlLine').innerHTML = `${esc(o.dl.line)}${o.dl.src?.url ? ` <a href="${esc(o.dl.src.url)}" target="_blank" rel="noopener">Read the filing</a>.` : ''}${nx ? ` <a href="#s-${slug(nx)}">Open $${esc(nx.s)} →</a>` : ''}` }
     $('shot').hidden = o.g == null
     $('shot').disabled = true // until its models are loaded, which the image lists
-    for (const id of ['modelsCap', 'modelsTiles', 'models', 'modelsSrc', 'sigTitle', 'sigTiles', 'sigList', 'shTitle', 'shSub', 'shWhy', 'shRows', 'shCalc', 'shSrc', 'shNotes', 'debtTitle', 'debtSub', 'debtTiles', 'debtSrc', 'tgTitle', 'tgSub', 'tgTiles', 'tgTable', 'tgSrc', 'ctTitle', 'ctSub', 'ctTiles', 'ctPeers', 'ctSrc', 'trTitle', 'trSub', 'trTiles', 'trSrc', 'lyTitle', 'lySub', 'lyDisc', 'lyTiles', 'lyPeers', 'lySrc', 'paceBox', 'valTitle', 'valSub', 'valTiles', 'zbar', 'valCap', 'valTable', 'bbTitle', 'bbSub', 'bbTiles', 'bbCap', 'keysTitle', 'keys', 'yearsTitle', 'yearsSub', 'yearsTiles', 'yearsCap']) $(id).innerHTML = ''
-    for (const id of ['modelsSvg', 'debtSvg', 'ctSvg', 'trSvg', 'val', 'bb', 'years']) off($(id))
-    $('debtPanel').hidden = true; $('tgPanel').hidden = true; $('ctPanel').hidden = true; $('trPanel').hidden = true; $('lyPanel').hidden = true
+    for (const id of ['modelsCap', 'modelsTiles', 'models', 'modelsSrc', 'sigTitle', 'sigTiles', 'sigList', 'shTitle', 'shSub', 'shWhy', 'shRows', 'shCalc', 'shSrc', 'shNotes', 'debtTitle', 'debtSub', 'debtTiles', 'debtSrc', 'stEye', 'stTitle', 'stSub', 'stTiles', 'stCds', 'stSrc', 'tgTitle', 'tgSub', 'tgTiles', 'tgTable', 'tgSrc', 'ctTitle', 'ctSub', 'ctTiles', 'ctPeers', 'ctSrc', 'trTitle', 'trSub', 'trTiles', 'trSrc', 'lyTitle', 'lySub', 'lyDisc', 'lyTiles', 'lyPeers', 'lySrc', 'paceBox', 'valTitle', 'valSub', 'valTiles', 'zbar', 'valCap', 'valTable', 'bbTitle', 'bbSub', 'bbTiles', 'bbCap', 'keysTitle', 'keys', 'yearsTitle', 'yearsSub', 'yearsTiles', 'yearsCap']) $(id).innerHTML = ''
+    for (const id of ['modelsSvg', 'debtSvg', 'stSvg', 'ctSvg', 'trSvg', 'val', 'bb', 'years']) off($(id))
+    $('debtPanel').hidden = true; $('stPanel').hidden = true; $('tgPanel').hidden = true; $('ctPanel').hidden = true; $('trPanel').hidden = true; $('lyPanel').hidden = true
     $('modelsTitle').textContent = 'Opening its numbers…'
     let d = null
     try { d = await getDetail(o.sym) } catch (e) { if (openSym === o.sym) $('modelsTitle').textContent = `Could not load its numbers: ${e.message}` ; return }
@@ -917,7 +928,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       <p class="src">Typical miss: how far the value was from the share price a year later, for the middle stock-date of the test. ${k === 't' ? 'The talk and how each method is built: PROTOCOL-VALUATION-BACKTEST-ADDENDUM-1.md; its results: RESULTS-VALUATION-BACKTEST-ADDENDUM-1.md.' : 'The search and its results: PROTOCOL-VALUATION-BACKTEST-ADDENDUM-2.md and RESULTS-VALUATION-BACKTEST-ADDENDUM-2.md.'} Figures from the company's SEC filings as named; prices as of ${o.at ? day(o.at) : 'the last save'}. Not advice.</p>`
   }
   const paceSrc = (o) => `The scale is in equal steps of growth, so a doubling is the same height everywhere. The latest months use the last consumer-price level published. Consumer prices: ${SNAP.cpiSrc ?? 'no source saved'}${SNAP.marketAt ? `, fetched ${SNAP.marketAt}` : ''}. ${o.at ? `Price from ${day(o.at)}.` : ''}`
-  function drawDetail(o, d) { drawCt(o, d); drawTr(o, d); drawSc(o, d); drawLy(o, d); drawModels(o, d); drawSig(o, d); drawDebt(o, d); drawTg(o, d); drawSh(o, d); paceBlock($('paceBox'), d.pace, `$${o.s}`, paceSrc(o)); drawVal(o, d); drawBb(o, d); drawKeys(o, d); drawYears(o, d) }
+  function drawDetail(o, d) { drawCt(o, d); drawTr(o, d); drawSc(o, d); drawLy(o, d); drawModels(o, d); drawSig(o, d); drawDebt(o, d); drawStudy(o, d); drawTg(o, d); drawSh(o, d); paceBlock($('paceBox'), d.pace, `$${o.s}`, paceSrc(o)); drawVal(o, d); drawBb(o, d); drawKeys(o, d); drawYears(o, d) }
 
   // ---- every model: the counted ones as bars against today's price, then all of them in a table, each with its value or its reason
   function drawModels(o, d) {
@@ -1259,6 +1270,46 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
         : [usd(p.fcf), `What is left after the spending? Free cash flow in fiscal ${L.y}: cash from operations of ${usd(L.cfo)} less capital expenditures of ${usd(L.capex)}`]])
     const of = (key) => p.src.find((x) => x.k === key), yr0 = of('year'), bal = of('bal'), ls = of('lease'), rp = of('rpo'), filed = (x) => `Form ${x.form} (filed ${dmy(x.filed)})`
     $('debtSrc').textContent = `Source: ${p.name ?? 'the company'}'s ${filed(yr0)} for the fiscal year ended ${dmy(yr0.end)} and its earlier annual reports${bal ? `; its balance sheet at ${dmy(bal.end)} from ${filed(bal)}` : ''}${ls ? `; lease liabilities at ${dmy(ls.end)} from ${filed(ls)}` : ''}${rp ? `; remaining performance obligations at ${dmy(rp.end)} from ${filed(rp)}` : ''}. Read through the SEC's XBRL company facts on ${dmy(p.at)}. Orange: capital expenditures. Grey: cash from operations.${p.how ? ` Borrowings are ${p.how}, as tagged; debt shown under other tags is not in them.` : ''} The heavy-debt signal above uses the data source's net debt, so the two can differ. Filed figures, not advice.`
+  }
+
+  // ---- a finished study's key figures (the snapshot's `study`, from scripts/site/data/studies.json: hand-read from public
+  // filings and quotes, each with its source and date). The claim is computed from the quarters: how many quarters in a
+  // row its capital spending has exceeded its operating cash. Five Cs: the capital spending of that run in the accent,
+  // the rest grey, the run's start marked; the tiles answer what it owes, when it falls due, whether it can pay the
+  // interest, what is under contract and what the market charges for its credit.
+  function drawStudy(o, d) {
+    const p = d.study, svg = $('stSvg'), S = `$${o.s}`
+    $('stPanel').hidden = !p
+    if (!p) return
+    const bn = (x) => { const a = Math.abs(x) / 1e9; return `${x < 0 ? '−' : ''}$${(a >= 1 ? a.toFixed(1) : a.toFixed(2)).replace(/\.0$/, '')}B` }
+    const Q = p.chart.quarters, n = Q.length, last = Q.at(-1)
+    let k = 0
+    while (k < n && Q[n - 1 - k].capex > Q[n - 1 - k].cfo) k += 1 // the run: quarters, counted back from the latest, of spending above operating cash
+    const run = Q.slice(n - k), add = (key) => run.reduce((a, q) => a + (q[key] ?? 0), 0), pre = add('pre')
+    $('stEye').textContent = p.title
+    $('stTitle').textContent = k >= 2 ? `${S} has spent more on capital projects than its operations brought in for ${k} quarters running: ${bn(add('capex'))} against ${bn(add('cfo'))}`
+      : `${S} spent ${bn(last.capex)} on capital projects in ${last.q}, against ${bn(last.cfo)} of cash from operations`
+    $('stSub').textContent = `Capital expenditures against cash from operations each quarter, as filed, ${Q[0].q} to ${last.q}.${pre > 0 && k >= 2 ? ` ${bn(pre)} of the operating cash in those ${k} quarters was customer prepayments.` : ''} ${p.cause ?? ''}`.trim()
+    const W = box(svg, 250), H = 250, small = W < 560, R = small ? 96 : 180, L0 = small ? 44 : 54, top = 24, bot = H - 26
+    const hi = Math.max(...Q.flatMap((q) => [q.capex, q.cfo])), Y = (v) => top + (bot - top) * (hi - v) / hi, gw = (W - L0 - R) / n, bw = Math.max(2.5, Math.min(26, gw * 0.38)), step = nice(hi / 2)
+    let s = [0, 1, 2, 3].map((m) => m * step).filter((v) => v <= hi).map((v) => T(L0 - 8, Y(v) + 4, 'ax', v ? bn(v) : '$0', 'end')).join('')
+    const every = Math.max(1, Math.ceil(52 / gw)) // on a narrow screen every second or third quarter is named, the latest always
+    Q.forEach((q, i) => {
+      const cx = L0 + i * gw + gw / 2, on = i >= n - k, rect = (x, v, col) => `<rect x="${f1(x)}" y="${f1(Y(v))}" width="${f1(bw)}" height="${f1(Math.max(1.5, Y(0) - Y(v)))}" fill="${col}"/>`
+      s += rect(cx - bw - 1, q.cfo, C.ctx) + rect(cx + 1, q.capex, on ? C.acc : C.axis)
+      if (q.pre) s += `<rect x="${f1(cx - bw - 1)}" y="${f1(Y(q.cfo))}" width="${f1(bw)}" height="${f1(Y(q.cfo - q.pre) - Y(q.cfo))}" fill="none" stroke="${C.ink}" stroke-width="1" stroke-dasharray="3 2"/>`
+      if ((n - 1 - i) % every === 0) s += T(cx, H - 6, 'ax', small ? q.q.replace(' FY', '/') : q.q, 'middle')
+    })
+    if (k >= 2 && k < n) { const x = L0 + (n - k) * gw; s += `<line x1="${f1(x)}" x2="${f1(x)}" y1="${top - 10}" y2="${f1(Y(0))}" stroke="${C.ink}" stroke-width="1"/>` + T(x - 6, top - 2, 'ctxl', small ? `${k} quarters` : `${k} quarters above cash`, 'end') }
+    s += `<line x1="${L0}" x2="${f1(W - R)}" y1="${f1(Y(0))}" y2="${f1(Y(0))}" stroke="${C.axis}"/>`
+    s += endLabels(W - R + 8, [{ y: Y(last.capex), cls: 'focus', lines: small ? ['Capital', 'spending', bn(last.capex)] : ['Capital spending', bn(last.capex)] }, { y: Y(last.cfo), cls: 'ctxl', lines: small ? ['Cash from', 'operations', bn(last.cfo)] : ['Cash from operations', bn(last.cfo)] },
+      ...(last.pre ? [{ y: Y(last.cfo - last.pre / 2), cls: 'ax', lines: small ? ['dashed:', bn(last.pre), 'prepaid'] : [`dashed: ${bn(last.pre)} of it`, 'customer prepayments'] }] : [])], top - 8, H - 10)
+    svg.innerHTML = s
+    const fmt = (t) => (t.f === 'usd' ? bn(t.v) : t.f === 'x' ? `${t.v.toFixed(1)}×` : t.f === 'bp' ? `${Math.round(t.v)}bp` : String(t.v))
+    const named = (key) => p.src[key]?.short ?? key
+    $('stTiles').innerHTML = tilesHtml(p.tiles.map((t) => [fmt(t), `${t.head}: ${t.text}. Source: ${named(t.src)}${t.also ? ` and ${named(t.also)}` : ''}, as of ${dmy(t.at)}.`]))
+    $('stCds').textContent = p.cds ?? ''
+    $('stSrc').textContent = `Source: ${Object.values(p.src).map((x) => x.long).join('; ')}. Quarterly cash flows are year-to-date figures less the previous year-to-date. Orange: capital spending in the quarters of the current run; light grey: earlier capital spending; grey: cash from operations; dashed: customer prepayments inside it. Read by hand on ${dmy(p.read)} for a study (${p.study}), not refreshed with the rest of the page. Filed figures and a market quote, not advice.`
   }
 
   // ---- if it were wound up (the snapshot's `tg`, every US stock; scripts/site/tangible.js). Three readings of its latest

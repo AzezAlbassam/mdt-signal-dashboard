@@ -1,0 +1,180 @@
+{
+ "NYSE:ORCL": {
+  "title": "Oracle's debt and contracts",
+  "read": "2026-12-01",
+  "study": "plan item B11",
+  "src": {
+   "q": {
+    "short": "10-Q",
+    "long": "10-Q for the quarter ended 31 Aug 2026, filed 11 Sep 2026 (0001193125-26-389274)"
+   },
+   "k": {
+    "short": "10-K",
+    "long": "10-K for the year ended 31 May 2026, filed 22 Jun 2026 (0001193125-26-277521)"
+   },
+   "er": {
+    "short": "8-K earnings release",
+    "long": "8-K earnings release of 10 Sep 2026 (0001193125-26-387905)"
+   },
+   "nov": {
+    "short": "its 8-K and FWP of Nov 2026",
+    "long": "8-K of 4 Nov 2026 (0001193125-26-447507) and its pricing term sheet of 2 Nov 2026 (FWP 0001193125-26-443918)"
+   },
+   "xbrl": {
+    "short": "SEC XBRL company facts",
+    "long": "the SEC's XBRL company facts for the earlier quarters (each quarter's 10-Q or 10-K), read 1 Dec 2026"
+   },
+   "bond": {
+    "short": "FINRA TRACE via TradingView; FRED",
+    "long": "the FINRA TRACE yield of its 4.9% note due 6 Feb 2033 (CUSIP 68389X CP8; TradingView FINRA:ORCL5535961, weekly) less the 7-year Treasury yield (FRED DGS7) on the same Friday; the BBB index is the ICE BofA BBB US Corporate Index option-adjusted spread (FRED BAMLC0A4CBBB); read 1 Dec 2026"
+   }
+  },
+  "chart": {
+   "quarters": [
+    {
+     "q": "Q2 FY24",
+     "end": "2023-11-30",
+     "cfo": 143000000,
+     "capex": 1080000000
+    },
+    {
+     "q": "Q3 FY24",
+     "end": "2024-02-29",
+     "cfo": 5475000000,
+     "capex": 1674000000
+    },
+    {
+     "q": "Q4 FY24",
+     "end": "2024-05-31",
+     "cfo": 6081000000,
+     "capex": 2798000000
+    },
+    {
+     "q": "Q1 FY25",
+     "end": "2024-08-31",
+     "cfo": 7427000000,
+     "capex": 2303000000
+    },
+    {
+     "q": "Q2 FY25",
+     "end": "2024-11-30",
+     "cfo": 1304000000,
+     "capex": 3970000000
+    },
+    {
+     "q": "Q3 FY25",
+     "end": "2025-02-28",
+     "cfo": 5933000000,
+     "capex": 5862000000
+    },
+    {
+     "q": "Q4 FY25",
+     "end": "2025-05-31",
+     "cfo": 6157000000,
+     "capex": 9080000000
+    },
+    {
+     "q": "Q1 FY26",
+     "end": "2025-08-31",
+     "cfo": 8140000000,
+     "capex": 8502000000
+    },
+    {
+     "q": "Q2 FY26",
+     "end": "2025-11-30",
+     "cfo": 2066000000,
+     "capex": 12033000000
+    },
+    {
+     "q": "Q3 FY26",
+     "end": "2026-02-28",
+     "cfo": 7151000000,
+     "capex": 18635000000
+    },
+    {
+     "q": "Q4 FY26",
+     "end": "2026-05-31",
+     "cfo": 14620000000,
+     "capex": 16493000000,
+     "pre": 4592000000
+    },
+    {
+     "q": "Q1 FY27",
+     "end": "2026-08-31",
+     "cfo": 23103000000,
+     "capex": 28499000000,
+     "pre": 11363000000
+    }
+   ],
+   "src": [
+    "q",
+    "k",
+    "xbrl",
+    "er"
+   ]
+  },
+  "tiles": [
+   {
+    "v": 125337000000,
+    "f": "usd",
+    "head": "Borrowings",
+    "text": "notes payable and other borrowings as filed, $125,337M, at 31 Aug 2026; $7.63B of it due within a year, against $37.1B of cash and marketable securities",
+    "src": "q",
+    "at": "2026-08-31"
+   },
+   {
+    "v": 132066000000,
+    "f": "usd",
+    "head": "Net debt with leases",
+    "text": "borrowings of $125.3B less cash and marketable securities of $37.1B (net debt $88.3B), plus $43.8B of operating and finance lease liabilities",
+    "src": "q",
+    "at": "2026-08-31"
+   },
+   {
+    "v": 288000000000,
+    "f": "usd",
+    "head": "Leases signed, not yet begun",
+    "text": "data-centre leases expected to start between late 2026 and fiscal 2029, for 15 to 19 years, undiscounted and not on its balance sheet ($260B at 31 May 2026)",
+    "src": "q",
+    "at": "2026-08-31"
+   },
+   {
+    "v": 10145000000,
+    "f": "usd",
+    "head": "Most due in any year to fiscal 2031",
+    "text": "principal due by fiscal year (ends 31 May): 2027 $7.2B, 2028 $10.1B, 2029 $5.5B, 2030 $7.3B, 2031 $9.8B, after that $90.3B. The $10B of notes sold on 4 Nov 2026 add $2.0B in 2030 and the rest after 2031",
+    "src": "k",
+    "at": "2026-05-31",
+    "also": "nov"
+   },
+   {
+    "v": 4.517241379310345,
+    "f": "x",
+    "head": "Interest cover",
+    "text": "operating income of $23.1B over interest expense of $5.1B, the four quarters to 31 Aug 2026; its credit line requires EBITDA of at least 3 times net interest",
+    "src": "q",
+    "at": "2026-08-31",
+    "also": "k"
+   },
+   {
+    "v": 664000000000,
+    "f": "usd",
+    "head": "Contracted backlog (RPO)",
+    "text": "remaining performance obligations; about 13% (about $86B) to be recognised within 12 months. The filings do not say how much rests on its largest customers",
+    "src": "q",
+    "at": "2026-08-31"
+   },
+   {
+    "v": 367,
+    "f": "bp",
+    "head": "Bond spread",
+    "text": "its 4.9% note due 2033 over 7-year Treasuries, week of 27 Nov 2026, the highest since this series starts (Feb 2023; low 67bp in the week of 26 Sep 2025); the BBB corporate index was 122bp the same day",
+    "src": "bond",
+    "at": "2026-11-27",
+    "bench": 122
+   }
+  ],
+  "cause": "The spending is mainly data-centre expansion (its 10-Q); the gap was paid with new notes, new shares and preferred stock, and customer prepayments (its 10-K, 10-Q and 8-Ks).",
+  "cds": "No source of its credit default swap (CDS) price is reachable from here, so no CDS figure is shown. The bond spread is a related but different measure: the extra yield the market asks on one of its bonds over Treasuries, not the price of insuring its debt against default."
+ }
+}

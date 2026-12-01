@@ -273,6 +273,13 @@ performance obligations when tagged, else free cash flow. A tile without its num
   2. `NODE_PATH=$(npm root -g) node scripts/site/compute.cjs <scratchpad>/sdb <scratchpad>/computed.json`
   3. `node scripts/site/snapshot.js <scratchpad>/computed.json > <scratchpad>/snapshot.json`, then seal as below.
   Step 1 reads the heavy-debt list from the computed file, so after new quotes: compute, debt.js, compute again.
+- POST-HOC 2026-12-01 (sixth round, debt.js header): the panel reads `LongTermNotesAndLoans` as debt due after a year,
+  after `LongTermNotesPayable` (only `extract` does; the statements, sector.js and change.js are unchanged). Oracle's
+  panel now reads its 10-Q of 31 Aug 2026 ($125,337M); one other stock's panel changed (borrowings now read, but they
+  fail the cross-check, so it still shows a reason). Its two `azdebt` documents (b02, b24) were set from the re-read rows.
+- A study's key figures on a stock's page (2026-12-01): `scripts/site/data/studies.json`, by symbol (public filings and
+  quotes, read by hand, each tile with its source and date), attached by snapshot.js as `study`, drawn after the debt
+  panel. First: Oracle's debt and contracts (plan B11; the study is in the scratchpad, orcl/STUDY.md).
 - The `azdebt` documents name stocks of the private list: they stay in the scratchpad and are saved with ArtifactData
   as the documents `azdebt/b00 … b31` of the stocks page's database (set each from its file), never committed. They
   exist since 2026-11-30 (version 1), so a later write needs each document's version. A new export must include the
