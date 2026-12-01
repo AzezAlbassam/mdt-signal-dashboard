@@ -7,12 +7,18 @@
 // The acceptance test of the Shariah screen on the site: the stocks page is used by hand (every stock's row clicked open,
 // its verdict read off the screen, a number of shares typed into its calculator; every fund's card the same way), then
 // the site's page is opened on the snapshot and used the same way, and the two must agree for every stock and fund.
+//   NODE_PATH=$(npm root -g) node scripts/site/compute.cjs --statements <SEC out dir> <export dir> <out.json>
+// Shadow mode, for the comparison before a switch of statements source (scripts/site/shadow.js has its rules): the
+// 10-K/10-Q filers' statements and the quote's twelve-month figures come from the SEC files of scripts/sec/load-statements.js
+// instead of TradingView's saves; everything else is the same. Never used to build the site.
 const { chromium } = require('playwright')
 const fs = require('fs')
 const path = require('path')
 const root = path.join(__dirname, '../../')
-const CHECK = process.argv[2] === '--shariah-check'
-const [dir, outFile] = process.argv.slice(CHECK ? 3 : 2) // in the check, the second path is the snapshot to compare
+const argv = process.argv.slice(2), si = argv.indexOf('--statements')
+const STATEMENTS = si >= 0 ? argv.splice(si, 2)[1] : null
+const CHECK = argv[0] === '--shariah-check'
+const [dir, outFile] = argv.slice(CHECK ? 1 : 0) // in the check, the second path is the snapshot to compare
 const COLUMNS = dir === '--columns' // print the quote columns the page asks TradingView for, and stop
 if (!COLUMNS && (!dir || !outFile)) { console.error('usage: node scripts/site/compute.cjs <export dir> <out.json>\n       node scripts/site/compute.cjs --shariah-check <export dir> <snapshot.json>'); process.exit(1) }
 
@@ -31,6 +37,10 @@ for (const coll of COLUMNS ? [] : fs.readdirSync(dir)) {
   for (const k of Object.keys(store)) if (k.startsWith('azq/')) delete store[k]
   if (Object.keys(best).length) store['qsnap/azq'] = { rows: Object.fromEntries(Object.values(best).map((v) => [v.sym.replace(/[^A-Za-z0-9_-]/g, '_'), v])) }
 }
+// shadow mode: the SEC statements in place of TradingView's (scripts/site/shadow.js)
+const SHADOW = STATEMENTS ? require('./shadow.js').applyStatements(store, STATEMENTS) : null
+if (SHADOW) console.error(`statements: SEC for ${SHADOW.syms.length} stocks (${STATEMENTS}), TradingView for the rest`)
+const OVERLAY = SHADOW ? require('./shadow.js').overlayQuote.toString() : null
 let html = fs.readFileSync(root + 'pages/stocks.html', 'utf8')
 const HOOK = '  async function boot() {'
 if (html.split(HOOK).length !== 2) throw new Error('the page changed: boot() not found exactly once')
@@ -71,7 +81,8 @@ html = html.replace(HOOK, () => '  window.__az = { state, compute, putQuote, wea
   // rule H's change months (document azchange/rows, scripts/site/change.js): { sym: 'YYYY-MM' or null (all cut) }
   const CHANGE = store['azchange/rows']?.rows ?? {}
   const CUT = Object.fromEntries(Object.entries(CHANGE).filter(([, r]) => r.change).map(([k, r]) => [k, [r.change.from ?? null, !!r.change.years]]))
-  const out = await page.evaluate((CUT) => {
+  const out = await page.evaluate(([CUT, TTM, OVERLAY]) => {
+    const overlay = OVERLAY ? new Function(`return ${OVERLAY}`)() : null // shadow mode only
     const { state, compute, putQuote, weakFair, preProfit, peNow, closesN, SHARIAH, FUNDS, shIn, shJudge, shBlock, shChip, fundCard, fundOld, wd, renderFunds } = window.__az
     // ---- the Shariah screen, exactly as the page shows it. Each stock's block is the page's own shBlock(sym), drawn here
     // and read back: the verdict word, the sentence of reasons, the four readings (name, limit, the page's own mark, the
@@ -142,6 +153,7 @@ html = html.replace(HOOK, () => '  window.__az = { state, compute, putQuote, wea
     for (const sym of syms) {
       const sn = state.snap[sym]
       if (!state.quotes[sym] && sn?.row) putQuote(sym, sn.row, sn.at) // the page's own entry point (freshQuote)
+      if (overlay && TTM[sym] && state.quotes[sym]) state.quotes[sym] = overlay(state.quotes[sym], TTM[sym]) // shadow mode: the SEC's twelve months
       let err = null
       try { compute(sym) } catch (e) { err = String(e?.message ?? e) }
       stocks.push({ ...core(sym, err), shariah: shOf(sym) })
@@ -170,12 +182,13 @@ html = html.replace(HOOK, () => '  window.__az = { state, compute, putQuote, wea
       try { compute(sym) } catch {}
     }
     return { stocks, funds: fundsOf(), shariahBuilt: SHARIAH?.built ?? null, lists: { us: state.lists.us.length, sa: state.lists.sa.length, fav: state.lists.fav.length } }
-  }, CUT)
+  }, [CUT, SHADOW?.ttm ?? {}, OVERLAY])
   await browser.close()
   // rule H's change of business, rule P's AI-infrastructure figures and rule T's treasury figures (azchange/rows)
   for (const s of out.stocks) { const r = CHANGE[s.sym]; s.change = r?.change ?? null; s.ai = r?.ai ?? null; s.treasury = r?.treasury ?? null; s.checked = r?.checked ?? null }
   // the month each former blank-cheque company began trading as itself (scripts/site/listing.js; document meta/azlisted)
   for (const s of out.stocks) s.listed = store['meta/azlisted']?.map?.[s.sym] ?? null
+  if (SHADOW) { const sec = new Set(SHADOW.syms); for (const s of out.stocks) s.statements = sec.has(s.sym) ? 'sec' : 'tradingview' }
   // fiscal years older than the 16 the page keeps (documents azdeep/<date>; scripts/site/zones.js fullHist), newest document last
   const deep = {}
   for (const k of Object.keys(store).filter((x) => x.startsWith('azdeep/')).sort()) Object.assign(deep, store[k].rows ?? {})
