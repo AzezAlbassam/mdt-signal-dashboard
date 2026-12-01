@@ -33,6 +33,8 @@
 // `moves` through compute.cjs: s.moved): the one line its page shows under the card, with the filing. It keeps its value.
 // 2026-12-01 (plan B2): `rrg`, the sector rotation graph for the Market page (scripts/site/rrg.js, from the public
 // scripts/site/data/sectors.json). Gold joins `race` (plan A4) through market.json's `ytd.gold`.
+// 2026-12-01 (plan B1): `izones`, the index zones tested on past years (scripts/site/zones-index.js,
+// PROTOCOL-INDEX-ZONES.md), from the public scripts/site/data/indexes.json; absent until that file is saved.
 // The plain snapshot holds TradingView's numbers for the owner's own use: it stays out of the repository
 // (scripts/site/seal.js seals it for the deploy workflow).
 import fs from 'node:fs'
@@ -52,6 +54,7 @@ import { tangiblePanel, priceToTangible } from './tangible.js'
 import { L_NOTE } from './young.js'
 import { views } from './views.js'
 import { rrgPanel } from './rrg.js'
+import { izonesPanel } from './zones-index.js'
 
 const fin = (x) => (Number.isFinite(x) ? x : null)
 const r4 = (x) => (Number.isFinite(x) ? +x.toPrecision(6) : null)
@@ -151,7 +154,7 @@ export function buildSnapshot(computed, now = Date.now(), market = null) {
   const funds = computed.funds ? { ...computed.funds, list: computed.funds.list.map(({ bad, top, ...head }) => head) } : null
   for (const f of computed.funds?.list ?? []) (details[bucketOf(`fund:${f.sym}`)] ??= {})[`fund:${f.sym}`] = { bad: f.bad, top: f.top }
   const gone = (computed.gone ?? []).map((r) => { const [x, t] = r.sym.split(':'); return { sym: r.sym, s: t, x, m: 'us', n: r.was ?? r.name ?? '', note: r.short, dl: dlOf(r) } })
-  return { v: 2, builtAt: new Date(now).toISOString(), stocks, details, ...(gone.length ? { gone } : {}), ...(funds ? { funds, shAt: computed.shariahBuilt ?? null } : {}), ...(idx ? { idx, cpiSrc: market.cpiSrc, marketAt: market.fetched, race: race(market.ytd) } : {}), ...(computed.rhcompq && !rhPanel(computed.rhcompq.rows).none ? { breadth: rhPanel(computed.rhcompq.rows) } : market?.breadth ? { breadth: { ...breadthPanel(market.breadth), src: market.breadth.src, fetched: market.breadth.fetched } } : {}), ...(market?.sectors ? { rrg: rrgPanel(market.sectors) } : {}), ...(computed.pring ? { pring: { ...pringPanel(computed.pring.rows), err: computed.pring.meta?.d10err ?? null } } : {}) }
+  return { v: 2, builtAt: new Date(now).toISOString(), stocks, details, ...(gone.length ? { gone } : {}), ...(funds ? { funds, shAt: computed.shariahBuilt ?? null } : {}), ...(idx ? { idx, cpiSrc: market.cpiSrc, marketAt: market.fetched, race: race(market.ytd) } : {}), ...(computed.rhcompq && !rhPanel(computed.rhcompq.rows).none ? { breadth: rhPanel(computed.rhcompq.rows) } : market?.breadth ? { breadth: { ...breadthPanel(market.breadth), src: market.breadth.src, fetched: market.breadth.fetched } } : {}), ...(market?.sectors ? { rrg: rrgPanel(market.sectors) } : {}), ...(market?.indexes ? { izones: izonesPanel(market.indexes) } : {}), ...(computed.pring ? { pring: { ...pringPanel(computed.pring.rows), err: computed.pring.meta?.d10err ?? null } } : {}) }
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -161,7 +164,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   for (const s of computed.stocks) s.sector = sector[s.sym] ?? null
   const studies = JSON.parse(fs.readFileSync(new URL('./data/studies.json', import.meta.url), 'utf8'))
   for (const s of computed.stocks) if (studies[s.sym]) s.study = studies[s.sym]
-  const snap = buildSnapshot(computed, Date.now(), { ...JSON.parse(fs.readFileSync(new URL('./data/market.json', import.meta.url), 'utf8')), ...(fs.existsSync(new URL('./data/breadth.json', import.meta.url)) ? { breadth: JSON.parse(fs.readFileSync(new URL('./data/breadth.json', import.meta.url), 'utf8')) } : {}), sectors: JSON.parse(fs.readFileSync(new URL('./data/sectors.json', import.meta.url), 'utf8')) })
+  const snap = buildSnapshot(computed, Date.now(), { ...JSON.parse(fs.readFileSync(new URL('./data/market.json', import.meta.url), 'utf8')), ...(fs.existsSync(new URL('./data/breadth.json', import.meta.url)) ? { breadth: JSON.parse(fs.readFileSync(new URL('./data/breadth.json', import.meta.url), 'utf8')) } : {}), sectors: JSON.parse(fs.readFileSync(new URL('./data/sectors.json', import.meta.url), 'utf8')), ...(fs.existsSync(new URL('./data/indexes.json', import.meta.url)) ? { indexes: JSON.parse(fs.readFileSync(new URL('./data/indexes.json', import.meta.url), 'utf8')) } : {}) })
   const valued = snap.stocks.filter((o) => o.az > 0).length
   if (snap.stocks.length < 5 || !valued) { console.error(`only ${snap.stocks.length} stocks, ${valued} valued: the computation looks incomplete`); process.exit(1) }
   console.error(`${snap.stocks.length} stocks, ${valued} with an Aziz Value (${snap.stocks.filter((o) => o.sus).length} of them not ranked), ${snap.stocks.filter((o) => o.fav).length} favourites`)

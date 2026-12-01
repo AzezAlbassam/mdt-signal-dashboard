@@ -43,6 +43,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{ou
 .tile b{display:block;font:700 25px/1.25 var(--f);color:var(--ink);font-variant-numeric:tabular-nums}
 .tile b.lo{color:var(--acc)}
 .tiles.t4{grid-template-columns:repeat(4,minmax(0,1fr))}
+#izBox text.now{font:700 13.5px var(--f);fill:var(--ink)}
 #rrgBox text.focus,#rrgBox text.ctxl{paint-order:stroke;stroke:var(--card);stroke-width:3px;stroke-linejoin:round}
 .tile span{display:block;font:400 13px/1.45 var(--f);color:var(--mut)}
 .src{font:400 11.5px/1.5 var(--f);color:var(--axt);margin-top:12px;overflow-wrap:anywhere}
@@ -162,7 +163,7 @@ footer{font:400 12px/1.7 var(--f);color:var(--axt)}
 .vtable .pick{display:block;font:700 10.5px var(--f);letter-spacing:.1em;text-transform:uppercase;color:var(--acc)}
 .ptable{display:grid;grid-template-columns:minmax(0,1.2fr) repeat(4,minmax(0,1fr));gap:0 12px;font:400 13.5px var(--f);font-variant-numeric:tabular-nums;margin-top:14px}
 .ptable>div{padding:5px 0;border-bottom:1px solid var(--axis);min-width:0;color:var(--mut)}.ptable>div:not(:nth-child(5n+1)){text-align:end}
-.ptable .th{font:500 11.5px/1.35 var(--f);color:var(--axt)}.ptable .me{font-weight:800;color:var(--acc)}
+.ptable .th{font:500 11.5px/1.35 var(--f);color:var(--axt)}.ptable .me{font-weight:800;color:var(--acc)}.ptable .izr{font-size:.88em;color:var(--axt)}
 .ltable{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr));gap:0 12px;font:400 13.5px var(--f);font-variant-numeric:tabular-nums;margin-top:14px}
 .ltable>div{padding:5px 0;border-bottom:1px solid var(--axis);min-width:0;color:var(--mut)}.ltable>div:not(:nth-child(4n+1)){text-align:end}
 .ytable{display:grid;grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr));gap:0 12px;font:400 13.5px var(--f);font-variant-numeric:tabular-nums;margin-top:14px}
@@ -394,6 +395,10 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     <section class="panel s12">
       <div class="eyebrow">Sector rotation against the S&amp;P 500</div>
       <div id="rrgBox"></div>
+    </section>
+    <section class="panel s12" id="izPanel" hidden>
+      <div class="eyebrow">Index zones, tested on past years</div>
+      <div id="izBox"></div>
     </section>
     <section class="panel s12">
       <div class="eyebrow">Nasdaq new highs against new lows</div>
@@ -1712,8 +1717,62 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     }
     svg.innerHTML = s + labels
   }
+  // ---- the index zones, tested on past years (plan B1; scripts/site/zones-index.js, PROTOCOL-INDEX-ZONES.md). Each month's
+  // boxes come from the months before it only. Accumulation takes the accent (the site's below-value side); risk is grey.
+  let izKey = null
+  function drawIz() {
+    const el = $('izBox'), z = SNAP.izones
+    $('izPanel').hidden = !z
+    if (!z) return
+    if (z.none) { el.innerHTML = `<h2 class="claim">No index zones can be drawn yet</h2><p class="sub">${esc(z.none)}.</p>`; return }
+    const keys = Object.keys(z.idx)
+    if (!keys.includes(izKey)) izKey = keys[0]
+    const g = z.idx[izKey], seg = `<div class="seg" id="izSeg" role="group" aria-label="Which index">${keys.map((k) => `<button type="button" data-v="${k}" aria-pressed="${k === izKey}">${esc(z.idx[k].name)}</button>`).join('')}</div>`
+    if (g.none) { el.innerHTML = `<h2 class="claim">No zones can be drawn for the ${esc(g.name)} yet</h2><p class="sub">${esc(g.none)}.</p>${seg}`; el.querySelector('#izSeg').onclick = izClick; return }
+    const ZN = { acc: 'accumulation', deep: 'deep accumulation', risk: 'risk', high: 'high risk' }, row = (k) => g.table.find((t) => t.k === k)
+    const lvl = (x) => (x >= 100 ? Math.round(x).toLocaleString('en-US') : x.toFixed(2)), n = g.c.length, last = n // the month in progress is box n
+    const toAcc = g.now.c / g.b.acc[last] - 1, toRisk = g.b.risk[last] / g.now.c - 1
+    const title = g.now.zone ? `The ${g.name} closed ${mon(g.now.m)} in its ${ZN[g.now.zone]} zone, ${/acc|deep/.test(g.now.zone) ? `${pc0(1 - g.now.c / g.now.pkM)} under its inflation-adjusted peak` : `${pc0(g.now.c / g.now.gpM - 1)} over its 10-year growth path`}`
+      : `The ${g.name} closed ${mon(g.now.m)} between its zones, ${pc0(toAcc)} above accumulation and ${pc0(toRisk)} under risk`
+    const med = (h) => (h.med == null ? null : full(h.med)), full = (x) => `${x >= 0 ? '+' : '−'}${Math.abs(100 * x).toFixed(0)}%`
+    const cell = (h) => (h.n ? `${full(h.med)}<br><span class="izr">${h.n > 1 ? `${full(h.lo)} to ${full(h.hi)}` : 'one entry'}</span>` : h.n === 0 ? 'not yet' : '')
+    const word = { better: 'better', 'no better': 'no better', 'too few': 'too few' }, A = row('acc'), Rk = row('risk'), focus = A.n ? A : Rk
+    const tile = (t, h) => (t[`h${h}`].n ? [med(t[`h${h}`]), `median ${h}-month change after the ${t.at.length} ${plural(t.at.length, 'entry', 'entries')} into ${ZN[t.k]}${t[`h${h}`].n < t.at.length ? ` (${t[`h${h}`].n} with ${h} months behind them)` : ''}; any month: ${full(t[`h${h}`].base)}`, t.side === 'low' && t[`h${h}`].med > t[`h${h}`].base]
+      : [null, `No entry into ${ZN[t.k]} has ${h} months behind it yet, so there is no result to show`])
+    const vz = z.verdicts[g.now.zone ?? (toAcc < toRisk ? 'acc' : 'risk')], vname = ZN[g.now.zone ?? (toAcc < toRisk ? 'acc' : 'risk')]
+    el.innerHTML = `<h2 class="claim">${esc(title)}</h2>
+      <p class="sub">Accumulation: at least 20% under its inflation-adjusted peak and at or under its 10-year growth path (deep: 40% under the peak and 20% under the path). Risk: within 5% of that peak and at least 25% over the path (high risk: 50% over). Each month's boxes are built from the months before it only, as they stood at the time.</p>
+      ${seg}
+      <svg class="chart" role="img" aria-label="The ${esc(g.name)}'s monthly close since ${esc(mon(g.from))} on a log scale, with the accumulation and risk boxes of each month and each entry into accumulation numbered"></svg>
+      <div class="tiles">${tilesHtml([tile(A, 36), tile(Rk, 36), [vz.works === 'works' ? 'Works' : vz.works === 'mixed' ? 'Mixed' : 'Does not work', `the ${vname} zone, by the test written before the run: better than a random month at 12 and 36 months in at least 2 of the ${vz.of} indexes (here ${vz.both})`]])}</div>
+      <div class="ptable"><div class="th">Zone</div><div class="th">Times entered</div><div class="th">12 months later: median, range</div><div class="th">36 months later: median, range</div><div class="th">Against a random month (12 / 36)</div>
+        ${g.table.map((t) => { const me = t.now ? ' class="me"' : ''; return `<div${me}>${cap(ZN[t.k])}${t.now ? ' (now)' : ''}</div><div>${t.n}</div><div>${cell(t.h12)}</div><div>${cell(t.h36)}</div><div>${word[t.h12.read]} / ${word[t.h36.read]}</div>` }).join('')}
+        <div>Any month</div><div>${n} months</div><div>${A.h12.base == null ? 'not yet' : full(A.h12.base)}</div><div>${A.h36.base == null ? 'not yet' : full(A.h36.base)}</div><div>the benchmark</div></div>
+      <details class="more"><summary>The ${focus.at.length} ${plural(focus.at.length, 'entry', 'entries')} into ${ZN[focus.k]}, numbered as on the chart</summary><p class="sub" style="margin-top:8px">${focus.at.map((m, j) => `${j + 1}. ${mon(m)}`).join(' · ') || 'None yet.'}</p></details>
+      <div class="src">"Entered": a month whose close is inside the box built for it, when the month before closed outside. Changes are of the price index (no dividends), from that month's close. "Against a random month": ${z.draws.toLocaleString('en-US')} random draws of as many months from the same years; "better" when at most ${Math.round(100 * z.pMax)}% of them did as well (accumulation: higher, risk: lower), "too few" under 3 entries with a result. The three indexes move together, so they are not three separate tests. Rules written down and committed before the first run on these prices (PROTOCOL-INDEX-ZONES.md). Prices: ${esc(g.src)}; consumer prices: ${esc(z.cpiSrc ?? '')}. Boxes from ${esc(mon(g.from))}; the last box is ${esc(mon(g.now.live))}'s, from the closes up to ${esc(mon(g.now.m))}. How the zones did in the past, not a forecast.</div>`
+    el.querySelector('#izSeg').onclick = izClick
+    const svg = el.querySelector('svg'), W = box(svg, innerWidth < 700 ? 280 : 360), H = svg.clientHeight, small = W < 560, L = 50, R = small ? 96 : 120, T0 = 10, B = H - 26
+    const m0 = idxOf(g.from), X = (i) => L + (W - L - R) * i / (n + 1) // month i spans X(i) to X(i + 1); its close sits at X(i + 1)
+    const lc = g.c.map(Math.log), lo = Math.min(...lc) - 0.25, hi = Math.max(...lc) + 0.25, Y = (v) => T0 + (B - T0) * (hi - Math.log(v)) / (hi - lo), cl = (y) => Math.max(T0, Math.min(B, y))
+    const band = (edge, toTop) => { const top = []; edge.forEach((e, i) => { if (e != null) { const y = cl(Y(e)); top.push([X(i), y], [X(i + 1), y]) } }); return top.length ? `M${f1(top[0][0])} ${toTop ? T0 : B}${P(top).replace(/^M/, 'L')}L${f1(top.at(-1)[0])} ${toTop ? T0 : B}Z` : '' }
+    let s = `<path d="${band(g.b.acc)}" fill="${C.acc}" fill-opacity="0.13"/><path d="${band(g.b.deep)}" fill="${C.acc}" fill-opacity="0.22"/><path d="${band(g.b.risk, true)}" fill="${C.ctx}" fill-opacity="0.22"/><path d="${band(g.b.high, true)}" fill="${C.ctx}" fill-opacity="0.32"/>`
+    const tk = [1, 10, 100, 1000, 10000, 100000].filter((v) => Y(v) > T0 + 8 && Y(v) < B - 4)
+    for (const v of (tk.length > 3 ? tk.filter((_, j) => j % 2 === (tk.length - 1) % 2) : tk)) s += T(L - 8, Y(v) + 4, 'ax', v.toLocaleString('en-US'), 'end')
+    s += yearTicks(m0, m0 + n, (m) => X(m - m0), W - L - R, H - 6)
+    s += `<line x1="${f1(X(n))}" x2="${f1(X(n))}" y1="${T0}" y2="${B}" stroke="${C.bench}" stroke-dasharray="3 4"/>` // the month in progress: its boxes are today's
+    s += `<path d="${P(g.c.map((c, i) => [X(i + 1), Y(c)]))}" fill="none" stroke="${C.ink}" stroke-width="1.6" stroke-linejoin="round"/>`
+    const at = (m) => idxOf(m) - m0
+    for (const m of (focus === A ? Rk : A).at) { const i = at(m); s += `<circle cx="${f1(X(i + 1))}" cy="${f1(Y(g.c[i]))}" r="3" fill="none" stroke="${C.bench}" stroke-width="1.2"/>` }
+    focus.at.forEach((m, j) => { const i = at(m), x = X(i + 1), y = Y(g.c[i]); s += `<circle cx="${f1(x)}" cy="${f1(y)}" r="4.5" fill="${C.acc}"/>` + T(x, y + 17, 'zone halo', j + 1, 'middle') })
+    s += `<circle cx="${f1(X(n))}" cy="${f1(Y(g.now.c))}" r="4" fill="${C.ink}"/>`
+    const ends = [{ y: Y(g.now.c), cls: 'now', lines: [mon(g.now.m), lvl(g.now.c)] }]
+    if (Y(g.b.acc[last]) < B - 10) ends.push({ y: Math.max(Y(g.b.acc[last]) + 14, Y(g.now.c) + 34), cls: 'zone', lines: ['Accumulation', `under ${lvl(g.b.acc[last])}`] })
+    if (Y(g.b.risk[last]) > T0 + 10) ends.push({ y: Math.min(Y(g.b.risk[last]) - 20, Y(g.now.c) - 34), cls: 'ctxl', lines: ['Risk', `over ${lvl(g.b.risk[last])}`] })
+    svg.innerHTML = s + endLabels(X(n + 1) + 8, ends, T0, B)
+  }
+  function izClick(e) { const v = e.target.closest('button')?.dataset.v; if (v && v !== izKey) { izKey = v; drawIz() } }
   function drawIdx() {
-    drawRace(); drawRrg(); drawBreadth(); drawPring(); drawFp()
+    drawRace(); drawRrg(); drawIz(); drawBreadth(); drawPring(); drawFp()
     const box = $('idxList')
     if (!SNAP.idx) { box.innerHTML = '<section class="panel"><h2 class="claim">No index series has been uploaded yet</h2></section>'; return }
     box.innerHTML = Object.keys(SNAP.idx).map((k) => `<section class="panel"><div class="eyebrow">${esc(SNAP.idx[k].name)}: growth and risk</div><div data-k="${k}"></div></section>`).join('')

@@ -86,6 +86,17 @@ then deploy and check the live page.
   over the next 12 and 36 months.
   Done when: a unit test proves that changing a later month never changes an earlier month's zone, and the table's
   counts can be recounted by hand from the chart for one zone.
+  2026-12-01: rules committed first (PROTOCOL-INDEX-ZONES.md, 3d2f880), then built and tested on SYNTHETIC data only:
+  `scripts/site/zones-index.js` (rules Z1-Z8 in its header), `test/site-index-zones.test.js` (hand-worked boxes, the
+  two-month CPI lag, the no-hindsight test, the permutation p), the Market panel "Index zones, tested on past years"
+  (hidden until the snapshot carries `izones`), browser checks of the title, the recount and the table at 1280/390px.
+  NOT RUN ON REAL DATA YET (TradingView's allowance was past half that day). The real run: three `mcp-tv-get-ohlcv`
+  calls (SP:SPX, NASDAQ:NDX, NASDAQ:IXIC; interval 1M, format columns, count 8000, date_from 1871-01-01), each answer
+  saved verbatim to <scratchpad>/b1/; `node scripts/site/zones-index.js ingest <spx> <ndx> <ixic>` (fetches FRED
+  CPIAUCSL from 1947, writes the public scripts/site/data/indexes.json); `node scripts/site/zones-index.js` prints the
+  tables, verdicts and entry lists for RESULTS-INDEX-ZONES.md (fixes after that are POST-HOC there); then the rebuild
+  (snapshot.js picks up indexes.json), seal and push. The site/snapshot document was 626 KB on 2026-12-01; the zones
+  add about 65 KB (limit 900 KB).
 - [ ] B2. The rotation graph of the sectors (needs A5). The JdK RS-Ratio and RS-Momentum formulas are StockCharts'
   own and unpublished: ours is an approximation, written on the page (relative strength against SPY, smoothed, set
   around 100; its rate of change, set around 100), with the four quadrants and a tail of weeks.

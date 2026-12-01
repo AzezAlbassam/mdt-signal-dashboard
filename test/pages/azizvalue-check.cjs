@@ -136,6 +136,11 @@ const mk = (i) => {
   market.coins = { btc: { name: 'Bitcoin', src: 'test', d: [['2026-09-30', 95000], ['2026-11-26', 90000]] } }
   // plan A4: gold in "This year so far" (4000 down to 3602: -10%), as market.js --gold writes it
   market.ytd.gold = { name: 'Gold', src: 'test gold', d: Array.from({ length: 200 }, (_, k) => [new Date(Date.UTC(2025, 11, 31) + k * 864e5).toISOString().slice(0, 10), 4000 - 2 * k]) }
+  // plan B1: three made-up indexes, 1960 to Nov 2026, each a 0.7%-a-month climb with an 8-year boom and bust of its own phase,
+  // and consumer prices from 1947 rising 0.3% a month (scripts/site/data/indexes.json's shape)
+  { const ymI = (i) => `${Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}`, i0 = 1960 * 12, n = (2026 - 1960) * 12 + 11, from = 1947 * 12
+    market.indexes = { fetched: '2026-12-02', cpiSrc: 'test CPI from 1947', cpi: Object.fromEntries(Array.from({ length: n + i0 - from }, (_, k) => [ymI(from + k), 20 * 1.003 ** k])),
+      idx: Object.fromEntries([['spx', 'S&P 500', 0], ['ndx', 'Nasdaq-100', 2], ['comp', 'Nasdaq Composite', 4]].map(([k, name, ph]) => [k, { name, src: `test ${name} closes`, c: Object.fromEntries(Array.from({ length: n }, (_, j) => [ymI(i0 + j), +(100 * Math.exp(0.007 * j + 0.4 * Math.sin(2 * Math.PI * j / 96 + ph) + 0.03 * Math.sin(j * 1.7))).toFixed(2)])) }])) } }
   // plan B2: 60 weeks of the 11 sector funds and SPY (scripts/site/data/sectors.json's shape), each fund a wave of its own phase
   { const { FUNDS: SF } = await import(root + 'scripts/site/rrg.js'), wk = Array.from({ length: 60 }, (_, i) => new Date(Date.UTC(2025, 9, 6) + i * 7 * 864e5).toISOString().slice(0, 10))
     market.sectors = { src: 'test weekly closes', fetched: '2026-11-28', funds: { SPY: { c: Object.fromEntries(wk.map((w) => [w, 500])) }, ...Object.fromEntries(SF.map((k, j) => [k, { c: Object.fromEntries(wk.map((w, i) => [w, +(100 * (1 + 0.06 * Math.sin(i / 5 + j * 0.57))).toFixed(3)])) }])) } } }
@@ -249,6 +254,25 @@ const mk = (i) => {
         await page.click('#rrgBox details summary'); await page.waitForTimeout(100)
         check(`${tag}: every sector's reading is in the table under the graph`, (await page.locator('#rrgBox .ptable > div').count()) === 5 * 12 && /Technology \(XLK\)/.test(await page.textContent('#rrgBox .ptable')), await page.locator('#rrgBox .ptable > div').count())
         await page.click('#rrgBox details summary') }
+      { // plan B1: the index zones, one panel switchable between the three indexes
+        const ZN = { acc: 'accumulation', deep: 'deep accumulation', risk: 'risk', high: 'high risk' }, pc0 = (x) => `${Math.abs(100 * x).toFixed(0)}%`, MON = (m) => `${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+m.slice(5) - 1]} ${m.slice(0, 4)}`
+        const want = (g) => { const L = g.c.length, toAcc = g.now.c / g.b.acc[L] - 1, toRisk = g.b.risk[L] / g.now.c - 1; return g.now.zone ? `The ${g.name} closed ${MON(g.now.m)} in its ${ZN[g.now.zone]} zone, ${/acc|deep/.test(g.now.zone) ? `${pc0(1 - g.now.c / g.now.pkM)} under its inflation-adjusted peak` : `${pc0(g.now.c / g.now.gpM - 1)} over its 10-year growth path`}` : `The ${g.name} closed ${MON(g.now.m)} between its zones, ${pc0(toAcc)} above accumulation and ${pc0(toRisk)} under risk` }
+        check(`${tag}: the index zones panel shows, its three indexes switchable`, (await page.isVisible('#izPanel')) && (await page.locator('#izSeg button').count()) === 3, await page.locator('#izSeg button').count())
+        for (const k of ['spx', 'ndx', 'comp']) {
+          await page.click(`#izSeg button[data-v="${k}"]`); await page.waitForTimeout(150)
+          const g = snap.izones.idx[k], acc = g.table.find((t) => t.k === 'acc'), t = await page.textContent('#izBox'), cells = await page.locator('#izBox .ptable > div').allTextContents()
+          check(`${tag}: ${g.name}: the zones title is computed from the data`, (await page.textContent('#izBox .claim')) === want(g), [await page.textContent('#izBox .claim'), want(g)])
+          // the recount: the numbered dots on the chart are the table's count of entries into accumulation, and each is a month
+          // whose close is inside its box while the month before closed outside
+          const dots = await page.locator(`#izBox svg circle[r="4.5"]`).count(), nums = (await page.locator('#izBox svg text.zone.halo').allTextContents()).map(Number)
+          const recount = g.c.filter((c, i) => i > 0 && c <= g.b.acc[i] && g.c[i - 1] > g.b.acc[i - 1]).length
+          check(`${tag}: ${g.name}: the accumulation entries can be recounted from the chart (${acc.n}): numbered dots, the table and the boxes agree`, acc.n > 0 && dots === acc.n && recount === acc.n && JSON.stringify(nums) === JSON.stringify(Array.from({ length: acc.n }, (_, j) => j + 1)) && cells[6] === String(acc.n), [dots, recount, acc.n, cells.slice(5, 10)])
+          check(`${tag}: ${g.name}: four zone boxes, the price line, three tiles, a table of the four zones and the random-month benchmark, the rules and sources stated`, (await page.locator('#izBox svg path').count()) === 5 && (await page.locator('#izBox .tile').count()) === 3 && cells.length === 5 * 6 && cells[25] === 'Any month' && /random draws/.test(t) && /PROTOCOL-INDEX-ZONES\.md/.test(t) && t.includes(`test ${g.name} closes`) && /test CPI from 1947/.test(t) && !/undefined|NaN|null|Infinity/.test(t), [cells.length, t.slice(0, 200)])
+        }
+        check(`${tag}: no sideways scroll with the index zones open`, await noScroll())
+        await page.click('#izSeg button[data-v="spx"]'); await page.waitForTimeout(100)
+        if (process.env.SHOT) await page.locator('#izPanel').screenshot({ path: `${process.env.SHOT}/iz-${vp.width}.png` })
+      }
       const document_text_fp = await page.textContent('#fpBox')
       const fpPts = snap.stocks.filter((o) => o.fav && !o.sus && o.fp >= 2 && o.xp > 0).sort((a, b) => b.xp - a.xp).slice(0, 14), fpUnder = fpPts.filter((o) => o.fp < 20).length, fpTitle = await page.textContent('#fpBox .claim')
       check(`${tag}: the forecast P/E map plots the favourites with a forecast, and its title counts those under 20 times`, (await page.locator('#fpBox svg circle').count()) === fpPts.length && (await page.locator('#fpBox svg text').count()) >= 8 && /\$T[A-Z]{2} \d/.test(await page.textContent('#fpBox svg')) && fpUnder > 0 && fpUnder < fpPts.length && fpTitle === `${fpUnder} of the ${fpPts.length} largest favourites ${fpUnder === 1 ? 'trades' : 'trade'} under 20 times forecast earnings` && fpPts.every((o) => new RegExp(`\\$${o.s} \\d`).test(document_text_fp)) && /fiscal year in progress/.test(document_text_fp), [fpTitle, fpUnder, fpPts.length])
@@ -272,7 +296,7 @@ const mk = (i) => {
         check(`${tag}: the Pring panel switches to its whole history and names each day's source on hover`, (await page.getAttribute('#prSeg button[data-v="all"]', 'aria-pressed')) === 'true' && /2026/.test(await page.textContent('#prBox svg')) && /, 2025: .*\((digitized from the ten-year chart|digitized from the one-year chart)\)/.test(await page.textContent('#prBox .vtip')), await page.textContent('#prBox .vtip'))
         await page.mouse.move(0, 0); await page.click('#prSeg button[data-v="y1"]'); await page.waitForTimeout(100) }
       check(`${tag}: no sideways scroll on the indexes page`, await noScroll())
-      check(`${tag}: nothing unformatted on the Market page`, (await seen('idxView')).leak === null && (await seen('idxView')).claims.length === 7, await seen('idxView'))
+      check(`${tag}: nothing unformatted on the Market page`, (await seen('idxView')).leak === null && (await seen('idxView')).claims.length === 8, await seen('idxView')) // 8 with the index zones (plan B1)
       // the signals
       await page.click('#tabAll'); await page.waitForTimeout(300); await page.click('#segMarket button[data-v="us"]'); await page.click('#segKind button[data-v="all"]'); await page.fill('#search', ''); await page.waitForTimeout(400)
       const before = await page.locator('#rows .row').count()
