@@ -382,7 +382,12 @@ threshold or reason is written a second time in `scripts/site/` or in the templa
    `node scripts/sec/load-statements.js <scratchpad>/sdb <scratchpad>/secstmt/out <scratchpad>/secstmt/cache
    <scratchpad>/sdb/azsec/hand.json` (SEC_USER_AGENT in the environment, never printed; at most 3 requests a second;
    about 600 US stocks: from the cache in a few minutes, after new 10-Qs and 10-Ks an hour or more of SEC reading), then
-   `node scripts/sec/validate.js <scratchpad>/secstmt/out <scratchpad>/sdb` (read its summary: the golden companies
+   the foreign filers (20-F/40-F/6-K, since 2026-12-01): `node scripts/sec/foreign-statements.js <scratchpad>/secstmt/out
+   <scratchpad>/secstmt/cache` (SEC_USER_AGENT; FRED's daily rates; about 30 minutes from an empty cache). It must end
+   with "golden: TSM 7/7, ASML 8/8, BABA 7/7, NVO 8/8, SPOT 8/8" (the hand-read figures of
+   test/fixtures/sec-foreign/golden-statements.json); a golden miss: stop and report, and delete the foreign files from
+   `<out>/stocks` (`<out>/foreign.json` lists them under `site: true`) so the site keeps TradingView's saves for them.
+   Then `node scripts/sec/validate.js <scratchpad>/secstmt/out <scratchpad>/sdb` (read its summary: the golden companies
    must still match to the dollar).
    Then `node scripts/build-stocks-page.js`, then `NODE_PATH=$(npm root -g) node scripts/site/compute.cjs --statements
    <scratchpad>/secstmt/out <scratchpad>/sdb <scratchpad>/computed.json` (it prints how many stocks are on the SEC; the
@@ -517,9 +522,13 @@ of TradingView's saved statements, which no longer refresh. Built by `scripts/se
 (rules in its header) inside `compute.cjs --statements <dir>`. Measured before the switch on the comparison of the owner's
 list (scratchpad secswitch3/, then the final run in secswitch6/): every stock whose Aziz Value moved over 10% is a newer
 filing, a decided definition, or a value missing in the SEC data that the page now explains; none is a wrong SEC value.
-- Who is on it: every symbol with a file in `<out>/stocks` (domestic 10-K/10-Q filers). Foreign filers (20-F/40-F/6-K,
-  `<out>/foreign.txt`; their 6-K reader `scripts/sec/foreign.js` is not finished) and Saudi stocks keep TradingView's
-  saved statements for now. Prices, market value, P/B, ROE, dividends, forecasts and the EV/EBITDA key number stay the
+- Who is on it: every symbol with a file in `<out>/stocks`: the domestic 10-K/10-Q filers, and (2026-12-01) the foreign
+  filers (20-F/40-F/6-K) that report QUARTERS on 6-K and pass every check of `scripts/sec/foreign-statements.js` (rules
+  in its header: the annual report's XBRL, the 6-K quarters from XBRL or the exhibits' tables, each figure with its
+  exhibit, table and line; dollars at FRED's H.10 rate of each period's last day, the reporting currency kept in `local`;
+  EPS per ADS). The others keep TradingView's saved statements, each with its reason in `<out>/foreign.json`:
+  half-year reporters (their half years are in `<out>/foreign/<sym>.json` `fh`; shadow.js reads quarters only), and the
+  ones whose tables could not be read reliably. Saudi stocks keep TradingView's too. Prices, market value, P/B, ROE, dividends, forecasts and the EV/EBITDA key number stay the
   quote's (TradingView's saved quote).
 - What the page says: the models list names its source ("Statements: SEC filings (10-K and 10-Q), read through the SEC's
   XBRL on …. The latest: Form 10-Q for the quarter ended …, filed …" and the EBITDA definition) or "the data source

@@ -108,8 +108,10 @@ export function period(h, fyeMonth = 12) {
   const md = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? (\d{1,2})\b(?: (20\d\d)\b|\/(\d\d)\b|.*?\b(20\d\d)\b)/i.exec(s);
   const dm = /\b(\d{1,2}) (jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? (20\d\d)\b/i.exec(s);
   const qy = /\bQ([1-4])[ -]?(?:FY)?'?(\d{2}|20\d\d)\b|\b([1-4])Q[ -]?'?(\d{2}|20\d\d)\b|\b(20\d\d) Q([1-4])\b/i.exec(s);
+  const nd = /\b(1[0-2]|0?[1-9])\/(3[01]|[12]\d|0?[1-9])\/(20\d\d)\b/.exec(s); // Sigma Lithium's '3/31/2026' (month first)
   if (md) end = iso(y4(md[3] ?? md[4] ?? md[5]), mon(md[1]), +md[2]);
   else if (dm) end = iso(+dm[3], mon(dm[2]), +dm[1]);
+  else if (nd) end = iso(+nd[3], +nd[1], +nd[2]);
   else if (qy) {
     const q = +(qy[1] ?? qy[3] ?? qy[6]), fy = y4(qy[2] ?? qy[4] ?? qy[5]);
     const m = ((fyeMonth + 3 * q - 1) % 12) + 1, y = m > fyeMonth ? fy - 1 : fy; // quarter q of the fiscal year ending in fyeMonth of fy
@@ -155,7 +157,7 @@ export function concept(heading, label) {
   if (!l || /non-?(gaap|ifrs)|adjusted|pro ?forma|comprehensive|segment/i.test(ctx)) return null;
   const epsLike = /per (ordinary |common )?(share|ads|adr)\b|earnings per|income per|\beps\b/i;
   const count = /weighted|number of|shares used|shares outstanding/i;
-  if (/dilut/i.test(l) && !count.test(l) && !/used in|computation/i.test(l) && (epsLike.test(l) || (/^diluted?\b/i.test(l) && epsLike.test(heading) && !count.test(heading))))
+  if (/dilut/i.test(l) && !count.test(l) && !/used in|computation|continuing operations|discontinued/i.test(l) && (epsLike.test(l) || (/^diluted?\b/i.test(l) && epsLike.test(heading) && !count.test(heading))))
     return /\bAD[SR]s?\b|ADR unit/i.test(ctx) ? 'eps_diluted_ads' : 'eps_diluted';
   if (/dilut/i.test(l) && /weighted|shares|number of/i.test(ctx) && (count.test(l) || !epsLike.test(l)) && !/^(net|exchangeable|stock options|restricted|dilutive|effect)/i.test(l)) return 'shares_diluted';
   if (/\bbasic\b/i.test(l) && !/dilut/i.test(l) && /weighted|shares|number of/i.test(ctx) && (count.test(l) || !epsLike.test(l)) && !/^(net|effect)/i.test(l)) return 'shares_basic';
@@ -164,11 +166,17 @@ export function concept(heading, label) {
   if (/^(total )?(bank )?interest (income|revenue)$|^interest income (on|from) (bank )?(deposits|cash|investments|financial assets)$/i.test(l)) return 'interest_income';
   if (/^(total )?(finance|financial) income$|^interest and (other|investment|dividend) income$|^interest income and other( income)?$|^investment income$/i.test(l)) return 'finance_income';
   if (/^interest (income|revenue),? net$|^net interest income$|^interest income \(expense\),? net$/i.test(l)) return 'interest_net';
-  if (/^(total )?(net )?(sales )?(revenues?|sales|turnover)(, net)?( and other income)?$|^total net (sales|revenues?)$|^revenues? from (products and services|contracts with customers)$|^operating revenues?$/i.test(l)) return 'revenue';
+  if (/^(total )?(net )?(sales )?(revenues?|sales|turnover)(, net)?( and other income)?$|^total net (sales|revenues?)$|^revenues? from (products and services|contracts with customers)$|^operating revenues?$|^(total )?metal (sales|revenues?)$/i.test(l)) return 'revenue'; // (Kinross: 'Metal sales')
   if (/^(total )?(costs? of (revenues?|sales|products and services sold|goods sold))$/i.test(l)) return 'cost_of_revenue';
   if (/^gross (profit|margin)$/i.test(l)) return 'gross_profit';
   if (/^(total )?(operating (income|profit|earnings)|(income|profit|earnings) from operations|profit from operating activities)$/i.test(l)) return 'operating_income';
-  if (/attributable to/i.test(ctx) && /owners|shareholders|equity holders|stockholders|parent|ordinary|common/i.test(l + ' ' + heading) && /net (income|earnings|profit|loss)|^(profit|loss)\b/i.test(ctx) && !/non-?controlling|minority/i.test(l)) return 'net_income_parent';
+  // the EPS numerator, after preferred or mezzanine claims (Alibaba: 'Net income attributable to ordinary shareholders'
+  // below 'Net income attributable to Alibaba Group Holding Limited'); the parent's net income where it is the only line
+  if (/^net (income|earnings|profit|loss) attributable to (ordinary|common) (shareholders|stockholders)$/i.test(l)) return 'net_income_common';
+  // (not a 'Basic' / 'Diluted' row under an EPS heading that names the shareholders: GlobalFoundries' share counts)
+  if (/attributable to/i.test(ctx) && /owners|shareholders|equity holders|stockholders|parent|ordinary|common/i.test(l + ' ' + heading) && /net (income|earnings|profit|loss)|^(profit|loss)\b/i.test(ctx) && !/non-?controlling|minority/i.test(l) && !/^(basic|diluted)\b/i.test(l) && !epsLike.test(l)) return 'net_income_parent'; // (nor a per-share row: Global-e's, Kinross's basic EPS)
+  // 'Net income (loss) attributable to Canadian Solar Inc.': the company by its name
+  if (/^net (income|earnings|profit|loss)( \(loss\))? attributable to (?!non-?controlling|minority|redeemable|preferred)/i.test(l)) return 'net_income_parent';
   if (/^net (income|earnings|profit|loss)( for the (period|year))?$|^(profit|loss) for the (period|year)$/i.test(l)) return 'net_income';
   if (/^net cash\b.*\b(operating activities|operations)$|^cash (generated|provided) (by|from)( \(used in\))? operating activities$|^(net )?cash flows? (from|provided by|generated (from|by))( \(used in\))? operating activities$/i.test(l)) return 'ocf';
   const ppe = /^(property,? plant,? and equipment|property and equipment|fixed assets)$/i;
@@ -180,7 +188,7 @@ export function concept(heading, label) {
   if (/^(total )?depreciation,? (depletion )?(and|&) amorti[sz]ation( expenses?| charges?)?$/i.test(l)) return 'da';
   return null;
 }
-const MONEY = new Set(['da', 'revenue', 'cost_of_revenue', 'gross_profit', 'operating_income', 'net_income_parent', 'net_income', 'ocf', 'capex', 'capex_intangible', 'capex_other', 'interest_income', 'finance_income', 'interest_net']);
+const MONEY = new Set(['da', 'net_income_common', 'revenue', 'cost_of_revenue', 'gross_profit', 'operating_income', 'net_income_parent', 'net_income', 'ocf', 'capex', 'capex_intangible', 'capex_other', 'interest_income', 'finance_income', 'interest_net']);
 
 // A row's label and its numbers, each with the grid columns it sits in. '(1,234' + ')' is one negative number.
 export function rowValues(cells) {
@@ -239,7 +247,8 @@ export function extract(html, { fyeMonth = 12, ccy = null } = {}) {
         const hs = over(v), header = hs.join(' ');
         if (!hs.length || /^(%|percent|change|inc(rease)?\b|dec(rease)?\b(?![\s.]*\d)|yoy|qoq|note)/i.test(hs.at(-1))) continue; // ratio, change and note columns
         let p = period(header, fyeMonth);
-        if (!p.months && dur && /\b20\d\d\b/.test(header)) p = period(`${dur} ${header}`, fyeMonth);
+        // (a date the column gives itself wins over the title's: Sigma Lithium's '3/31/2025' under '... ended March 31 2026 and 2025')
+        if (!p.months && dur && /\b20\d\d\b/.test(header)) { const q = period(`${dur} ${header}`, fyeMonth); p = { ...q, end: p.end ?? q.end }; }
         if (p.months && !p.end && endDay && /\b20\d\d\b/.test(header)) p = period(`${endDay} ${header}`, fyeMonth);
         // TSM's annual statements: 'STATEMENTS OF COMPREHENSIVE INCOME' over columns '2025' '2024', no duration anywhere
         const yOnly = /^\D*\b(20\d\d)\b\D*$/.exec(header);
@@ -275,11 +284,13 @@ export function extract(html, { fyeMonth = 12, ccy = null } = {}) {
 }
 
 // ADS ratio stated in a document: '4 ordinary shares equals 1 ADS', 'each ADS represents five ordinary shares'
-const WORD = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, eight: 8, ten: 10, twenty: 20 };
+const WORD = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, fifteen: 15, sixteen: 16, twenty: 20, thirty: 30, forty: 40, fifty: 50, hundred: 100 };
 export function adsRatio(t) {
-  const m = /(\w+) (?:ordinary |common |class a ordinary )?shares? (?:equals?|=|represents?) (?:one|1) ADS/i.exec(t)
-    ?? /(?:each|one|1) (?:ADS|ADR|American depositary share)s? (?:unit )?(?:represents?|representing|equals?|=) (\w+) (?:ordinary |common )?shares?/i.exec(t)
-    ?? /(?:ADSs?|ADRs?|American depositary (?:shares?|receipts?)),? each (?:representing|represents) (\w+) (?:ordinary |common |(?:class )?[A-Z] )?shares?/i.exec(t); // (Novo Nordisk: 'American Depositary Receipts, each representing one B Share')
+  // the shares: 'ordinary shares', 'Class A ordinary shares' (JD, Baidu), 'one B Share' (Novo Nordisk's ADRs)
+  const SH = '(?:(?:class )?[A-Z] )?(?:ordinary |common )?shares?';
+  const m = new RegExp(`(\\w+) ${SH} (?:equals?|=|represents?) (?:one|1) ADS`, 'i').exec(t)
+    ?? new RegExp(`(?:each|one|1) (?:ADS|ADR|American depositary share)s? (?:unit )?(?:represents?|representing|equals?|=) (\\w+) ${SH}`, 'i').exec(t)
+    ?? new RegExp(`(?:ADSs?|ADRs?|American depositary (?:shares?|receipts?)),? each (?:representing|represents) (\\w+) ${SH}`, 'i').exec(t);
   if (!m) {
     // 'each representing one-tenth of a common share' (SK hynix)
     const f = /(?:ADSs?|ADRs?|American depositary shares?),? each (?:representing|represents) (one|two|three)[- ](half|third|quarter|fourth|fifth|tenth|twentieth)s? of (?:a|an|one) (?:ordinary |common )?share/i.exec(t);

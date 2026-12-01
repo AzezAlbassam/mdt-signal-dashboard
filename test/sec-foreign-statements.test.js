@@ -133,3 +133,12 @@ for (const [t, d] of Object.entries(DOCS)) {
     assert.deepEqual(bad, []);
   });
 }
+
+test('epsPairRatio: shares per ADS from EPS printed per share and per ADS, only when every pair agrees', async () => {
+  const { epsPairRatio } = await import('../scripts/sec/foreign-statements.js');
+  const e = (concept, end, value) => ({ concept, months: 3, end, value });
+  assert.equal(epsPairRatio([e('eps_diluted', '2026-09-30', 3.24), e('eps_diluted_ads', '2026-09-30', 25.94), e('eps_diluted', '2025-09-30', 1.09), e('eps_diluted_ads', '2025-09-30', 8.69)]), 8);
+  assert.equal(epsPairRatio([e('eps_diluted', '2026-09-30', 0.04), e('eps_diluted_ads', '2026-09-30', 0.31)]), null); // too small to tell
+  assert.equal(epsPairRatio([e('eps_diluted', '2026-09-30', 1), e('eps_diluted_ads', '2026-09-30', 2), e('eps_diluted', '2025-09-30', 1), e('eps_diluted_ads', '2025-09-30', 3)]), null);
+  assert.equal(epsPairRatio([e('eps_diluted', '2026-09-30', 1), e('eps_diluted_ads', '2026-09-30', 2.5)]), null); // not a whole number
+});

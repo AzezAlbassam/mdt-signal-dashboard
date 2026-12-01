@@ -29,7 +29,8 @@
       "values": [
         { "field": "revenue", "period": "Q3 2026", "end": "2026-09-30", "value": 271519000000, "unit": 1e6, "where": "https://www.sec.gov/Archives/edgar/data/1577552/000110465926130115/tm2630263d1_ex99-1.htm (EX-99.1) | unaudited consolidated income statements | Revenue | three months ended September 30, 2026, RMB (in millions)" },
         { "field": "operating_income", "period": "Q3 2026", "end": "2026-09-30", "value": 29116000000, "unit": 1e6, "where": "same | Income from operations" },
-        { "field": "net_income", "period": "Q3 2026", "end": "2026-09-30", "value": 64535000000, "unit": 1e6, "where": "same | Net income attributable to ordinary shareholders" },
+        { "field": "net_income", "period": "Q3 2026", "end": "2026-09-30", "value": 64577000000, "unit": 1e6, "where": "same | Net income attributable to Alibaba Group Holding Limited" },
+        { "field": "net_income_common", "period": "Q3 2026", "end": "2026-09-30", "value": 64535000000, "unit": 1e6, "where": "same | Net income attributable to ordinary shareholders (after the accretion of mezzanine equity, (42))" },
         { "field": "eps", "period": "Q3 2026", "end": "2026-09-30", "value": 3.24, "where": "same | Diluted earnings per share (RMB; RMB25.94 per ADS)" },
         { "field": "cfo", "period": "Q3 2026", "end": "2026-09-30", "value": 15690000000, "unit": 1e6, "where": "same release | Net cash provided by operating activities, three months ended September 30, 2026 (RMB15,690 million)" }
       ]

@@ -97,7 +97,7 @@ export function localFacts(cf, ccy) {
 // ---- the 6-K results exhibits ----
 // the reader's lines (foreign.js concept) -> the US GAAP name buildStatements reads
 export const HTML_TAGS = { revenue: 'Revenues', cost_of_revenue: 'CostOfRevenue', gross_profit: 'GrossProfit', operating_income: 'OperatingIncomeLoss', net_income_parent: 'NetIncomeLoss',
-  net_income: 'ProfitLoss', eps_diluted: 'EarningsPerShareDiluted', shares_diluted: 'WeightedAverageNumberOfDilutedSharesOutstanding', shares_basic: 'WeightedAverageNumberOfSharesOutstandingBasic',
+  net_income: 'ProfitLoss', net_income_common: 'NetIncomeLossAvailableToCommonStockholdersBasic', eps_diluted: 'EarningsPerShareDiluted', shares_diluted: 'WeightedAverageNumberOfDilutedSharesOutstanding', shares_basic: 'WeightedAverageNumberOfSharesOutstandingBasic',
   ocf: 'NetCashProvidedByUsedInOperatingActivities', capex: 'PaymentsToAcquirePropertyPlantAndEquipment', da: 'DepreciationDepletionAndAmortization' };
 const accnOf = (doc) => { const m = /\/(\d{10})(\d{2})(\d{6})\//.exec(doc); return m ? `${m[1]}-${m[2]}-${m[3]}` : doc; };
 const lastOfMonth = (d) => new Date(Date.parse(d) + 864e5).getUTCDate() === 1;
@@ -123,6 +123,9 @@ export function htmlExtracts(merged, { ads = null, starts = [] } = {}) {
   const qEnds = [...new Set(merged.filter((x) => x.months === 3).map((x) => x.endReported ?? x.end))];
   const by = new Map();
   const hasEps = new Set(merged.filter((x) => x.concept === 'eps_diluted').map((x) => `${x.months}|${x.end}`));
+  const hasParent = new Set(merged.filter((x) => x.concept === 'net_income_parent').map((x) => `${x.months}|${x.end}`));
+  // the common shareholders' line is the parent's net income where the 6-K prints no other
+  for (const x of merged.filter((m) => m.concept === 'net_income_common' && !hasParent.has(`${m.months}|${m.end}`))) merged = [...merged, { ...x, concept: 'net_income_parent' }];
   for (const x of merged) {
     let tag = HTML_TAGS[x.concept], val = x.value;
     if (x.concept === 'eps_diluted_ads' && ads > 0 && !hasEps.has(`${x.months}|${x.end}`)) { tag = 'EarningsPerShareDiluted'; val = x.value / ads; }
@@ -290,6 +293,19 @@ export function siteGap(fq, fin, today) {
   return gaps.length ? `empty in the last four quarters: ${gaps.join(', ')}` : null;
 }
 
+/** Shares per ADS from the diluted EPS a 6-K prints both per share and per ADS in its own currency (Chinese ADRs:
+ *  'RMB3.24 per share, RMB25.94 per ADS'): the whole number every such pair of a period with EPS of 0.1 or more gives,
+ *  within 1%; null when none, or when two disagree. */
+export function epsPairRatio(merged) {
+  const ks = merged.filter((x) => x.concept === 'eps_diluted_ads').map((a) => {
+    const e = merged.find((x) => x.concept === 'eps_diluted' && x.months === a.months && x.end === a.end);
+    if (!e || Math.abs(e.value) < 0.1) return null;
+    const r = a.value / e.value, k = Math.round(r);
+    return k >= 1 && Math.abs(r / k - 1) <= 0.01 ? k : NaN;
+  }).filter((k) => k !== null);
+  return ks.length && ks.every((k) => k === ks[0]) ? ks[0] : null;
+}
+
 // ---- one company ----
 const hasQuarterly6K = (cf, minEnd) => Object.values(cf?.facts?.['us-gaap'] ?? {}).some((t) => Object.values(t.units ?? {}).some((xs) => xs.some((x) => x.form === '10-Q' && x.start && x.end >= minEnd && span(x.start, x.end) >= 80 && span(x.start, x.end) <= 100)));
 
@@ -318,8 +334,14 @@ export function foreignStatements(cik, sub, cf, { get, fx, today = new Date().to
     const epsTxt = docs.map((d) => d.epsAds).find(Boolean) ?? '';
     const e = merged.filter((x) => x.concept === 'eps_diluted' && x.months === 3).sort((a, b) => b.end.localeCompare(a.end))[0];
     const byEps = e && epsTxt ? epsAdsRatio(epsTxt, e.value, ccy === 'USD' ? 1 : fx.close(ccy, e.endReported ?? e.end)) : null;
-    ads = adsFor(cik, sub, get, today)([[docs.map((d) => d.ads).find(Boolean) ?? null, '6-K text'], [byEps, 'EPS per share and per ADS', !!epsTxt]]);
+    ads = adsFor(cik, sub, get, today)([[docs.map((d) => d.ads).find(Boolean) ?? null, '6-K text'], [byEps, 'EPS per share and per ADS', !!epsTxt], [epsPairRatio(merged), 'diluted EPS printed per share and per ADS in the reporting currency', merged.some((x) => x.concept === 'eps_diluted_ads')]]);
     const starts = [...new Set(rowsOf(local, 'Revenues').concat(rowsOf(local, 'NetIncomeLoss'), rowsOf(local, 'ProfitLoss')).filter((x) => /^10-K/.test(x.form) && x.start).flatMap((x) => [x.start, addDays(x.end, 1)]))];
+    // a company whose minority shareholders take a share of the profit (its latest annual report): the 6-K's group net
+    // income is not its net income where the 6-K prints no figure for the parent's shareholders (Canadian Solar)
+    const last = (t) => rowsOf(local, t).filter((x) => /^10-K/.test(x.form) && x.start).sort((a, b) => a.end.localeCompare(b.end)).at(-1);
+    const nci = last('NetIncomeLossAttributableToNoncontrollingInterest'), pl = last('ProfitLoss');
+    if (nci && pl && nci.end === pl.end && Math.abs(nci.val) > 0.01 * Math.abs(pl.val))
+      merged = merged.filter((x) => x.concept !== 'net_income' || merged.some((y) => y.concept === 'net_income_parent' && y.months === x.months && y.end === x.end));
     const ex = htmlExtracts(merged, { ads: ads.k, starts });
     for (const e of ex) for (const f of e.facts) where.set(`${e.accn}|${f.tag}|${f.start}|${f.end}`, f.element);
     local = inject(local, ex, () => false).cf;
@@ -327,6 +349,10 @@ export function foreignStatements(cik, sub, cf, { get, fx, today = new Date().to
   } else ads = adsFor(cik, sub, get, today)();
   if (!ads.k) return none('the US-listed security is an ADS whose ratio to the ordinary shares is not stated in the 20-F cover, the 6-Ks or the 8-A12B');
   const st = overlayBalances(buildStatements(local, { sic }), bals);
+  // a 6-K's EPS must be its net income / diluted shares to 5% (a cent's rounding): a per-share figure read as per ADS,
+  // or a nine months' read as a quarter, is refused (Silicon Motion's 4Q 2025 per-ADS row)
+  for (const h of [st.fq, st.fin]) h.series.eps = h.series.eps.map((x) => (x?.value != null && x.unrounded != null && /^6-K /.test(x.element ?? '') && Math.abs(x.value - x.unrounded) > Math.max(0.05 * Math.abs(x.unrounded), 0.006)
+    ? { value: null, end: x.end, start: x.start, refused: `the diluted EPS read from the 6-K (${x.value}, ${x.element}) is not its net income / diluted shares (${x.unrounded.toFixed(4)})`, was: x.value } : x));
   // the inputs of a derived value (Q3 = 9M - H1) keep the exhibit and line they were read from too, and every figure
   // its own form's name again (6-K, 20-F / 40-F: the site names the latest filing read)
   const annualForm = annualOf(sub)?.form ?? '20-F', own = (x) => { if (x && typeof x === 'object' && x.form) x.form = /^10-Q/.test(x.form) ? x.form.replace('10-Q', '6-K') : x.form.replace('10-K', annualForm); };

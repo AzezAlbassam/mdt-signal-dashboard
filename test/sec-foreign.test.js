@@ -173,10 +173,23 @@ test('fq: TradingView-shaped quarters in the reporting currency, EPS per ADS, so
 test('POST-HOC (2026-12-01, all foreign filers): "9M 2026" headers, "DKK million" units, a depreciation line, ADRs of a share class', () => {
   assert.deepEqual(period('9M 2026'), { months: 9, end: '2026-09-30', ccy: null }); // Novo Nordisk
   assert.equal(period('9M 2026', 3).end, '2025-12-31'); // nine months of a fiscal year ending in March
+  assert.deepEqual(period('Three-Month Periods ended 3/31/2025'), { months: 3, end: '2025-03-31', ccy: null });
   assert.equal(scaleOf('DKK million Q3 2026 Q3 2025'), 1e6);
   assert.equal(scaleOf('Net sales grew by DKK 8.7 billion'), null); // an amount, not a unit
   assert.equal(concept('', 'Depreciation and amortization'), 'da');
+  assert.equal(concept('Revenue', 'Metal sales'), 'revenue'); // a gold miner's only revenue line
+  assert.equal(concept('', 'Net profit (loss) per share attributable to ordinary shareholders, basic'), null);
+  assert.equal(concept('', 'Net income attributable to ordinary shareholders'), 'net_income_common');
+  assert.equal(concept('', 'Net income (loss) attributable to Canadian Solar Inc.'), 'net_income_parent');
+  assert.equal(concept('', 'Diluted net income/(loss) from continuing operations per share/ADS attributable to Sohu.com Limited'), null);
   assert.equal(concept('', 'Depreciation, amortisation and impairment losses'), null); // holds impairment
   assert.equal(adsRatio('American Depositary Receipts, each representing one B Share'), 1);
   assert.equal(adsRatio('ADSs, each representing five ordinary shares'), 5);
+});
+
+test('extract: a column dated "3/31/2025" under a title naming 2026 and 2025 keeps its own date', () => {
+  const html = `<p>Consolidated Statements of Income For the Three-Month Periods ended March 31 2026 and 2025 (Expressed in thousands of United States dollars)</p>
+<table><tr><td></td><td>Notes</td><td>3/31/2026</td><td>3/31/2025</td></tr><tr><td>Net sales revenue</td><td>22</td><td>42,342</td><td>47,673</td></tr></table>`;
+  const { facts } = extract(html, { ccy: 'USD' });
+  assert.deepEqual(facts.filter((f) => f.concept === 'revenue').map((f) => [f.end, f.value]), [['2026-03-31', 42342000], ['2025-03-31', 47673000]]);
 });
