@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { secInputs } from '../../engine/sec-facts.js';
+import { foreignInputs, fxRates, archiveCache } from '../sec/foreign-shariah.js';
 
 const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
@@ -43,12 +44,24 @@ export function getter() {
 
 // Entries that had numbers last time and have none now (a refused or failed fetch reads as 'no XBRL facts'), or lost
 // their industry code (a refused submissions fetch): the weekly run stops on more than a few (audit 2026-11-22)
-export const newErrors = (prev, next) => Object.entries(next).filter(([k, v]) => prev?.[k] && !prev[k].error && (v?.error || (prev[k].sic && !v?.sic)))
-  .map(([k, v]) => `${k} (${v?.error ?? 'no SIC'})`);
+// (and a foreign filer whose quarter came from its 6-K last time and does not now: a refused or failed document fetch)
+export const newErrors = (prev, next) => Object.entries(next).filter(([k, v]) => prev?.[k] && !prev[k].error && (v?.error || (prev[k].sic && !v?.sic) || (prev[k].fx && prev[k].period && !v?.period)))
+  .map(([k, v]) => `${k} (${v?.error ?? (v?.sic ? `no 6-K quarter: ${v?.foreignError ?? 'none'}` : 'no SIC')})`);
 export const MAX_NEW_ERRORS = 5;
 // funds that had their holdings last time and have none now (a refused N-PORT fetch): any one stops the run (fix review
 // round 2: XLK and SPUS would have been published as «ما لقينا تقرير مكوناته»)
 export const lostFunds = (prev, next) => next.filter((f) => !f.rows && f.err && prev.find((p) => p.sym === f.sym)?.rows).map((f) => `${f.sym} (${f.err})`);
+
+// A foreign filer's share count is on the basis of its US security (an ADS of k ordinary shares: foreign-shariah.js,
+// c.fx.ads), so a fund's price must be too. A holding of the home-market share (a non-US ISIN: TSMC's TW0002330008, SK
+// hynix's KR7000660001) is 1/k of an ADS: its price x k. The ADS itself has a US ISIN, or no ISIN and the US ticker. With
+// k unknown, or no way to tell which security is held, there is no price on that basis (null: the holding stays unjudged).
+export function onUsSecurity(price, h, c, usTicker) {
+  if (!(price > 0) || !c?.fx || c.fx.ads === 1) return price;
+  if (!(c.fx.ads > 0)) return null;
+  if (/^US/.test(h.isin ?? '') || (!h.isin && h.ticker && h.ticker === usTicker)) return price;
+  return h.isin ? price * c.fx.ads : null;
+}
 
 // Which near-line holdings get their quarter average first (band-needed.json): those whose answer can change a fund's
 // verdict (verification 2026-11-22: 8 of the first 10 could change none). In a passing fund, a pass that would turn
@@ -95,12 +108,29 @@ export const zeroCouponOf = (cik) => ZERO[cik] ?? null;
 // does SEC's data hold any fact from a filing made on or after that date?
 const factsFiledFrom = (cf, d) => Object.values(cf.facts ?? {}).some((nsx) => Object.values(nsx).some((t) => Object.values(t.units ?? {}).some((us) => us.some((x) => x.filed >= d))));
 
+// A foreign private issuer: a 20-F, 40-F or 6-K among its filings of the last 400 days
+export const foreignFiler = (sub, today = new Date().toISOString().slice(0, 10)) => {
+  const r = sub?.filings?.recent ?? {}, from = new Date(Date.parse(today) - 400 * 864e5).toISOString().slice(0, 10);
+  return (r.form ?? []).some((f, i) => /^(20-F|40-F|6-K)/.test(f) && r.filingDate[i] >= from);
+};
+// What the foreign path needs (scripts/sec/foreign-shariah.js): the getter, kept on disk for filing documents when
+// SEC_ARCHIVE_CACHE names a folder; FRED's exchange and 3-month rates; the corporate yield
+export const foreignContext = (get, avgYield) => ({ get: archiveCache(get, process.env.SEC_ARCHIVE_CACHE), fx: fxRates(get), avgYield });
+// No quarter from companyfacts for a 20-F / 40-F / 6-K filer: its quarter from the 6-K (XBRL or the exhibits' tables).
+// The foreign result replaces the US one only when it has a period; else the US one stays, with the reason in `foreign`.
+function orForeign(us, cik, sub, cf, fctx) {
+  if (us.period || !fctx || !foreignFiler(sub)) return us;
+  const f = foreignInputs(cik, sub, cf, fctx);
+  return f.period ? f : { ...us, foreignError: f.foreignError ?? 'no quarter', ...(f.foreign ? { foreign: f.foreign } : {}) };
+}
+
 // One company's inputs (or {error}). SEC_CACHE: a folder of companyfacts saved earlier the same day (<cik>.json).
-export function inputsFor(cik, get, avgYield) {
+// fctx (foreignContext): try the foreign path when companyfacts gives no quarter (2026-12-01).
+export function inputsFor(cik, get, avgYield, fctx = null) {
   const cached = process.env.SEC_CACHE && existsSync(`${process.env.SEC_CACHE}/${cik}.json`);
   const cf = cached ? JSON.parse(readFileSync(`${process.env.SEC_CACHE}/${cik}.json`)) : get(`https://data.sec.gov/api/xbrl/companyfacts/CIK${cik}.json`);
   const sub = get(`https://data.sec.gov/submissions/CIK${cik}.json`);
-  if (!cf) return { cik, error: 'no XBRL facts', sic: sub?.sic ?? null };
+  if (!cf) return orForeign({ cik, error: 'no XBRL facts', sic: sub?.sic ?? null }, cik, sub, cf, fctx);
   const minEnd = new Date(Date.now() - 200 * 864e5).toISOString().slice(0, 10);
   const probe = secInputs(cf, { yieldPct: 0, minEnd });
   const y = probe.period ? avgYield(probe.period.start, probe.period.end) : null;
@@ -113,12 +143,12 @@ export function inputsFor(cik, get, avgYield) {
   // Q2 2026 10-Q, 8-K of 2026-10-26; a 10-K/A of the withdrawn year leaves the withdrawn quarter in use)
   const filed = (rec.form ?? []).map((f, i) => ({ f, d: rec.filingDate[i], items: rec.items?.[i] ?? '' }));
   const nonReliance = r.period ? filed.find((x) => x.f === '8-K' && /(^|,)\s*4\.02\b/.test(x.items) && x.d > r.period.filed)?.d ?? null : null;
-  return { cik, sic: sub?.sic ?? null, sicDescription: sub?.sicDescription ?? null, yieldPct: y, ...r, ...(nonReliance ? { nonReliance } : {}),
+  return orForeign({ cik, sic: sub?.sic ?? null, sicDescription: sub?.sicDescription ?? null, yieldPct: y, ...r, ...(nonReliance ? { nonReliance } : {}),
     // (a stale entry too: NextEra's figures stop at 2026-03-31 while 10-Qs were filed after; final check 2026-11-22. inData:
     // SEC's data has facts from that filing on, so only its revenue is under tags we do not read: APA, TMC)
     newerFiling: latest && (r.period ? latest.p > r.period.end : r.stale && latest.p > r.stale)
       ? (r.period ? latest : { ...latest, inData: factsFiledFrom(cf, latest.d) })
-      : null };
+      : null }, cik, sub, cf, fctx);
 }
 
 // The weekly loader's tickers: the US files of data/fq (public; 519 on 2026-11-30)
@@ -127,10 +157,10 @@ export const fqTickers = () => readdirSync('data/fq').map((f) => f.replace('.jso
 // SEC inputs for each ticker, {error: 'no CIK'} when SEC lists no company under it
 export function loadTickers(tickers, get) {
   const cikOf = Object.fromEntries(companies(get).map((c) => [c.ticker, c.cik]));
-  const avgYield = yieldAverager(get), stocks = {};
+  const avgYield = yieldAverager(get), stocks = {}, fctx = foreignContext(get, avgYield);
   for (const t of tickers) {
     const cik = cikOf[t] ?? cikOf[t.replace('.', '-')];
-    stocks[t] = cik ? inputsFor(cik, get, avgYield) : { error: 'no CIK' };
+    stocks[t] = cik ? inputsFor(cik, get, avgYield, fctx) : { error: 'no CIK' };
     process.stderr.write('.');
   }
   return stocks;
@@ -141,7 +171,8 @@ export function loadTickers(tickers, get) {
 // (TradingView 1D, split-adjusted as of their last bar), so the verdict shows without a live price (2026-11-23). Not
 // where a split may fall after the last bar: the share count would be on another basis. The same for the inputs built
 // into the page (build-stocks-page.js) and for those kept in its database (sec-extra.js).
-export const KEEP = ['cik', 'sic', 'sicDescription', 'revenueTag', 'period', 'revenue', 'illicit', 'illicitHigh', 'illicitOpen', 'illicitPublished', 'illicitTag', 'illicitEstimated', 'estimate', 'debt', 'debtHigh', 'debtPartial', 'debtParts', 'debtUpperBound', 'bookEquity', 'shares', 'sharesMV', 'yieldPct', 'newerFiling', 'nonReliance', 'error', 'stale'];
+// (fx: a foreign filer's currency and the rates its figures were converted at, which the page names)
+export const KEEP = ['cik', 'sic', 'sicDescription', 'revenueTag', 'period', 'revenue', 'illicit', 'illicitHigh', 'illicitOpen', 'illicitPublished', 'illicitTag', 'illicitEstimated', 'estimate', 'debt', 'debtHigh', 'debtPartial', 'debtParts', 'debtUpperBound', 'bookEquity', 'shares', 'sharesMV', 'yieldPct', 'newerFiling', 'nonReliance', 'error', 'stale', 'fx', 'foreignError'];
 export function pageInputs(all) {
   const stocks = Object.fromEntries(Object.entries(all).map(([t, r]) => [t, Object.fromEntries(KEEP.filter((k) => r[k] != null).map((k) => [k, r[k]]))]));
   const files = new Map();

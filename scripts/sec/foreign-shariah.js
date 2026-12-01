@@ -1,0 +1,537 @@
+// Shariah inputs for foreign private issuers: US-listed companies that file 20-F or 40-F and report their quarters on
+// 6-K, not 10-Q (TSMC, ASML, ARM, STMicro, UMC ...). The result has the shape scripts/shariah/sec-lib.js inputsFor()
+// returns, so the stocks page, sec-extra.js and fund-load.js screen it with the same rules (engine/shariah.js); no rule
+// is changed here. Every figure keeps its source (document, table, row label, column header) in `foreign.sources`.
+//
+// Two paths, tried in this order:
+//  - XBRL: SEC's companyfacts already holds the company's 6-K quarters (ARM, GlobalFoundries ...). Those facts are passed,
+//    under the 10-Q/10-K form names secInputs reads (6-K -> 10-Q, 20-F/40-F -> 10-K), through engine/sec-facts.js
+//    secInputs unchanged: the same debt readings, interest tags, A8 estimate and share counts as a US filer.
+//  - HTML: the quarter is read from the tables of the 6-K results exhibits (scripts/sec/foreign.js): revenue, interest
+//    income, the balance sheet at the quarter's end, the weighted share count. A half-year reporter's latest period is
+//    its half year (months 6), never a quarter made up from it.
+// Balance sheet (HTML path): every line of the liabilities is a separate row, so the debt is read as two figures, like
+// engine/sec-facts.js debtAt: `debt`, the sum of the rows that are borrowings (loans, bonds, notes, debentures, the
+// current portion of long-term debt), which can prove a fail; `debtHigh`, total liabilities less the lease liabilities
+// and the rows that are surely not borrowings (payables, accruals, taxes, provisions, contract liabilities, employee
+// benefits), which can prove a pass. A row the reader does not know (ASML's lump "Current liabilities", "Others") is in
+// debtHigh only. Lease liabilities are not debt (A2) and are returned in debtParts as on the US path.
+// Interest income: a gross interest line of the income statement; a line that may hold more ("Finance income",
+// "Interest and other income") is an upper bound (illicitEstimated, like the US combined tags); a net interest line is a
+// floor (illicitOpen: it can prove a fail, not a pass). With none, the owner's A8 estimate applies as for a US filer:
+// cash and interest-bearing investments (with the current assets no row explains) x the US corporate yield, or the
+// reporting currency's own 3-month rate when that is higher (a real's or a rand's cash earns more than the dollar
+// yield); a currency with no rate on FRED gets no estimate, and its interest stays unknown.
+// Currency: the page and the fund loader treat every amount as US dollars (the $ labels, purification per share, the
+// market value from US prices), so the figures are converted here, once, as IAS 21 translates statements: the balance
+// sheet at the closing rate of its date, the quarter's flows (revenue, interest) at the average rate of the quarter,
+// FRED's H.10 noon rates. The interest-to-revenue ratio is the same at any rate; the debt ratio compares dollars of debt
+// on the quarter's last day with the dollar market value of the quarter. Nothing is converted when the company reports
+// in dollars.
+// Shares: on the basis of the US-listed security, the count the page multiplies by the US price: ordinary shares divided
+// by the ordinary shares one ADS represents, read from the 20-F cover (XBRL viewer page R1) or the 6-K text, or from the
+// EPS the release prints per share and per ADS. A company whose US security is an ADS of unknown ratio gets no count.
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { secInputs, debtAt, instantAt } from '../../engine/sec-facts.js';
+import { estimateInterest } from '../../engine/shariah.js';
+import { tables, textTables, text, period, scaleOf, clean, rowValues, isYear, headerOver, extract, merge, quarterly, snap, adsRatio } from './foreign.js';
+import { cacheKey } from './fetch.js';
+
+const days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+const addDays = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
+const lastOfMonth = (d) => new Date(Date.parse(d) + 864e5).getUTCDate() === 1;
+
+// ---- currency: FRED H.10 (daily) and the OECD 3-month interbank rates (monthly) ----
+export const H10 = { EUR: 'DEXUSEU', GBP: 'DEXUSUK', AUD: 'DEXUSAL', NZD: 'DEXUSNZ', TWD: 'DEXTAUS', KRW: 'DEXKOUS', JPY: 'DEXJPUS',
+  CNY: 'DEXCHUS', CAD: 'DEXCAUS', CHF: 'DEXSZUS', INR: 'DEXINUS', BRL: 'DEXBZUS', MXN: 'DEXMXUS', HKD: 'DEXHKUS', SGD: 'DEXSIUS',
+  ZAR: 'DEXSFUS', SEK: 'DEXSDUS', NOK: 'DEXNOUS', DKK: 'DEXDNUS', THB: 'DEXTHUS', MYR: 'DEXMAUS' };
+const USD_PER = new Set(['EUR', 'GBP', 'AUD', 'NZD']); // quoted as dollars per unit; the others as units per dollar
+const RATE = { EUR: 'EZ', GBP: 'GB', AUD: 'AU', NZD: 'NZ', KRW: 'KR', JPY: 'JP', CNY: 'CN', CAD: 'CA', CHF: 'CH', MXN: 'MX', ZAR: 'ZA', SEK: 'SE', NOK: 'NO', DKK: 'DK', ILS: 'IL' };
+const fredCsv = (csvText) => (csvText ?? '').trim().split('\n').slice(1).map((l) => l.split(',')).filter(([d, v]) => /^\d{4}-\d\d-\d\d$/.test(d) && v && v !== '.' && Number.isFinite(+v)).map(([d, v]) => [d, +v]);
+
+// {close(ccy, date), avg(ccy, start, end), rate(ccy, date)}: dollars per unit on a date (the last noon rate within a week
+// before it) and averaged over a period (20 rates or more); a currency's latest 3-month rate (percent) within 400 days
+// before a date. A series FRED lists that does not load stops the run (as the yield does in sec-lib.js), so a FRED
+// failure never reads as a company without numbers. Unknown currencies give null.
+export function fxRates(get) {
+  const memo = new Map();
+  const load = (id) => {
+    if (!memo.has(id)) {
+      const rows = fredCsv(get(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${id}`, false));
+      if (!rows.length) throw new Error(`FRED series ${id} did not load`);
+      memo.set(id, rows);
+    }
+    return memo.get(id);
+  };
+  const usdPer = (ccy) => { const id = H10[ccy]; return id ? load(id).map(([d, v]) => [d, USD_PER.has(ccy) ? v : 1 / v]) : null; };
+  return {
+    close(ccy, date) {
+      if (ccy === 'USD') return 1;
+      const s = usdPer(ccy);
+      const x = s?.filter(([d]) => d <= date).at(-1);
+      return x && days(x[0], date) <= 7 ? x[1] : null;
+    },
+    avg(ccy, a, b) {
+      if (ccy === 'USD') return 1;
+      const v = usdPer(ccy)?.filter(([d]) => d >= a && d <= b).map(([, x]) => x) ?? [];
+      return v.length >= 20 ? v.reduce((s, x) => s + x, 0) / v.length : null;
+    },
+    // ponytail: the OECD monthly series lag (the euro area's stopped in January 2026); the latest within 400 days is used
+    rate(ccy, date) {
+      if (!RATE[ccy]) return null;
+      const x = load(`IR3TIB01${RATE[ccy]}M156N`).filter(([d]) => d <= date).at(-1);
+      return x && days(x[0], date) <= 400 ? x[1] : null;
+    },
+  };
+}
+
+// ---- the filing documents ----
+// Archives documents do not change once filed: kept on disk between weekly runs when a folder is given
+// (SEC_ARCHIVE_CACHE); everything else (submissions, companyfacts, FRED) is fetched each time. Failures are not kept.
+export function archiveCache(get, dir) {
+  if (!dir) return get;
+  mkdirSync(dir, { recursive: true });
+  return (url, json = true) => {
+    if (!/^https:\/\/www\.sec\.gov\/Archives\//.test(url)) return get(url, json);
+    const p = join(dir, cacheKey(url));
+    if (existsSync(p)) { const b = readFileSync(p, 'utf8'); return b === '__404__' ? null : json ? JSON.parse(b) : b; }
+    const b = get(url, false);
+    if (b == null) return null;
+    const tmp = `${p}.${process.pid}.tmp`; writeFileSync(tmp, b); renameSync(tmp, p);
+    return json ? JSON.parse(b) : b;
+  };
+}
+
+// The currency a table states its figures in ('In Thousands of New Taiwan Dollars', 'in millions of U.S. dollars', '€')
+export function statedCcy(s) {
+  return /new taiwan dollars?|\bNT\$|\bTWD\b/i.test(s) ? 'TWD' : /korean won|\bKRW\b|₩|\b(of|in) won\b/i.test(s) ? 'KRW' : /\bRMB\b|renminbi|\bCNY\b/i.test(s) ? 'CNY'
+    : /€|\beuros?\b|\bEUR\b/i.test(s) ? 'EUR' : /canadian dollars?|\bC\$|\$Cdn|\bCAD\b/i.test(s) ? 'CAD' : /japanese yen|\byen\b|\bJPY\b|¥/i.test(s) ? 'JPY'
+      : /pounds? sterling|£|\bGBP\b/i.test(s) ? 'GBP' : /swiss francs?|\bCHF\b/i.test(s) ? 'CHF' : /hong kong dollars?|\bHK\$/i.test(s) ? 'HKD'
+        : /brazilian reais|\bR\$|\bBRL\b/i.test(s) ? 'BRL' : /australian dollars?|\bA\$|\bAUD\b/i.test(s) ? 'AUD'
+          : /u\.?s\.? dollars?|united states dollars?|\bUS\$|\bUSD\b/i.test(s) ? 'USD' : null;
+}
+
+// ---- balance sheet rows ----
+// What a balance-sheet row is, on its side of the statement. Totals: tl (liabilities), tle (liabilities and equity),
+// tcl/tncl (current / non-current liabilities), ta, tca; eqp (equity of the parent's shareholders), eq (total equity).
+// Liabilities: debt, lease, nondebt. Assets: cash, invest (interest-bearing or possibly so: deposits, debt securities,
+// financial assets, investments not in associates), plain (assets that earn no interest: receivables, inventories,
+// prepayments, fixed assets ...). Anything else is null: on the liabilities side "may be borrowings" (debtHigh), on the
+// assets side "unexplained" (in the A8 estimate when current, as engine/sec-facts.js does).
+export function bsKind(label, heading = '', side = 'liab') {
+  // (a slide's text layer runs the section name into the first row: 'Assets Cash and cash equivalents')
+  let l = clean(label.replace(/^[^<>]*>\s*/, '')).replace(/[’‘`]/g, "'").replace(/\s+/g, ' ').replace(/^(assets|current assets:?|liabilities and (stockholders'?|shareholders'?|owners'?)? ?equity|current liabilities:?|liabilities:?) (?=\S)/i, '');
+  // 'Current' / 'Non-current' under a heading ('Borrowings:' / 'Current'): the heading names the row
+  if (/^(current|non-?current)( portion)?$/i.test(l) && heading) l = `${clean(heading).replace(/:$/, '')} ${l}`;
+  if (/^total liabilities$/i.test(l)) return 'tl';
+  if (/^total (liabilities,? (and|&) (stockholders'?|shareholders'?|owners'?)? ?equity|equity and liabilities)$/i.test(l)) return 'tle';
+  if (/^total current liabilities$/i.test(l)) return 'tcl';
+  if (/^total non-?current liabilities$|^total long-term liabilities$/i.test(l)) return 'tncl';
+  if (/^total current assets$/i.test(l)) return 'tca';
+  if (/^total assets$/i.test(l)) return 'ta';
+  if (/^(total )?equity attributable to (the )?(owners|shareholders|stockholders|equity holders|parent)|^total (parent company )?(stockholders|shareholders)'? equity|^(total )?(stockholders|shareholders)'? equity attributable to/i.test(l) && !/non-?controlling|minority|including/i.test(l)) return 'eqp';
+  if (/^total (stockholders'?|shareholders'?)? ?equity$|^total equity$/i.test(l)) return 'eq';
+  if (/^total\b/i.test(l)) return null; // other subtotals (sums of rows read one by one)
+  if (side === 'assets') {
+    if (/^cash and (cash )?equivalents$|^cash$|^cash and bank balances$|^cash and (short[- ]term )?deposits$/i.test(l)) return 'cash';
+    if (/deposits|short[- ]term investments?|marketable securities|financial instruments|debt (securities|investments|instruments)|\bbonds\b|treasury|financial assets|investments? (in|at) (debt|amortized)|available[- ]for[- ]sale|held[- ]to[- ]maturity|^(long[- ]term|other|current|non-?current) investments$|^investments$|money market|fixed income/i.test(l)
+      && !/equity[- ]method|associate|joint venture|equity (investments?|securities|instruments)|hedging|derivative|refundable|guarantee/i.test(l)) return 'invest';
+    if (/receivable|inventor|prepa|contract (assets|fulfil+ment)|\btax|derivative|hedging|held for sale|^other (current |non-?current )?assets$|deferred (charges|costs)|advances?\b|refundable|guarantee deposits|equity[- ]method|associate|joint venture|equity (investments?|securities|instruments)|right[- ]of[- ]use|property|plant|equipment|goodwill|intangible|biological|investment propert/i.test(l)) return 'plain';
+    return null;
+  }
+  if (/lease liabilit|lease obligation|finance leases?\b|operating leases?\b|liabilities (under|for) (finance |operating )?leases|^leases?\b/i.test(l)) return 'lease';
+  if (/(short|long)[- ]term (debt|borrowings?|loans?|bank (loans?|borrowings?)|notes)|bank (loans?|borrowings?|overdrafts?)|\bborrowings?\b|^loans?\b|loans? (payable|from)|^bonds\b|bonds? payable|corporate bonds|\bdebentures?\b|senior (unsecured |secured )?notes|convertible (senior )?(notes|bonds|debentures|debt|loans?)|commercial paper|financial debt|^debt\b|\bdebt$|\bdebt,|interest[- ]bearing (liabilities|loans|borrowings|debt)|current (portion|maturities) of (long[- ]term )?(debt|borrowings?|loans?|bonds?|notes|liabilities)|long[- ]term liabilities\s*[-–—]\s*current portion|notes payable (to banks|due)|exchangeable (notes|bonds)/i.test(l)
+    && !/interest payable|guarantee|deposits? received/i.test(l)) return 'debt';
+  // surely not borrowings ("other ..." and a plain "notes payable", which can be a bank loan, are not sure)
+  if (/payable|payables|accrued|accruals|\btax(es)?\b|deferred (revenue|income)|contract liabilit|provisions?\b|dividends?|employee|pension|post[- ]employment|retirement|defined benefit|salar|bonus|wages|compensation|derivative|hedging|advances? (from|received)|receipts in advance|unearned|customer (deposits|advances)|deferred government grants?|refund liabilit|warrant liabilit/i.test(l)
+    && !/\bother\b|\bothers\b|^notes? payable|\bnotes\b(?! and accounts)/i.test(l)) return 'nondebt';
+  return null;
+}
+
+// Every balance sheet in one document: {end: {rows: [{kind, label, value, raw, scale, header, table, cur}], ccy, scale}}.
+// The first table that holds a date's liabilities (and the first that holds its assets) is that date's statement: a
+// later summary repeating it (ASML's quarterly summary) is not read twice. A table right after a balance sheet with no
+// header of its own continues it when its rows hold as many figures as that one has dates (STMicro's equity).
+const ASSET_KINDS = new Set(['ta', 'tca', 'cash', 'invest', 'plain']), LIAB_KINDS = new Set(['tl', 'tcl', 'tncl', 'debt', 'lease', 'nondebt']);
+export function balanceSheets(html) {
+  const out = {}, lock = new Map(), soft = new Map(); // lock: the date's statement (a table with its rows); soft: a summary until one comes
+  let prev = null; // the balance sheet just read: {ends, scale, ccy, side}
+  for (const tb of [...tables(html), ...textTables(html)]) {
+    const first = tb.rows.findIndex((r) => { const { label, vals } = rowValues(r); return label && vals.some((v) => !isYear(v)); });
+    if (first < 0) continue;
+    const hdr = tb.rows.slice(0, first), hdrText = hdr.flat().map((c) => c.t).join(' ');
+    const over = headerOver(tb, hdr);
+    const stated = statedCcy(`${hdrText} ${tb.pre}`);
+    const cols = new Map(); // grid column -> date
+    for (const r of tb.rows.slice(first)) for (const v of rowValues(r).vals) {
+      const hs = over(v);
+      if (!hs.length || /^(%|percent|change|inc(rease)?\b|dec(rease)?\b(?![\s.]*\d)|note)/i.test(hs.at(-1))) continue;
+      const p = period(hs.join(' '));
+      if (!p.months && p.end && !(p.ccy && stated && p.ccy !== stated)) cols.set(v.c0, p.end); // (not a convenience-translation column)
+    }
+    const labels = tb.rows.slice(first).map((r) => rowValues(r).label);
+    const kinds0 = labels.flatMap((l) => [bsKind(l, '', 'assets'), bsKind(l, '', 'liab')]);
+    const totals = labels.map((l) => bsKind(l)).filter((k) => ['tl', 'tle', 'tcl', 'tncl', 'ta', 'tca', 'eqp', 'eq'].includes(k));
+    let ends, scale, ccy, positional = false, side;
+    if (cols.size && totals.some((k) => k !== 'eqp' && k !== 'eq')) {
+      ends = [...new Set(cols.values())]; scale = scaleOf(hdrText) ?? scaleOf(tb.pre); ccy = stated;
+      side = /liabilit/i.test(hdrText) && !/assets/i.test(hdrText) ? 'liab' : 'assets';
+    } else if (!cols.size && first === 0 && prev && totals.length) {
+      ({ ends, scale, ccy, side } = prev); positional = true;
+    } else { prev = null; continue; }
+    if (!scale) { prev = null; continue; } // a balance sheet whose unit the document does not give is not used
+    // a summary of lumps ('Current Liabilities', 'Non-Current Liabilities': SK hynix's selected data) is a date's statement
+    // only while no table with its rows (3 or more read) comes
+    const detail = { assets: kinds0.filter((k) => ['cash', 'invest', 'plain'].includes(k)).length, liab: kinds0.filter((k) => ['debt', 'lease', 'nondebt'].includes(k)).length };
+    let heading = '', cur = side === 'assets';
+    for (const r of tb.rows.slice(first)) {
+      const { label, vals } = rowValues(r);
+      if (/liabilit/i.test(label) && !/assets/i.test(label)) { if (side === 'assets') cur = true; side = 'liab'; }
+      if (!vals.length) {
+        if (label) { heading = label; if (/^current (assets|liabilities)/i.test(label)) cur = true; else if (/non-?current|long[- ]term (assets|liabilities)/i.test(label)) cur = false; }
+        continue;
+      }
+      const kind = bsKind(label, heading, side);
+      // (a section line carrying its subtotal: SK hynix's 'Current Assets 195,941,926' then 'Non-Current Assets ...')
+      if (/^\W*current (assets|liabilities)$/i.test(label)) cur = true; else if (/^\W*(non-?current|long[- ]term) (assets|liabilities)$/i.test(label)) cur = false;
+      if (kind === 'tca' || kind === 'tcl') cur = false;
+      if (kind === 'ta') { side = 'liab'; cur = true; }
+      if (!kind) continue;
+      const group = ASSET_KINDS.has(kind) ? 'assets' : LIAB_KINDS.has(kind) ? 'liab' : null;
+      const vs = positional ? (vals.length === ends.length ? vals.map((v, i) => [v, ends[i]]) : []) : vals.map((v) => [v, cols.get(v.c0)]).filter(([, e]) => e);
+      for (const [v, end] of vs) {
+        const o = (out[end] ??= { rows: [], ccy, scale });
+        o.ccy ??= ccy;
+        if (group) {
+          const k = `${end}|${group}`;
+          if (!lock.has(k) && detail[group] >= 3) { lock.set(k, tb.n); o.rows = o.rows.filter((x) => x.table === tb.n || !(group === 'assets' ? ASSET_KINDS : LIAB_KINDS).has(x.kind)); }
+          if (!lock.has(k)) soft.set(k, soft.get(k) ?? tb.n);
+          if ((lock.get(k) ?? soft.get(k)) !== tb.n) continue;
+        }
+        if (!group && o.rows.some((x) => x.kind === kind)) continue; // equity and the grand total: the first one found
+        o.rows.push({ kind, label, value: +(v.v * scale).toPrecision(15), raw: v.raw, scale, header: positional ? `(continued) ${end}` : over(v).join(' '), table: tb.n, cur: kind === 'tca' || kind === 'tcl' ? true : cur });
+      }
+    }
+    prev = { ends, scale, ccy, side };
+  }
+  return out;
+}
+
+// One date's balance sheet -> the figures the screen uses (in the reporting currency), or null without liabilities.
+export function readBalance(bs) {
+  if (!bs) return null;
+  const rows = bs.rows, sum = (k, f = () => true) => rows.filter((x) => x.kind === k && f(x)).reduce((s, x) => s + x.value, 0);
+  const one = (k) => rows.find((x) => x.kind === k)?.value ?? null;
+  const liab = rows.filter((x) => LIAB_KINDS.has(x.kind));
+  let tl = one('tl'), tlFrom = 'Total liabilities';
+  if (tl == null && one('tcl') != null && one('tncl') != null) { tl = one('tcl') + one('tncl'); tlFrom = 'current + non-current liabilities'; }
+  const eqp = one('eqp'), eq = one('eq');
+  if (tl == null && one('tle') != null && eq != null) { tl = one('tle') - eq; tlFrom = 'total liabilities and equity - total equity'; }
+  if (tl == null) return null;
+  // a negative borrowing or lease row, or no liabilities at all, is a misread table (a column of changes, a wrong date)
+  if (!(tl > 0) || rows.some((x) => (x.kind === 'debt' || x.kind === 'lease') && x.value < 0)) return null;
+  const debtRows = liab.filter((x) => x.kind === 'debt'), leaseRows = liab.filter((x) => x.kind === 'lease'), nondebt = liab.filter((x) => x.kind === 'nondebt');
+  const debt = debtRows.reduce((s, x) => s + x.value, 0), leases = leaseRows.reduce((s, x) => s + x.value, 0);
+  const high = tl - leases - nondebt.reduce((s, x) => s + x.value, 0);
+  const tca = one('tca'), cash = one('cash');
+  const investCur = sum('invest', (x) => x.cur === true), invest = sum('invest');
+  const plainCur = sum('plain', (x) => x.cur === true);
+  const unexplained = tca != null && cash != null ? Math.max(0, tca - cash - investCur - plainCur) : 0;
+  const checks = {};
+  if (one('tcl') != null && one('tncl') != null && one('tl') != null) checks.liabilities = Math.abs(one('tcl') + one('tncl') - one('tl')) <= bs.scale * 2 ? 'ok' : 'differs';
+  if (one('tle') != null && one('tl') != null && (eq ?? eqp) != null) checks.balance = Math.abs(one('tl') + (eq ?? eqp) - one('tle')) <= bs.scale * 2 || (eq == null && one('tle') > one('tl') + eqp) ? 'ok' : 'differs';
+  checks.debtWithin = debt <= high + bs.scale * 2 ? 'ok' : 'differs';
+  return { tl, tlFrom, debt, debtHigh: Math.max(debt, high), leases, bookEquity: eqp ?? eq ?? (one('tle') != null ? one('tle') - tl : null),
+    cash, invest, unexplained, interestBearing: cash != null ? cash + invest + unexplained : null, checks,
+    rows: { debt: debtRows, lease: leaseRows } };
+}
+
+// ---- the ADS ratio ----
+// From the text: the 20-F cover's 12(b) titles, then the 6-K documents ('each ADS represents five common shares'). From
+// the figures: EPS printed per share and per ADS in dollars ('NT$29.43 (US$4.60 per ADR unit)') at the quarter's average
+// rate, accepted only within 3% of a whole number. Plain shares on the cover with no ADS named anywhere: 1.
+export function epsAdsRatio(t, epsShare, usdPerUnit) {
+  // the per-share figure printed beside it wins ('NT$6.13 (or US$0.384 per ADS)': ASE's basic EPS, not its diluted)
+  const pair = /(\d+\.\d+)\s*\((?:or\s+)?US\$\s?(\d+\.\d+)\s*(?:per|for each)\s*(?:ADR unit|ADS|ADR)\b/i.exec(t);
+  const m = pair ? [null, pair[2]] : /US\$\s?(\d+\.\d+)\s*(?:per|for each|\/)\s*(?:ADR unit|ADS|ADR|American Depositary Share)/i.exec(t);
+  const eps = pair ? +pair[1] : epsShare;
+  if (!m || !(eps > 0) || !(usdPerUnit > 0)) return null;
+  const k = +m[1] / (eps * usdPerUnit), r = Math.round(k);
+  return r >= 1 && Math.abs(k / r - 1) <= 0.03 ? r : null; // (TSMC's own rate against H.10's average: 0.02%)
+}
+
+// ---- the XBRL path ----
+const FORM = { '6-K': '10-Q', '6-K/A': '10-Q/A', '20-F': '10-K', '20-F/A': '10-K/A', '40-F': '10-K', '40-F/A': '10-K/A' };
+// the reporting currency: the currency unit most of the latest annual report's (20-F / 40-F) facts are in (Nebius moved
+// from roubles to dollars: its older reports do not count); null without one
+export function reportingCcy(cf) {
+  const ns = [cf?.facts?.['us-gaap'], cf?.facts?.['ifrs-full']], n = {};
+  let last = '';
+  for (const g of ns) for (const t of Object.values(g ?? {})) for (const xs of Object.values(t.units ?? {})) for (const x of xs) if (/^(20|40)-F/.test(x.form) && x.filed > last) last = x.filed;
+  for (const g of ns) for (const t of Object.values(g ?? {})) for (const [u, xs] of Object.entries(t.units ?? {}))
+    if (/^[A-Z]{3}$/.test(u)) n[u] = (n[u] ?? 0) + xs.filter((x) => /^(20|40)-F/.test(x.form) && x.filed === last).length;
+  return Object.entries(n).filter(([, c]) => c > 0).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+}
+// companyfacts with 6-K/20-F/40-F facts under 10-Q/10-K names, the reporting currency in dollars (instants at the
+// closing rate of their date, periods at their average rate; dollar facts of a non-dollar reporter, convenience
+// translations, dropped; per-share amounts likewise converted). A fact whose rate is unknown is dropped.
+export function asUsGaapUsd(cf, ccy, fx) {
+  const facts = {};
+  for (const [nsName, ns] of Object.entries(cf.facts ?? {})) {
+    facts[nsName] = {};
+    for (const [tag, t] of Object.entries(ns)) {
+      const units = {};
+      for (const [u, xs] of Object.entries(t.units ?? {})) {
+        const [cur, per] = u.split('/');
+        if (ccy !== 'USD' && cur === 'USD') continue;
+        const conv = cur === ccy && ccy !== 'USD';
+        const key = conv ? ['USD', per].filter(Boolean).join('/') : u;
+        for (const x of xs) {
+          const rate = !conv ? 1 : x.start ? fx.avg(ccy, x.start, x.end) : fx.close(ccy, x.end);
+          if (rate == null) continue;
+          (units[key] ??= []).push({ ...x, form: FORM[x.form] ?? x.form, val: x.val * rate });
+        }
+      }
+      facts[nsName][tag] = { ...t, units };
+    }
+  }
+  return { ...cf, facts };
+}
+const hasQuarterly6K = (cf, minEnd) => Object.values(cf?.facts?.['us-gaap'] ?? {}).some((t) => Object.values(t.units ?? {}).some((xs) => xs.some((x) => /^6-K/.test(x.form) && x.start && x.end >= minEnd && days(x.start, x.end) >= 80 && days(x.start, x.end) <= 100)));
+
+// The balance sheet of the latest annual report (20-F / 40-F) in SEC's XBRL, for a 6-K that prints none (said with its
+// date), in dollars at the closing rate of that date. US GAAP: engine/sec-facts.js debtAt, as for a US filer. IFRS: the
+// borrowing tags of one reading (a total, or its current and non-current parts) as the debt, total liabilities less lease
+// liabilities as the high reading. Null when there is none since `from`.
+export function annualBalance(cf, ccy, fx, from) {
+  const at = (ns, tag) => (ns?.[tag]?.units?.[ccy] ?? []).filter((x) => !x.start && /^(20|40)-F/.test(x.form));
+  const gaap = cf?.facts?.['us-gaap'], ifrs = cf?.facts?.['ifrs-full'];
+  const ends = [...at(gaap, 'Liabilities'), ...at(gaap, 'LiabilitiesAndStockholdersEquity'), ...at(ifrs, 'Liabilities')].map((x) => x.end).filter((e) => e >= from).sort();
+  const D = ends.at(-1);
+  if (!D) return null;
+  const rate = fx.close(ccy, D);
+  if (rate == null) return null;
+  if (gaap?.Liabilities || gaap?.LiabilitiesAndStockholdersEquity) {
+    const g = asUsGaapUsd(cf, ccy, fx).facts['us-gaap'], d = debtAt(g, D);
+    const liab = instantAt(g, ['Liabilities'], D) ?? (instantAt(g, ['LiabilitiesAndStockholdersEquity'], D) != null && instantAt(g, ['StockholdersEquity'], D) != null ? instantAt(g, ['LiabilitiesAndStockholdersEquity'], D) - instantAt(g, ['StockholdersEquity'], D) : null);
+    return { date: D, debt: d.debt, debtHigh: d.debtHigh, leases: d.parts.leases, upper: d.debt == null && liab != null ? Math.max(0, liab - d.parts.leases) : null,
+      bookEquity: instantAt(g, ['StockholdersEquity', 'StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest'], D), source: 'annual report XBRL (us-gaap), engine/sec-facts.js debtAt' };
+  }
+  const v = (tag) => { const x = at(ifrs, tag).filter((y) => y.end === D).sort((a, b) => (a.filed < b.filed ? 1 : -1))[0]; return x ? x.val * rate : null; };
+  const sum = (...t) => (t.some((x) => v(x) != null) ? t.reduce((a, x) => a + (v(x) ?? 0), 0) : null);
+  const debt = Math.max(-1, ...[v('Borrowings'), sum('CurrentBorrowingsAndCurrentPortionOfNoncurrentBorrowings', 'NoncurrentPortionOfNoncurrentBorrowings'), sum('ShorttermBorrowings', 'LongtermBorrowings')].filter((x) => x != null));
+  const leases = v('LeaseLiabilities') ?? sum('CurrentLeaseLiabilities', 'NoncurrentLeaseLiabilities') ?? 0, liab = v('Liabilities');
+  const high = liab != null ? Math.max(0, liab - leases) : null;
+  return { date: D, debt: debt >= 0 ? debt : null, debtHigh: debt >= 0 && high > debt ? high : null, leases, upper: debt < 0 ? high : null,
+    bookEquity: v('EquityAttributableToOwnersOfParent') ?? v('Equity'), source: 'annual report XBRL (ifrs-full): borrowings; total liabilities less lease liabilities' };
+}
+
+// ---- one company ----
+// ctx: {get (sec-lib getter, archive-cached), fx (fxRates), avgYield (sec-lib yieldAverager), today}. sub, cf: the
+// company's submissions and companyfacts (inputsFor already fetched them). Returns the inputs, or {foreignError} with the
+// reason the path could not judge the company.
+export function foreignInputs(cik, sub, cf, { get, fx, avgYield, today = new Date().toISOString().slice(0, 10), since = null }) {
+  const minEnd = addDays(today, -200);
+  const fye = +String(sub?.fiscalYearEnd ?? '1231').slice(0, 2) || 12;
+  const base = { cik, sic: sub?.sic ?? null, sicDescription: sub?.sicDescription ?? null, name: sub?.name ?? cf?.entityName ?? null };
+  const cfCcy = reportingCcy(cf);
+  const annual = (() => { const r = sub?.filings?.recent ?? {}; const i = (r.form ?? []).findIndex((f) => /^(20-F|40-F)$/.test(f)); return i < 0 ? null : { form: r.form[i], accession: r.accessionNumber[i], filed: r.filingDate[i], report: r.reportDate[i] }; })();
+  // the ADS ratio: the cover of the latest annual report (its XBRL viewer page R1), else (below) the 6-K text or the EPS
+  // printed per share and per ADS, else the latest 8-A12B (the registration of the US security: SK hynix's 'each
+  // representing one-tenth of a common share'); plain shares on the cover with no ADS named anywhere: 1
+  const rec = sub?.filings?.recent ?? {};
+  const cover = annual ? get(`https://www.sec.gov/Archives/edgar/data/${+cik}/${annual.accession.replace(/-/g, '')}/R1.htm`, false) : null;
+  const coverText = cover ? text(cover) : '';
+  const coverRatio = adsRatio(coverText), coverAds = /depositary|\bADSs?\b|\bADRs?\b/i.test(coverText);
+  const eightA = () => {
+    // ponytail: only an 8-A12B of the last three years (an older one may predate a ratio change: Daqo's of 2010 read 6)
+    const i = (rec.form ?? []).findIndex((f, j) => f === '8-A12B' && rec.filingDate[j] >= addDays(today, -3 * 365));
+    const h = i < 0 ? null : get(`https://www.sec.gov/Archives/edgar/data/${+cik}/${rec.accessionNumber[i].replace(/-/g, '')}/${rec.primaryDocument[i]}`, false);
+    return h ? adsRatio(text(h)) : null;
+  };
+  const adsOf = (more = []) => {
+    for (const [k, src] of [[coverRatio, 'cover R1'], ...more]) if (k > 0) return { k, src };
+    const e = eightA();
+    if (e) return { k: e, src: 'latest 8-A12B' };
+    return annual && !coverAds && !more.some(([, , named]) => named) ? { k: 1, src: 'cover: shares, no ADS named' } : { k: null, src: 'unknown' };
+  };
+
+  // XBRL path
+  if (cf && hasQuarterly6K(cf, minEnd)) {
+    const ccy = cfCcy;
+    if (ccy !== 'USD' && !H10[ccy]) return { ...base, foreignError: `reports in ${ccy}, which FRED's H.10 does not quote` };
+    const us = asUsGaapUsd(cf, ccy, fx);
+    const probe = secInputs(us, { yieldPct: 0, minEnd });
+    if (probe.period) {
+      const p = probe.period, local = ccy === 'USD' ? null : fx.rate(ccy, p.end);
+      const yUs = avgYield(p.start, p.end), y = local != null && yUs != null ? Math.max(yUs, local) : ccy === 'USD' ? yUs : null;
+      const r = secInputs(us, { yieldPct: y, minEnd, sic: sub?.sic });
+      const { k, src: kSource } = adsOf();
+      const formOf = (f) => Object.entries(FORM).find(([, v]) => v === f)?.[0] ?? f;
+      const out = { ...base, yieldPct: y, ...r, period: { ...r.period, form: formOf(r.period.form) },
+        fx: { path: '6-K XBRL', ccy, ads: k, ...(ccy === 'USD' ? {} : { bs: { date: p.end, usdPer: fx.close(ccy, p.end) }, flow: { start: p.start, end: p.end, usdPer: fx.avg(ccy, p.start, p.end) }, src: `FRED ${H10[ccy]}` }) },
+        ...(k !== 1 ? { shares: k ? r.shares / k : null, sharesMV: k && r.sharesMV ? r.sharesMV / k : null } : {}),
+        foreign: { path: '6-K XBRL (companyfacts)', ccy, adsRatio: k, adsSource: kSource,
+          fx: ccy === 'USD' ? null : { bs: { date: p.end, usdPer: fx.close(ccy, p.end) }, flow: { start: p.start, end: p.end, usdPer: fx.avg(ccy, p.start, p.end) } },
+          ...(local != null ? { localRate: local } : {}) } };
+      // an estimate on a currency without a rate on FRED: the interest stays unknown (see the header)
+      if (out.estimate && ccy !== 'USD' && local == null) Object.assign(out, { illicit: null, illicitEstimated: false, estimate: null, foreign: { ...out.foreign, noEstimate: `no 3-month rate for ${ccy} on FRED` } });
+      return out;
+    }
+  }
+
+  // HTML path
+  const r = sub?.filings?.recent ?? {};
+  // 6-Ks of the last 200 days, newest first, of 60 KB or more (a results exhibit with its tables), up
+  // to 25. Once one holds a period's revenue and its balance sheet, the filings of the 120 days before it are read too
+  // (the previous quarter: the cumulative check, the A8 opening balance) and the scan stops there.
+  // ponytail: a results 6-K under 60 KB is missed; lower the floor if a company's releases are smaller.
+  const picks = (r.form ?? []).map((f, i) => i).filter((i) => /^6-K/.test(r.form[i]) && r.filingDate[i] >= (since ?? minEnd) && r.size[i] >= 60e3).slice(0, 25);
+  const docs = [];
+  let adsText = null, epsAdsText = '', stopAt = null;
+  for (const i of picks) {
+    if (stopAt && r.filingDate[i] < stopAt) break;
+    const dir = `https://www.sec.gov/Archives/edgar/data/${+cik}/${r.accessionNumber[i].replace(/-/g, '')}/`;
+    for (const it of get(`${dir}index.json`)?.directory?.item ?? []) {
+      if (!/\.htm$/i.test(it.name) || /index|^R\d+\.htm$/i.test(it.name) || +it.size > 12e6) continue;
+      const html = get(dir + it.name, false);
+      if (!html) continue;
+      const head = text(html.slice(0, 20000));
+      if (/standalone|parent company only/i.test(head)) continue;
+      const ccy = cfCcy ?? statedCcy(head);
+      const { facts } = extract(html, { ccy, fyeMonth: fye });
+      const bs = balanceSheets(html);
+      if (!facts.length && !Object.keys(bs).length) continue;
+      const t = text(html);
+      adsText ??= adsRatio(t);
+      if (/per (ADR unit|ADS|ADR)\b/i.test(t)) epsAdsText ||= t.match(/.{0,300}per (ADR unit|ADS|ADR)\b.{0,50}/i)?.[0] ?? '';
+      // (a period ending after the document was filed is a misread column: a year-only header taken for a full year)
+      const filed = r.filingDate[i];
+      for (const e of Object.keys(bs)) if (e > filed) delete bs[e];
+      docs.push({ doc: dir + it.name, accession: r.accessionNumber[i], filed, facts: facts.filter((f) => f.end <= filed), bs, ccy: statedCcy(t.slice(0, 200000)) });
+      const d = docs.at(-1);
+      if (!stopAt && d.facts.some((f) => f.concept === 'revenue' && (f.months === 3 || f.months === 6) && f.end >= minEnd && Object.keys(d.bs).some((e) => snap(e) === snap(f.end)))) stopAt = addDays(filed, -120);
+    }
+  }
+  if (!docs.length) return { ...base, foreignError: 'no 6-K results exhibit with statements in the last 200 days' };
+  const merged = merge(docs), qs = quarterly(merged);
+  // the latest period with revenue: a quarter, else a half year (never cut into quarters)
+  const revQ = qs.filter((x) => x.concept === 'revenue' && x.end >= minEnd).sort((a, b) => a.end.localeCompare(b.end)).at(-1);
+  const revH = merged.filter((x) => x.concept === 'revenue' && x.months === 6 && x.end >= minEnd).sort((a, b) => a.end.localeCompare(b.end)).at(-1);
+  const rev = revQ && (!revH || revQ.end >= revH.end) ? revQ : revH ? { ...revH, half: true } : null;
+  if (!rev) return { ...base, foreignError: 'no quarterly or half-year revenue in the 6-K exhibits of the last 200 days' };
+  if (!(rev.value > 0)) return { ...base, foreignError: `the quarter's revenue reads ${rev.value}${rev.derived ? ` (${rev.derived})` : ''}: not used` };
+  const months = rev.half ? 6 : 3, E = rev.end; // E: the snapped end; rev.endReported: the company's own date
+  const endReported = rev.endReported ?? merged.find((x) => x.concept === 'revenue' && x.end === E)?.endReported ?? E;
+  // the balance sheet at the period's end: the finest-unit document, the latest among equals
+  const bsDocs = docs.filter((d) => Object.keys(d.bs).some((e) => snap(e) === E)).map((d) => { const e = Object.keys(d.bs).find((x) => snap(x) === E); return { d, e, b: readBalance(d.bs[e]) }; }).filter((x) => x.b);
+  bsDocs.sort((a, b) => a.d.bs[a.e].scale - b.d.bs[b.e].scale || (b.d.filed > a.d.filed ? 1 : b.d.filed < a.d.filed ? -1 : 0));
+  const B = bsDocs[0];
+  // the currency: the annual XBRL's; without one (a first year: SK hynix), the one the balance sheet states
+  const bsCcy = B?.d.bs[B.e].ccy ?? null;
+  const ccy = cfCcy ?? bsCcy ?? docs.find((d) => d.doc === rev.doc)?.ccy;
+  if (!ccy) return { ...base, foreignError: 'reporting currency not found' };
+  if (bsCcy && bsCcy !== ccy) return { ...base, foreignError: `the balance sheet states ${bsCcy}, the annual XBRL ${ccy}` };
+  if (ccy !== 'USD' && !H10[ccy]) return { ...base, foreignError: `reports in ${ccy}, which FRED's H.10 does not quote` };
+  const start = lastOfMonth(endReported) ? (() => { const d = new Date(`${endReported}T00:00:00Z`); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - months + 1); return d.toISOString().slice(0, 10); })() : addDays(endReported, -(months === 3 ? 91 : 182) + 1);
+  const at = (c, m = months) => (m === 3 ? qs.find((x) => x.concept === c && x.end === E) : merged.find((x) => x.concept === c && x.months === m && x.end === E));
+  // checks: the quarter's revenue printed by every document alike, and equal to the cumulative figures' difference
+  const checks = {};
+  const mRev = merged.find((x) => x.concept === 'revenue' && x.months === months && x.end === E);
+  checks.revenueSources = mRev ? (mRev.disagree.length ? `differs: ${mRev.disagree.map((d) => d.value).join(', ')}` : `ok (${mRev.sources} printing it)`) : 'derived';
+  if (months === 3) {
+    const cum = merged.filter((x) => x.concept === 'revenue' && x.months > 3 && x.end === E).sort((a, b) => a.months - b.months)[0];
+    const prevEnd = cum && merged.find((x) => x.concept === 'revenue' && x.months === cum.months - 3 && Math.abs(days(x.end, addDays(E, -91))) <= 12);
+    checks.revenueVsCumulative = cum && prevEnd && mRev ? (Math.abs(cum.value - prevEnd.value - mRev.value) <= 0.5001 * (cum.scale + prevEnd.scale + mRev.scale) ? `ok (${cum.months}M - ${prevEnd.months}M)` : `differs: ${cum.months}M - ${prevEnd.months}M = ${cum.value - prevEnd.value}`) : 'no cumulative pair';
+    const ni = merged.find((x) => /^net_income/.test(x.concept) && x.months === 3 && x.end === E), niCum = ni && merged.find((x) => x.concept === ni.concept && x.months > 3 && x.end === E);
+    const niPrev = niCum && merged.find((x) => x.concept === ni.concept && x.months === niCum.months - 3 && Math.abs(days(x.end, addDays(E, -91))) <= 12);
+    checks.netIncomeVsCumulative = ni && niCum && niPrev ? (Math.abs(niCum.value - niPrev.value - ni.value) <= 0.5001 * (ni.scale + niCum.scale + niPrev.scale) ? 'ok' : `differs: ${niCum.value - niPrev.value} vs ${ni.value}`) : 'no cumulative pair';
+  }
+  if (/^differs/.test(checks.revenueSources) || /^differs/.test(checks.revenueVsCumulative ?? '')) return { ...base, foreignError: `revenue check failed: ${checks.revenueSources}; ${checks.revenueVsCumulative}`, foreign: { checks } };
+  const fxFlow = fx.avg(ccy, start, endReported), fxBs = fx.close(ccy, endReported);
+  if (fxFlow == null || fxBs == null) return { ...base, foreignError: `no ${ccy} rate on FRED for ${start} to ${endReported}` };
+  // interest: a line some document prints in its income statement or its notes, never in a cash-flow statement (where
+  // interest income is an adjustment: a table that also holds operating cash flow or capital expenditure)
+  const CF = new Set(['ocf', 'capex', 'capex_intangible']);
+  const inPL = (f) => f && docs.some((d) => d.facts.some((y) => y.concept === f.concept && snap(y.end) === f.end && (f.derived ? y.months > 3 : y.months === f.months)
+    && !d.facts.some((z) => z.table === y.table && CF.has(z.concept))));
+  const pick = (c) => { const f = at(c); return inPL(f) && f.value >= 0 ? f : null; };
+  const exact = pick('interest_income'), upper = pick('finance_income'), net = at('interest_net');
+  let illicit = exact?.value ?? null, illicitEstimated = false, illicitOpen = false, illicitTag = exact ? `6-K: ${exact.label ?? 'interest income'}` : null, estimate = null;
+  if (upper && !(exact && rev.value > 0 && exact.value / rev.value > 0.05) && upper.value > (exact?.value ?? -Infinity)) { illicit = upper.value; illicitEstimated = true; illicitTag = `6-K: ${upper.label} (may hold more than interest)`; }
+  if (illicit == null && inPL(net) && net.value > 0) { illicit = net.value; illicitOpen = true; illicitTag = `6-K: ${net.label} (net: a floor)`; }
+  // A8 for a company that prints no interest line: the interest-bearing balances at the start and the end of the period
+  const yUs = avgYield(start, endReported), local = ccy === 'USD' ? null : fx.rate(ccy, endReported);
+  const yieldPct = ccy === 'USD' ? yUs : local != null && yUs != null ? Math.max(yUs, local) : null;
+  let noEstimate = null;
+  if (illicit == null) {
+    const prevBs = docs.flatMap((d) => Object.entries(d.bs).filter(([e]) => Math.abs(days(snap(e), addDays(E, -(months === 3 ? 91 : 182)))) <= 12).map(([, b]) => readBalance(b))).find((b) => b?.interestBearing != null);
+    if (!B?.b || B.b.interestBearing == null) noEstimate = 'no cash line in the balance sheet';
+    else if (yieldPct == null) noEstimate = `no 3-month rate for ${ccy} on FRED`;
+    else {
+      estimate = { cashStart: prevBs?.interestBearing ?? B.b.interestBearing, cashEnd: B.b.interestBearing, yieldPct, days: days(start, endReported) + 1 };
+      illicit = estimateInterest(estimate); illicitEstimated = illicit != null;
+      estimate = { ...estimate, cashStart: estimate.cashStart * fxFlow, cashEnd: estimate.cashEnd * fxFlow }; // (shown in dollars)
+    }
+  }
+  // an estimate proves no pass for a credit, brokerage or asset-management business (sec-facts.js, SIC 6100-6299, 6411)
+  if (estimate && /^(6[12]\d\d|6411)$/.test(String(sub?.sic ?? ''))) illicitOpen = true;
+  // shares: the period's weighted count (basic, else diluted) on the US security's basis
+  // the share count against net income / EPS of the same period (as engine/sec-facts.js checks a cover count): a count a
+  // thousand times off is a unit the document stated elsewhere, corrected; any other gap leaves no count. No count printed:
+  // net income / EPS when EPS is large enough that its rounding to the cent costs under 2.5% (as on the US path).
+  const epsShare = at('eps_diluted')?.value, niP = (at('net_income_parent') ?? at('net_income'))?.value;
+  const implied = niP && epsShare && Math.abs(epsShare) >= 0.05 ? Math.abs(niP / epsShare) : null;
+  const sh0 = at('shares_basic') ?? at('shares_diluted');
+  let sh = sh0, shCheck = sh0 ? 'no net income / EPS to check it against: not used' : null;
+  if (sh0 && implied) {
+    const tol = 0.2 + 0.005 / Math.abs(epsShare); // (EPS rounded to the cent: 0.05 is 10% either way)
+    const fit = [1, 1e3, 1e-3].find((u) => Math.abs((sh0.value * u) / implied - 1) <= tol);
+    sh = fit ? { ...sh0, value: sh0.value * fit } : null;
+    shCheck = fit === 1 ? 'ok (net income / EPS)' : fit ? `rescaled x${fit} to net income / EPS` : `differs from net income / EPS (${Math.round(implied)}): not used`;
+  }
+  if (!sh0 && implied && Math.abs(epsShare) >= 0.2) { sh = { concept: 'implied', value: implied, derived: 'net income / diluted EPS', from: [] }; shCheck = 'implied: net income / diluted EPS'; }
+  // a count nothing confirms is not used: a share count read at the wrong unit would make the market value, and so the
+  // debt test, wrong by as much (Daqo's read 67.7 billion ordinary shares)
+  if (sh0 && !implied) sh = null;
+  checks.shares = shCheck;
+  const { k, src: kSource } = adsOf([[adsText, '6-K text'], [ccy !== 'USD' ? epsAdsRatio(epsAdsText, epsShare, fxFlow) : null, 'EPS per share and per ADS', !!epsAdsText]]);
+  const shares = sh && k ? sh.value / k : null;
+  const src = (f) => (!f ? null : f.derived ? `${f.derived}: ${f.from.join(' ; ')}` : `${f.doc} | table ${f.table} | ${f.label} | ${f.header}`);
+  const bsRow = (x) => `${B.d.doc} | table ${x.table} | ${x.label} | ${x.header} | ${x.raw}`;
+  const usdB = (x) => (x == null ? null : x * fxBs), usdF = (x) => (x == null ? null : x * fxFlow);
+  const b = B?.b;
+  if (b && Object.values(b.checks).some((x) => x !== 'ok')) checks.balance = b.checks;
+  const balanceOk = b && !Object.values(b.checks).some((x) => x !== 'ok');
+  // no balance sheet at the period's end in the 6-Ks: the latest annual report's, with its date
+  const A = !b && cf ? annualBalance(cf, ccy, fx, addDays(E, -400)) : null;
+  // the check against the annual report: the 6-Ks' balance sheet at the 20-F / 40-F date (a comparative column) beside
+  // SEC's XBRL of that report (reported in foreign.checks.vsAnnual; definitions of debt differ, so it decides nothing)
+  const Y = cf ? annualBalance(cf, ccy, fx, addDays(E, -400)) : null;
+  if (Y) {
+    const d = docs.map((x) => ({ x, e: Object.keys(x.bs).find((e) => snap(e) === snap(Y.date)) })).filter((y) => y.e).map((y) => readBalance(y.x.bs[y.e])).find(Boolean);
+    const r = fx.close(ccy, Y.date), cmp = (a, c) => (a == null || c == null ? 'n/a' : Math.abs(a * r - c) <= 0.005 * Math.max(Math.abs(c), 1) ? 'ok' : `${Math.round(a * r)} vs ${Math.round(c)}`);
+    if (d) checks.vsAnnual = { date: Y.date, debt: cmp(d.debt, Y.debt), bookEquity: cmp(d.bookEquity, Y.bookEquity), leases: cmp(d.leases, Y.leases) };
+  }
+  return {
+    ...base, yieldPct,
+    period: { start, end: endReported, form: '6-K', filed: (mRev ?? rev).filed ?? docs[0].filed, derived: !!rev.derived, months, ...(rev.half ? { half: true } : {}), accession: docs.find((d) => d.doc === (mRev ?? rev).doc)?.accession ?? null },
+    revenue: usdF(rev.value), revenueTag: `6-K: ${mRev?.label ?? 'revenue'}`,
+    illicit: usdF(illicit), illicitHigh: null, illicitOpen, illicitPublished: null, illicitTag, illicitEstimated, estimate,
+    debt: balanceOk ? usdB(b.debt) : A?.debt ?? null, debtHigh: balanceOk && b.debtHigh > b.debt ? usdB(b.debtHigh) : A?.debtHigh ?? null,
+    debtParts: { borrowings: balanceOk ? usdB(b.debt) : A?.debt ?? null, leases: b ? usdB(b.leases) : A?.leases ?? 0 }, debtUpperBound: A?.upper ?? null,
+    bookEquity: b ? usdB(b.bookEquity) : A?.bookEquity ?? null, shares, sharesMV: shares, sharesSource: sh ? ({ shares_basic: 'weighted', shares_diluted: 'weighted diluted' }[sh.concept] ?? 'implied') : null,
+    splitRatio: null, splitWindow: null, newerFiling: null,
+    fx: { path: '6-K', ccy, ads: k, ...(ccy === 'USD' ? {} : { bs: { date: endReported, usdPer: fxBs }, flow: { start, end: endReported, usdPer: fxFlow }, src: `FRED ${H10[ccy]}` }), ...(B && B.e !== endReported ? { bsDate: B.e } : A ? { bsDate: A.date, bsFrom: 'annual report' } : {}) },
+    foreign: {
+      path: '6-K HTML', ccy, adsRatio: k, adsSource: kSource, months,
+      fx: ccy === 'USD' ? null : { bs: { date: endReported, usdPer: fxBs }, flow: { start, end: endReported, usdPer: fxFlow }, source: `FRED ${H10[ccy]}` },
+      ...(local != null ? { localRate: local } : {}), ...(noEstimate && illicit == null ? { noEstimate } : {}),
+      bsDate: B ? B.e : null, checks,
+      local: { revenue: rev.value, interest: illicit != null && !estimate ? illicit : null, debt: b?.debt ?? null, debtHigh: b?.debtHigh ?? null, leases: b?.leases ?? null, cash: b?.cash ?? null, invest: b?.invest ?? null, totalLiabilities: b?.tl ?? null, bookEquity: b?.bookEquity ?? null, sharesOrdinary: sh?.value ?? null },
+      sources: { revenue: src(rev.derived ? rev : mRev), interest: src(illicitTag ? (exact && !illicitEstimated ? exact : illicitOpen ? net : upper) : null), shares: src(sh),
+        balanceSheet: B ? B.d.doc : A ? `${A.source}, ${A.date}` : null, totalLiabilities: b ? b.tlFrom : null, debt: b ? b.rows.debt.map(bsRow) : [], leases: b ? b.rows.lease.map(bsRow) : [] },
+    },
+  };
+}

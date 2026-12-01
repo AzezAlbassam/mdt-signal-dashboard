@@ -1,0 +1,81 @@
+{
+  "note": "Hand-read from the filing documents themselves (2026-12-01), each figure with the document, the table and the row it is printed on, in the company's reporting currency and its full units (the document's 'in thousands' or 'in millions' applied). test/sec-foreign-shariah.test.js checks the 6-K reader against these on the slimmed fixtures; ARM's quarter comes through SEC's XBRL (companyfacts) and is checked against its 6-K document by the validation run, not by npm test.",
+  "companies": {
+    "TSM": {
+      "name": "Taiwan Semiconductor Manufacturing", "ccy": "TWD", "quarterEnd": "2026-09-30",
+      "doc": "https://www.sec.gov/Archives/edgar/data/1046179/000104617926000801/a2026q3consolidatedreport-.htm",
+      "revenue": { "value": 1494243284000, "where": "Consolidated statements of comprehensive income, NET REVENUE, three months ended September 30, 2026 (NT$ thousands)" },
+      "interestIncome": { "value": 34819262000, "where": "same statement, Non-operating income and expenses, Interest income (Note 21); note 21 gives the same total" },
+      "debt": { "value": 1031579244000, "where": "Consolidated balance sheets, September 30, 2026: Long-term liabilities - current portion 213,198,411 + Bonds payable 770,315,125 + Long-term bank loans 48,065,708" },
+      "leases": { "value": 34409118000, "where": "same, Lease liabilities (non-current); the current part is inside 'Accrued expenses and other current liabilities'" },
+      "totalLiabilities": { "value": 3009660084000, "where": "same, Total liabilities" },
+      "bookEquity": { "value": 6997901424000, "where": "same, Equity attributable to shareholders of the parent" },
+      "cash": { "value": 3621893991000, "where": "same, Cash and cash equivalents" },
+      "sharesBasic": { "value": 25930729000, "where": "Note 'Earnings per share', weighted average number of common shares used in the computation of basic EPS (in thousands), three months" },
+      "adsRatio": { "value": 5, "where": "EX-99.1 earnings release of 2026-10-15: 'diluted earnings per share of NT$29.43 (US$4.60 per ADR unit)'; the 20-F cover registers the common shares behind the ADSs", "doc": "https://www.sec.gov/Archives/edgar/data/1046179/000104617926000726/a3q26e_withguidancexfinal.htm" }
+    },
+    "ASML": {
+      "name": "ASML Holding", "ccy": "EUR", "quarterEnd": "2026-09-27",
+      "doc": "https://www.sec.gov/Archives/edgar/data/937966/000162828026065813/financial_statementsxusx.htm",
+      "revenue": { "value": 11662000000, "where": "Summary US GAAP consolidated statements of operations, Total net sales, three months ended Sep 27, 2026 (EUR millions)" },
+      "interestIncome": { "value": null, "where": "not printed: only 'Interest and other, net' 68.2 (net, and mixed with other items); the A8 estimate applies" },
+      "debt": { "value": 1963000000, "where": "Summary consolidated balance sheets, Sep 27, 2026, Long-term debt; current liabilities are printed as one line (24,904.3), so any current portion is in the high reading" },
+      "debtHigh": { "value": 27616700000, "where": "Total liabilities 36,917.3 - Contract liabilities 9,300.6 (no lease liability line is printed)" },
+      "totalLiabilities": { "value": 36917300000, "where": "same, Total liabilities" },
+      "bookEquity": { "value": 22063900000, "where": "same, Total shareholders' equity" },
+      "cash": { "value": 8030900000, "where": "same, Cash and cash equivalents (Short-term investments 4,704.2 beside it)" },
+      "sharesBasic": { "value": 383100000, "where": "statements of operations, weighted average number of ordinary shares (in millions), Basic, three months" },
+      "adsRatio": { "value": 1, "where": "20-F cover (R1): Title of 12(b) security 'Ordinary Shares', Nasdaq: ASML" }
+    },
+    "STM": {
+      "name": "STMicroelectronics", "ccy": "USD", "quarterEnd": "2026-09-26",
+      "doc": "https://www.sec.gov/Archives/edgar/data/932787/000093278726000086/c3419c-q326earningspressre.htm",
+      "revenue": { "value": 3757000000, "where": "Consolidated statements of income, NET REVENUES, three months ended September 26, 2026 (US$ millions): Net sales 3,748 + Other revenues 9" },
+      "interestIncome": { "value": 51000000, "where": "same, Interest income" },
+      "debt": { "value": 3206000000, "where": "Consolidated balance sheets, September 26, 2026: Short-term debt 309 + Long-term debt 2,897 (= 'Total financial debt' 3,206 in the net financial position table)" },
+      "leases": { "value": 0, "where": "no lease liability line is printed (inside other payables and other long-term liabilities, which are in the high reading)" },
+      "totalLiabilities": { "value": 8380000000, "where": "same, Total liabilities" },
+      "bookEquity": { "value": 17877000000, "where": "same (continued table), Total parent company stockholders' equity" },
+      "cash": { "value": 2612000000, "where": "same, Cash and cash equivalents" },
+      "sharesDiluted": { "value": 931700000, "where": "statements of income, weighted average shares used in calculating diluted EPS 931.7 (millions)" },
+      "adsRatio": { "value": 1, "where": "20-F cover (R1): 'Common shares, nominal value EUR 1.04 per share', NYSE: STM" }
+    },
+    "UMC": {
+      "name": "United Microelectronics", "ccy": "TWD", "quarterEnd": "2026-09-30",
+      "doc": "https://www.sec.gov/Archives/edgar/data/1033767/000119312526435003/umc-ex99_1.htm",
+      "revenue": { "value": 74239117000, "where": "Consolidated statements of comprehensive income, Operating revenues, three-month period ended September 30, 2026 (NT$ thousands)" },
+      "interestIncome": { "value": 506451000, "where": "same, Non-operating income and expenses, Interest income" },
+      "debt": { "value": 73465302000, "where": "Consolidated balance sheets, September 30, 2026: Short-term loans 2,768,928 + Current portion of long-term liabilities 9,204,859 + Bonds payable 48,561,244 + Long-term loans 12,930,271" },
+      "leases": { "value": 6129360000, "where": "same, Lease liabilities, current 683,713 + noncurrent 5,445,647" },
+      "totalLiabilities": { "value": 204905665000, "where": "same, Total liabilities" },
+      "bookEquity": { "value": 470916768000, "where": "same, Total equity attributable to the parent company" },
+      "sharesBasic": { "value": 12460655000, "where": "note on earnings per share, weighted-average number of ordinary shares for basic EPS (thousand shares), three months" },
+      "adsRatio": { "value": 5, "where": "20-F cover (R1): 'American Depositary Shares, each representing five common shares'" }
+    },
+    "ARM": {
+      "name": "Arm Holdings", "ccy": "USD", "quarterEnd": "2026-09-30", "path": "6-K XBRL (companyfacts), checked against the 6-K document",
+      "doc": "https://www.sec.gov/Archives/edgar/data/1973239/000197323926000142/arm-20260930.htm",
+      "revenue": { "value": 1443000000, "where": "Condensed consolidated income statements, Total revenue, three months ended September 30, 2026 (US$ millions)" },
+      "interestIncome": { "value": null, "where": "only 'Interest income, net' 29 is printed (net of interest expense); as for a US filer the A8 estimate applies" },
+      "debt": { "value": null, "where": "Condensed consolidated balance sheets, September 30, 2026: no borrowing line; the screen bounds debt by Total liabilities 2,326 less lease liabilities" },
+      "leases": { "value": 480000000, "where": "same, Operating lease liabilities 45 + Non-current portion of operating lease liabilities 435 (XBRL adds finance leases printed inside other liabilities: 500)" },
+      "totalLiabilities": { "value": 2326000000, "where": "same, Total liabilities" },
+      "bookEquity": { "value": 9088000000, "where": "same (continued), Total shareholders' equity" },
+      "cash": { "value": 3251000000, "where": "same, Cash and cash equivalents (Short-term investments 370)" },
+      "sharesBasic": { "value": 1069000000, "where": "income statements, weighted average ordinary shares outstanding, Basic 1,069 (millions)" },
+      "adsRatio": { "value": 1, "where": "20-F cover (R1): 'American Depositary Shares, each representing one Ordinary Share'" }
+    },
+    "SKHY": {
+      "name": "SK hynix", "ccy": "KRW", "quarterEnd": "2026-09-30",
+      "doc": "https://www.sec.gov/Archives/edgar/data/2120882/000119312526461909/d166755d6k.htm",
+      "revenue": { "value": 104615483000000, "where": "Consolidated interim statements of comprehensive income, Revenue, three months (KRW millions)" },
+      "interestIncome": { "value": 543711000000, "where": "note 24 Finance income and expenses, Interest income, three months 2026" },
+      "debt": { "value": 15799590000000, "where": "Consolidated interim statements of financial position, September 30, 2026: Borrowings (current) 4,555,314 + Borrowings (non-current) 11,244,276" },
+      "leases": { "value": 2328171000000, "where": "same, Lease liabilities 465,357 + 1,862,814" },
+      "totalLiabilities": { "value": 82712457000000, "where": "same, Total liabilities" },
+      "bookEquity": { "value": 308494939000000, "where": "selected consolidated data, Equity attributable to owners of the parent company" },
+      "cash": { "value": 38324414000000, "where": "selected consolidated data, Cash and cash equivalents" },
+      "adsRatio": { "value": 0.1, "where": "Form 8-A12B of 2026-07-09: 'American Depositary Shares, each representing one-tenth of a common share'", "doc": "https://www.sec.gov/Archives/edgar/data/2120882/000119312526299071/d28812d8a12b.htm" }
+    }
+  }
+}

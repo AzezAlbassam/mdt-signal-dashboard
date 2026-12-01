@@ -191,7 +191,7 @@ test('final check: a non-reliance notice (8-K item 4.02) after the report in use
 test('final check: the fund loader runs end to end on saved data, offline (a missing import had crashed it after an hour of fetching)', () => {
   const { cpSync, chmodSync, readdirSync } = require_fs();
   const root = new URL('..', import.meta.url).pathname, d = mkdtempSync(join(tmpdir(), 'fl-'));
-  for (const p of ['engine', 'scripts/shariah', 'data/shariah']) cpSync(join(root, p), join(d, p), { recursive: true });
+  for (const p of ['engine', 'scripts/shariah', 'scripts/sec', 'data/shariah']) cpSync(join(root, p), join(d, p), { recursive: true });
   // --reuse takes fund-companies.json only up to 36 hours old: the copy is dated now
   const fc = JSON.parse(readFileSync(join(d, 'data/shariah/fund-companies.json'), 'utf8')); fc.built = new Date().toISOString();
   writeFileSync(join(d, 'data/shariah/fund-companies.json'), JSON.stringify(fc));
@@ -242,7 +242,7 @@ test('review of the final check: the weekly report judges withdrawn statements o
 });
 test('review of the final check: the fund loader writes nothing when a fund lost its holdings, so a rerun still sees the loss', () => {
   const root = new URL('..', import.meta.url).pathname, d = mkdtempSync(join(tmpdir(), 'fl2-'));
-  for (const p of ['engine', 'scripts/shariah', 'data/shariah']) fsCp(join(root, p), join(d, p), { recursive: true });
+  for (const p of ['engine', 'scripts/shariah', 'scripts/sec', 'data/shariah']) fsCp(join(root, p), join(d, p), { recursive: true });
   const fc = JSON.parse(readFileSync(join(d, 'data/shariah/fund-companies.json'), 'utf8')); fc.built = new Date().toISOString();
   writeFileSync(join(d, 'data/shariah/fund-companies.json'), JSON.stringify(fc));
   // XLK's report line refused this week

@@ -6,7 +6,7 @@
 // or fewer than 35 funds written.
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { getter, companies, yieldAverager, inputsFor, newErrors, MAX_NEW_ERRORS, lostFunds, canFlip } from './sec-lib.js';
+import { getter, companies, yieldAverager, inputsFor, newErrors, MAX_NEW_ERRORS, lostFunds, canFlip, foreignContext, onUsSecurity } from './sec-lib.js';
 import { buildMaps, mapHolding, holdingKind, screenHolding, fundSummary, holdingWeight, splitBasis, onShares, needsQuarterAverage, billQuarter, quarterOn } from '../../engine/funds.js';
 
 const MAX_AGE_DAYS = 150; // A7: holdings up to 150 days old (owner, 2026-11-21)
@@ -59,7 +59,9 @@ const avgYield = reuse ? null : yieldAverager(get);
 const billYield = yieldAverager(get, 'DTB3');
 const ownInterest = (asOf) => billQuarter(billYield(new Date(Date.parse(asOf) - 91 * 864e5).toISOString().slice(0, 10), asOf));
 const extra = {};
-for (const cik of need) { extra[cik] = reuse?.companies?.[cik] ?? inputsFor(cik, get, avgYield ?? yieldAverager(get)); byCik.set(cik, extra[cik]); process.stderr.write('.'); }
+// (a held 20-F / 40-F filer without a quarter in companyfacts: its 6-K quarter, scripts/sec/foreign-shariah.js)
+let ay = avgYield, fctx = null;
+for (const cik of need) { extra[cik] = reuse?.companies?.[cik] ?? inputsFor(cik, get, (ay ??= yieldAverager(get)), (fctx ??= foreignContext(get, ay))); byCik.set(cik, extra[cik]); process.stderr.write('.'); }
 // a fetch SEC refused looks like a company without numbers: more than a few new ones stop the run before anything is written
 const prevCos = reuse ? null : existsSync('data/shariah/fund-companies.json') ? JSON.parse(readFileSync('data/shariah/fund-companies.json', 'utf8')).companies : null;
 const lost = prevCos ? newErrors(prevCos, extra) : [];
@@ -69,7 +71,12 @@ writeFileSync('data/shariah/fund-companies.json', JSON.stringify({ built: reuse?
 
 // Riyadh's date (UTC+3, no daylight saving): the weekly run starts Saturday 01:17 Riyadh, still Friday in UTC
 const today = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
-const nsPrice = (h) => (h.units === 'NS' && h.balance > 0 && h.usd > 0 ? h.usd / h.balance : null);
+const nsPrice0 = (h) => (h.units === 'NS' && h.balance > 0 && h.usd > 0 ? h.usd / h.balance : null);
+// a report price on a foreign filer's US-security basis (onUsSecurity, sec-lib.js)
+function nsPrice(h) {
+  const p = nsPrice0(h), c = p != null ? byCik.get(mapHolding(h, maps).cik) : null;
+  return p == null || !c ? p : onUsSecurity(p, h, c, tickerOf.get(c.cik));
+}
 // A report price on the share count's basis: after a split (engine/sec-facts.js), prices from before it are divided by
 // its ratio; when the side is unknown both stand (audit 2026-11-22: CrowdStrike's post-split prices were divided too).
 // The saved bars include a split when it falls before their last bar, or when some report price of the company sits at

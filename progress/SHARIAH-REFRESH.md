@@ -16,6 +16,12 @@ industry codes; step 7 pushes without merging, so the page that is published is 
 stocks of his list that data/fq does not hold (184 that day) from his lists in the stocks page's database, and step 8
 writes them to its collection `secx`, which the page reads at load. His list is private and the repository public: those
 inputs never go into data/shariah, the page file or a commit. Done every week without asking him.
+2026-12-01 (owner: «مهمه جدا جدا جدا … لازم تحصل حل تحصل قوائمهم اول باول مع كل ربع»): foreign filers (20-F / 40-F,
+quarters on 6-K: TSMC, ASML, ARM, STMicro, UMC, SK hynix ...) get their quarter from their 6-K (scripts/sec/foreign-shariah.js)
+inside the same loaders, every week, without asking: steps 3, 3b and 4 run with SEC_ARCHIVE_CACHE (filing documents kept
+between weeks), step 5 adds their count, and a foreign filer that had a 6-K quarter last week and has none now counts in
+the loaders' stop on more than 5 companies newly without numbers. FRED's exchange or 3-month rate series not loading stops
+the run like the corporate yield.
 
 ---
 
@@ -29,15 +35,16 @@ the industry table): rules change only with the owner, tests first (progress/SHA
    origin/$B..HEAD` must print 0 (no commit waiting to be pushed: step 7's recovery would drop it); else stop and report.
 2. `echo ${SEC_USER_AGENT:+set}` must print "set". If not, stop: the SEC contact variable is missing from the
    environment settings, and the owner must add it back.
-3. Copy data/shariah/sec-inputs.json to the scratchpad as sec-inputs.prev.json. Run `node scripts/shariah/sec-load.js`
-   in the background (it takes up to an hour, longer when SEC throttles it: it waits a 403 or 429 out for about 15
+3. Copy data/shariah/sec-inputs.json to the scratchpad as sec-inputs.prev.json. A = <scratchpad>/secarchive (keep it
+   from week to week when the scratchpad still has it; it only holds SEC filing documents, which never change). Run
+   `SEC_ARCHIVE_CACHE=A node scripts/shariah/sec-load.js` in the background (it takes up to an hour, longer when SEC throttles it: it waits a 403 or 429 out for about 15
    minutes, and stops with exit 1 if SEC still refuses) and wait for it. It must exit 0 and end with "wrote N", N ≥ 500. It stops
    with exit 1 and leaves the file alone when more than 5 stocks that had SEC numbers last week have none now, or lost
    their industry code (a fetch SEC refused looks like that): report its list.
 3b. The rest of his list. X = <scratchpad>/secx-export, emptied first (`rm -rf X`). Export the stocks page's database
    (https://claude.ai/artifact/TUkdHCEyfRfBorus6K5MDa) with ArtifactData `list`, query {limit: 1000}, out_dir X, for the
    collections `lists` and `secx` (secx may be empty the first time); keep the version the listing shows for each secx
-   document. Then, in the background, `node scripts/shariah/sec-extra.js X X` and wait for it (minutes; SEC refusals are
+   document. Then, in the background, `SEC_ARCHIVE_CACHE=A node scripts/shariah/sec-extra.js X X` and wait for it (minutes; SEC refusals are
    waited out as in step 3). It must exit 0 and end with "wrote N stocks … in 8 documents"; N is the US stocks of his lists
    that data/fq does not hold (184 on 2026-11-30, more when he adds stocks). It stops with exit 1, writing nothing, like
    step 3 (more than 5 stocks newly without SEC numbers: report its list) and when the export holds no list. Its files
@@ -50,7 +57,7 @@ the industry table): rules change only with the owner, tests first (progress/SHA
    nport.py must exit 0: it waits SEC's refusals out like the loaders and stops with exit 1 when they last (a fund it
    cannot fetch otherwise gets a "fetch failed" line). Only then `mv <scratchpad>/nport.jsonl data/shariah/nport-latest.jsonl`
    (a stopped run leaves the file cut short).
-   `node scripts/shariah/fund-load.js`: it must exit 0 (it stops without writing funds.json on holdings that do not add
+   `SEC_ARCHIVE_CACHE=A node scripts/shariah/fund-load.js`: it must exit 0 (it stops without writing funds.json on holdings that do not add
    up, too few funds, or a fund that had holdings last week and has none now, and before anything is written on more than
    5 held companies newly without SEC numbers).
    Keep its last lines (each fund's state) and compare them with the previous data/shariah/funds.json from git.
@@ -73,6 +80,9 @@ the industry table): rules change only with the owner, tests first (progress/SHA
    result for the reply (new quarters, sure fails, stale or unreadable companies, lost industry codes, debt that moved
    more than 10%, and zeroCouponStale: companies of data/shariah/zero-coupon.json with a newer quarter, whose filing
    must be read again for its 0.00% convertible notes; report them, do not edit the list unattended).
+   Foreign filers: `node -e` over data/shariah/sec-inputs.json and fund-companies.json (and X/secx/*.json): how many
+   entries have `fx` (a quarter read from a 6-K) and how many have `foreignError` (a foreign filer still without one,
+   with the reason). Report both counts and the well-known names among the second; nothing to fix unattended.
 6. `node scripts/build-stocks-page.js && npm test`, then the browser check at both widths:
    `NODE_PATH=$(npm root -g) node test/pages/stocks-browser-check.cjs` and the same with PHONE=1. Every "CHECK" and
    "SHARIAH" line must say ok and LOGS must be []. Then once more with `TVDOWN=1` (TradingView refusing the daily bars:
@@ -97,5 +107,5 @@ the industry table): rules change only with the owner, tests first (progress/SHA
 9. Reply in Saudi dialect, short: how many companies have a new quarter (name the well-known ones), which stocks now
    fail for sure and which no longer do, any newly stale or unreadable, big debt moves of well-known companies, funds
    that changed state, how many stocks of his list outside data/fq were loaded (step 3b) and any it reported newly
-   without SEC numbers, and the page link.
+   without SEC numbers, how many foreign filers were judged from their 6-K (step 5), and the page link.
    If nothing changed, say so in one line.
