@@ -47,4 +47,6 @@ fresh agent with this file, and let it stop and write its progress here.
 
 ## Progress
 
-- 2026-12-01: 16 stocks written (the largest US ones by market value), 0 skipped; 622 left (462 US, 160 Saudi).
+- 2026-12-01: 21 stocks written (the largest US ones by market value; 36 TradingView calls in all, with the split
+  check, gold and the 12 sector funds), 0 skipped, every overlap exact; 617 left (457 US, 160 Saudi). Stopped by the
+  agent's context, not by TradingView: the next run starts at the first line of A8-remaining.txt.
