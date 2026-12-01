@@ -4,7 +4,8 @@
 //   node scripts/site/delisted.js <export dir> <cache dir> [work dir]
 // Reads <export>/lists/us.json, <export>/meta/favorites.json and the last <export>/azdelist/rows.json; writes
 // <export>/azdelist/rows.json (saved as the document azdelist/rows of the stocks database: it names his stocks, never
-// committed), <work>/report.json, and <work>/us.json (the US list with each event's swap made) when the list changes.
+// committed; since 2026-12-01 it also holds `moves`, R10), <work>/report.json, and <work>/us.json (the US list with each
+// event's swap made) when the list changes.
 // SEC_USER_AGENT goes to sec.gov hosts only, through scripts/sec/fetch.js (never printed).
 //
 // RULES, written before the first run on the owner's list (two cases were known beforehand from sec.gov: an acquisition
@@ -50,6 +51,25 @@
 //      moves between exchanges and 10 were 8-Ks of companies that kept trading (reverse mergers, a combination of two
 //      listed lines), months old.
 //   p3 a share ratio of 100 or more is not read as terms: the same 8-K's "988" came from another number of shares.
+// POST-HOC, 2026-12-01, two rules added for two cases R1-R9 missed, both found that day in SEC's own records: General
+// Motors moved its listing from the NYSE to Nasdaq (8-K of 27 Oct 2026, items 3.01, 5.03, 7.01, 9.01; Form 25 of 16 Nov
+// 2026; SEC's record now shows Nasdaq for GM, and TradingView answers "invalid symbol" for NYSE:GM), and Datavault AI
+// (NASDAQ:DVLT) was suspended by Nasdaq and trades over the counter (8-K of 13 Nov 2026, item 3.01; SEC's record shows
+// OTC). Both are still on SEC's ticker list under the same CIK, so R3-R6 never looked at their exchange.
+// R10 MOVED: a stock still on SEC's ticker list (same CIK) whose ticker the company's submissions record now puts on
+//    another exchange (R8's mapping) than its list prefix (NASDAQ, NYSE, AMEX or CBOE). TradingView's AMEX is SEC's
+//    "NYSE American", which SEC also writes as "NYSE" (14 AMEX symbols of the list on 2026-12-01, none moved): between
+//    AMEX and NYSE it is a move only when an 8-K with item 3.01 within the 400 days names the new exchange in its item
+//    3.01 text (a Form 25 alone can be for notes, p2). The newest item-3.01 8-K within the 400 days is read: its "begin
+//    trading on ... on <date>" is the date, else the newest Form 25's filing date, else the 8-K's event date. It is not a
+//    delisting: the list swaps the prefix (NYSE:GM -> NASDAQ:GM), the stock keeps its value and signals, and the move is
+//    kept in azdelist/rows `moves` under the old symbol (date, 8-K, from, to, the line for the new symbol's page).
+// R11 OVER THE COUNTER: a stock still on SEC's ticker list whose ticker the submissions record puts on "OTC", with a list
+//    prefix of an exchange. It gets the delisted treatment (no Aziz Value, no signals, its page says why) but stays in
+//    the list. The newest item-3.01 8-K within the 400 days is read for the reason (the exchange's minimum bid price, a
+//    voluntary withdrawal, else "a notice of delisting") and the date: the first Form 25 within the 400 days ("Delisted
+//    from"), else the date in its "suspend trading ... <date>" sentence ("Suspended from trading on"), else the 8-K's
+//    event date. Without such an 8-K the line names only the Form 25, or SEC's record.
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -63,6 +83,12 @@ const has = (items, it) => items.split(',').includes(it)
 const DEREG = /^(25|25-NSE|15|15-12G|15-12B|15-15D|15F-12G|15F-12B|15F-15D)$/
 const KEEP = /^(8-K|8-K\/A|10-K|10-Q|20-F|40-F|6-K)$/
 export const EXCHANGE = { Nasdaq: 'NASDAQ', NYSE: 'NYSE', 'NYSE American': 'AMEX', 'NYSE MKT': 'AMEX', 'NYSE Arca': 'AMEX', CBOE: 'CBOE', Cboe: 'CBOE', BATS: 'CBOE' }
+/** The exchange's name in a sentence, and how its 8-K text names it (R10, R11). */
+export const XNAME = { NASDAQ: 'Nasdaq', NYSE: 'the NYSE', AMEX: 'NYSE American', CBOE: 'Cboe' }
+const XTEXT = { NASDAQ: /Nasdaq/, NYSE: /New York Stock Exchange|NYSE(?! American)/, AMEX: /NYSE American/, CBOE: /Cboe|CBOE/ }
+const FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+const iso = (m) => (m ? `${m[3]}-${String(FULL.indexOf(m[1]) + 1).padStart(2, '0')}-${m[2].padStart(2, '0')}` : null)
+const DATE = '(' + FULL.join('|') + ') (\\d{1,2}), (\\d{4})'
 
 /** The part of a submissions record this file reads (R2): names, tickers and the filings of the last 400 days. */
 export function slim(j, today) {
@@ -111,6 +137,16 @@ export function termsOf(t) {
   return { cash: num(cash?.[1] ?? cash?.[2] ?? null), ratio: sh && num(sh[1]) < 100 ? num(sh[1]) : null, quote: w.slice(0, 1200) }
 }
 
+/** An 8-K's item 3.01 text (R10, R11): from its heading to the next item, or ''. */
+export const item301 = (t) => { const i = t.search(/Item 3\.01/i); if (i < 0) return ''; const r = t.slice(i + 9), j = r.search(/Item \d\.\d\d/i); return j < 0 ? r.slice(0, 4000) : r.slice(0, j) }
+/** R10: the day trading began on the new exchange, from "begin trading on ... on <date>", or null. */
+export const moveDate = (t) => iso(t.match(new RegExp(`begin trading on [^.]{0,80}? on ${DATE}`)))
+/** R11: why the exchange let it go, and the suspension date, from the item 3.01 text. */
+export function otcOf(t) {
+  const why = /bid price/i.test(t) ? "it failed the exchange's minimum bid price rule" : /voluntar/i.test(t) ? 'a voluntary withdrawal' : t ? 'a notice of delisting' : null
+  return { why, suspended: iso(t.match(new RegExp(`suspend(?:ed)? trading[^.]{0,200}? ${DATE}`))), hearing: /request(?:s|ed)? a hearing/i.test(t) }
+}
+
 /** The ticker a company trades under on an exchange (R8): 'NASDAQ:FOXA', or null. */
 export function exchangeSym(sub, not = null) {
   for (let i = 0; i < (sub?.tickers ?? []).length; i += 1) if (sub.tickers[i] !== not && EXCHANGE[sub.exchanges?.[i]]) return `${EXCHANGE[sub.exchanges[i]]}:${sub.tickers[i]}`
@@ -119,7 +155,7 @@ export function exchangeSym(sub, not = null) {
 
 /** R3 to R6 for one stock: { kind: 'acquired' | 'renamed' | 'delisted', k8, forms, ... }, { kind: 'unknown' } (gone,
  *  unexplained), { kind: 'review', why } (still listed, a filing to look at) or null. */
-export function eventOf(T, sub, listed, today) {
+export function eventOf(T, sub, listed, today, ex = null) {
   const f = (sub?.f ?? []).filter((x) => days(x.d, today) <= 400)
   const forms = f.filter((x) => DEREG.test(x.f)).map((x) => ({ form: x.f, d: x.d })).sort((a, b) => (a.d < b.d ? -1 : 1))
   const acq = f.filter((x) => /^8-K(\/A)?$/.test(x.f) && has(x.it, '2.01') && (has(x.it, '3.01') || has(x.it, '5.01')) && !has(x.it, '5.06')).sort((a, b) => (a.d < b.d ? 1 : -1))[0]
@@ -132,6 +168,15 @@ export function eventOf(T, sub, listed, today) {
   }
   if (!listed && forms.length) return { kind: 'delisted', k8: null, date: forms[0].d, forms }
   if (!listed) return { kind: 'unknown' }
+  // R10, R11: the exchange SEC's record gives this ticker
+  const i = (sub?.tickers ?? []).findIndex((t) => [T, T.replace('.', '-'), T.replace('/', '-')].includes(t)), sx = i < 0 ? null : sub.exchanges?.[i]
+  const k301 = f.filter((x) => /^8-K(\/A)?$/.test(x.f) && has(x.it, '3.01')).sort((a, b) => (a.d < b.d ? 1 : -1))[0] ?? null
+  if (XNAME[ex] && sx === 'OTC') return { kind: 'otc', k8: k301, date: forms.find((y) => /^25/.test(y.form))?.d ?? k301?.r ?? k301?.d ?? null, from: ex, forms }
+  const to = EXCHANGE[sx]
+  if (XNAME[ex] && to && to !== ex) {
+    const fam = [ex, to].every((x) => x === 'NYSE' || x === 'AMEX')
+    if (!fam || k301) return { kind: 'moved', k8: k301, fam, from: ex, to, date: [...forms].reverse().find((y) => /^25/.test(y.form))?.d ?? k301?.r ?? k301?.d ?? null, forms }
+  }
   if (acq && has(acq.it, '3.01') && days(acq.d, today) <= 60) return { kind: 'review', why: `8-K items ${acq.it} filed ${acq.d}; still on SEC's ticker list` }
   const q = forms.filter((y) => /^15F?-12/.test(y.form))
   return q.length ? { kind: 'review', why: `${q.map((y) => `Form ${y.form} filed ${y.d}`).join(', ')}; still on SEC's ticker list` } : null
@@ -150,7 +195,17 @@ export function sentence(T, ev) {
     const with_ = ev.by ? `Merged with ${ev.by} on ${dmy(ev.date)}${t.ratio != null && ev.byShort ? ` (each ${ev.byShort} share became ${t.ratio} shares of this company)` : ''} and renamed ${nice(ev.now)}` : `Renamed ${nice(ev.now)} on ${dmy(ev.date)}`
     return { line: `${with_}; the company now trades as $${succ}.${src || ` Source: SEC's record of the company (its name ${nice(ev.was)} ended ${dmy(ev.date)}).`}`, short: `No longer trades as $${T}: ${ev.by ? `merged with ${ev.by}` : `renamed ${nice(ev.now)}`}, now $${succ}` }
   }
+  if (ev.kind === 'moved') {
+    const fil = ev.src ? ` (${ev.src.form} of ${dmy(ev.src.filed)})` : " (SEC's record of the company)"
+    return { line: `Moved its listing from ${XNAME[ev.from]} to ${XNAME[ev.to]}${ev.date ? ` on ${dmy(ev.date)}` : ''}${fil}.`, short: `Moved from ${XNAME[ev.from]} to ${XNAME[ev.to]}${ev.date ? ` on ${dmy(ev.date)}` : ''}` }
+  }
   const p = ev.forms.find((y) => /^25/.test(y.form)), q = ev.forms.find((y) => /^15/.test(y.form))
+  if (ev.kind === 'otc') {
+    const x = XNAME[ev.from], o = ev.otc ?? {}, how = p ? `Delisted from ${x}` : o.suspended ? `Suspended from trading on ${x}` : `No longer on ${x}`
+    const why = [o.why, !p && o.hearing && 'the company is seeking a hearing to keep its listing'].filter(Boolean).join('; ')
+    const date = p?.d ?? o.suspended ?? ev.date
+    return { line: `${how}${date ? ` on ${dmy(date)}` : ''}${why ? ` (${why})` : ''}; it now trades over the counter.${ev.src ? ` Source: ${ev.src.form} filed ${dmy(ev.src.filed)}.` : " Source: SEC's record of the company."}`, short: `No longer trades on ${x}: ${p ? 'delisted' : o.suspended ? 'suspended' : 'gone'}${date ? ` on ${dmy(date)}` : ''}, now over the counter` }
+  }
   return { line: `${p ? `Its shares were removed from listing (Form ${p.form} filed ${dmy(p.d)})` : 'Its shares are no longer listed'}${q ? `${p ? ' and' : ';'} its SEC registration ended (Form ${q.form} filed ${dmy(q.d)})` : ''}. Source: SEC's record of the company.`, short: `No longer trades: delisted on ${dmy(ev.date)}` }
 }
 
@@ -159,7 +214,7 @@ export function swapList(symbols, rows) {
   const out = [], changes = []
   for (const s of symbols) {
     const r = rows[s]
-    if (!r) { if (!out.includes(s)) out.push(s); continue }
+    if (!r || r.kind === 'otc') { if (!out.includes(s)) out.push(s); continue } // R11: stays, with its explanation
     if (r.successor && !symbols.includes(r.successor) && !out.includes(r.successor)) { out.push(r.successor); changes.push(`${s} -> ${r.successor}`) } else changes.push(`${s} removed${r.successor ? ` (${r.successor} is already on the list)` : ''}`)
   }
   return { symbols: out, changes }
@@ -190,21 +245,36 @@ async function main() {
     const m = h.filter((x) => (x._source.display_names ?? []).some((n) => n.includes(`(${T})`))).sort((a, b) => (a._source.file_date < b._source.file_date ? 1 : -1))[0]
     return m ? String(+m._source.ciks[0]) : null
   }
-  const rows = { ...prev.rows }, ciks = { ...prev.ciks }, report = { at: today, checked: 0, missing: [], review: [], events: [], errors: [] }
+  const rows = { ...prev.rows }, ciks = { ...prev.ciks }, moves = { ...(prev.moves ?? {}) }, report = { at: today, checked: 0, missing: [], review: [], events: [], moves: [], errors: [] }
   for (const sym of [...new Set([...us, ...favs])]) {
     const T = sym.split(':')[1], now = cikOf[T] ?? cikOf[T.replace('.', '-')] ?? cikOf[T.replace('/', '-')] ?? null
-    const cik = ciks[sym] && now && ciks[sym] !== now ? ciks[sym] : now ?? ciks[sym] ?? viaSearch(T), listed = !!now && now === cik
+    const cik = ciks[sym] && now && ciks[sym] !== now ? ciks[sym] : now ?? ciks[sym] ?? viaSearch(T), listed = !!now && now === cik, ex = sym.split(':')[0]
     report.checked += 1
     if (!cik) { report.missing.push({ sym, cik: null, why: 'not on SEC\'s ticker list, and no 10-K or 10-Q at the SEC carries this ticker' }); continue }
     try {
-      const s = sub(cik), ev = eventOf(T, s, listed, today)
+      const s = sub(cik), ev = eventOf(T, s, listed, today, ex)
       if (listed) ciks[sym] = cik
       if (!listed && (!ev || ev.kind === 'unknown')) report.missing.push({ sym, cik, name: s?.name ?? null, entityType: s?.entityType ?? null, tickers: s?.tickers ?? [], exchanges: s?.exchanges ?? [], latest: s?.rep ?? null, why: 'gone from SEC\'s ticker list; no filing explains it' })
       if (!ev || ev.kind === 'unknown') continue
       if (ev.kind === 'review') { report.review.push({ sym, cik, name: s.name, why: ev.why }); continue }
+      if (ev.kind === 'moved') {
+        const k = ev.k8, url = k && `https://www.sec.gov/Archives/edgar/data/${+cik}/${k.acc.replace(/-/g, '')}/${k.doc}`, t = k ? item301(plain(get(url, false) ?? '')) : ''
+        if (ev.fam && !XTEXT[ev.to].test(t)) continue // R10: between AMEX and NYSE only with an 8-K naming the new exchange
+        const to = `${ev.to}:${T}`, mv = { kind: 'moved', from: sym, to, date: moveDate(t) ?? ev.date, cik, name: nice(s.name), forms: ev.forms, at: today, ...(k ? { src: { form: k.f, filed: k.d, acc: k.acc, items: k.it, url } } : {}) }
+        Object.assign(mv, sentence(T, { ...mv, from: ev.from, to: ev.to }))
+        moves[sym] = mv
+        report.moves.push(mv)
+        continue
+      }
       const row = { kind: ev.kind, date: ev.date, cik, name: nice(ev.was ?? s.name), forms: ev.forms, at: today } // a renamed company under the name it had
       if (ev.kind === 'renamed') Object.assign(row, { was: ev.was, now: ev.now, successor: ev.successor })
-      if (ev.k8) {
+      if (ev.kind === 'otc') Object.assign(row, { from: ev.from })
+      if (ev.k8 && ev.kind === 'otc') {
+        const url = `https://www.sec.gov/Archives/edgar/data/${+cik}/${ev.k8.acc.replace(/-/g, '')}/${ev.k8.doc}`
+        row.src = { form: ev.k8.f, filed: ev.k8.d, acc: ev.k8.acc, items: ev.k8.it, url }
+        row.otc = otcOf(item301(plain(get(url, false) ?? '')))
+        row.date = ev.forms.find((y) => /^25/.test(y.form))?.d ?? row.otc.suspended ?? row.date // the date the line gives
+      } else if (ev.k8) {
         const acc = ev.k8.acc.replace(/-/g, ''), url = `https://www.sec.gov/Archives/edgar/data/${+cik}/${acc}/${ev.k8.doc}`, t = plain(get(url, false) ?? '')
         row.src = { form: ev.k8.f, filed: ev.k8.d, acc: ev.k8.acc, items: ev.k8.it, url }
         row.terms = termsOf(t)
@@ -224,12 +294,13 @@ async function main() {
   save()
   if (report.errors.length > 5) throw new Error(`${report.errors.length} stocks could not be read (SEC refusing?): ${report.errors.slice(0, 3).join('; ')}`)
   fs.mkdirSync(path.join(exp, 'azdelist'), { recursive: true }); fs.mkdirSync(work, { recursive: true })
-  fs.writeFileSync(path.join(exp, 'azdelist/rows.json'), JSON.stringify({ at: today, rows, ciks }))
-  const sw = swapList(us, rows)
+  fs.writeFileSync(path.join(exp, 'azdelist/rows.json'), JSON.stringify({ at: today, rows, ciks, moves }))
+  const sw = swapList(us, { ...rows, ...Object.fromEntries(Object.entries(moves).map(([k, m]) => [k, { successor: m.to }])) })
   if (sw.changes.length) fs.writeFileSync(path.join(work, 'us.json'), JSON.stringify({ symbols: sw.symbols }))
   fs.writeFileSync(path.join(work, 'report.json'), JSON.stringify({ ...report, swaps: sw.changes }, null, 1))
-  console.log(`${report.checked} US stocks checked (${fresh} submissions read from SEC today); events: ${report.events.length}; gone from SEC's ticker list without an event: ${report.missing.length}; to look at: ${report.review.length}; errors: ${report.errors.length}`)
+  console.log(`${report.checked} US stocks checked (${fresh} submissions read from SEC today); events: ${report.events.length}; moves: ${report.moves.length}; gone from SEC's ticker list without an event: ${report.missing.length}; to look at: ${report.review.length}; errors: ${report.errors.length}`)
   for (const e of report.events) console.log(`  ${e.sym}: ${e.line}${e.successor ? ` [successor ${e.successor}]` : ''}`)
+  for (const m of report.moves) console.log(`  ${m.from} -> ${m.to}: ${m.line}`)
   console.log(sw.changes.length ? `list changes (${path.join(work, 'us.json')}): ${sw.changes.join('; ')}` : 'the US list needs no change')
 }
 

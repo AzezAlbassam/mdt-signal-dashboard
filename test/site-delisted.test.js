@@ -89,3 +89,42 @@ test('the snapshot: a stock still listed with an event has no Aziz Value and no 
   assert.equal(JSON.parse(documentsOf(snap)[0][1].json).gone.length, 1)
   assert.ok(!('gone' in JSON.parse(documentsOf(buildSnapshot({ stocks: [stock('NASDAQ:AAA')] }, Date.UTC(2026, 10, 29)))[0][1].json)))
 })
+
+// R10, R11 (POST-HOC 2026-12-01): synthetic records shaped like General Motors' move from the NYSE to Nasdaq and
+// Datavault AI's suspension by Nasdaq (item 3.01 texts shortened from their 8-Ks of 27 Oct and 13 Nov 2026).
+test('R10 a move between exchanges swaps the prefix and keeps the stock; R11 over the counter keeps it with its reason', async () => {
+  const { item301, moveDate, otcOf } = await import('../scripts/site/delisted.js')
+  const GM8K = plain('Item 3.01. Notice of Delisting or Failure to Satisfy a Continued Listing Rule or Standard; Transfer of Listing. On October 26, 2026, the Board authorized the Company to voluntarily withdraw the listing of its Common Stock from the New York Stock Exchange ("NYSE") and transfer the listing of the Common Stock to the Nasdaq Global Select Market. The Company expects the Common Stock to begin trading on Nasdaq on November 17, 2026. Item 5.03. Amendments to Articles of Incorporation or Bylaws. On October 26, 2026, ...')
+  const DV8K = plain('Item 3.01 Notice of Delisting or Failure to Satisfy a Continued Listing Rule or Standard; Transfer of Listing. On November 10, 2026, the Company received a letter from Nasdaq notifying it that its common stock was subject to delisting due to non-compliance with the $1.00 bid price requirement, unless the Company timely requests a hearing. Nasdaq will suspend trading in the Company\'s securities on Nasdaq effective with the open of the market on November 17, 2026. The Company plans to timely request a hearing before the Panel. Item 8.01. Other Events.')
+  assert.equal(moveDate(item301(GM8K)), '2026-11-17'); assert.ok(!/Item 5\.03/.test(item301(GM8K)))
+  assert.deepEqual(otcOf(item301(DV8K)), { why: "it failed the exchange's minimum bid price rule", suspended: '2026-11-17', hearing: true })
+  assert.equal(otcOf('').why, null); assert.equal(otcOf('the Company decided to voluntarily delist').why, 'a voluntary withdrawal')
+  // R10: same CIK, still on SEC's ticker list, SEC's record puts the ticker on Nasdaq; the list says NYSE
+  const gm = sub({ tickers: ['TSTC'], exchanges: ['Nasdaq'], f: [{ ...k8('2026-10-27', '3.01,5.03,7.01,9.01', '2026-10-26') }, { f: '25', d: '2026-11-16', r: null, it: '' }] })
+  const m = eventOf('TSTC', gm, true, today, 'NYSE')
+  assert.deepEqual([m.kind, m.from, m.to, m.fam, m.date, m.k8.d], ['moved', 'NYSE', 'NASDAQ', false, '2026-11-16', '2026-10-27'])
+  assert.equal(eventOf('TSTC', gm, true, today, 'NASDAQ'), null) // already on the right exchange
+  assert.equal(eventOf('TSTC', { ...gm, f: [] }, true, today, 'NYSE').k8, null) // SEC's exchange alone is enough outside the NYSE family
+  // AMEX and NYSE: SEC writing "NYSE" for an AMEX stock is no move; with an item-3.01 8-K it is kept for the text check
+  assert.equal(eventOf('TSTC', sub({ exchanges: ['NYSE'] }), true, today, 'AMEX'), null)
+  assert.equal(eventOf('TSTC', sub({ exchanges: ['NYSE'], f: [{ f: '25', d: '2026-11-16', r: null, it: '' }] }), true, today, 'AMEX'), null)
+  assert.equal(eventOf('TSTC', sub({ exchanges: ['NYSE'], f: [k8('2026-10-27', '3.01')] }), true, today, 'AMEX').fam, true)
+  assert.equal(eventOf('TSTC', sub({ exchanges: ['NYSE American'] }), true, today, 'AMEX'), null)
+  // a ticker with a class letter: TradingView's "." is SEC's "-"
+  assert.equal(eventOf('TST.B', sub({ tickers: ['TST-B'], exchanges: ['Nasdaq'] }), true, today, 'NYSE').kind, 'moved')
+  const line = sentence('GM', { kind: 'moved', from: 'NYSE', to: 'NASDAQ', date: '2026-11-17', src: { form: '8-K', filed: '2026-10-27' } })
+  assert.deepEqual(line, { line: 'Moved its listing from the NYSE to Nasdaq on 17 Nov 2026 (8-K of 27 Oct 2026).', short: 'Moved from the NYSE to Nasdaq on 17 Nov 2026' })
+  assert.equal(sentence('GM', { kind: 'moved', from: 'AMEX', to: 'NYSE', date: null }).line, "Moved its listing from NYSE American to the NYSE (SEC's record of the company).")
+  // R11: SEC's record puts the ticker over the counter
+  const dv = sub({ exchanges: ['OTC'], f: [k8('2026-11-13', '3.01,8.01,9.01', '2026-11-10'), k8('2026-08-25', '3.01')] })
+  const o = eventOf('TSTC', dv, true, today, 'NASDAQ')
+  assert.deepEqual([o.kind, o.from, o.k8.d, o.date], ['otc', 'NASDAQ', '2026-11-13', '2026-11-10'])
+  assert.equal(eventOf('TSTC', dv, true, today, 'OTC'), null) // already listed as over the counter
+  assert.deepEqual(sentence('DVLT', { kind: 'otc', from: 'NASDAQ', date: '2026-11-10', otc: otcOf(item301(DV8K)), src: { form: '8-K', filed: '2026-11-13' }, forms: [] }),
+    { line: "Suspended from trading on Nasdaq on 17 Nov 2026 (it failed the exchange's minimum bid price rule; the company is seeking a hearing to keep its listing); it now trades over the counter. Source: 8-K filed 13 Nov 2026.", short: 'No longer trades on Nasdaq: suspended on 17 Nov 2026, now over the counter' })
+  assert.equal(sentence('DVLT', { kind: 'otc', from: 'NASDAQ', date: '2026-11-10', otc: otcOf(item301(DV8K)), src: { form: '8-K', filed: '2026-11-13' }, forms: [{ form: '25-NSE', d: '2026-11-27' }] }).line,
+    "Delisted from Nasdaq on 27 Nov 2026 (it failed the exchange's minimum bid price rule); it now trades over the counter. Source: 8-K filed 13 Nov 2026.")
+  // R9 with R10, R11: a move swaps the prefix, an over-the-counter stock stays
+  assert.deepEqual(swapList(['NYSE:GM', 'NASDAQ:DVLT', 'NASDAQ:X'], { 'NYSE:GM': { successor: 'NASDAQ:GM' }, 'NASDAQ:DVLT': { kind: 'otc', successor: null } }),
+    { symbols: ['NASDAQ:GM', 'NASDAQ:DVLT', 'NASDAQ:X'], changes: ['NYSE:GM -> NASDAQ:GM'] })
+})

@@ -548,6 +548,20 @@ weekly (progress/SHARIAH-REFRESH.md step 2b) and before compute in each earnings
 -> $FOXA, $INDV merged with Supernus Pharmaceuticals and renamed (8-K of 2 Nov 2026) -> $SUPN; no other symbol of the
 list is missing from SEC's ticker list.
 
+POST-HOC 2026-12-01, rules R10 and R11 (in the header), for two cases R1-R9 missed because both stocks are still on
+SEC's ticker list: a MOVE between exchanges (R10: the ticker's exchange in SEC's submissions record differs from the
+list's prefix; between AMEX and NYSE only with an item-3.01 8-K that names the new exchange, since SEC writes NYSE
+American as "NYSE" for 14 AMEX symbols that never moved) swaps the prefix in lists/us and is kept in azdelist/rows
+`moves` under the old symbol (date, the 8-K, from, to, `line`); it is not a delisting, the stock keeps its value and
+signals. A stock now OVER THE COUNTER (R11) gets a row of kind `otc` in azdelist/rows `rows`, the delisted treatment
+(no Aziz Value, no signals, its line on its page) and stays in the list; its line gives the reason read from the
+item-3.01 8-K. First run: $GM moved from the NYSE to Nasdaq on 17 Nov 2026 (8-K of 27 Oct 2026, accession
+0001193125-26-432602; Form 25 of 16 Nov 2026) -> NASDAQ:GM; $DVLT suspended by Nasdaq on 17 Nov 2026 (bid price; 8-K of
+13 Nov 2026, accession 0001104659-26-127230; the company is seeking a hearing), now over the counter; its quotes may
+no longer come from TradingView's NASDAQ symbol. Open: the move's one line on the new symbol's page needs compute.cjs to
+attach `moves` (by `to`), snapshot.js to carry its `line`, and the template to show it; until then the page shows the
+stock under its new prefix without the line.
+
 ## Newly listed companies: rule L (2026-12-01, plan D3)
 
 The owner: a valuation for $SPCX and $ANT, which have no fiscal year on record, researched first and written down before
