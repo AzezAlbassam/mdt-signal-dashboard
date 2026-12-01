@@ -243,7 +243,7 @@ export function readBalance(bs) {
   if (one('tle') != null && one('tl') != null && (eq ?? eqp) != null) checks.balance = Math.abs(one('tl') + (eq ?? eqp) - one('tle')) <= bs.scale * 2 || (eq == null && one('tle') > one('tl') + eqp) ? 'ok' : 'differs';
   checks.debtWithin = debt <= high + bs.scale * 2 ? 'ok' : 'differs';
   return { tl, tlFrom, debt, debtHigh: Math.max(debt, high), leases, bookEquity: eqp ?? eq ?? (one('tle') != null ? one('tle') - tl : null),
-    cash, invest, unexplained, interestBearing: cash != null ? cash + invest + unexplained : null, checks,
+    cash, invest, investCur, unexplained, interestBearing: cash != null ? cash + invest + unexplained : null, checks,
     rows: { debt: debtRows, lease: leaseRows } };
 }
 
@@ -327,20 +327,15 @@ export function annualBalance(cf, ccy, fx, from) {
     bookEquity: v('EquityAttributableToOwnersOfParent') ?? v('Equity'), source: 'annual report XBRL (ifrs-full): borrowings; total liabilities less lease liabilities' };
 }
 
-// ---- one company ----
-// ctx: {get (sec-lib getter, archive-cached), fx (fxRates), avgYield (sec-lib yieldAverager), today}. sub, cf: the
-// company's submissions and companyfacts (inputsFor already fetched them). Returns the inputs, or {foreignError} with the
-// reason the path could not judge the company.
-export function foreignInputs(cik, sub, cf, { get, fx, avgYield, today = new Date().toISOString().slice(0, 10), since = null }) {
-  const minEnd = addDays(today, -200);
-  const fye = +String(sub?.fiscalYearEnd ?? '1231').slice(0, 2) || 12;
-  const base = { cik, sic: sub?.sic ?? null, sicDescription: sub?.sicDescription ?? null, name: sub?.name ?? cf?.entityName ?? null };
-  const cfCcy = reportingCcy(cf);
-  const annual = (() => { const r = sub?.filings?.recent ?? {}; const i = (r.form ?? []).findIndex((f) => /^(20-F|40-F)$/.test(f)); return i < 0 ? null : { form: r.form[i], accession: r.accessionNumber[i], filed: r.filingDate[i], report: r.reportDate[i] }; })();
-  // the ADS ratio: the cover of the latest annual report (its XBRL viewer page R1), else (below) the 6-K text or the EPS
-  // printed per share and per ADS, else the latest 8-A12B (the registration of the US security: SK hynix's 'each
-  // representing one-tenth of a common share'); plain shares on the cover with no ADS named anywhere: 1
-  const rec = sub?.filings?.recent ?? {};
+// The latest annual report (20-F / 40-F) in the submissions: { form, accession, filed, report } or null
+export const annualOf = (sub) => { const r = sub?.filings?.recent ?? {}; const i = (r.form ?? []).findIndex((f) => /^(20-F|40-F)$/.test(f)); return i < 0 ? null : { form: r.form[i], accession: r.accessionNumber[i], filed: r.filingDate[i], report: r.reportDate[i] }; };
+
+// The ADS ratio (ordinary shares per US-listed security): the cover of the latest annual report (its XBRL viewer page
+// R1), else `more` ([ratio, source, an ADS named?]: the 6-K text, the EPS printed per share and per ADS), else the latest
+// 8-A12B (the registration of the US security: SK hynix's 'each representing one-tenth of a common share'); plain shares
+// on the cover with no ADS named anywhere: 1. Returns (more = []) => { k, src } (k null: unknown).
+export function adsFor(cik, sub, get, today = new Date().toISOString().slice(0, 10)) {
+  const annual = annualOf(sub), rec = sub?.filings?.recent ?? {};
   const cover = annual ? get(`https://www.sec.gov/Archives/edgar/data/${+cik}/${annual.accession.replace(/-/g, '')}/R1.htm`, false) : null;
   const coverText = cover ? text(cover) : '';
   const coverRatio = adsRatio(coverText), coverAds = /depositary|\bADSs?\b|\bADRs?\b/i.test(coverText);
@@ -350,12 +345,24 @@ export function foreignInputs(cik, sub, cf, { get, fx, avgYield, today = new Dat
     const h = i < 0 ? null : get(`https://www.sec.gov/Archives/edgar/data/${+cik}/${rec.accessionNumber[i].replace(/-/g, '')}/${rec.primaryDocument[i]}`, false);
     return h ? adsRatio(text(h)) : null;
   };
-  const adsOf = (more = []) => {
+  return (more = []) => {
     for (const [k, src] of [[coverRatio, 'cover R1'], ...more]) if (k > 0) return { k, src };
     const e = eightA();
     if (e) return { k: e, src: 'latest 8-A12B' };
     return annual && !coverAds && !more.some(([, , named]) => named) ? { k: 1, src: 'cover: shares, no ADS named' } : { k: null, src: 'unknown' };
   };
+}
+
+// ---- one company ----
+// ctx: {get (sec-lib getter, archive-cached), fx (fxRates), avgYield (sec-lib yieldAverager), today}. sub, cf: the
+// company's submissions and companyfacts (inputsFor already fetched them). Returns the inputs, or {foreignError} with the
+// reason the path could not judge the company.
+export function foreignInputs(cik, sub, cf, { get, fx, avgYield, today = new Date().toISOString().slice(0, 10), since = null }) {
+  const minEnd = addDays(today, -200);
+  const fye = +String(sub?.fiscalYearEnd ?? '1231').slice(0, 2) || 12;
+  const base = { cik, sic: sub?.sic ?? null, sicDescription: sub?.sicDescription ?? null, name: sub?.name ?? cf?.entityName ?? null };
+  const cfCcy = reportingCcy(cf);
+  const adsOf = adsFor(cik, sub, get, today);
 
   // XBRL path
   if (cf && hasQuarterly6K(cf, minEnd)) {

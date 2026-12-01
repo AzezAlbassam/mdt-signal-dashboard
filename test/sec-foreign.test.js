@@ -169,3 +169,14 @@ test('fq: TradingView-shaped quarters in the reporting currency, EPS per ADS, so
   assert.match(o.series.revenue[0].source, /^u \| table 1 \| Revenues/);
   assert.equal(fq(qs, { fyeMonth: 3 }).labels[0], 'Q2 2027'); // a March year: Jul-Sep is the second quarter of FY2027
 });
+
+test('POST-HOC (2026-12-01, all foreign filers): "9M 2026" headers, "DKK million" units, a depreciation line, ADRs of a share class', () => {
+  assert.deepEqual(period('9M 2026'), { months: 9, end: '2026-09-30', ccy: null }); // Novo Nordisk
+  assert.equal(period('9M 2026', 3).end, '2025-12-31'); // nine months of a fiscal year ending in March
+  assert.equal(scaleOf('DKK million Q3 2026 Q3 2025'), 1e6);
+  assert.equal(scaleOf('Net sales grew by DKK 8.7 billion'), null); // an amount, not a unit
+  assert.equal(concept('', 'Depreciation and amortization'), 'da');
+  assert.equal(concept('', 'Depreciation, amortisation and impairment losses'), null); // holds impairment
+  assert.equal(adsRatio('American Depositary Receipts, each representing one B Share'), 1);
+  assert.equal(adsRatio('ADSs, each representing five ordinary shares'), 5);
+});

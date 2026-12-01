@@ -114,6 +114,9 @@ export function period(h, fyeMonth = 12) {
     const q = +(qy[1] ?? qy[3] ?? qy[6]), fy = y4(qy[2] ?? qy[4] ?? qy[5]);
     const m = ((fyeMonth + 3 * q - 1) % 12) + 1, y = m > fyeMonth ? fy - 1 : fy; // quarter q of the fiscal year ending in fyeMonth of fy
     end = iso(y, m, lastDay(y, m)); months ??= 3;
+  } else if (/\b(3|6|9|12)M[ -]?(20\d\d)\b/.test(s)) { // Novo Nordisk's '9M 2026': the months from the fiscal year's start
+    const [, n, fy] = /\b(3|6|9|12)M[ -]?(20\d\d)\b/.exec(s), m = ((fyeMonth + +n - 1) % 12) + 1, y = m > fyeMonth ? +fy - 1 : +fy;
+    end = iso(y, m, lastDay(y, m)); months ??= +n;
   } else {
     const hy = /\bH([12])[ -]?(20\d\d)\b/i.exec(s), fy = /\b(?:FY ?|year )(20\d\d|\d\d)\b/i.exec(s);
     if (hy) { const m = hy[1] === '1' ? 6 : 12; end = iso(+hy[2], m, lastDay(+hy[2], m)); months ??= 6; }
@@ -129,6 +132,9 @@ const SCALE = /(?:\bin|\bof|\(|\$|\bunit:?|\bRMB|€|\bCdn|\beuros?|\bdollars?)\
 export function scaleOf(s) {
   const m = [...s.matchAll(SCALE)].at(-1);
   if (m) return { thousand: 1e3, million: 1e6, billion: 1e9 }[m[1].toLowerCase()];
+  // a currency code before the unit: Novo Nordisk's 'DKK million' (the last one stated, as above)
+  const iso = [...s.matchAll(/\b(?:DKK|EUR|USD|GBP|CHF|SEK|NOK|JPY|KRW|TWD|HKD|CNY|RMB|CAD|AUD|BRL|MXN|INR|ZAR|MYR|SGD)\s+(thousand|million|billion)s?\b/g)].at(-1);
+  if (iso) return { thousand: 1e3, million: 1e6, billion: 1e9 }[iso[1]];
   // a column unit like Nomad's '€m' (a currency mark glued to m / bn / k)
   const g = /(?:^|[\s(])(?:€|£|US\$|C\$|\$)\s?(m|bn|k)(?![a-z])/i.exec(s);
   if (g) return { m: 1e6, bn: 1e9, k: 1e3 }[g[1].toLowerCase()];
@@ -170,9 +176,11 @@ export function concept(heading, label) {
     || (ppe.test(l) && /^(purchases?|acquisitions?|payments? for)( of)?:?$/i.test(heading.trim()))) return 'capex'; // TSM: 'Acquisitions of:' / 'Property, plant and equipment'
   if (/^(purchases?|acquisitions?|additions?|payments? for)( of| to)? (other )?intangible assets$/i.test(l) || (/^(other )?intangible assets$/i.test(l) && /^(purchases?|acquisitions?|payments? for)( of)?:?$/i.test(heading.trim()))) return 'capex_intangible';
   if (/^capital expenditures?$/i.test(l)) return 'capex_other'; // an MD&A or free-cash-flow line, often not the statement's PP&E purchases (Cameco, Spotify)
+  // depreciation and amortisation as one line (the cash-flow statement's, for EBITDA); not one that holds impairment
+  if (/^(total )?depreciation,? (depletion )?(and|&) amorti[sz]ation( expenses?| charges?)?$/i.test(l)) return 'da';
   return null;
 }
-const MONEY = new Set(['revenue', 'cost_of_revenue', 'gross_profit', 'operating_income', 'net_income_parent', 'net_income', 'ocf', 'capex', 'capex_intangible', 'capex_other', 'interest_income', 'finance_income', 'interest_net']);
+const MONEY = new Set(['da', 'revenue', 'cost_of_revenue', 'gross_profit', 'operating_income', 'net_income_parent', 'net_income', 'ocf', 'capex', 'capex_intangible', 'capex_other', 'interest_income', 'finance_income', 'interest_net']);
 
 // A row's label and its numbers, each with the grid columns it sits in. '(1,234' + ')' is one negative number.
 export function rowValues(cells) {
@@ -226,7 +234,7 @@ export function extract(html, { fyeMonth = 12, ccy = null } = {}) {
       const c = concept(heading, label) ?? (/^weighted average (number of )?(outstanding )?(ordinary |common )?shares( outstanding)?$/i.test(clean(label)) ? (/^diluted\b/i.test(prevLabel) ? 'shares_diluted' : 'shares_basic') : null);
       prevLabel = label;
       if (!c) continue;
-      const own = /\(in (thousands?|millions?)( shares)?\)|\((000'?s|'000)\)/i.exec(`${heading} ${label}`);
+      const own = /\((?:in )?(thousands?|millions?)( shares)?\)|\((000'?s|'000)\)/i.exec(`${heading} ${label}`);
       for (const v of vals) {
         const hs = over(v), header = hs.join(' ');
         if (!hs.length || /^(%|percent|change|inc(rease)?\b|dec(rease)?\b(?![\s.]*\d)|yoy|qoq|note)/i.test(hs.at(-1))) continue; // ratio, change and note columns
@@ -271,7 +279,7 @@ const WORD = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, eight: 8, ten
 export function adsRatio(t) {
   const m = /(\w+) (?:ordinary |common |class a ordinary )?shares? (?:equals?|=|represents?) (?:one|1) ADS/i.exec(t)
     ?? /(?:each|one|1) (?:ADS|ADR|American depositary share)s? (?:unit )?(?:represents?|representing|equals?|=) (\w+) (?:ordinary |common )?shares?/i.exec(t)
-    ?? /(?:ADSs?|ADRs?|American depositary shares?),? each (?:representing|represents) (\w+) (?:ordinary |common )?shares?/i.exec(t);
+    ?? /(?:ADSs?|ADRs?|American depositary (?:shares?|receipts?)),? each (?:representing|represents) (\w+) (?:ordinary |common |(?:class )?[A-Z] )?shares?/i.exec(t); // (Novo Nordisk: 'American Depositary Receipts, each representing one B Share')
   if (!m) {
     // 'each representing one-tenth of a common share' (SK hynix)
     const f = /(?:ADSs?|ADRs?|American depositary shares?),? each (?:representing|represents) (one|two|three)[- ](half|third|quarter|fourth|fifth|tenth|twentieth)s? of (?:a|an|one) (?:ordinary |common )?share/i.exec(t);
