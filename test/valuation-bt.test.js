@@ -122,3 +122,83 @@ test('groups by SIC and month-end closes', () => {
   const m = monthEnds({ date: ['2020-01-30', '2020-01-31', '2020-02-03', '2020-02-10'], close: [1, 2, 3, 4] })
   assert.deepEqual([...m], [['2020-01', 2]]) // February is not complete
 })
+
+// ---- addendum 1: the talk's sector consensus (PROTOCOL-VALUATION-BACKTEST-ADDENDUM-1.md)
+import { talkKind, talkValue, talkIn, cfInstant, cfAnnual, TAGS } from '../scripts/backtest/valuation-bt.js'
+
+test('addendum 1: each SIC gets the talk\'s method', () => {
+  const k = (c) => talkKind(c)
+  assert.equal(k(6021), 'bank'); assert.equal(k(6798), 'reit'); assert.equal(k(1311), 'oil'); assert.equal(k(4911), 'util')
+  assert.equal(k(2911), 'pe'); assert.equal(k(6199), 'pe'); assert.equal(k(2080), 'pe'); assert.equal(k(3021), 'pe'); assert.equal(k(3711), 'pe'); assert.equal(k(1040), 'pe')
+  assert.equal(k(7372), 'tech'); assert.equal(k(3674), 'tech')
+  assert.equal(k(2834), 'pe_ev'); assert.equal(k(3721), 'pe_ev'); assert.equal(k(4813), 'pe_ev'); assert.equal(k(3841), 'pe_ev')
+})
+
+test('addendum 1: the talk\'s value per kind, none for a company before profits', () => {
+  const v = { pe: 10, ev: 20, dcf: 30 }
+  assert.equal(talkValue({ kind: 'pe_ev' }, v), 15)
+  assert.equal(talkValue({ kind: 'tech', loss: false }, v), 15)
+  assert.equal(talkValue({ kind: 'tech', loss: true }, v), 30) // fast-growing without earnings: DCF
+  assert.equal(talkValue({ kind: 'pe' }, v), 10)
+  assert.equal(talkValue({ kind: 'bank', ptbv: 30 }, v), 20)
+  assert.equal(talkValue({ kind: 'util', dyv: 14 }, v), 12)
+  assert.equal(talkValue({ kind: 'oil', res: 40 }, v), 40); assert.equal(talkValue({ kind: 'oil' }, v), 10) // no reserve value: P/E
+  assert.equal(talkValue({ kind: 'reit' }, v), null)
+  assert.equal(talkValue({ kind: 'pe_ev', pipe: true }, v), null)
+})
+
+const fact = (val, end, filed, start = null, form = '10-K') => ({ val, end, filed, form, ...(start ? { start } : {}) })
+test('addendum 1: company facts are read point in time (a later filing or a restatement does not leak)', () => {
+  const cf = { facts: { 'us-gaap': { Goodwill: { units: { USD: [fact(100, '2019-12-31', '2020-02-20'), fact(120, '2020-12-31', '2021-02-20'), fact(130, '2020-12-31', '2022-02-20')] } } } } }
+  assert.equal(cfInstant(cf, TAGS.goodwill, '2020-12-31').v, 100)
+  assert.equal(cfInstant(cf, TAGS.goodwill, '2021-03-31').v, 120) // the 2022 restatement is not yet public
+  assert.equal(cfInstant(cf, TAGS.goodwill, '2022-03-31').v, 130)
+  assert.equal(cfInstant(cf, TAGS.goodwill, '2020-02-20'), null) // not on the filing day itself
+  assert.equal(cfInstant(cf, TAGS.goodwill, '2024-06-30'), null) // over 18 months old
+  const g = { facts: { 'us-gaap': { GainLossOnSaleOfRealEstateInvestmentProperty: { units: { USD: [fact(5, '2020-12-31', '2021-02-20', '2020-01-01'), fact(2, '2020-06-30', '2020-08-01', '2020-04-01', '10-Q')] } } } } }
+  assert.deepEqual([...cfAnnual(g, TAGS.gains, '2021-03-01')], [['2020-12-31', 5]]) // a quarter is not a year
+})
+
+test('addendum 1: justified price to tangible book reproduces the talk\'s two banks', () => {
+  // a bank with tangible equity 100 and 10 shares: ROTE 18% gives (0.18 - 0.025) / (0.09 - 0.025) = 2.38x book; ROTE 7%, 0.69x
+  const cf = { facts: { 'us-gaap': { Goodwill: { units: { USD: [fact(20, '2025-12-31', '2026-02-20')] } }, IntangibleAssetsNetExcludingGoodwill: { units: { USD: [fact(5, '2025-12-31', '2026-02-20')] } } } } }
+  const t = (nic) => talkIn({ sic: 6021, cf }, { quoteAt: Date.parse('2026-03-31'), hist: [], px: {} }, { day: '2026-03-31', eps: 1, nic, sh: 10, eq: 125 })
+  assert.ok(Math.abs(t(18).ptbv - 10 * (0.155 / 0.065)) < 1e-9)
+  assert.ok(Math.abs(t(7).ptbv / 10 - 0.6923) < 1e-4)
+  assert.equal(t(1).ptbv, null) // ROTE under g: no value
+})
+
+test('addendum 1: a utility\'s dividend level against its own history, point in time', () => {
+  // a utility (SIC 4911) paying a steady dividend: its value is today's dividend x its usual price / dividend
+  const c = company(); c.sic = '4911'
+  const at = (stmt, m) => { const s = stockAt({ sym: 'TEST:UT', sic: 4911, group: groupOf(4911), stmt, closes: closes() }, m); return s && { t: s.talk, v: valuesOf(s, {}).v } }
+  const a = at(c, '2018-12')
+  assert.equal(a.t.kind, 'util')
+  assert.ok(a.t.dyv > 0 && a.v.talk > 0)
+  assert.ok(Math.abs(a.v.talk - (a.v.pe + a.t.dyv) / 2) < 1e-9)
+  const big = company({ late: { 2018: 10 } }); big.sic = '4911'
+  assert.deepEqual(at(big, '2018-12'), a) // the 2018 10-K, filed in 2019, is not seen
+})
+
+test('addendum 1: its candidates are scored but never change the original study', () => {
+  const base = synth(5), withTalk = base.map((o) => ({ ...o, v: { ...o.v, talk: o.v.pe } }))
+  const a = analyse(base, fast).groups.X, b = analyse(withTalk, fast).groups.X
+  assert.deepEqual(b.picks, a.picks); assert.deepEqual(b.decision, a.decision); assert.deepEqual(b.sum.WF_IC, a.sum.WF_IC)
+  assert.ok(Math.abs(b.sum.TALK.ic.mean - b.sum.pe.ic.mean) < 1e-12) // TALK = the planted model here
+  assert.equal(b.decisionAdd.adopt, 'TALK')
+  assert.ok(b.sum.TALK50.ic.mean > 0)
+  const y = analyse(withTalk, fast).groups.Y
+  assert.equal(y.decisionAdd.adopt, null) // a noise model as good as today's method's noise: today's method stays
+})
+
+test('addendum 1: a REIT on P/FFO against its own history, FFO = net income + D&A - gains on property sales', () => {
+  // 10 shares, net income 50, D&A 40, a 10 gain each year: FFO 80, 8 a share; at a steady price of 100 the usual P/FFO is 12.5
+  const hist = [2014, 2015, 2016, 2017, 2018].map((y) => ({ y, ni: 50, da: 40, shares: 10, end: `${y}-12-31` }))
+  const t = [], c = []
+  for (let i = 0; i < 48; i += 1) { t.push(Date.UTC(2015 + Math.floor(i / 12), i % 12, 1) / 1000); c.push(100) }
+  const gains = { facts: { 'us-gaap': { GainsLossesOnSalesOfInvestmentRealEstate: { units: { USD: hist.map((h) => fact(10, h.end, `${h.y + 1}-02-20`, `${h.y}-01-01`)) } } } } }
+  const r = talkIn({ sic: 6798, cf: gains }, { quoteAt: Date.parse('2018-12-31'), hist: hist.map((h) => ({ ...h })), px: { t, c } }, { day: '2019-03-31' })
+  assert.ok(Math.abs(r.pffo - 100) < 1e-9) // 8 x 12.5
+  const none = talkIn({ sic: 6798, cf: null }, { quoteAt: Date.parse('2018-12-31'), hist: hist.map((h) => ({ ...h })), px: { t, c } }, { day: '2019-03-31' })
+  assert.ok(Math.abs(none.pffo - 100) < 1e-9) // no gains tagged: FFO 90, usual P/FFO 11.1, the same value
+})

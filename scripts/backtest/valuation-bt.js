@@ -11,7 +11,7 @@ import { gunzipSync } from 'node:zlib'
 import { join } from 'node:path'
 import { parseFundamentals, ttmFromQuarters, liveContext, fairValuesAt, multiplesAt, quoteShares, financialSic, spearman, holm, PARAMS, MULT_MAX } from '../../engine/fairvalue.js'
 import { azizValue } from '../site/aziz.js'
-import { peerMedians } from '../site/models.js'
+import { peerMedians, ownMedian } from '../site/models.js'
 import { ruleOf, throughCycle, PIPELINE } from '../site/sector.js'
 
 const pos = (x) => Number.isFinite(x) && x > 0
@@ -100,7 +100,7 @@ export function valueAt(p, day, L, restatedYear = false) {
   return a && a < day ? p.value : null
 }
 
-export const FIELDS = ['revenue', 'net_income', 'net_income_common', 'eps', 'diluted_shares', 'fcf', 'ebitda', 'total_debt', 'gross_profit', 'operating_income', 'cfo', 'dps', 'total_equity', 'cash_sti', 'shares_outstanding']
+export const FIELDS = ['revenue', 'net_income', 'net_income_common', 'eps', 'diluted_shares', 'fcf', 'ebitda', 'total_debt', 'gross_profit', 'operating_income', 'cfo', 'dps', 'total_equity', 'cash_sti', 'shares_outstanding', 'da'] // da: addendum 1 (FFO)
 
 /** One part of the statements ('fin' or 'fq') as public before `day`, in the { labels, ends, series } shape the engine reads. */
 export function pitPart(stmt, part, day, L = ledger(stmt)) {
@@ -212,7 +212,8 @@ export function stockAt(rec, m) {
   if (bvps > 0 && roe != null && !reit && q.price_book_fq <= 4) { const x = bvps * Math.min(4, (roe - PARAMS.termGrowth) / (PARAMS.discount - PARAMS.termGrowth)); v.pbj = x > 0 ? x : null }
   if (fv.profile !== 'Financial' && Number.isFinite(q.net_debt_fq) && qShares) { const x = -q.net_debt_fq / qShares; v.cash = x > 0 ? x : null }
   const f0 = live.f0 ?? lastF, eps5 = funds.map((k) => k.eps).filter((x) => x != null).slice(-5)
-  const hist = funds.map((k) => ({ y: k.year, fcf: k.fcf, gp: k.gp, shares: k.shares, eps: k.eps, rev: k.rev, ni: k.ni }))
+  const byY = new Map(fin.labels.map((l, i) => [+l, i])), at = (f, y) => fin.series[f][byY.get(y)]?.value ?? null
+  const hist = funds.map((k) => ({ y: k.year, fcf: k.fcf, gp: k.gp, shares: k.shares, eps: k.eps, rev: k.rev, ni: k.ni, dps: at('dps', k.year), da: at('da', k.year), end: fin.ends[byY.get(k.year)] }))
   const px = { t: months.map((k) => Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1, 1) / 1000), c: months.map((k) => rec.closes.get(k)) }
   const s = {
     sym: rec.sym, market: 'us', q, hasFin: true, noFin: false, months: months.length, quoteAt: Date.parse(day), hist, px,
@@ -223,6 +224,7 @@ export function stockAt(rec, m) {
   }
   const sec = ruleOf({ T: rec.sym, sic: rec.sic, hist, cfo12, preRevenue: fv.profile === 'Pre-revenue', hand: {}, smTagged: false })
   if (sec && sec.rule !== 'G') s.sector = { rule: sec.rule, how: sec.how }
+  s.talk = talkIn(rec, s, { day, eps, nic: ttm('net_income_common') ?? fy('net_income_common') ?? ni, dps, sh: qShares, eq, nd: q.net_debt_fq })
   return s
 }
 
@@ -234,8 +236,87 @@ export function valuesOf(s, peers) {
   v.pen10 = pos(tc.pen10?.v) ? tc.pen10.v : null
   v.nm = pos(tc.nm?.v) ? tc.nm.v : null
   for (const f of FAMS) v[`fam_${f}`] = azg.families.find((x) => x.k === f)?.v ?? null
+  v.talk = talkValue(s.talk && { ...s.talk, pipe: PIPELINE.includes(s.sector?.rule) }, v) // addendum 1
   return { v, pipe: !v.AZ && PIPELINE.includes(s.sector?.rule) }
 }
+
+// ---------------------------------------------------------------------------------------------------- addendum 1: the talk's sector consensus
+// PROTOCOL-VALUATION-BACKTEST-ADDENDUM-1.md. Each company is valued the way the talk says its sector's analysts value it,
+// with the closest inputs that can be rebuilt point in time (forward P/E cannot: the stock's own-history P/E stands in).
+export const TALK = { r: PARAMS.discount, g: PARAMS.termGrowth, cap: 4 } // the justified P/TBV's cost of equity, growth and cap (the site's pbj)
+const inR = (c, rs) => rs.some(([a, b]) => c >= a && c <= b)
+/** The talk's method for a SIC code: bank, reit, oil, util, pe (P/E alone), tech (P/E and EV/EBITDA; DCF without earnings), pe_ev. */
+export function talkKind(sic) {
+  const c = +sic
+  if (c >= 6021 && c <= 6036) return 'bank'
+  if (c === 6798) return 'reit'
+  if (c === 1311) return 'oil'
+  if (c >= 4900 && c <= 4999) return 'util'
+  // consumer discretionary and staples, materials, energy other than producers, financials other than banks and REITs
+  if (inR(c, [[1000, 1299], [1381, 1499], [1520, 1531], [2000, 2699], [2800, 2832], [2837, 2999], [3020, 3021], [3100, 3399], [3630, 3639], [3710, 3716], [3940, 3949], [5000, 5999], [6000, 6799], [7000, 7299], [7800, 7999]])) return 'pe'
+  if (inR(c, [[3570, 3579], [3660, 3679], [3820, 3829], [7370, 7379]])) return 'tech'
+  return 'pe_ev' // communications, industrials, health care
+}
+const UNITS = (cf, t) => (cf?.facts?.['us-gaap']?.[t]?.units?.USD ?? []).filter((x) => /^10-[KQ]/.test(x.form ?? ''))
+/** The latest balance (instant) of the first tags, as public strictly before `day` and dated within 18 months: { v, end } or null. */
+export function cfInstant(cf, tags, day) {
+  const f = tags.flatMap((t) => UNITS(cf, t).filter((x) => !x.start && x.filed < day).map((x) => ({ ...x, tag: t })))
+  if (!f.length) return null
+  const end = f.map((x) => x.end).sort().at(-1)
+  if (days(end, day) > 548) return null
+  const at = f.filter((x) => x.end === end).sort((a, b) => tags.indexOf(a.tag) - tags.indexOf(b.tag) || (a.filed < b.filed ? -1 : 1))
+  const t = at[0].tag, v = at.filter((x) => x.tag === t).at(-1) // the latest version of that figure public before the day
+  return { v: v.val, end }
+}
+/** A year's flow (350-380 days) of the first tag that has it, by period end, as public strictly before `day`. */
+export function cfAnnual(cf, tags, day) {
+  const out = new Map()
+  for (const t of [...tags].reverse()) for (const x of UNITS(cf, t).filter((y) => y.start && y.filed < day && days(y.start, y.end) >= 350 && days(y.start, y.end) <= 380).sort((a, b) => (a.filed < b.filed ? -1 : 1))) out.set(x.end, x.val)
+  return out
+}
+export const TAGS = {
+  goodwill: ['Goodwill'], intangibles: ['IntangibleAssetsNetExcludingGoodwill', 'FiniteLivedIntangibleAssetsNet'], preferred: ['PreferredStockValue'],
+  gains: ['GainsLossesOnSalesOfInvestmentRealEstate', 'GainLossOnSaleOfRealEstateInvestmentProperty', 'GainLossOnSaleOfProperties'],
+  sm: ['StandardizedMeasureOfDiscountedFutureNetCashFlowsRelatingToProvedOilAndGasReserves'],
+}
+/** The talk's extra inputs for the stock rebuilt at the date. */
+export function talkIn(rec, s, { day, eps, nic, dps, sh, eq, nd }) {
+  const t = { kind: talkKind(rec.sic), loss: !(eps > 0) }, cf = rec.cf, now = s.quoteAt
+  if (t.kind === 'util') { // dividend level against its own history: today's dividend x its usual price / dividend
+    const med = ownMedian(s, (r) => (pos(r.dps) && pos(r.shares) ? r.dps * r.shares : null), now)
+    t.dyv = pos(dps) && med ? dps * med : null
+  }
+  if (t.kind === 'reit') { // P/FFO against its own history, FFO = net income + depreciation and amortisation - gains on property sales
+    const gains = cfAnnual(cf, TAGS.gains, day)
+    for (const r of s.hist) r.ffo = Number.isFinite(r.ni) && Number.isFinite(r.da) ? r.ni + r.da - (gains.get(r.end) ?? 0) : null
+    const med = ownMedian(s, (r) => r.ffo, now), l = s.hist.at(-1)
+    t.pffo = pos(l?.ffo) && pos(l.shares) && med ? (l.ffo / l.shares) * med : null
+  }
+  if (t.kind === 'bank') { // justified price to tangible book: TBV x (ROTE - g) / (r - g), at most 4x
+    const tbv = Number.isFinite(eq) ? eq - (cfInstant(cf, TAGS.preferred, day)?.v ?? 0) - (cfInstant(cf, TAGS.goodwill, day)?.v ?? 0) - (cfInstant(cf, TAGS.intangibles, day)?.v ?? 0) : null
+    if (pos(tbv) && pos(sh) && Number.isFinite(nic)) { const x = Math.min(TALK.cap, (nic / tbv - TALK.g) / (TALK.r - TALK.g)); t.ptbv = x > 0 ? (tbv / sh) * x : null; t.rote = nic / tbv }
+  }
+  if (t.kind === 'oil') { // reserve value: (standardized measure - net debt) / shares, where the 10-K tagged it
+    const sm = cfInstant(cf, TAGS.sm, day)
+    if (sm && pos(sh)) { const x = (sm.v - (Number.isFinite(nd) ? nd : 0)) / sh; t.res = x > 0 ? x : null }
+  }
+  return t
+}
+/** The talk's value from the stock's models and its extra inputs; null for a company before profits (rule B, D, N, M). */
+export function talkValue(t, v) {
+  if (!t || t.pipe) return null
+  const m = (...a) => { const x = a.filter(pos); return x.length ? mean(x) : null }
+  switch (t.kind) {
+    case 'bank': return m(v.pe, t.ptbv)
+    case 'reit': return m(t.pffo)
+    case 'oil': return pos(t.res) ? t.res : m(v.pe)
+    case 'util': return m(v.pe, t.dyv)
+    case 'pe': return m(v.pe)
+    case 'tech': return t.loss ? m(v.dcf) : m(v.pe, v.ev)
+    default: return m(v.pe, v.ev)
+  }
+}
+export const ADD = ['TALK', 'TALK50']
 
 // ---------------------------------------------------------------------------------------------------- §5 candidates
 const avail = (v, ks) => ks.map((k) => v[k]).filter(pos)
@@ -318,7 +399,22 @@ export function analyse(obs, opt = {}) {
   const adj = holm(tests.map((t) => t[2]))
   tests.forEach(([g, k], i) => { groups[g].holm[k] = adj[i] })
   for (const r of Object.values(groups)) if (r.status === 'ok') r.decision = decide(r, o)
+  // addendum 1: its own Holm family, each addendum candidate on both arms in every decided group
+  const ta = []
+  for (const [g, r] of Object.entries(groups)) if (r.status === 'ok') for (const k of ADD) { ta.push([g, `${k}|ic`, r.sum[k].ic?.pLE0 ?? 1]); ta.push([g, `${k}|err`, r.sum[k].dErr?.pGE0 ?? 1]) }
+  holm(ta.map((t) => t[2])).forEach((p, i) => { groups[ta[i][0]].holmAdd[ta[i][1]] = p })
+  for (const r of Object.values(groups)) if (r.status === 'ok') r.decisionAdd = decideAdd(r, o)
   return { opt: o, groups }
+}
+
+/** Addendum 1's decision for one group: §8's two arms applied to each addendum candidate against today's method. */
+export function decideAdd(r, o = DEFAULTS) {
+  const s = r.sum, ref = s[r.ref].ic?.mean ?? -Infinity
+  const ic = ADD.filter((k) => (r.holmAdd[`${k}|ic`] ?? 1) < o.alpha && s[k].ic?.mean >= o.minIC && s[k].ic.mean >= ref && s[k].dErr?.mean <= 0).sort((a, b) => s[b].ic.mean - s[a].ic.mean)
+  if (ic.length) return { adopt: ic[0], arm: 'IC', why: 'its test-period IC is positive (Holm), at least the minimum effect and at least today\'s, and its error is not worse' }
+  const er = ADD.filter((k) => (r.holmAdd[`${k}|err`] ?? 1) < o.alpha && s[k].dErr?.mean <= -o.minErrGain && (s[k].ic?.mean ?? -Infinity) >= ref).sort((a, b) => s[a].dErr.mean - s[b].dErr.mean)
+  if (er.length) return { adopt: er[0], arm: 'error', why: 'its test-period error is lower by the minimum effect (Holm) and its IC is at least today\'s' }
+  return { adopt: null, why: 'neither addendum candidate passed the rule: today\'s method stays' }
 }
 
 function group(rows, g, o) {
@@ -341,23 +437,25 @@ function group(rows, g, o) {
       if (L.w) { let s = 0, w = 0; for (const [k, wk] of Object.entries(L.w)) if (pos(x.v[k])) { s += wk * x.v[k]; w += wk } v.IEW = w ? s / w : null } else v.IEW = null
       v.N = x.P
       v.ND = L.drift != null ? x.P * Math.exp(L.drift) : null
+      v.TALK = pos(x.v.talk) ? x.v.talk : null // addendum 1: scored, never in the selectors' pool
+      v.TALK50 = pos(x.v.talk) && pos(x.v[ref]) ? 0.5 * x.v.talk + 0.5 * x.v[ref] : null
     }
     const sel = select(st, T, o)
     picks[d] = sel
     for (const x of R) { const v = vals.get(x); v.WF_IC = sel ? v[sel.ic] : null; v.WF_ERR = sel ? v[sel.err] : null }
     const eff = (k) => (x) => vals.get(x)[k] ?? x.v[ref]
     const e = {}
-    for (const k of [...CANDIDATES, ...BENCH]) e[k] = { ic: BENCH.includes(k) ? null : icOf(R, eff(k), o.minN), err: errOf(R, eff(k)), hit: BENCH.includes(k) ? null : hitOf(R, eff(k)),
+    for (const k of [...CANDIDATES, ...BENCH, ...ADD]) e[k] = { ic: BENCH.includes(k) ? null : icOf(R, eff(k), o.minN), err: errOf(R, eff(k)), hit: BENCH.includes(k) ? null : hitOf(R, eff(k)),
       cov: R.filter((x) => pos(vals.get(x)[k])).length / R.length }
     st[d] = { raw, eff: e, n: R.length, lret: median(R.map((x) => Math.log(x.P12 / x.P))), vals, R }
   }
   const test = D.filter((d) => picks[d])
   const stocks = new Set(test.flatMap((d) => byD.get(d).map((x) => x.sym)))
-  const res = { group: g, ref, dates: D.length, testDates: test.length, stocks: stocks.size, stockDates: test.reduce((a, d) => a + st[d].n, 0), holm: {} }
+  const res = { group: g, ref, dates: D.length, testDates: test.length, stocks: stocks.size, stockDates: test.reduce((a, d) => a + st[d].n, 0), holm: {}, holmAdd: {} }
   if (stocks.size < o.minStocks || test.filter((d) => st[d].eff[ref].ic != null).length < o.minTest) return { ...res, status: 'insufficient' }
   // test-period summaries; one bootstrap for every series so that comparisons are paired
   const series = {}
-  for (const k of [...CANDIDATES, ...BENCH]) {
+  for (const k of [...CANDIDATES, ...BENCH, ...ADD]) {
     series[`${k}|ic`] = test.map((d) => st[d].eff[k].ic)
     series[`${k}|hit`] = test.map((d) => st[d].eff[k].hit)
     series[`${k}|dErr`] = test.map((d) => st[d].eff[k].err - st[d].eff[ref].err)
@@ -365,7 +463,7 @@ function group(rows, g, o) {
   }
   const bs = bootstrap(series, test, o)
   const sum = {}
-  for (const k of [...CANDIDATES, ...BENCH]) {
+  for (const k of [...CANDIDATES, ...BENCH, ...ADD]) {
     const errs = test.flatMap((d) => st[d].R.map((x) => { const v = st[d].vals.get(x)[k] ?? x.v[ref]; return Math.abs(Math.log(v / x.P12)) }))
     sum[k] = { err: median(errs), errDate: mean(test.map((d) => st[d].eff[k].err)), cov: mean(test.map((d) => st[d].eff[k].cov)), ic: bs[`${k}|ic`], hit: bs[`${k}|hit`], dErr: bs[`${k}|dErr`], dIC: bs[`${k}|dIC`] }
   }
@@ -438,6 +536,15 @@ export function dividends(stmt, m) {
   return d
 }
 
+/** Addendum 1: the company facts (only the tags it reads) of a bank, REIT or oil and gas producer, from the SEC cache. */
+function factsFor(stmt, dir) {
+  if (!dir || !['bank', 'reit', 'oil'].includes(talkKind(stmt.sic)) || !stmt.cik) return null
+  const p = join(dir, `data.sec.gov_api_xbrl_companyfacts_CIK${String(stmt.cik).padStart(10, '0')}.json`)
+  if (!existsSync(p)) return null
+  const u = gz(p).facts?.['us-gaap'] ?? {}
+  return { facts: { 'us-gaap': Object.fromEntries(Object.values(TAGS).flat().filter((t) => u[t]).map((t) => [t, u[t]])) } }
+}
+
 export function load(args) {
   const change = args.change && existsSync(args.change) ? gz(args.change).rows ?? {} : {}
   const recs = []
@@ -445,7 +552,7 @@ export function load(args) {
     const stmt = gz(join(args.stmt, f)), sym = stmt.sym
     if (!stmt.fin?.labels?.length || !stmt.sic) continue
     const c = change[sym] ?? {}
-    recs.push({ sym, sic: +stmt.sic, group: groupOf(stmt.sic), stmt, closes: closesFor(sym, stmt, args), change: c.change ?? null, out: c.ai || c.treasury ? c.change?.from ?? '0000-00' : null })
+    recs.push({ sym, sic: +stmt.sic, group: groupOf(stmt.sic), stmt, closes: closesFor(sym, stmt, args), change: c.change ?? null, out: c.ai || c.treasury ? c.change?.from ?? '0000-00' : null, cf: factsFor(stmt, args.facts) })
   }
   return recs
 }
@@ -489,7 +596,8 @@ export function report(r) {
     if (x.status !== 'ok') { L.push(''); continue }
     L.push(`   decision: ${x.decision.adopt ? `ADOPT ${x.decision.adopt} -> ${x.decision.use}${/^TOP/.test(x.decision.use) ? ` [${x.decision.top[x.decision.use.slice(3)].join(', ')}]` : ''}` : `keep ${x.ref}`} (${x.decision.why}); Holm p: IC ${f(x.holm.WF_IC)}, error ${f(x.holm.WF_ERR)}`)
     L.push('   candidate        err   err/date  dErr [95% CI]          IC [95% CI]            p(Holm)  dIC     hit   cover')
-    for (const k of [...CANDIDATES, ...BENCH]) { const s = x.sum[k]; L.push(`   ${k.padEnd(14)} ${f(s.err)}  ${f(s.errDate)}  ${f(s.dErr?.mean)} [${f(s.dErr?.lo)}, ${f(s.dErr?.hi)}]  ${f(s.ic?.mean)} [${f(s.ic?.lo)}, ${f(s.ic?.hi)}]  ${f(s.icHolm)}  ${f(s.dIC?.mean)}  ${f(s.hit?.mean, 2)}  ${f(s.cov, 2)}`) }
+    if (x.decisionAdd) L.push(`   addendum 1: ${x.decisionAdd.adopt ? `ADOPT ${x.decisionAdd.adopt} (${x.decisionAdd.arm} arm)` : 'keep ' + x.ref} (${x.decisionAdd.why}); Holm p: ${ADD.map((k) => `${k} IC ${f(x.holmAdd[`${k}|ic`])}, error ${f(x.holmAdd[`${k}|err`])}`).join('; ')}`)
+    for (const k of [...CANDIDATES, ...BENCH, ...ADD]) { const s = x.sum[k]; L.push(`   ${k.padEnd(14)} ${f(s.err)}  ${f(s.errDate)}  ${f(s.dErr?.mean)} [${f(s.dErr?.lo)}, ${f(s.dErr?.hi)}]  ${f(s.ic?.mean)} [${f(s.ic?.lo)}, ${f(s.ic?.hi)}]  ${f(s.icHolm)}  ${f(s.dIC?.mean)}  ${f(s.hit?.mean, 2)}  ${f(s.cov, 2)}`) }
     L.push('')
   }
   return L.join('\n')
@@ -497,18 +605,19 @@ export function report(r) {
 
 async function main() {
   const [cmd] = process.argv.slice(2), a = argsOf(process.argv.slice(2))
-  if (!['coverage', 'run'].includes(cmd) || !a.stmt) { console.error('usage: valuation-bt.js coverage|run --stmt <dir> [--bars d1,d2] [--px <dir>] [--change <rows.json>] [--out <dir>]'); process.exit(2) }
+  if (!['coverage', 'run'].includes(cmd) || !a.stmt) { console.error('usage: valuation-bt.js coverage|run --stmt <dir> [--bars d1,d2] [--px <dir>] [--change <rows.json>] [--facts <SEC cache dir>] [--out <dir>]'); process.exit(2) }
   const recs = load(a)
   if (cmd === 'coverage') { // §3: counts only
     const obs = panel(recs, DATES, true), c = {}
     for (const x of obs) {
-      const g = (c[x.g] ??= { stocks: new Set(), valued: 0, withOutcome: 0, perDate: {} })
+      const g = (c[x.g] ??= { stocks: new Set(), valued: 0, withOutcome: 0, perDate: {}, talk: 0 })
       if (!(x.g === 'PIPE' ? x.v.AZG : x.v.AZ)) continue
       g.valued += 1
+      if (x.v.talk > 0) g.talk += 1
       if (x.has12) { g.withOutcome += 1; g.stocks.add(x.sym); g.perDate[x.m] = (g.perDate[x.m] ?? 0) + 1 }
     }
     console.log('group   stocks  stock-dates valued  with 12-month outcome  (= stock-years)  dates with >=8 stocks  first..last such date')
-    for (const [g, x] of Object.entries(c).sort()) { const ok = Object.entries(x.perDate).filter(([, n]) => n >= 8).map(([m]) => m).sort(); console.log(`${g.padEnd(7)} ${String(x.stocks.size).padStart(6)}  ${String(x.valued).padStart(18)}  ${String(x.withOutcome).padStart(21)}  ${(x.withOutcome / 4).toFixed(0).padStart(15)}  ${String(ok.length).padStart(21)}  ${ok[0] ?? '-'}..${ok.at(-1) ?? '-'}`) }
+    for (const [g, x] of Object.entries(c).sort()) { const ok = Object.entries(x.perDate).filter(([, n]) => n >= 8).map(([m]) => m).sort(); console.log(`${g.padEnd(7)} ${String(x.stocks.size).padStart(6)}  ${String(x.valued).padStart(18)}  ${String(x.withOutcome).padStart(21)}  ${(x.withOutcome / 4).toFixed(0).padStart(15)}  ${String(ok.length).padStart(21)}  ${ok[0] ?? '-'}..${ok.at(-1) ?? '-'}  talk's own value ${((100 * x.talk) / Math.max(1, x.valued)).toFixed(0)}%`) }
     console.log(`universe: ${recs.length} stocks with filed annual statements and a SIC code; outside the study (rules P/T): ${recs.filter((r) => r.out != null).length}`)
     return
   }
