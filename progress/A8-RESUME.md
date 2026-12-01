@@ -50,3 +50,7 @@ fresh agent with this file, and let it stop and write its progress here.
 - 2026-12-01: 21 stocks written (the largest US ones by market value; 36 TradingView calls in all, with the split
   check, gold and the 12 sector funds), 0 skipped, every overlap exact; 617 left (457 US, 160 Saudi). Stopped by the
   agent's context, not by TradingView: the next run starts at the first line of A8-remaining.txt.
+- 2026-12-01 (second run): 25 more written (the next 25 US stocks of the list by market value; 25 TradingView calls),
+  0 skipped, 0 SAME, every overlap exact (0.000%); two listed later than 2005-12 got their whole history. 46 written in
+  all, 592 left (432 US, 160 Saudi). Stopped at the round's size, not by a refusal: the next run starts at the first
+  line of A8-remaining.txt.
