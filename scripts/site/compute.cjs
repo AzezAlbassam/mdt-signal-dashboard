@@ -35,6 +35,8 @@ for (const coll of COLUMNS ? [] : fs.readdirSync(dir)) {
 { const carried = require('./delisted.js').carryMoves(store, require('./snapshot.js').bucketOf); if (carried.length) console.error(`moved, read from the old symbol's saves: ${carried.join(', ')}`) }
 // Quotes fetched by scripts/site/quotes.js (documents azq/...) go in as saved quotes, laid over the stock's newest saved
 // quote when newer, exactly as if the page itself had saved them on that day (quotes.js layQuotes; A6, 2026-12-01).
+// the newest US session's closes, before layQuotes folds them in: the Market page's share of the S&P 500's gain (contrib.js C4)
+const US_CLOSE = (() => { const k = Object.keys(store).filter((x) => /^azq\/\d{4}-\d\d-\d\d-us$/.test(x)).sort().at(-1); return k ? { date: store[k].date, rows: Object.fromEntries(Object.entries(store[k].rows ?? {}).filter(([, r]) => r?.close > 0).map(([sym, r]) => [sym, r.close])) } : null })()
 require('./quotes.js').layQuotes(store)
 // the SEC statements in place of TradingView's (scripts/site/shadow.js); `none`: TradingView's saved statements throughout
 const SHADOW = STATEMENTS && STATEMENTS !== 'none' ? require('./shadow.js').applyStatements(store, STATEMENTS) : null
@@ -219,6 +221,7 @@ html = html.replace(HOOK, () => '  window.__az = { state, compute, putQuote, wea
   // StockCharts' Pring Bottom Fisher, day by day (documents azpring/y<year> and azpring/meta; scripts/site/pring.js): the Market page
   { const ks = Object.keys(store).filter((k) => /^azpring\/y\d{4}$/.test(k)).sort(); if (ks.length) out.pring = { rows: Object.assign({}, ...ks.map((k) => store[k].rows ?? {})), meta: store['azpring/meta'] ?? null } }
   { const ks = Object.keys(store).filter((k) => /^azrhcompq\/y\d{4}$/.test(k)).sort(); if (ks.length) out.rhcompq = { rows: Object.assign({}, ...ks.map((k) => store[k].rows ?? {})) } } // StockCharts' $RHCOMPQ, the same way (series=rhcompq)
+  if (US_CLOSE) out.usClose = US_CLOSE
   // the saved quarterly results (documents q/<sym>, written by the stocks page from TradingView) for the "Interesting" signal
   for (const s of out.stocks) { const d = store[`q/${s.sym}`]; s.quarters = d?.fq?.labels?.length ? { labels: d.fq.labels, eps: (d.fq.series?.eps ?? []).map((x) => x?.value ?? null), rev: (d.fq.series?.revenue ?? []).map((x) => x?.value ?? null), end: d.fqEnd ?? null, fetched: d.fetchedAt ?? null } : null }
   if (logs.length) { console.error(logs.slice(0, 5).join('\n')); process.exit(1) }
