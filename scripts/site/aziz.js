@@ -24,9 +24,13 @@
 // 2026-12-01 (the switch to SEC statements; scripts/site/shadow.js secInfo): a stock computed on its SEC filings whose
 // model has no value because an input it needs is missing in the SEC data says the SEC's reason (secWhy) instead of the
 // generic one; a stock with no 10-K yet says so instead of "No annual financial statements are saved".
+// 2026-12-01 (rule S, written in scripts/site/sector.js's header with the backtest's evidence; approved by the owner): a
+// semiconductor or electronic-component maker (SEC SIC 3670-3679) has gross profit against its own history (`pgp`) as its
+// Aziz Value; every other model is shown, not counted, with SEMI_WHY; with no pgp value it has no Aziz Value and pgp's
+// own reason is its note. The history cut, P, T, B, D, N, E, M and F come first.
 import { extraModels } from './models.js'
 import { changeSentence, OWN_HISTORY } from './change.js'
-import { PIPELINE, NOTE as SECTOR_NOTE, WHO, throughCycle, reserveValue } from './sector.js'
+import { PIPELINE, NOTE as SECTOR_NOTE, WHO, throughCycle, reserveValue, SEMI_WHY } from './sector.js'
 
 export const FAMILIES = { earn: 'Earnings', cash: 'Cash flow', sales: 'Sales', assets: 'Assets', peers: 'Its industry' }
 // [key, name, family]; the first nine are the stocks page's engine, the rest scripts/site/models.js
@@ -151,6 +155,7 @@ export function azizValue(s, peers = {}, now = Date.now()) {
     return { az: null, used: 0, families: [], note: SECTOR_NOTE[sec.rule], models, profile: sec.rule }
   }
   if (sec && (sec.rule === 'E' || sec.rule === 'Mp')) return cycleValue(s, models, cut, sec)
+  if (sec?.rule === 'S' && f.profile !== 'Financial') return semiValue(models, cut)
   const w = s.statements === 'sec' ? s.sec?.why ?? {} : {}, secRev = w.revenue ?? (w.ttm ? `In its SEC filings, ${w.ttm}` : null)
   if (pre) return { az: null, used: 0, families: [], note: secRev && !(s.q?.total_revenue_ttm > 0) ? `${secRev}; so it is read as having no sales, and nothing is valued` : 'It has no sales yet, so there is nothing to value', models }
   const live = models.filter((m) => m.used)
@@ -201,6 +206,14 @@ function cycleValue(s, models, cut, sec) {
   const counted = [pen10, nm, models.find((m) => m.k === 'ps')].filter((m) => m?.used && m.v > 0)
   if (counted.length < 2) return { az: null, used: 0, families: [], note: `Fewer than 2 of its 3 through-cycle models have a value (${rule}), so it has no Aziz Value`, models: out, profile: 'E' }
   return { az: mean(counted.map((m) => m.v)), used: counted.length, families: famsOf(counted), note: null, models: out, profile: 'E' }
+}
+// rule S (scripts/site/sector.js): gross profit against its own history alone; no fall-back when it has no value
+function semiValue(models, cut) {
+  const g = models.find((m) => m.k === 'pgp')
+  for (const m of models) if (m !== g) Object.assign(m, { used: false, why: m.v == null && m.why === cut ? cut : m.v == null && m.why ? `${SEMI_WHY}. ${m.why}` : SEMI_WHY })
+  if (!(g.v > 0)) return { az: null, used: 0, families: [], note: g.why, models, profile: 'S' }
+  Object.assign(g, { used: true, why: null })
+  return { az: g.v, used: 1, families: famsOf([g]), note: null, models, profile: 'S' }
 }
 const TR_WHY = 'Not counted for a crypto-treasury company: it is worth the coins it holds less what it owes'
 const famsOf = (used) => Object.entries(FAMILIES).map(([k, name]) => { const v = used.filter((m) => m.fam === k).map((m) => m.v); return v.length ? { k, name, v: mean(v), n: v.length } : null }).filter(Boolean)

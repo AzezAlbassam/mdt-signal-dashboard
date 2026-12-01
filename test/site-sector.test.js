@@ -2,7 +2,7 @@
 // synthetic or household names.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { lossTest, ruleOf, financialSic, throughCycle, reserveValue, cashPanel, adoptionMiss, smFacts, smTotal, coverShares, NOTE } from '../scripts/site/sector.js'
+import { lossTest, ruleOf, financialSic, throughCycle, reserveValue, cashPanel, adoptionMiss, smFacts, smTotal, coverShares, NOTE, semiOf, SEMI_WHY } from '../scripts/site/sector.js'
 import { profileOf } from '../engine/fairvalue.js'
 import { azizValue } from '../scripts/site/aziz.js'
 import { buildSnapshot, bucketOf } from '../scripts/site/snapshot.js'
@@ -118,4 +118,38 @@ test('the adoption test: median miss of each method 12 months later, on the same
   assert.equal(r.n, 2); assert.equal(r.keep, true)
   assert.equal(+r.tc.toFixed(6), +(Math.log(2) / 2).toFixed(6)) // misses 0 and ln 2
   assert.equal(+r.today.toFixed(6), +(Math.log(2) / 2).toFixed(6)) // misses ln 2 and 0
+})
+
+// rule S: ten years of gross profit 40 on 10 shares ($4 a share) under a flat $20 close: its own multiple is 5; today's
+// gross profit is 40% of 120 sales = 48, $4.80 a share, so pgp = 4.80 x 5 = $24
+const chip = (over = {}) => cyc({ sym: 'NASDAQ:CHPZ', q: { ...cyc().q, description: 'Chpz Semiconductor Inc', gross_margin: 40 }, hist: cyc().hist.map((h) => ({ ...h, gp: 40 })), sector: { rule: 'S', sic: 3674 }, ...over })
+const AT = Date.UTC(2026, 10, 28)
+
+test('rule S: the SEMI group by SIC 3670-3679, applied after ruleOf (a loss-making solar maker stays N)', () => {
+  assert.equal(semiOf(3674).rule, 'S'); assert.equal(semiOf('3670').rule, 'S'); assert.equal(semiOf(3679).rule, 'S')
+  assert.equal(semiOf(3669), null); assert.equal(semiOf(3680), null); assert.equal(semiOf(7372), null)
+  const hand = { solar: { SOLR: {} } }, loss = { hist: yrs([-1, -2]), cfo12: -3 }, prof = { hist: yrs([1, 2]), cfo12: 3 }
+  assert.equal((ruleOf({ T: 'SOLR', sic: '3674', ...loss, hand }) ?? semiOf(3674)).rule, 'N')
+  assert.equal((ruleOf({ T: 'SOLR', sic: '3674', ...prof, hand }) ?? semiOf(3674)).rule, 'S') // a profitable solar maker is in SEMI, as in the protocol
+  assert.equal(ruleOf({ T: 'NVDA', sic: '3674', ...prof }), null) // ruleOf itself is unchanged (the backtest's harness calls it)
+})
+
+test('rule S: the Aziz Value is gross profit against its own history; every other model is shown, not counted, with the backtest reason', () => {
+  const a = azizValue(chip(), {}, AT), m = Object.fromEntries(a.models.map((x) => [x.k, x]))
+  assert.equal(a.profile, 'S'); assert.equal(+a.az.toFixed(6), 24); assert.equal(a.used, 1)
+  assert.deepEqual(a.families.map((f) => [f.k, f.n]), [['sales', 1]])
+  assert.equal(m.pgp.used, true); assert.equal(m.pgp.why, null)
+  assert.ok(a.models.filter((x) => x.k !== 'pgp').every((x) => !x.used && x.why.startsWith(SEMI_WHY)))
+  assert.equal(m.pe.v, 50); assert.equal(m.pe.why, SEMI_WHY) // a value, shown and not counted
+  assert.equal(azizValue(chip({ sector: null }), {}, AT).profile, undefined) // without the row: today's method
+})
+
+test('rule S: no pgp value means no Aziz Value with its own reason; the history cut and the Financial profile come first', () => {
+  const a = azizValue(chip({ q: { ...chip().q, gross_margin: -5 }, hist: chip().hist.map((h) => ({ ...h, gp: -1 })) }), {}, AT)
+  assert.equal(a.az, null); assert.equal(a.profile, 'S'); assert.equal(a.note, 'Gross profit is negative: it sells below cost')
+  assert.ok(a.models.every((x) => !x.used))
+  const c = azizValue(chip({ change: { kind: 'a', from: '2025-06' } }), {}, AT), cm = Object.fromEntries(c.models.map((x) => [x.k, x]))
+  assert.equal(c.az, null); assert.match(c.note, /has traded as itself for 18 months since June 2025/); assert.equal(cm.ps.why, c.note) // the cut sentence, not the backtest reason
+  const f = azizValue(chip({ fair: { ...chip().fair, profile: 'Financial' } }), {}, AT)
+  assert.notEqual(f.profile, 'S')
 })

@@ -452,6 +452,10 @@ from the evidence. The research (test plan written before it ran, the history ch
   through-cycle models; the reserve value per share shown, not counted. Gold and silver producers keep today's method.
 - F: the engine's Financial profile by SEC SIC code (engine/fairvalue.js `financialSic`; the stocks page reads the code
   from each stock's SEC record).
+- S (2026-12-01, from the pre-registered valuation backtest, RESULTS-VALUATION-BACKTEST.md; the owner's «موافق بدل»):
+  semiconductors and electronic components (SEC SIC 3670-3679, the backtest's SEMI group) are valued on gross profit
+  against their own history alone (`pgp`); the other models are shown, not counted; no pgp value, no Aziz Value. The
+  stock page says so in one line under the card. Last in precedence; the evidence and order are in sector.js's header.
 - Data: the hand file (quotes of the companies' own descriptions) is the artifact document `azsector/hand`; the rows,
   `azsector/rows`. Both name his stocks: never in the repository. Re-read the hand file's companies when stocks are added.
 - ADOPTION TEST (rule 8, for E and M's producers), every update in a new month: `node scripts/site/sector.js --adopt

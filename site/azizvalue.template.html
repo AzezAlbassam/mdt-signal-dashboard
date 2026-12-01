@@ -100,6 +100,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{ou
 .how li{font:400 14px/1.55 var(--f);color:var(--mut)}
 .how li b,.how .m{font-weight:700;color:var(--ink)}
 .how .m{direction:ltr;unicode-bidi:isolate}
+#howTest{margin:16px 0 0;max-width:80ch}
 .rows{display:flex;flex-direction:column;margin-top:8px}
 .row{all:unset;box-sizing:border-box;display:grid;grid-template-columns:minmax(76px,auto) minmax(0,1fr) auto;align-items:center;gap:10px;padding:7px 0;cursor:pointer;border-bottom:1px solid var(--axis);font:400 14px var(--f)}
 .row:last-child{border-bottom:0}
@@ -339,6 +340,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
           </ul>
         </div>
       </div>
+      <p class="sub" id="howTest">What it is not: in a test of every model here, their families and blends on 2010–2025, none beat today's price as a guide to the price a year later, and none reliably ranked the next year's returns. Aziz Value says whether a stock is cheap or dear against its own history and its peers, not where the price will go. For semiconductors alone, gross profit against its own history came closer to the later price than the average of the models, so it is their Aziz Value.</p>
     </section>
 
     <section class="panel s12" id="tablePanel">
@@ -407,6 +409,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     <div class="s12"><a class="back" id="back" href="#all">← Back to the list</a></div>
     <section class="panel s12">
       <article class="fv big" id="sfv"></article>
+      <p class="sub" id="sfvNote" hidden>For semiconductors, Aziz Value is gross profit against its own history: in a 15-year test it came closest to the price a year later (a typical miss of 57%, against 71% before). It does not pick winners.</p>
       <div class="btns">
         <button class="btn" id="shot" type="button">Save the card as an image</button>
         <button class="btn sm" id="deck" type="button">Save the whole page as a PDF</button>
@@ -638,7 +641,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     const head = `<div class="eyebrow">Aziz Value</div><h2 class="claim">${esc(cardClaim(o))}</h2><div class="nm nmrow">${logoHtml(o)}<span>${esc(o.n)}</span></div>`
     if (o.g == null) return `${head}<p class="sub">${esc(o.note ?? 'No Aziz Value for this stock')}.</p><div class="tiles">${tilesHtml([o.c > 0 ? [money(o, o.c), from] : null, o.az > 0 ? [money(o, o.az), 'the value the models compute, not ranked'] : null])}</div>${open}`
     return `${head}
-      <p class="sub">${o.pr === 'E' ? `Aziz Value is the plain average of its ${o.u} through-cycle ${plural(o.u, 'model')} (rule E: 10-year average earnings, 10-year average margin, its own P/S); the rest are shown, not counted` : `Aziz Value is the average of ${o.nf} ${plural(o.nf, 'family', 'families')} of valuation models; ${o.u} ${plural(o.u, 'model counts', 'models count')} for this stock`}</p>
+      <p class="sub">${o.pr === 'S' ? 'Aziz Value is gross profit against its own history; the other models are shown, not counted' : o.pr === 'E' ? `Aziz Value is the plain average of its ${o.u} through-cycle ${plural(o.u, 'model')} (rule E: 10-year average earnings, 10-year average margin, its own P/S); the rest are shown, not counted` : `Aziz Value is the average of ${o.nf} ${plural(o.nf, 'family', 'families')} of valuation models; ${o.u} ${plural(o.u, 'model counts', 'models count')} for this stock`}</p>
       <svg class="gauge" role="img" aria-label="Price against Aziz Value"></svg>
       <div class="tiles">${tilesHtml([[money(o, o.c), from], [`${o.u}`, `valuation ${plural(o.u, 'model counts', 'models count')} for it`], [`${o.nf} of ${FAM.length}`, `model families give it a value`]])}</div>
       <div class="src">${o.p ? 'Profitable over the last 12 months' : o.p === false ? 'Not yet profitable over the last 12 months' : 'Its profit is not reported'}.</div>${open}`
@@ -825,6 +828,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     $('pcLogo').innerHTML = logoHtml(o).replace(' loading="lazy"', ''); $('pcTitle').textContent = `$${o.s}`; $('pcName').textContent = o.n; $('pcDate').textContent = `A report from AzizValue${o.at ? `, prices as of ${day(o.at)}, ${o.at.slice(0, 4)}` : ''}. Every figure names its source on its page.`
     $('back').href = view.fav ? '#favourites' : '#all'
     $('sfv').innerHTML = cardHtml(o, true)
+    $('sfvNote').hidden = o.pr !== 'S'
     drawGauge($('sfv'), o)
     $('shot').hidden = o.g == null
     $('shot').disabled = true // until its models are loaded, which the image lists
@@ -864,7 +868,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       svg.innerHTML = s + words
     }
     const nOff = d.models.length - n
-    $('modelsTiles').innerHTML = tilesHtml([o.az > 0 ? [money(o, o.az), o.pr === 'E' ? `Aziz Value: the plain average of its ${n} counted through-cycle ${plural(n, 'model')} (rule E)` : `Aziz Value: the average of ${d.fams.length} ${plural(d.fams.length, 'family', 'families')}, from the ${n} counted ${plural(n, 'model')}`] : null,
+    $('modelsTiles').innerHTML = tilesHtml([o.az > 0 ? [money(o, o.az), o.pr === 'S' ? 'Aziz Value: gross profit against its own history, the one counted model for a semiconductor maker' : o.pr === 'E' ? `Aziz Value: the plain average of its ${n} counted through-cycle ${plural(n, 'model')} (rule E)` : `Aziz Value: the average of ${d.fams.length} ${plural(d.fams.length, 'family', 'families')}, from the ${n} counted ${plural(n, 'model')}`] : null,
       n > 1 ? [`${money(o, used.at(-1).v)} to ${money(o, used[0].v)}`, 'from the lowest counted model to the highest'] : n ? [money(o, used[0].v), 'the only counted model'] : null,
       [`${nOff} of ${d.models.length}`, `${plural(nOff, 'model is', 'models are')} not counted; each says why in the table`]])
     $('models').innerHTML = FAM.map(([k, name]) => { const f = d.fams.find((x) => x.k === k); return `<div class="fam"><b>${name}</b><span>${f ? `${money(o, f.v)} from ${f.n} model${f.n === 1 ? '' : 's'}` : 'no model of this family counts for it'}</span></div>` +

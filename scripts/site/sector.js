@@ -95,8 +95,26 @@
 //   because SEC files them under 6199 too. Health insurers (SIC 6324) entering is correct: insurers.
 // NO CHANGE (7): software, semiconductors, solar makers that are profitable, crypto miners: the history check showed no
 //   method better than today's (software: the cross-section regression missed by 65% against 49%; semiconductors: the
-//   through-cycle set 40% against 37%; solar 94% against 65%).
+//   through-cycle set 40% against 37%; solar 94% against 65%). (Semiconductors: superseded by rule S below.)
 // Precedence: rules P and T (change.js) first; then B, D, N, E, M in that order.
+//
+// RULE S (added 2026-12-01, after the pre-registered valuation backtest; approved by the owner the same day, «موافق
+//   بدل»): semiconductors and electronic components are valued on "gross profit against its own history" (model `pgp`,
+//   scripts/site/models.js) alone. Evidence: PROTOCOL-VALUATION-BACKTEST.md (committed in 8f660cc before any result) and
+//   RESULTS-VALUATION-BACKTEST.md, group SEMI, decision "ADOPT WF_ERR -> pgp" under the protocol's accuracy rule (§8):
+//   test-period median |ln(value / the close 12 months later)| 0.451 against 0.536 for today's method, difference
+//   -0.085 [-0.119, -0.053], Holm p 0.002. It does not rank returns better: its IC -0.067 [-0.151, 0.022], today's
+//   method's -0.135 [-0.240, -0.025]. It is still further from the later price than the price itself (0.328).
+//   Entry: the protocol's SEMI group exactly (scripts/backtest/valuation-bt.js GROUPS): the SEC SIC code of the company
+//   (its submissions record) from 3670 to 3679, read at run time as for the other rules. `ruleOf` is unchanged (the
+//   backtest's harness calls it for today's method); S is applied by `semiOf` after it, so it is the last rule.
+//   The Aziz Value is pgp's value; every other model is shown, not counted, with the reason SEMI_WHY; when pgp has no
+//   value the stock has no Aziz Value and its note is pgp's own reason (no fall-back to the other models). No outlier
+//   rule (one model).
+//   Precedence (first wins): the history cut (change.js H3: pgp reads its own history, so a cut stock's pgp says the cut
+//   sentence and it has no Aziz Value), P and T (change.js), then B, D, N, E, M (ruleOf: in 3670-3679 only rule N can
+//   apply, a solar maker on SIC 3674 before profits, or D for a quantum company on the hand list), F (a stock the engine
+//   reads as Financial keeps today's method; aziz.js), then S.
 //
 // ADOPTION TEST (8), for rules E and M's producers: every month the update saves, for each such stock, the price, the
 //   through-cycle Aziz Value and today's method's (`--adopt`, document azsector/a<YYYY>_<MM>). After 12 months of saved
@@ -123,7 +141,7 @@ export const SIC = {
 }
 export const PIPELINE = ['B', 'D', 'N', 'M'] // valued on cash and runway; M here is a mine developer
 export const NOTE = { B: 'Valued on its pipeline, which its filings do not price', D: 'Valued on its technology, which its filings do not price', N: 'Valued on its technology, which its filings do not price', M: 'Valued on its deposits; the reserve tables are not tagged' }
-export const WHO = { B: 'a drug developer before steady profits', D: 'a deep-tech company before steady profits', N: 'a new-energy hardware maker before steady profits', M: 'a mine developer', E: 'an oil and gas producer or refiner', Mp: 'a metal or uranium miner' }
+export const WHO = { B: 'a drug developer before steady profits', D: 'a deep-tech company before steady profits', N: 'a new-energy hardware maker before steady profits', M: 'a mine developer', E: 'an oil and gas producer or refiner', Mp: 'a metal or uranium miner', S: 'a semiconductor or electronic-component maker' }
 const pos = (x) => Number.isFinite(x) && x > 0
 const median = (v) => { const s = [...v].sort((a, b) => a - b); return s.length ? (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2 : null }
 
@@ -152,6 +170,11 @@ export function ruleOf({ T, sic, hist, cfo12, preRevenue, hand = {}, smTagged = 
   }
   return null
 }
+
+/** Rule S: the protocol's SEMI group (SIC 3670-3679). Applied only where ruleOf gives no rule. */
+export const SEMI = [3670, 3679]
+export const semiOf = (sic) => (+sic >= SEMI[0] && +sic <= SEMI[1] ? { rule: 'S', how: `SIC ${+sic}, semiconductors and electronic components (the backtest's SEMI group, 3670-3679)` } : null)
+export const SEMI_WHY = 'Backtest 2010–2025: for semiconductors, gross profit against its own history landed closest to the price a year later; this model did not'
 
 // ---- rule E's through-cycle models (a port of the research's backtest.cjs st() and dryrun.cjs tc())
 const ym = (t) => { const d = new Date(t * 1000); return d.getUTCFullYear() * 12 + d.getUTCMonth() }
@@ -289,14 +312,15 @@ async function main() {
     try {
       const sub = get(`https://data.sec.gov/submissions/CIK${String(cik).padStart(10, '0')}.json`), c = +sub?.sic
       if (financialSic(c) || s.q?.sector === 'Finance') report.financial.push({ T, sic: c, sicd: sub?.sicDescription ?? null, tv: s.q?.sector ?? null, financial: financialSic(c) })
-      const all = [...SIC.B, ...SIC.D, ...SIC.N, ...SIC.E, 1381, ...SIC.M]
-      if (!all.includes(c) && !hand.quantum?.[T] && !(c === 3674 && hand.solar?.[T])) continue
+      const all = [...SIC.B, ...SIC.D, ...SIC.N, ...SIC.E, 1381, ...SIC.M], semi = semiOf(c), viaHand = hand.quantum?.[T] || (c === 3674 && hand.solar?.[T])
+      if (!all.includes(c) && !semi && !viaHand) continue
       if (s.ai || s.treasury) { report.kept.push({ T, sic: c, why: s.ai ? 'rule P first' : 'rule T first' }); continue }
+      if (semi && !viaHand) { rows[s.sym] = { rule: 'S', sic: c, sicd: sub.sicDescription ?? null, how: semi.how }; report.rows.push({ T, rule: 'S', sic: c, how: semi.how, src: null }); continue } // rule S: only N or D (by the hand lists) can come first in 3670-3679
       const cf = factsOf(cik), cfoSec = flow12(cf, ['NetCashProvidedByUsedInOperatingActivities', 'NetCashProvidedByUsedInOperatingActivitiesContinuingOperations'])
       const q = s.q ?? {}, cfo12 = cfoSec ? pick(cfoSec) : Number.isFinite(q.cash_f_operating_activities_ttm) ? { v: q.cash_f_operating_activities_ttm, src: 'quote' } : null
       const sm = SIC.E.includes(c) || c === 1381 ? smOf(cik, sub) : null
       const preRevenue = s.fair?.profile === 'Pre-revenue' || !(q.total_revenue_ttm > 0)
-      const r = ruleOf({ T, sic: c, hist: s.hist, cfo12: cfo12?.v, preRevenue, hand, smTagged: sm?.v > 0 })
+      const r = ruleOf({ T, sic: c, hist: s.hist, cfo12: cfo12?.v, preRevenue, hand, smTagged: sm?.v > 0 }) ?? semi
       if (!r) { report.kept.push({ T, sic: c, why: c === 1381 ? `SIC 1381 and its 10-K does not tag the standardized measure (${sm?.why ?? 'none'})` : lossTest(s.hist, cfo12?.v).why }); continue }
       if (r.rule === 'G') { report.kept.push({ T, sic: c, why: `gold or silver producer, today's method (${r.how})` }); continue }
       const row = { rule: r.rule, sic: c, sicd: sub.sicDescription ?? null, how: r.how, ...(r.by ? { by: r.by } : {}), cfo12 }
