@@ -75,6 +75,14 @@ title and its source and date. Do not draw an indicator from numbers typed by ha
   stocks on one day, so StockCharts smooths or rescales. To finish: daily bars from 2016-06 to today for all 30 members
   (29 get_ohlcv calls; FMP's chart endpoint is refused on the owner's plan), then the five-number test. MATCH needs
   about 1 point on all five and the same months for the lows; otherwise it is dropped.
+  2026-12-01, second test (scratchpad pring/: membership.json, digitize2.py, pring2.py, results2.json): the owner's
+  StockCharts screenshot of !PRBFISH Jan 2017 to 30 Nov 2026 digitized (checks: 30 Nov -11.48 vs -11.50, 20 Nov -6.89 vs
+  -6.80); Dow membership since 2016 from S&P DJI press releases and two reports each; all 32 definitions on point-in-time
+  members. Best (seasons, spring minus winter, 10-day mean): weekly correlation 0.95, the four big lows within 1-5
+  points after a POST-HOC scale x0.49, but the months under -20 disagree in five months (March 2023: -15.2 against
+  -23.0, which the two members without bars cannot close). VERDICT: NO MATCH under the rule set beforehand; DROPPED
+  (the owner: «اذا الفرق كبير لا … ما نتفلسف»). The five-number test was not run (22 bar refreshes, about 3 days of the
+  free TradingView allowance); it could not turn the lows result into a match.
 
 **W4. Keep the site fresh.** Today the site changes only when someone runs the update steps. He expects it to keep
 updating (Shariah weekly, market series and the W3 indicators daily). Propose to him ONE scheduled task that runs the
