@@ -124,10 +124,16 @@ then deploy and check the live page.
   where it is closer; TradingView calls go only to what SEC cannot give (prices, bars, and anything the study shows
   TradingView reads better). Includes checking what his new TradingView plan (AI Copilot + MCP, bought 2026-12-01)
   serves: the data server now drops every fundamentals column, so Pine `request.financial` is tried as the route.
-- [ ] D2. Delisted and acquired companies: a weekly and per-watch check of SEC's own filings (Form 25, Form 15,
+- [x] D2 (2026-12-01). Delisted and acquired companies: a weekly and per-watch check of SEC's own filings (Form 25, Form 15,
   8-K items 2.01 and 3.01) for every listed stock; the page says what happened, when, and to whom (the acquirer named
   from the 8-K), and the list swaps in the successor when one trades. First two: an acquisition closed 2026-11-06
   (acquirer $FOXA), a merger closed 2026-11-02 (the registrant now trades as $SUPN).
+  2026-12-01: built as `scripts/site/delisted.js` (rules in its header; three POST-HOC fixes after the first run, marked
+  there), document azdelist/rows, the stock page's line and `gone` (AZIZVALUE-SITE.md "Delisted, acquired and renamed
+  companies"); weekly in SHARIAH-REFRESH.md step 2b and in EARNINGS-WATCH.md step 11. First run, 703 US stocks: $ROKU
+  (acquired by Fox Corporation, $95.30 in cash and 0.9799 FOXA shares a share) -> $FOXA, $INDV (merged with Supernus
+  Pharmaceuticals and renamed Supernus, Inc.) -> $SUPN, swapped in lists/us; no other symbol missing from SEC's list.
+  Open: $FOXA and $SUPN have no saved price until the stocks page or quotes.js saves one.
 - [ ] D3. Newly listed companies with no fiscal year on record ($SPCX, $ANT): a valuation that does not need its own
   history (peers' multiples on the filed quarters, annualised; the prospectus figures), researched from reliable
   sources first, written down before it is run.

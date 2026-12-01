@@ -346,7 +346,7 @@ threshold or reason is written a second time in `scripts/site/` or in the templa
    query {limit: 1000} and every `next_cursor`, `out_dir` <scratchpad>/sdb, for the collections `cache`, `q`, `qsnap`,
    `lists`, `meta` (it holds `azlisted`, the listing months), `fvlog`, `azq`, `azdebt`, `sh` (the Shariah screen's saved quarter
    averages; empty so far), `secx` (the SEC inputs of his US stocks outside data/fq; without it those stocks get no
-   Shariah verdict), `azpring` (the Pring Bottom Fisher, below), `azsector` (the sector rules' hand file and rows, below), `aztang` (each US stock's latest SEC balance sheet, below), `azsec` (the capex hand list of the SEC statements, below). Give this to a subagent: the listings are long.
+   Shariah verdict), `azpring` (the Pring Bottom Fisher, below), `azsector` (the sector rules' hand file and rows, below), `aztang` (each US stock's latest SEC balance sheet, below), `azsec` (the capex hand list of the SEC statements, below), `azdelist` (delisted, acquired and renamed companies, below). Give this to a subagent: the listings are long.
 3. The statements, from the SEC (the DEFAULT since 2026-12-01; section "Statements from the SEC" below):
    `node scripts/sec/load-statements.js <scratchpad>/sdb <scratchpad>/secstmt/out <scratchpad>/secstmt/cache
    <scratchpad>/sdb/azsec/hand.json` (SEC_USER_AGENT in the environment, never printed; at most 3 requests a second;
@@ -518,3 +518,21 @@ filing, a decided definition, or a value missing in the SEC data that the page n
   save, and show the SEC reasons on the page; the Shariah screen reads its own SEC inputs and is not affected. Not done:
   it changes his own tool and needs his yes.
 
+
+## Delisted, acquired and renamed companies (2026-12-01, plan D2)
+
+The owner: «ايه بدلهم مدام تم الاستحواذ عليهم او احذفهم وتسوي مع اي سهم يصير كذا تكتب وش صارله او تم الاستحواذ عليه من
+الشركه الثانيه». `scripts/site/delisted.js` (rules R1-R9 in its header, written before the first run; three POST-HOC
+fixes after it, marked there) reads each US stock of his lists against SEC's company_tickers.json and its submissions
+record: an 8-K with items 2.01 and 3.01 or 5.01 for a ticker gone from SEC's list is an acquisition (the acquirer and
+what holders received read from the 8-K's text), a new ticker on the same company after a former name ended is a
+rename (the merger's 8-K read for the other company and the terms), a Form 25 or 15 alone is a delisting. The successor
+(the acquirer's ticker when holders got its shares, or the new ticker) takes the stock's place in lists/us; the old
+symbol stays in the document azdelist/rows (private; a new export must include it). `compute.cjs` carries it: a stock
+still on the lists with an event gets `delist`, one already swapped out goes to `gone`; `snapshot.js` gives the first no
+Aziz Value and no signals with the reason as its note, and the second a row in `gone` with its explanation only; the
+stock's page opens on the line saying what happened, a link to the filing and to the successor, and the card alone. Runs:
+weekly (progress/SHARIAH-REFRESH.md step 2b) and before compute in each earnings watch that rebuilds the site
+(progress/EARNINGS-WATCH.md step 11). First run (703 US stocks): $ROKU acquired by Fox Corporation (8-K of 6 Nov 2026)
+-> $FOXA, $INDV merged with Supernus Pharmaceuticals and renamed (8-K of 2 Nov 2026) -> $SUPN; no other symbol of the
+list is missing from SEC's ticker list.

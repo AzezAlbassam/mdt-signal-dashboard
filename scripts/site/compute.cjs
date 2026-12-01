@@ -190,6 +190,9 @@ html = html.replace(HOOK, () => '  window.__az = { state, compute, putQuote, wea
   await browser.close()
   // rule H's change of business, rule P's AI-infrastructure figures and rule T's treasury figures (azchange/rows)
   for (const s of out.stocks) { const r = CHANGE[s.sym]; s.change = r?.change ?? null; s.ai = r?.ai ?? null; s.treasury = r?.treasury ?? null; s.checked = r?.checked ?? null }
+  // delisted, acquired and renamed companies (document azdelist/rows; scripts/site/delisted.js): a stock still on the
+  // lists carries its event; one already swapped out of them is kept in `gone`, so its page can still explain it
+  { const D = store['azdelist/rows']?.rows ?? {}, on = new Set(out.stocks.map((s) => s.sym)); for (const s of out.stocks) s.delist = D[s.sym] ?? null; out.gone = Object.entries(D).filter(([k]) => !on.has(k)).map(([sym, r]) => ({ sym, ...r })) }
   // the month each former blank-cheque company began trading as itself (scripts/site/listing.js; document meta/azlisted)
   for (const s of out.stocks) s.listed = store['meta/azlisted']?.map?.[s.sym] ?? null
   { const sec = new Set(SHADOW?.syms ?? []); for (const s of out.stocks) { s.statements = sec.has(s.sym) ? 'sec' : 'tradingview'; s.sec = SHADOW?.info?.[s.sym] ?? null } }

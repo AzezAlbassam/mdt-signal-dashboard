@@ -44,6 +44,9 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{ou
 .tile b.lo{color:var(--acc)}
 .tile span{display:block;font:400 13px/1.45 var(--f);color:var(--mut)}
 .src{font:400 11.5px/1.5 var(--f);color:var(--axt);margin-top:12px;overflow-wrap:anywhere}
+.dlline{font:600 16px/1.5 var(--f);color:var(--ink);margin:0 0 14px;overflow-wrap:anywhere}
+.dlline a,#goneCap a{color:inherit}
+#stockView.gone section.panel:not(#cardPanel){display:none}
 .tiles:empty,.src:empty,.sub:empty,.models:empty,.siglist:empty,.ztable:empty{display:none}
 .h3{font:800 16px var(--f);margin:20px 0 6px}
 .vwrap{position:relative}
@@ -369,6 +372,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       <div class="sigwhy" id="sigWhy"></div>
       <div class="rows" id="rows"></div>
       <div class="src" id="rowsCap"></div>
+      <div class="src" id="goneCap"></div>
       <button class="more" id="more" type="button">Show 50 more</button>
     </section>
   </main>
@@ -407,7 +411,8 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   <main id="stockView" class="grid" hidden>
     <style id="pageCss"></style><section class="pcover" aria-hidden="true"><div class="brand">Aziz<i>Value</i></div><div class="pchead"><span id="pcLogo"></span><h1 id="pcTitle"></h1></div><p id="pcName"></p><p id="pcDate" style="margin-top:6mm"></p></section>
     <div class="s12"><a class="back" id="back" href="#all">← Back to the list</a></div>
-    <section class="panel s12">
+    <section class="panel s12" id="cardPanel">
+      <p class="dlline" id="dlLine" hidden></p>
       <article class="fv big" id="sfv"></article>
       <p class="sub" id="sfvNote" hidden>For semiconductors, Aziz Value is gross profit against its own history: in a 15-year test it came closest to the price a year later (a typical miss of 57%, against 71% before). It does not pick winners.</p>
       <div class="btns">
@@ -612,7 +617,10 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   const ALL = SNAP.stocks.map((o) => { const ok = o.az > 0 && o.c > 0 && !o.sus; return { ...o, g: ok ? o.az / o.c - 1 : null, d: ok ? o.c / o.az - 1 : null } })
   const BY = new Map(ALL.map((o) => [o.sym, o]))
   const slug = (o) => o.sym.replace(/[^A-Za-z0-9]/g, '-')
-  const SLUG = new Map(ALL.map((o) => [slug(o), o]))
+  // delisted, acquired and renamed companies already swapped out of the lists (scripts/site/delisted.js): each has a page
+  // with its explanation only
+  const GONE = (SNAP.gone ?? []).map((o) => ({ ...o, g: null, d: null }))
+  const SLUG = new Map([...ALL, ...GONE].map((o) => [slug(o), o]))
   const low = (o) => o.g >= 0 // priced below its Aziz Value: the side that takes the accent
   const side = (o) => (Math.abs(o.d) < 0.005 ? 'at its Aziz Value' : `${pc0(o.d)} ${o.d < 0 ? 'below' : 'above'}`)
   const lastPrice = ALL.map((o) => o.at).filter(Boolean).sort().pop()
@@ -709,6 +717,8 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     $('rowsCap').textContent = (items.length ? `Showing ${Math.min(view.shown, items.length)} of ${items.length}. Each row: price → Aziz Value, and how far the price is below or above it.` : 'No stock matches. Clear the search or pick another filter.')
       + (view.sig.includes('sh') ? ` Shariah verdicts of all ${scope().length} ${scopeWord()}: ${shN('pm')} compliant, ${shN('x')} not compliant, ${shN('u')} cannot be judged, ${shN('-')} with no verdict.` : '')
     $('more').hidden = items.length <= view.shown
+    const gone = view.fav ? [] : GONE.filter((o) => o.m === view.market)
+    $('goneCap').innerHTML = gone.length ? `No longer traded, kept to say what happened: ${gone.map((o) => `<a href="#s-${slug(o)}">$${esc(o.s)}</a> (${esc(o.note.replace(/^No longer trades[^:]*: /, ''))})`).join(' · ')}.` : ''
   }
   const seg = (id, key) => {
     $(id).addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; view[key] = b.dataset.v; view.shown = 50; key === 'market' ? drawList() : (paintSeg(), drawRows()) })
@@ -829,6 +839,9 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     $('back').href = view.fav ? '#favourites' : '#all'
     $('sfv').innerHTML = cardHtml(o, true)
     $('sfvNote').hidden = o.pr !== 'S'
+    // a company that no longer trades: the line saying what happened, and only the card under it
+    $('stockView').classList.toggle('gone', !!o.dl); $('dlLine').hidden = !o.dl
+    if (o.dl) { const nx = o.dl.successor && BY.get(o.dl.successor); $('dlLine').innerHTML = `${esc(o.dl.line)}${o.dl.src?.url ? ` <a href="${esc(o.dl.src.url)}" target="_blank" rel="noopener">Read the filing</a>.` : ''}${nx ? ` <a href="#s-${slug(nx)}">Open $${esc(nx.s)} →</a>` : ''}` }
     drawGauge($('sfv'), o)
     $('shot').hidden = o.g == null
     $('shot').disabled = true // until its models are loaded, which the image lists

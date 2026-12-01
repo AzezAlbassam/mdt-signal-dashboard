@@ -84,7 +84,13 @@ run's SEC filing documents; create it if missing). D = date and hour in Asia/Riy
     publish: the page reads secx at load.)
 11. The site, when step 7 found a change: progress/AZIZVALUE-SITE.md "First data, and every update", steps 2 to 4,
     as one heavy job (no other running): export the whole database to <scratchpad>/sdb (a subagent; the collections
-    listed there and in progress/AZIZVALUE-HANDOFF.md), then step 3 of AZIZVALUE-SITE.md exactly as written there
+    listed there and in progress/AZIZVALUE-HANDOFF.md, with `azdelist`), then the delisted check:
+    `node scripts/site/delisted.js <scratchpad>/sdb <scratchpad>/delisted/cache <scratchpad>/delisted/work` (exit 0; the
+    first run of a day reads one submissions record a US stock, a few minutes; later runs that day read its saved extract).
+    When it prints an event, one ArtifactData `batch`: set azdelist/rows from <scratchpad>/sdb/azdelist/rows.json and, when
+    it printed "list changes", set lists/us from <scratchpad>/delisted/work/us.json, each with the version the export
+    listed (a conflict: stop and report; the weekly run retries), then copy that us.json over <scratchpad>/sdb/lists/us.json,
+    and name the events in the reply. Then step 3 of AZIZVALUE-SITE.md exactly as written there
     (since 2026-12-01 the SEC statements are the site's default: load-statements.js from its cache re-reads the
     companies that filed, validate.js, build-stocks-page.js, `compute.cjs --statements <scratchpad>/secstmt/out`,
     sector.js, snapshot.js with the azsector rows), the Shariah parity check with the same `--statements` flag

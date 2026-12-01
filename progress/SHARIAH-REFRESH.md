@@ -35,6 +35,17 @@ the industry table): rules change only with the owner, tests first (progress/SHA
    origin/$B..HEAD` must print 0 (no commit waiting to be pushed: step 7's recovery would drop it); else stop and report.
 2. `echo ${SEC_USER_AGENT:+set}` must print "set". If not, stop: the SEC contact variable is missing from the
    environment settings, and the owner must add it back.
+2b. Delisted, acquired and renamed companies (2026-12-01, the owner: «تسوي مع اي سهم يصير كذا تكتب وش صارله»; rules in the
+   header of scripts/site/delisted.js). Y = <scratchpad>/delisted; empty Y/export first (`rm -rf <scratchpad>/delisted/export`,
+   the path written out). ArtifactData `list`, url https://claude.ai/artifact/TUkdHCEyfRfBorus6K5MDa, out_dir Y/export,
+   for the collections `lists`, `meta` and `azdelist` (empty the first time); keep the versions of lists/us and
+   azdelist/rows. Then `node scripts/site/delisted.js Y/export Y/cache Y/work` (a few minutes: one submissions record a
+   US stock, read fresh once a day). It must exit 0. Then ONE ArtifactData `batch`: set azdelist/rows from
+   Y/export/azdelist/rows.json (if_version as listed, none when it did not exist) and, only when it printed "list
+   changes", set lists/us from Y/work/us.json with the version lists/us had. A version conflict: export again, run it
+   again, redo the batch once; a second failure: report it. Its files name his stocks: never in the repository. For the
+   reply: each event's line, and Y/work/report.json `review` (still listed, a filing to look at) and `missing` (gone
+   from SEC's ticker list with nothing in its record).
 3. Copy data/shariah/sec-inputs.json to the scratchpad as sec-inputs.prev.json. A = <scratchpad>/secarchive (keep it
    from week to week when the scratchpad still has it; it only holds SEC filing documents, which never change). Run
    `SEC_ARCHIVE_CACHE=A node scripts/shariah/sec-load.js` in the background (it takes up to an hour, longer when SEC throttles it: it waits a 403 or 429 out for about 15
@@ -107,5 +118,6 @@ the industry table): rules change only with the owner, tests first (progress/SHA
 9. Reply in Saudi dialect, short: how many companies have a new quarter (name the well-known ones), which stocks now
    fail for sure and which no longer do, any newly stale or unreadable, big debt moves of well-known companies, funds
    that changed state, how many stocks of his list outside data/fq were loaded (step 3b) and any it reported newly
-   without SEC numbers, how many foreign filers were judged from their 6-K (step 5), and the page link.
+   without SEC numbers, how many foreign filers were judged from their 6-K (step 5), the delisted, acquired or renamed stocks of step 2b (what
+   happened, and the swap made in his list), and the page link.
    If nothing changed, say so in one line.

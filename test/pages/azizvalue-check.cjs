@@ -103,6 +103,12 @@ const mk = (i) => {
   // rule S (scripts/site/sector.js): a chip maker valued on gross profit against its own history alone
   extra.push({ ...mk(12), sym: 'NASDAQ:CHPZ', fav: false, q: { ...mk(12).q, description: 'Chpz Semiconductor Inc', total_shares_outstanding: 1e8 }, hist: mk(12).hist.map((h) => ({ ...h, gp: h.rev / 2 })),
     sector: { rule: 'S', sic: 3674, sicd: 'Semiconductors & Related Devices', how: "SIC 3674, semiconductors and electronic components (the backtest's SEMI group, 3670-3679)" } })
+  // delisted, acquired and renamed companies (scripts/site/delisted.js rows, as compute.cjs attaches them): a stock still
+  // on the list that was taken over, and one already swapped out of the list for its successor (a stock of the fixture)
+  const dlRow = (kind, by, line, short, successor) => ({ kind, date: '2026-11-06', by, line, short, successor, cik: '9', name: 'Tgtz Inc', forms: [{ form: '25-NSE', d: '2026-11-06' }], terms: { cash: 12.5, ratio: null, quote: 'q' }, src: { form: '8-K', filed: '2026-11-06', items: '2.01,3.01,5.01', acc: 'a', url: 'https://www.sec.gov/Archives/edgar/data/9/000000000126000001/x8k.htm' } })
+  const DL_IN = dlRow('acquired', 'Testbuyer Corporation', 'Acquired by Testbuyer Corporation on 6 Nov 2026 ($12.50 in cash for each TGTZ share); its shares no longer trade. Source: 8-K filed 6 Nov 2026.', 'No longer trades: acquired by Testbuyer Corporation on 6 Nov 2026', null)
+  extra.push({ ...mk(15), sym: 'NASDAQ:TGTZ', fav: false, q: { ...mk(15).q, description: 'Tgtz Inc' }, delist: DL_IN })
+  const DL_SUCC = mk(20).sym, DL_GONE = { sym: 'NYSE:OLDZ', ...dlRow('renamed', 'Mergeco Holdings, Inc.', `Merged with Mergeco Holdings, Inc. on 6 Nov 2026 (each Mergeco share became 1.25 shares of this company) and renamed Newz, Inc.; the company now trades as $${DL_SUCC.split(':')[1]}. Source: 8-K filed 6 Nov 2026.`, `No longer trades as $OLDZ: merged with Mergeco Holdings, Inc., now $${DL_SUCC.split(':')[1]}`, DL_SUCC), name: 'Oldz Inc' }
   market.coins = { btc: { name: 'Bitcoin', src: 'test', d: [['2026-09-30', 95000], ['2026-11-26', 90000]] } }
   // StockCharts' Pring Bottom Fisher as compute.cjs passes it from the azpring documents: a made-up wave with a dip to -24
   // on 1 Apr 2026 and a strong bottom (-33) on 1 Oct 2025, the older days from the ten-year chart, the last day read from
@@ -111,7 +117,7 @@ const mk = (i) => {
   const prDays = tradingDays('2025-06-02', '2026-11-27'), prRows = Object.fromEntries(prDays.map((d, i) => [d, { v: d === '2026-04-01' ? -24 : +(15 * Math.sin(i / 12) - 2).toFixed(2), s: i < 120 ? 'd10' : 'd1' }]))
   prRows['2026-11-27'] = { v: -8.5, s: 'h', ma50: -1.33, ma200: -1.3, macd: -3.6, signal: -2.7, hist: -0.9, rsi: 23 }
   prRows['2025-10-01'] = { v: -33, s: 'd10' }
-  const snap = buildSnapshot({ stocks: [...Array.from({ length: 30 }, (_, i) => mk(i)), ...extra], funds: FUNDS, shariahBuilt: '2026-11-27T22:17:56.714Z', pring: { rows: prRows, meta: { d10err: { n: 239, median: 0.75, p90: 3.16, max: 7.35 } } } }, Date.UTC(2026, 10, 28), market)
+  const snap = buildSnapshot({ stocks: [...Array.from({ length: 30 }, (_, i) => mk(i)), ...extra], gone: [DL_GONE], funds: FUNDS, shariahBuilt: '2026-11-27T22:17:56.714Z', pring: { rows: prRows, meta: { d10err: { n: 239, median: 0.75, p90: 3.16, max: 7.35 } } } }, Date.UTC(2026, 10, 28), market)
   const docs = Object.fromEntries(documentsOf(snap))
   const fake = (mode) => `window.firebase = (() => {
     const DOCS = ${JSON.stringify(docs)}
@@ -215,10 +221,10 @@ const mk = (i) => {
       check(`${tag}: two ticked signals must both apply`, (await page.locator('#rows .row').count()) === Math.min(50, snap.stocks.filter((o) => o.m === 'us' && o.sg && 'mom' in o.sg && 'debt' in o.sg).length))
       await page.uncheck('#sigs input[data-k="mom"]'); await page.uncheck('#sigs input[data-k="debt"]'); await page.waitForTimeout(200)
       // the Shariah checkbox: only the stocks the stocks page calls compliant, and what the box leaves out
-      const usAll = snap.stocks.filter((o) => o.m === 'us'), codeN = (cs) => usAll.filter((o) => cs.includes(o.sh ?? '-')).length
+      const usAll = snap.stocks.filter((o) => o.m === 'us'), codeN = (cs, live) => usAll.filter((o) => (!live || !o.dl) && cs.includes(o.sh ?? '-')).length // live: a stock that no longer trades has no signals
       await page.check('#sigs input[data-k="sh"]'); await page.waitForTimeout(300)
       const shRowsText = await page.locator('#rows .row').allTextContents(), shCap = await page.textContent('#rowsCap')
-      check(`${tag}: the Shariah checkbox shows only the compliant stocks, each with its verdict in English and Arabic`, codeN('pm') > 0 && shRowsText.length === codeN('pm') && usAll.filter((o) => o.sg.sh).length === codeN('pm') && shRowsText.every((t) => /Compliant, (with purification · مختلط جائز · debt 12\.3% of market value, interest income 1\.09% of revenue|pure · حلال \(نقي\) · debt 0\.0%)/.test(t)) && (await page.textContent('#tableTitle')) === `${codeN('pm')} stocks meet the ticked signal`, [shRowsText.length, codeN('pm'), shRowsText[0]])
+      check(`${tag}: the Shariah checkbox shows only the compliant stocks, each with its verdict in English and Arabic`, codeN('pm', true) > 0 && shRowsText.length === codeN('pm', true) && usAll.filter((o) => o.sg.sh).length === codeN('pm', true) && shRowsText.every((t) => /Compliant, (with purification · مختلط جائز · debt 12\.3% of market value, interest income 1\.09% of revenue|pure · حلال \(نقي\) · debt 0\.0%)/.test(t)) && (await page.textContent('#tableTitle')) === `${codeN('pm', true)} stocks meet the ticked signal`, [shRowsText.length, codeN('pm', true), shRowsText[0]])
       check(`${tag}: under the list it counts every verdict, the ones left out too`, codeN('x') > 0 && codeN('u') > 0 && codeN('-') > 0 && shCap.includes(`Shariah verdicts of all ${usAll.length} US stocks: ${codeN('pm')} compliant, ${codeN('x')} not compliant, ${codeN('u')} cannot be judged, ${codeN('-')} with no verdict.`) && /does not apply on «غير جائز», and cannot be read on «ما ينحكم»/.test(await page.textContent('#sigWhy')), shCap)
       await page.uncheck('#sigs input[data-k="sh"]'); await page.waitForTimeout(200)
       check(`${tag}: unticking it brings every stock back`, (await page.locator('#rows .row').count()) === before && !/Shariah verdicts/.test(await page.textContent('#rowsCap')))
@@ -392,6 +398,21 @@ const mk = (i) => {
       const saS = lastOf((o) => o.m === 'sa'); await open(saS); sp = await shPanel()
       check(`${tag}: a Saudi stock cannot be judged, with the page's own sentence`, sp.title === `$${saS.s} cannot be judged (ما ينحكم): no source of Saudi company statements gives interest income and debt yet` && sp.why[0] === SH_SAUDI.why && sp.rows.length === 0 && !sp.calc && clean(sp.text) && (await noScroll()), [sp.title, sp.why])
       // the funds page
+      // a company that no longer trades: the line at the top saying what happened, the filing, and only the card under it
+      for (const [sym, want, succ] of [['NASDAQ:TGTZ', DL_IN.line, null], ['NYSE:OLDZ', DL_GONE.line, DL_SUCC]]) {
+        await open({ sym })
+        const g = await page.evaluate(() => ({ line: document.getElementById('dlLine').textContent, vis: !!document.getElementById('dlLine').offsetParent, href: document.querySelector('#dlLine a')?.href, next: document.querySelector('#dlLine a[href^="#s-"]')?.getAttribute('href') ?? null, panels: [...document.querySelectorAll('#stockView section.panel')].filter((e) => e.offsetParent).map((e) => e.id), claim: document.querySelector('#sfv h2').textContent, card: document.getElementById('sfv').textContent, shot: !document.getElementById('shot').offsetParent }))
+        check(`${tag}: ${sym}, which no longer trades, opens on the line saying what happened, its filing, ${succ ? 'a link to its successor, ' : ''}no Aziz Value and only the card`, g.vis && g.line.startsWith(want) && /Read the filing\./.test(g.line) && g.href === DL_IN.src.url && g.next === (succ ? `#s-${succ.replace(/[^A-Za-z0-9]/g, '-')}` : null) && JSON.stringify(g.panels) === '["cardPanel"]' && g.claim === `$${sym.split(':')[1]} has no Aziz Value` && g.card.includes(`${(sym === 'NASDAQ:TGTZ' ? DL_IN : DL_GONE).short}.`) && g.shot, g)
+        check(`${tag}: ${sym}'s page: nothing unformatted, no sideways scroll`, (await seen('stockView')).leak === null && (await noScroll()), await seen('stockView'))
+      }
+      await open(snap.stocks.find((o) => o.sym === DL_SUCC))
+      check(`${tag}: a normal stock's page has no such line and all its panels`, !(await page.isVisible('#dlLine')) && (await page.locator('#stockView section.panel:visible').count()) > 5)
+      await page.evaluate(() => { location.hash = 'all' }); await page.waitForTimeout(500)
+      await page.click('#segMarket button[data-v="us"]'); await page.waitForTimeout(300)
+      await page.fill('#search', 'Tgtz'); await page.waitForTimeout(150)
+      const tgRow = await page.textContent('#rows'), gc = await page.evaluate(() => ({ t: document.getElementById('goneCap').textContent, h: document.querySelector('#goneCap a')?.getAttribute('href') }))
+      check(`${tag}: in the list, a stock that no longer trades says why, and the ones swapped out are linked under it`, tgRow.includes(DL_IN.short) && gc.t === `No longer traded, kept to say what happened: $OLDZ (merged with Mergeco Holdings, Inc., now $${DL_SUCC.split(':')[1]}).` && gc.h === '#s-NYSE-OLDZ', [tgRow.slice(0, 200), gc])
+      await page.fill('#search', ''); await page.waitForTimeout(150)
       await page.click('#tabFunds'); await page.waitForTimeout(400)
       const fv = () => page.evaluate(() => ({ title: document.querySelector('#fundsBox .claim').textContent, tiles: [...document.querySelectorAll('#fundsBox .tile b')].map((b) => b.textContent).join(), rows: [...document.querySelectorAll('#fundsBox details.fund > summary')].map((r) => [...r.children].map((c) => c.textContent.trim()).join(' ')), none: [...document.querySelectorAll('#fundsBox .hrow.two')].map((r) => r.innerText.replace(/\s+/g, ' ').trim()), text: document.getElementById('fundsView').innerText }))
       let fp = await fv()
