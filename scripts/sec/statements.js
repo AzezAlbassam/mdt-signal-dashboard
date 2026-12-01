@@ -220,6 +220,24 @@
 //                 count (EPS, continuing-operations EPS, dividends per share, diluted and outstanding shares) filed
 //                 before it is refused with the reason, and no earnings-release EPS filed before it is read. Values
 //                 filed on or after it stay. A stock with no per-share history says why; never a figure on a wrong basis.
+//
+// POST-HOC, 2026-12-01, fifth round: the accuracy study of the SEC loader against figures read by hand from the filings
+// (scratchpad d1/RESULT.md: 30 golden filings and 40 sampled disagreements with TradingView) found these faults:
+//   debt          short-term borrowings left out beside a combined tag holding the long-term debt only, current
+//                 maturities tagged per segment only, convertible notes and a secured term loan under tags the rule
+//                 never read, short-term debt that was a company's only borrowing: scripts/site/debt.js balanceAt (its
+//                 header), with `face` (the latest 10-K's balance-sheet debt lines, load-statements.js) given here. A
+//                 balance-sheet debt line filed only per member of one axis (no total) is the sum of its members
+//                 (xbrl.js candidates). Finance leases inside a borrowing tag that includes capital leases are not
+//                 counted again in `leases` (scripts/site/shadow.js adds `leases` to the borrowings).
+//   cash          cash_sti adds the largest current-securities tag the Shariah screen reads (debt.js balanceAt).
+//   D&A           the largest of the D&A tags and of depreciation + amortisation of intangibles (daField), never a
+//                 depreciation-only figure beside a fuller one.
+//   vintage       where one of two filed periods was restated, a quarter is derived only from two of one vintage (no
+//                 filing re-based the tag between them): the latest versions, else both as first reported (said), else
+//                 none, refused with the reason (sameVintage).
+//   shares        with no diluted weighted count tagged, the basic count when diluted EPS equals basic EPS wherever both
+//                 are filed (basicAsDiluted).
 import { balanceAt } from '../site/debt.js';
 import { GAIN_TAGS } from './xbrl.js';
 
@@ -477,6 +495,8 @@ export function periodsOfTag(rows, tag, starts, avg = false) {
   const by = new Map(), m = new Map();
   for (const x of rows) if (x.start) { const k = `${x.start}|${x.end}`; (by.get(k) ?? by.set(k, []).get(k)).push(x); }
   for (const [k, v] of by) m.set(k, pick(v, tag));
+  // (weighted share counts are left out: a share count filed again is a split basis, the split ledger's business)
+  const rebased = avg ? [] : rebasings(by), firstFiled = (x) => by.get(`${x.start}|${x.end}`)?.reduce((f, y) => (y.filed < f ? y.filed : f), x.filed) ?? x.filed;
   const days = (x) => span(x.start, x.end) + 1;
   for (let pass = 0, added = true; added && pass < 8; pass++) {
     added = false;
@@ -485,25 +505,57 @@ export function periodsOfTag(rows, tag, starts, avg = false) {
     for (const [S, list] of byStart) {
       list.sort((a, b) => a.end.localeCompare(b.end));
       for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
-        const a = list[i], b = list[j], qs = addDays(a.end, 1), k = `${qs}|${b.end}`;
+        if (list[i].value == null || list[j].value == null) continue;
+        const [a, b, vintage, why] = avg ? [list[i], list[j], null, null] : sameVintage(list[i], list[j], rebased, firstFiled), qs = addDays(a.end, 1), k = `${qs}|${b.end}`;
         if (m.has(k) || !isQ(qs, b.end)) continue;
+        if (why) { m.set(k, { value: null, tag, start: qs, end: b.end, derived: `${label(b)} - ${label(a)}`, refused: why, from: parts(b, a) }); added = true; continue; }
         const n = span(qs, b.end) + 1, value = avg ? (b.value * days(b) - a.value * days(a)) / n : b.value - a.value;
-        m.set(k, { value, tag, start: qs, end: b.end, derived: `${label(b)} - ${label(a)}`, from: parts(b, a) }); added = true;
+        m.set(k, { value, tag, start: qs, end: b.end, derived: `${label(b)} - ${label(a)}`, from: parts(b, a), ...(vintage ? { vintage } : {}) }); added = true;
       }
       if (!starts.has(S)) continue;
-      for (const a of list) {
-        const q = (byStart.get(addDays(a.end, 1)) ?? []).find((x) => isQ(x.start, x.end));
-        if (!q) continue;
-        const k = `${S}|${q.end}`;
-        if (m.has(k) || span(S, q.end) > 380) continue;
+      for (const a0 of list) {
+        const q0 = (byStart.get(addDays(a0.end, 1)) ?? []).find((x) => isQ(x.start, x.end));
+        if (!q0 || a0.value == null || q0.value == null) continue;
+        const [a, q, vintage, why] = avg ? [a0, q0, null, null] : sameVintage(a0, q0, rebased, firstFiled), k = `${S}|${q.end}`;
+        if (m.has(k) || span(S, q.end) > 380 || why) continue;
         const value = avg ? (a.value * days(a) + q.value * days(q)) / (days(a) + days(q)) : a.value + q.value;
-        m.set(k, { value, tag, start: S, end: q.end, derived: `${label(a)} + ${label(q)}`, from: parts(a, q) }); added = true;
+        m.set(k, { value, tag, start: S, end: q.end, derived: `${label(a)} + ${label(q)}`, from: parts(a, q), ...(vintage ? { vintage } : {}) }); added = true;
       }
     }
   }
   return m;
 }
 const label = (x) => { const n = span(x.start, x.end); return n <= 100 ? 'quarter' : n <= 200 ? 'H1' : n <= 300 ? '9M' : 'FY'; };
+/** Two filed periods to combine, of ONE vintage (POST-HOC, fifth round: a nerve-repair company's Q4 2022 gross profit
+ *  came out as its fiscal 2022 recast in a 2025 10-K, 108,809, less the nine months as first filed, 84,414: 24.4M, where
+ *  its 10-K for 2022 prints 114,437 - 84,414 = 30.0M). Only where one of the two was restated: the pair is of one vintage
+ *  when no filing re-based the tag over their span (`rebased`: filings that changed an earlier-filed value of it, for a
+ *  period overlapping the two) after the earlier of the two was filed and up to the later. The latest versions first, else both as first reported (said in the
+ *  note); else none: [a, b, note, why refused]. `firstFiled(x)`: when an unrestated value was first filed. Derived inputs
+ *  are taken as they are. Where neither was restated nothing changes (a 10-K that re-bases the prior year beside a nine
+ *  months never filed again is the ordinary FY - 9M, as before). */
+export function sameVintage(a, b, rebased = [], firstFiled = (x) => x.filed) {
+  if (!a.filed || !b.filed || a.derived || b.derived || !(a.restated || b.restated)) return [a, b, null, null];
+  const S = a.start < b.start ? a.start : b.start, E = a.end > b.end ? a.end : b.end;
+  const hits = (x, y) => { const [t1, t2] = [x.filed, y.filed].sort(); return rebased.filter((r) => r.filed > t1 && r.filed <= t2 && r.start <= E && r.end >= S).map((r) => r.filed); };
+  const clean = (x, y) => !hits(x, y).length;
+  if (clean(a, b)) return [a, b, null, null];
+  const first = (x) => (x.orig ? { ...x, value: x.orig.value, accn: x.orig.accn, filed: x.orig.filed } : { ...x, filed: firstFiled(x) });
+  const fa = first(a), fb = first(b), later = hits(a, b).sort()[0];
+  if (clean(fa, fb)) return [fa, fb, `as first reported (${fa.filed}, ${fb.filed}): a filing of ${later} re-based one of the two and not the other`, null];
+  return [a, b, null, `not derived: no two of the same vintage (the ${label(a)} and the ${label(b)} as last filed straddle a filing of ${later} that re-based them, and so do they as first filed, ${hits(fa, fb).sort()[0]})`];
+}
+/** the filings that changed an earlier-filed value of one tag: [{ filed, start, end }] (the period changed); a change by
+ *  10 times or more, or of sign, is a tag error put right (or made) in one filing, not a new basis (a small lab's nine
+ *  months were first tagged 1,000 times too big) */
+export function rebasings(by) {
+  const out = [];
+  for (const v of by.values()) {
+    const s = [...v].sort((x, y) => x.filed.localeCompare(y.filed));
+    for (let i = 1; i < s.length; i++) { const o = s[i - 1].val, n = s[i].val; if (n !== o && s[i].filed !== s[i - 1].filed && o && n && Math.sign(o) === Math.sign(n) && Math.max(o / n, n / o) < 10) out.push({ filed: s[i].filed, start: s[i].start, end: s[i].end }); }
+  }
+  return out;
+}
 
 /** quarters and years of one tag, keyed by end: a filed period before a derived one for the same end */
 export function splitPeriods(m) {
@@ -613,6 +665,36 @@ export function flowField(cf, tags, unit, splits, starts, avg = false, { sane = 
   // quarters adding up to the year across two revenue tags; a solar maker's first revenue, all in Q4 2024)
   if (sane) refuseQuarters({ q, y }, tags[0], refused);
   return { q, y };
+}
+
+/** D&A per period (POST-HOC, fifth round): the LARGEST of the D&A tags (each de-cumulated on its own) and of
+ *  Depreciation + AmortizationOfIntangibleAssets of the same period. A tag that holds depreciation alone is then never
+ *  the D&A beside a fuller figure (a superconductor maker tags 3.7M as DepreciationDepletionAndAmortization beside 5.352M
+ *  of DepreciationAndAmortization; a ratings agency's fourth quarter had only Depreciation, 15, beside 260 of
+ *  amortisation). */
+export function daField(cf, splits, starts) {
+  const one = (t) => flowField(cf, [t], 'USD', splits, starts), dep = one('Depreciation'), am = one('AmortizationOfIntangibleAssets');
+  const sum = { q: new Map(), y: new Map() }, out = { q: new Map(), y: new Map() };
+  for (const k of ['q', 'y']) for (const [e, d] of dep[k]) {
+    const a = am[k].get(e);
+    if (a?.value > 0 && d.value != null && a.start === d.start) sum[k].set(e, { value: d.value + a.value, start: d.start, end: e, derived: 'Depreciation + AmortizationOfIntangibleAssets', from: parts(d, a) });
+  }
+  for (const m of [...TAGS.da.map(one), sum]) for (const k of ['q', 'y']) for (const [e, x] of m[k]) { const o = out[k].get(e); if (x.value != null && (!o || x.value > o.value)) out[k].set(e, x); }
+  return out;
+}
+
+/** Diluted weighted shares where none is tagged (POST-HOC, fifth round: an oil major's new holding company tags one
+ *  share count, WeightedAverageNumberOfSharesOutstandingBasic, and files diluted EPS equal to basic EPS): the basic
+ *  count, for every period lacking a diluted one, when in every such period where both EPSs are filed they are equal
+ *  (no dilution), and there is at least one. Adds to flows.diluted_shares; returns the note, or null. */
+export function basicAsDiluted(cf, splits, starts, flows) {
+  const basic = flowField(cf, ['WeightedAverageNumberOfSharesOutstandingBasic'], 'shares', splits, starts, true), epsB = epsField(cf, splits, ['EarningsPerShareBasic']);
+  const dil = flows.diluted_shares, lack = ['q', 'y'].flatMap((k) => [...basic[k].keys()].filter((e) => !dil[k].has(e)).map((e) => [k, e]));
+  const pairs = lack.map(([k, e]) => [flows.eps[k].get(e), epsB[k].get(e)]).filter(([d, b]) => d && b);
+  if (!pairs.length || pairs.some(([d, b]) => Math.abs(d.value - b.value) > 1e-9)) return null;
+  const why = 'basic weighted shares: no diluted count is tagged, and diluted EPS equals basic EPS wherever both are filed (no dilution)';
+  for (const [k, e] of lack) dil[k].set(e, { ...basic[k].get(e), asDiluted: why });
+  return `no diluted weighted share count tagged for ${lack.length} period(s): ${why} (${pairs.length} periods checked)`;
 }
 
 // ---- share counts filed at the wrong scale (POST-HOC 2026-12-01)
@@ -858,7 +940,7 @@ export function fiscalQuarterOf(cf, end) {
 
 /** The statements of one company: { cik, name, kind, splits, fq, fin, meta, notes }. sic: from its submissions; ipo: the
  *  period end of its first 10-Q/10-K as a public company (earlier periods are flagged preIpo). */
-export function buildStatements(cf0, { sic = null, ipo = null, listed = null, gains = null, revenueTag = null } = {}) {
+export function buildStatements(cf0, { sic = null, ipo = null, listed = null, gains = null, revenueTag = null, face = null } = {}) {
   const kind = kindOf(sic), notes = [], refused = [];
   const { cf, fixed: scaled } = fixShareScale(cf0);
   if (scaled.length) notes.push(`share counts tagged at the wrong scale (thousands, millions, or 1,000 times too big), put back: ${scaled.length} facts (x ${[...new Set(scaled.map((x) => x.factor))].join(', ')})`);
@@ -875,13 +957,19 @@ export function buildStatements(cf0, { sic = null, ipo = null, listed = null, ga
     if (revenueTag !== 'Revenues' && revenueTag !== 'RevenuesNetOfInterestExpense') tags.revenue_fin = ['RevenuesNetOfInterestExpense', revenueTag];
   }
   const flows = Object.fromEntries(FLOWS.map((f) => [f, PER_SHARE.has(f) ? epsField(cf, splits, tags[f]) : flowField(cf, tags[f], UNIT[f] ?? 'USD', splits, starts, AVG.has(f), { sane: SANE_QUARTER.has(f), refused })]));
+  flows.da = daField(cf, splits, starts);
+  const basic = basicAsDiluted(cf, splits, starts, flows);
+  if (basic) notes.push(basic);
   const build = (key) => canonicalEnds(Object.values(flows).map((x) => x[key])).map(({ end, all }) => {
     const r = {};
     for (const [f, x] of Object.entries(flows)) { const v = all.map((e) => x[key].get(e)).find(Boolean); if (v) r[f] = v; }
     for (const f of INSTANTS) { const v = f === 'shares_outstanding' ? sharesAt(cf, end, splits) : instantField(cf, TAGS[f], end); if (v) r[f] = v; }
-    const b = balanceAt(cf, end), fromParts = (ps) => ps.map((p) => ({ value: p.v, tag: p.tag, accn: p.accn, filed: p.filed, form: p.form, ...(p.element ? { element: p.element } : {}) }));
-    if (b.debt) r.total_debt = { value: b.debt.v, end, tag: b.debt.parts.map((p) => p.tag).join(' + '), how: b.debt.how, from: fromParts(b.debt.parts) };
-    if (b.opl || b.finl) r.leases = { value: (b.opl?.v ?? 0) + (b.finl?.v ?? 0), end, tag: [b.opl && 'operating', b.finl && 'finance'].filter(Boolean).join(' + '), from: fromParts([...(b.opl?.parts ?? []), ...(b.finl?.parts ?? [])]) };
+    const b = balanceAt(cf, end, face), fromParts = (ps) => ps.map((p) => ({ value: p.v, tag: p.tag, accn: p.accn, filed: p.filed, form: p.form, ...(p.element ? { element: p.element } : {}) }));
+    if (b.debt) r.total_debt = { value: b.debt.v, end, tag: b.debt.parts.map((p) => p.tag).join(' + '), how: b.debt.how, from: fromParts(b.debt.parts), ...(b.debt.leaseIn ? { leaseIn: true } : {}) };
+    // finance leases already inside a borrowing tag that includes capital leases are not counted again (POST-HOC, fifth
+    // round: a retailer's 1,636 + 14,304 hold them, and shadow.js adds `leases` to the borrowings)
+    const finl = b.debt?.leaseIn ? null : b.finl;
+    if (b.opl || finl) r.leases = { value: (b.opl?.v ?? 0) + (finl?.v ?? 0), end, tag: [b.opl && 'operating', finl && 'finance'].filter(Boolean).join(' + '), from: fromParts([...(b.opl?.parts ?? []), ...(finl?.parts ?? [])]), ...(b.debt?.leaseIn && b.finl ? { financeInDebt: b.finl.v } : {}) };
     if (b.cash) r.cash_sti = { value: b.cash.v, end, tag: b.cash.parts.map((p) => p.tag).join(' + '), from: fromParts(b.cash.parts) };
     const row = derive(r, kind, { gains });
     if (ipo && end < ipo) for (const v of Object.values(row)) v.preIpo = true;

@@ -87,6 +87,7 @@
 // InterestExpenseBorrowings, InterestExpenseOperating: those companies get a reason, not a number.
 import { readFileSync, writeFileSync, existsSync, mkdirSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { SEC_CUR } from '../../engine/sec-facts.js'
 
 const ANNUAL = /^(10-K|20-F|40-F)(\/A)?$/, PERIODIC = /^(10-K|10-Q|20-F|40-F)(\/A)?$/
 const CFO = ['NetCashProvidedByUsedInOperatingActivities', 'NetCashProvidedByUsedInOperatingActivitiesContinuingOperations']
@@ -103,20 +104,53 @@ const instant = (cf, tag, end) => fact(newest((units(cf, tag).USD ?? []).filter(
 const firstOf = (read, cf, tags, end, ok = () => true) => { for (const t of tags) { const x = read(cf, t, end); if (x && ok(x)) return x } return null }
 const sum = (parts) => parts.reduce((a, p) => a + p.v, 0)
 
-/** Borrowings, cash and lease liabilities at one balance-sheet date; a part that cannot be read is null. */
-export function balanceAt(cf, end) {
+// the borrowing tags the rule above reads (POST-HOC 2026-12-01, fifth round: a balance-sheet line under any other tag is
+// one the rule never reads, so it can be added beside them; balanceAt `face`)
+const CHAIN = new Set(['DebtLongtermAndShorttermCombinedAmount', 'LongTermDebtNoncurrent', 'LongTermDebtAndCapitalLeaseObligations', 'LongTermNotesPayable', 'DebtCurrent',
+  'LongTermDebtCurrent', 'LongTermDebtAndCapitalLeaseObligationsCurrent', 'NotesPayableCurrent', 'ShortTermBorrowings', 'CommercialPaper', 'OtherShortTermBorrowings',
+  'LongTermDebt', 'LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities'])
+const TOTALS = new Set(['DebtLongtermAndShorttermCombinedAmount', 'LongTermDebt', 'LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities'])
+
+/** Borrowings, cash and lease liabilities at one balance-sheet date; a part that cannot be read is null.
+ *  POST-HOC (2026-12-01, fifth round, after the SEC accuracy study: every SEC debt miss was a line left out or counted twice):
+ *   - the combined tag stands only when the lines tagged at the date do not add up to more (a retailer tags its long-term
+ *     debt, current part included, as DebtLongtermAndShorttermCombinedAmount and its $6.6B of short-term borrowings apart);
+ *   - cash adds the LARGEST of the current securities tags the Shariah screen reads (engine/sec-facts.js SEC_CUR: they
+ *     can nest), so a chip maker's $39B of current debt securities (DebtSecuritiesCurrent) count;
+ *   - `face` ({ lines: us-gaap debt elements of the latest 10-K's balance sheet, ext: whether it shows an extension debt
+ *     line too }, from the statements loader): a balance-sheet line under a tag the rule does not read (convertible notes,
+ *     a secured term loan) is added beside the rule's parts, and a line the rule reads but skipped is added when every
+ *     part it used is a balance-sheet line too (they are siblings); a line equal to a part (to 0.1%) is that part. With a
+ *     face of us-gaap lines only, debt due within a year alone, or such lines alone, is the company's whole debt (a
+ *     tester maker's $200M of short-term debt, its only borrowing). Extras that would take the borrowings above the
+ *     total liabilities are not added. */
+export function balanceAt(cf, end, face = null) {
   const I = (tag) => instant(cf, tag, end), F = (...tags) => firstOf(instant, cf, tags, end), all = (...p) => p.filter(Boolean)
   const whole = I(CASH[0]), plain = F(...CASH.slice(1))
-  const cash = whole ? [whole] : plain ? all(plain, F('ShortTermInvestments', 'MarketableSecuritiesCurrent', 'AvailableForSaleSecuritiesDebtSecuritiesCurrent', 'AvailableForSaleSecuritiesCurrent')) : null
+  const sec = [...SEC_CUR, 'AvailableForSaleSecuritiesCurrent'].map(I).filter(Boolean).sort((a, b) => b.v - a.v)[0]
+  const cash = whole ? [whole] : plain ? all(plain, sec) : null
   const comb = I('DebtLongtermAndShorttermCombinedAmount'), after = F('LongTermDebtNoncurrent', 'LongTermDebtAndCapitalLeaseObligations', 'LongTermNotesPayable')
   const within = I('DebtCurrent'), maturing = F('LongTermDebtCurrent', 'LongTermDebtAndCapitalLeaseObligationsCurrent', 'NotesPayableCurrent')
   const stb = I('ShortTermBorrowings'), short = stb ? (stb.v === maturing?.v ? [] : [stb]) : all(I('CommercialPaper'), I('OtherShortTermBorrowings'))
   const total = F('LongTermDebt', 'LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities')
+  const lines = after ? (within ? [after, within] : [...all(after, maturing), ...short]) : null, whole1 = face && !face.ext
   let debt = null
-  if (comb) debt = { how: 'its own total of long- and short-term debt', parts: [comb] }
+  if (comb && !(lines && sum(lines) > comb.v)) debt = { how: 'its own total of long- and short-term debt', parts: [comb] }
   else if (after && !within && !maturing && total && total.v > after.v) debt = { how: 'all long-term debt plus short-term borrowings', parts: [total, ...short] }
-  else if (after) debt = { how: 'debt due after a year plus debt due within a year', parts: within ? [after, within] : [...all(after, maturing), ...short] }
+  else if (after) debt = { how: 'debt due after a year plus debt due within a year', parts: lines }
   else if (total) debt = { how: 'all long-term debt plus short-term borrowings', parts: [total, ...short] }
+  else if (whole1 && (within || maturing || short.length)) debt = { how: 'debt due within a year (its balance sheet shows no other borrowing line)', parts: within ? [within] : [...all(maturing), ...short] }
+  if (face?.lines?.length) {
+    const used = debt?.parts ?? [], same = (x) => used.some((p) => Math.abs(p.v - x.v) <= 0.001 * Math.max(Math.abs(p.v), 1))
+    const siblings = used.every((p) => face.lines.includes(p.tag))
+    const extra = face.lines.filter((t) => !used.some((p) => p.tag === t) && (!CHAIN.has(t) || siblings)).map(I).filter((x) => x && x.v > 0 && !same(x))
+    // a total tag of the notes (not a balance-sheet line itself) at least as large as the balance sheet's own lines holds
+    // them (a software maker's combined 129,541 = 7,199 + 122,342 of its two lines); a smaller one cannot (a server
+    // maker's combined 208 beside 1,701 of convertible notes)
+    const tot = used.filter((p) => TOTALS.has(p.tag) && !face.lines.includes(p.tag)), shown = sum(face.lines.map(I).filter(Boolean))
+    const cap = I('Liabilities'), withExtra = sum(used) + sum(extra)
+    if (extra.length && !(tot.length && sum(tot) >= shown) && !(cap && withExtra > cap.v) && (debt || whole1)) debt = { how: `${debt ? `${debt.how}, ` : ''}${debt ? 'plus ' : ''}the borrowing lines its balance sheet shows apart`, parts: [...used, ...extra] }
+  }
   const pair = (name) => { const t = I(name); if (t) return [t]; const n = I(`${name}Noncurrent`); return n ? all(n, I(`${name}Current`)) : null }
   const val = (parts, more = {}) => (parts ? { v: sum(parts), ...more, parts } : null)
   const cap = F('Liabilities', 'LiabilitiesAndStockholdersEquity'), opl = val(pair('OperatingLeaseLiability'))

@@ -31,12 +31,15 @@
 // evidence, for the reader. A listed element counts in that company's capex lines (capexLines), nowhere else.
 // POST-HOC (2026-12-01, third round, after the final run): a window year whose filings link their cash-flow statement in
 // no calculation role gets its capex lines from company facts (olderYears).
+// POST-HOC (2026-12-01, fifth round, after the SEC accuracy study; statements.js header): the latest 10-K's balance-sheet
+// borrowing lines (xbrl.js debtFace) go to the statements as `face` (scripts/site/debt.js balanceAt), and its borrowing
+// lines filed per segment only are added up and put in for their dates (xbrl.js candidates, format 4; holdsFor).
 import { readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { secGet } from './fetch.js';
 import { join } from 'node:path';
 import { buildStatements, filerType, mergePredecessor, rowsOf, firstReport, releaseEps, releaseRows, applyReleases, TAGS, span } from './statements.js';
-import { parseInstance, parseCalc, parseLabels, candidates, mapCandidates, inject, capexLines, capexSums, gainPlacement, statementRevenueTag } from './xbrl.js';
+import { parseInstance, parseCalc, parseLabels, candidates, mapCandidates, inject, capexLines, capexSums, gainPlacement, statementRevenueTag, debtFace, needsMembers, DEBT_LINES } from './xbrl.js';
 import { balanceAt } from '../site/debt.js';
 
 const symbolsOf = (dir) => [...new Set(readdirSync(`${dir}/lists`).filter((f) => f.endsWith('.json'))
@@ -172,13 +175,15 @@ const READ = new Set([...Object.values(TAGS).flat(), 'LongTermDebtNoncurrent', '
 // a car-rental company's 10-Q for June 2026 files us-gaap:Revenues in its instance; company facts do not hold it)
 const DEBT_TAGS = ['LongTermDebtNoncurrent', 'LongTermDebtAndCapitalLeaseObligations', 'LongTermNotesPayable', 'DebtCurrent', 'LongTermDebtCurrent', 'LongTermDebtAndCapitalLeaseObligationsCurrent',
   'NotesPayableCurrent', 'ShortTermBorrowings', 'CommercialPaper', 'OtherShortTermBorrowings', 'LongTermDebt', 'LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities', 'DebtLongtermAndShorttermCombinedAmount'];
-const OWN = new Set([...TAGS.revenue, ...TAGS.revenue_fin, ...TAGS.capex_ppe, ...TAGS.eps, ...DEBT_TAGS].map((t) => `us-gaap:${t}`));
+const OWN = new Set([...TAGS.revenue, ...TAGS.revenue_fin, ...TAGS.capex_ppe, ...TAGS.eps, ...DEBT_TAGS, ...DEBT_LINES].map((t) => `us-gaap:${t}`));
 
 /** One filing's candidates (xbrl.js candidates: its statements' facts, labels and calculation arcs), from the cache or
  *  read from its instance and linkbases (then cached) */
 export function filingCandidates(cik, f, get, cacheDir) {
   const acc = f.accn.replace(/-/g, ''), file = cacheDir ? join(cacheDir, `xbrlx_${+cik}_${acc}.json`) : null;
-  if (file && existsSync(file)) { const c = JSON.parse(readFileSync(file, 'utf8')); if (c.v === 3 || (c.v === 2 && !c.class)) return c; } // v2 with a class: no class rows kept, read again
+  // v2 with a class: no class rows kept, read again; v3 whose balance sheet shows a borrowing line with no total: read
+  // again for its members (POST-HOC, fifth round, xbrl.js candidates)
+  if (file && existsSync(file)) { const c = JSON.parse(readFileSync(file, 'utf8')); if (c.v === 4 || (c.v === 3 && !needsMembers(c)) || (c.v === 2 && !c.class)) return c; }
   const base = `https://www.sec.gov/Archives/edgar/data/${+cik}/${acc}/`, idx = get(`${base}index.json`);
   const names = (idx?.directory?.item ?? []).map((x) => x.name);
   const inst = names.find((n) => /_htm\.xml$/i.test(n)) ?? names.find((n) => /\.xml$/i.test(n) && !/(_cal|_def|_lab|_pre)\.xml$|FilingSummary|MetaLinks/i.test(n));
@@ -201,11 +206,14 @@ export function filingExtract(cik, f, ticker, get, cacheDir) {
   return c.none ? c : mapCandidates(c, READ, ticker, OWN);
 }
 
-/** whether the loader already holds a value for (tag's line, period): the line's whole tag list, or a balance sheet's debt */
+/** whether the loader already holds a value for (tag's line, period): the line's whole tag list, or a balance sheet's debt.
+ *  POST-HOC (fifth round): a us-gaap borrowing element of the filing's own (a line company facts lack at that date, as
+ *  one filed per segment only) is held only when company facts tag that element at that date. */
 export function holdsFor(cf) {
   const lines = {};
   for (const chain of [[...TAGS.revenue, ...TAGS.revenue_fin], TAGS.capex_ppe, TAGS.eps, TAGS.diluted_shares]) for (const t of chain) lines[t] = chain;
-  return (tag, unit, start, end) => {
+  return (tag, unit, start, end, element = '') => {
+    if (!start && element === `us-gaap:${tag}`) return rowsOf(cf, tag, unit).some((x) => !x.start && x.end === end);
     if (!start) return balanceAt(cf, end).debt != null;
     return (lines[tag] ?? [tag]).some((t) => rowsOf(cf, t, unit).some((x) => x.start === start && x.end === end));
   };
@@ -283,7 +291,13 @@ export function loadOne(t, cik, get, years = 4, cacheDir = null, hand = new Set(
   const listed = firstTenK(sub, get)?.period ?? null, opts = { sic: sub?.sic ?? null, ipo: firstReport(sub), listed };
   // the latest 10-K's own XBRL (POST-HOC, second round): where its gains on disposals sit, and its capex lines
   const k10 = process.env.XBRL !== '0' ? latestTenK(sub) : null, c10 = k10 ? filingCandidates(cik, k10, get, cacheDir) : null;
-  if (c10 && !c10.none) { opts.gains = gainPlacement(c10); opts.revenueTag = statementRevenueTag(c10, TAGS.revenue); }
+  if (c10 && !c10.none) {
+    opts.gains = gainPlacement(c10); opts.revenueTag = statementRevenueTag(c10, TAGS.revenue);
+    // its balance sheet's borrowing lines, and those it files per segment only, added up (POST-HOC, fifth round)
+    opts.face = debtFace(c10);
+    const x10 = mapCandidates(c10, READ, t, OWN), per = inject(cf, [{ ...x10, facts: x10.facts.filter((f) => f.members) }], holdsFor(cf));
+    if (per.added.length) cf = per.cf;
+  }
   let s = buildStatements(cf, opts), cfNow = cf;
   // the gaps, from the filings' own XBRL
   // (a second round when the first one changes what is a gap: borrowings found in a 10-K make its 10-Qs' missing ones gaps)

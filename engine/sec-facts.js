@@ -20,7 +20,7 @@ const LOANS = ['FinancingReceivableExcludingAccruedInterestAfterAllowanceForCred
 const CASH = ['CashAndCashEquivalentsAtCarryingValue', 'CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents', 'Cash'];
 // with the current taxonomy's debt-securities tags and long-term investments (Arteris, Samsara, Aurora: audit 2026-11-22;
 // long-term investments may hold shares too, which only raises the estimate)
-const SEC_CUR = ['MarketableSecuritiesCurrent', 'ShortTermInvestments', 'AvailableForSaleSecuritiesDebtSecuritiesCurrent',
+export const SEC_CUR = ['MarketableSecuritiesCurrent', 'ShortTermInvestments', 'AvailableForSaleSecuritiesDebtSecuritiesCurrent',
   'DebtSecuritiesAvailableForSaleExcludingAccruedInterestCurrent', 'HeldToMaturitySecuritiesCurrent', 'DebtSecuritiesCurrent'];
 const SEC_NONCUR = ['MarketableSecuritiesNoncurrent', 'AvailableForSaleSecuritiesDebtSecuritiesNoncurrent',
   'DebtSecuritiesAvailableForSaleExcludingAccruedInterestNoncurrent', 'HeldToMaturitySecuritiesNoncurrent', 'DebtSecuritiesNoncurrent', 'LongTermInvestments'];

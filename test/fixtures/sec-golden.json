@@ -1,5 +1,5 @@
 {
- "_about": "Golden values for the SEC statements (scripts/sec/statements.js), read by hand on 2026-11-30 from the cash-flow statement printed in each company's latest 10-K and 10-Q at www.sec.gov (the filing document itself, url per value), in millions as printed, written here in dollars. cfo = the statement's net cash from operating activities line; capex = its purchases of property, plant and equipment line (named in `line`); fcf = cfo - capex. A 10-K value is the fiscal year; a 10-Q value is year to date (start..end), so it checks the de-cumulated quarters too. Each value was also found, to the dollar, as an XBRL fact of the same filing (tag noted in `tags`). Public companies only. capex follows scripts/sec/statements.js (POST-HOC 2026-11-30): property, plant and equipment plus equipment bought for operating leases, so CAT's two printed lines are added (parts gives each). A value with `field` is checked against that series (AT&T's 10-Q prints cash from continuing operations only).",
+ "_about": "Golden values for the SEC statements (scripts/sec/statements.js), read by hand on 2026-11-30 from the cash-flow statement printed in each company's latest 10-K and 10-Q at www.sec.gov (the filing document itself, url per value), in millions as printed, written here in dollars. cfo = the statement's net cash from operating activities line; capex = its purchases of property, plant and equipment line (named in `line`); fcf = cfo - capex. A 10-K value is the fiscal year; a 10-Q value is year to date (start..end), so it checks the de-cumulated quarters too. Each value was also found, to the dollar, as an XBRL fact of the same filing (tag noted in `tags`). Public companies only. capex follows scripts/sec/statements.js (POST-HOC 2026-11-30): property, plant and equipment plus equipment bought for operating leases, so CAT's two printed lines are added (parts gives each). A value with `field` is checked against that series (AT&T's 10-Q prints cash from continuing operations only). POST-HOC (2026-12-01, the SEC accuracy study, scratchpad d1): `debt` (borrowings, without leases) and `cash` (cash and short-term investments) at the filing's balance-sheet date, read by eye from each filing's printed balance sheet and debt note (d1/tools/golden_hand.py), in millions as printed; `alt` lists other acceptable definitions (KO's separate marketable securities, NVDA's equity securities). Checked within 1% (carrying amounts against the face value some notes print).",
  "companies": {
   "AAPL": {
    "cik": "0000320193",
@@ -32,6 +32,18 @@
       "value": 136056000000,
       "line": "cfo - capex, computed from the two printed lines",
       "url": "https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm"
+     },
+     "debt": {
+      "value": 80111000000,
+      "field": "total_debt",
+      "line": "borrowings: short-term borrowings, commercial paper, the current portion and the long-term debt on the balance sheet (and its debt note), carrying amounts",
+      "url": "https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm"
+     },
+     "cash": {
+      "value": 56722000000,
+      "field": "cash_sti",
+      "line": "cash and cash equivalents plus current short-term investments / marketable debt securities",
+      "url": "https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm"
      }
     },
     {
@@ -61,6 +73,18 @@
      "fcf": {
       "value": 110197000000,
       "line": "cfo - capex, computed from the two printed lines",
+      "url": "https://www.sec.gov/Archives/edgar/data/320193/000032019326000020/aapl-20260627.htm"
+     },
+     "debt": {
+      "value": 84344000000,
+      "field": "total_debt",
+      "line": "borrowings: short-term borrowings, commercial paper, the current portion and the long-term debt on the balance sheet (and its debt note), carrying amounts",
+      "url": "https://www.sec.gov/Archives/edgar/data/320193/000032019326000020/aapl-20260627.htm"
+     },
+     "cash": {
+      "value": 62399000000,
+      "field": "cash_sti",
+      "line": "cash and cash equivalents plus current short-term investments / marketable debt securities",
       "url": "https://www.sec.gov/Archives/edgar/data/320193/000032019326000020/aapl-20260627.htm"
      }
     }
@@ -97,6 +121,18 @@
       "value": 66987000000,
       "line": "cfo - capex, computed from the two printed lines",
       "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm"
+     },
+     "debt": {
+      "value": 40294000000,
+      "field": "total_debt",
+      "line": "borrowings: short-term borrowings, commercial paper, the current portion and the long-term debt on the balance sheet (and its debt note), carrying amounts",
+      "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm"
+     },
+     "cash": {
+      "value": 76843000000,
+      "field": "cash_sti",
+      "line": "cash and cash equivalents plus current short-term investments / marketable debt securities",
+      "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm"
      }
     },
     {
@@ -126,6 +162,18 @@
      "fcf": {
       "value": 18633000000,
       "line": "cfo - capex, computed from the two printed lines",
+      "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526436133/msft-20260930.htm"
+     },
+     "debt": {
+      "value": 35481000000,
+      "field": "total_debt",
+      "line": "borrowings: short-term borrowings, commercial paper, the current portion and the long-term debt on the balance sheet (and its debt note), carrying amounts",
+      "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526436133/msft-20260930.htm"
+     },
+     "cash": {
+      "value": 64509000000,
+      "field": "cash_sti",
+      "line": "cash and cash equivalents plus current short-term investments / marketable debt securities",
       "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526436133/msft-20260930.htm"
      }
     }
@@ -162,6 +210,18 @@
       "value": 7695000000,
       "line": "cfo - capex, computed from the two printed lines",
       "url": "https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm"
+     },
+     "debt": {
+      "value": 68396000000,
+      "field": "total_debt",
+      "line": "borrowings: short-term borrowings, commercial paper, the current portion and the long-term debt on the balance sheet (and its debt note), carrying amounts",
+      "url": "https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm"
+     },
+     "cash": {
+      "value": 123029000000,
+      "field": "cash_sti",
+      "line": "cash and cash equivalents plus current short-term investments / marketable debt securities",
+      "url": "https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm"
      }
     },
     {
@@ -191,6 +251,18 @@
      "fcf": {
       "value": -61829000000,
       "line": "cfo - capex, computed from the two printed lines",
+      "url": "https://www.sec.gov/Archives/edgar/data/1018724/000101872426000040/amzn-20260930.htm"
+     },
+     "debt": {
+      "value": 179952000000,
+      "field": "total_debt",
+      "line": "borrowings: short-term borrowings, commercial paper, the current portion and the long-term debt on the balance sheet (and its debt note), carrying amounts",
+      "url": "https://www.sec.gov/Archives/edgar/data/1018724/000101872426000040/amzn-20260930.htm"
+     },
+     "cash": {
+      "value": 114226000000,
+      "field": "cash_sti",
+      "line": "cash and cash equivalents plus current short-term investments / marketable debt securities",
       "url": "https://www.sec.gov/Archives/edgar/data/1018724/000101872426000040/amzn-20260930.htm"
      }
     }
@@ -227,6 +299,18 @@
       "value": 73266000000,
       "line": "cfo - capex, computed from the two printed lines",
       "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm"
+     },
+     "debt": {
+      "value": 48543000000,
+      "field": "total_debt",
+      "line": "borrowings: short-term borrowings, commercial paper, the current portion and the long-term debt on the balance sheet (and its debt note), carrying amounts",
+      "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm"
+     },
+     "cash": {
+      "value": 126843000000,
+      "field": "cash_sti",
+      "line": "cash and cash equivalents plus current short-term investments / marketable debt securities",
+      "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm"
      }
     },
     {
@@ -256,6 +340,18 @@
      "fcf": {
       "value": -4804000000,
       "line": "cfo - capex, computed from the two printed lines",
+      "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm"
+     },
+     "debt": {
+      "value": 126118000000,
+      "field": "total_debt",
+      "line": "borrowings: short-term borrowings, commercial paper, the current portion and the long-term debt on the balance sheet (and its debt note), carrying amounts",
+      "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm"
+     },
+     "cash": {
+      "value": 265098000000,
+      "field": "cash_sti",
+      "line": "cash and cash equivalents plus current short-term investments / marketable debt securities",
       "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm"
      }
     }
@@ -292,6 +388,18 @@
       "value": 46109000000,
       "line": "cfo - capex, computed from the two printed lines",
       "url": "https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm"
+     },
+     "debt": {
+      "value": 58744000000,
+      "field": "total_debt",
+      "line": "borrowings: short-term borrowings, commercial paper, the current portion and the long-term debt on the balance sheet (and its debt note), carrying amounts",
+      "url": "https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm"
+     },
+     "cash": {
+      "value": 81592000000,
+      "field": "cash_sti",
+      "line": "cash and cash equivalents plus current short-term investments / marketable debt securities",
+      "url": "https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm"
      }
     },
     {
@@ -321,6 +429,18 @@
      "fcf": {
       "value": 13818000000,
       "line": "cfo - capex, computed from the two printed lines",
+      "url": "https://www.sec.gov/Archives/edgar/data/1326801/000162828026066773/meta-20260930.htm"
+     },
+     "debt": {
+      "value": 83669000000,
+      "field": "total_debt",
+      "line": "borrowings: short-term borrowings, commercial paper, the current portion and the long-term debt on the balance sheet (and its debt note), carrying amounts",
+      "url": "https://www.sec.gov/Archives/edgar/data/1326801/000162828026066773/meta-20260930.htm"
+     },
+     "cash": {
+      "value": 82449000000,
+      "field": "cash_sti",
+      "line": "cash and cash equivalents plus current short-term investments / marketable debt securities",
       "url": "https://www.sec.gov/Archives/edgar/data/1326801/000162828026066773/meta-20260930.htm"
      }
     }
@@ -357,6 +477,21 @@
       "value": 96676000000,
       "line": "cfo - capex, computed from the two printed lines",
       "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/nvda-20260125.htm"
+     },
+     "debt": {
+      "value": 8468000000,
+      "field": "total_debt",
+      "line": "borrowings: short-term borrowings, commercial paper, the current portion and the long-term debt on the balance sheet (and its debt note), carrying amounts",
+      "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/nvda-20260125.htm"
+     },
+     "cash": {
+      "value": 49670000000,
+      "alt": [
+       62556000000
+      ],
+      "field": "cash_sti",
+      "line": "cash and cash equivalents plus current short-term investments / marketable debt securities: 10,605 + 39,065 of current debt securities (DebtSecuritiesCurrent); the 10-K's \"Marketable securities\" line, 51,951, also holds 12,886 of equity securities (the alternative)",
+      "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/nvda-20260125.htm"
      }
     },
     {
@@ -386,6 +521,21 @@
      "fcf": {
       "value": 69987000000,
       "line": "cfo - capex, computed from the two printed lines",
+      "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000075/nvda-20260726.htm"
+     },
+     "debt": {
+      "value": 33366000000,
+      "field": "total_debt",
+      "line": "borrowings: short-term borrowings, commercial paper, the current portion and the long-term debt on the balance sheet (and its debt note), carrying amounts",
+      "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000075/nvda-20260726.htm"
+     },
+     "cash": {
+      "value": 56586000000,
+      "alt": [
+       99369000000
+      ],
+      "field": "cash_sti",
+      "line": "cash and cash equivalents plus current short-term investments / marketable debt securities",
       "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000075/nvda-20260726.htm"
      }
     }
@@ -422,6 +572,18 @@
       "value": -23686000000,
       "line": "cfo - capex, computed from the two printed lines",
       "url": "https://www.sec.gov/Archives/edgar/data/1341439/000119312526277521/orcl-20260531.htm"
+     },
+     "debt": {
+      "value": 129541000000,
+      "field": "total_debt",
+      "line": "borrowings: short-term borrowings, commercial paper, the current portion and the long-term debt on the balance sheet (and its debt note), carrying amounts",
+      "url": "https://www.sec.gov/Archives/edgar/data/1341439/000119312526277521/orcl-20260531.htm"
+     },
+     "cash": {
+      "value": 31894000000,
+      "field": "cash_sti",
+      "line": "cash and cash equivalents plus current short-term investments / marketable debt securities",
+      "url": "https://www.sec.gov/Archives/edgar/data/1341439/000119312526277521/orcl-20260531.htm"
      }
     },
     {
@@ -451,6 +613,18 @@
      "fcf": {
       "value": -5396000000,
       "line": "cfo - capex, computed from the two printed lines",
+      "url": "https://www.sec.gov/Archives/edgar/data/1341439/000119312526389274/orcl-20260831.htm"
+     },
+     "debt": {
+      "value": 125337000000,
+      "field": "total_debt",
+      "line": "borrowings: short-term borrowings, commercial paper, the current portion and the long-term debt on the balance sheet (and its debt note), carrying amounts",
+      "url": "https://www.sec.gov/Archives/edgar/data/1341439/000119312526389274/orcl-20260831.htm"
+     },
+     "cash": {
+      "value": 37077000000,
+      "field": "cash_sti",
+      "line": "cash and cash equivalents plus current short-term investments / marketable debt securities",
       "url": "https://www.sec.gov/Archives/edgar/data/1341439/000119312526389274/orcl-20260831.htm"
      }
     }
@@ -487,6 +661,21 @@
       "value": 5296000000,
       "line": "cfo - capex, computed from the two printed lines",
       "url": "https://www.sec.gov/Archives/edgar/data/21344/000162828026010047/ko-20251231.htm"
+     },
+     "debt": {
+      "value": 45492000000,
+      "field": "total_debt",
+      "line": "borrowings: short-term borrowings, commercial paper, the current portion and the long-term debt on the balance sheet (and its debt note), carrying amounts",
+      "url": "https://www.sec.gov/Archives/edgar/data/21344/000162828026010047/ko-20251231.htm"
+     },
+     "cash": {
+      "value": 15806000000,
+      "alt": [
+       13872000000
+      ],
+      "field": "cash_sti",
+      "line": "cash and cash equivalents plus current short-term investments / marketable debt securities",
+      "url": "https://www.sec.gov/Archives/edgar/data/21344/000162828026010047/ko-20251231.htm"
      }
     },
     {
@@ -516,6 +705,21 @@
      "fcf": {
       "value": 11408000000,
       "line": "cfo - capex, computed from the two printed lines",
+      "url": "https://www.sec.gov/Archives/edgar/data/21344/000162828026067844/ko-20261002.htm"
+     },
+     "debt": {
+      "value": 41619000000,
+      "field": "total_debt",
+      "line": "borrowings: short-term borrowings, commercial paper, the current portion and the long-term debt on the balance sheet (and its debt note), carrying amounts",
+      "url": "https://www.sec.gov/Archives/edgar/data/21344/000162828026067844/ko-20261002.htm"
+     },
+     "cash": {
+      "value": 16595000000,
+      "alt": [
+       13685000000
+      ],
+      "field": "cash_sti",
+      "line": "cash and cash equivalents plus current short-term investments / marketable debt securities",
       "url": "https://www.sec.gov/Archives/edgar/data/21344/000162828026067844/ko-20261002.htm"
      }
     }
@@ -552,6 +756,18 @@
       "value": 23612000000,
       "line": "cfo - capex, computed from the two printed lines",
       "url": "https://www.sec.gov/Archives/edgar/data/34088/000003408826000045/xom-20251231.htm"
+     },
+     "debt": {
+      "value": 43537000000,
+      "field": "total_debt",
+      "line": "borrowings: short-term borrowings, commercial paper, the current portion and the long-term debt on the balance sheet (and its debt note), carrying amounts",
+      "url": "https://www.sec.gov/Archives/edgar/data/34088/000003408826000045/xom-20251231.htm"
+     },
+     "cash": {
+      "value": 10681000000,
+      "field": "cash_sti",
+      "line": "cash and cash equivalents plus current short-term investments / marketable debt securities",
+      "url": "https://www.sec.gov/Archives/edgar/data/34088/000003408826000045/xom-20251231.htm"
      }
     },
     {
@@ -581,6 +797,18 @@
      "fcf": {
       "value": 37735000000,
       "line": "cfo - capex, computed from the two printed lines",
+      "url": "https://www.sec.gov/Archives/edgar/data/2115436/000211543626000020/xom-20260930.htm"
+     },
+     "debt": {
+      "value": 34250000000,
+      "field": "total_debt",
+      "line": "borrowings: short-term borrowings, commercial paper, the current portion and the long-term debt on the balance sheet (and its debt note), carrying amounts",
+      "url": "https://www.sec.gov/Archives/edgar/data/2115436/000211543626000020/xom-20260930.htm"
+     },
+     "cash": {
+      "value": 12153000000,
+      "field": "cash_sti",
+      "line": "cash and cash equivalents plus current short-term investments / marketable debt securities",
       "url": "https://www.sec.gov/Archives/edgar/data/2115436/000211543626000020/xom-20260930.htm"
      }
     }
@@ -618,6 +846,18 @@
       "value": 19698000000,
       "line": "cfo - capex, computed from the two printed lines",
       "url": "https://www.sec.gov/Archives/edgar/data/200406/000020040626000016/jnj-20251228.htm"
+     },
+     "debt": {
+      "value": 47933000000,
+      "field": "total_debt",
+      "line": "borrowings: short-term borrowings, commercial paper, the current portion and the long-term debt on the balance sheet (and its debt note), carrying amounts",
+      "url": "https://www.sec.gov/Archives/edgar/data/200406/000020040626000016/jnj-20251228.htm"
+     },
+     "cash": {
+      "value": 20102000000,
+      "field": "cash_sti",
+      "line": "cash and cash equivalents plus current short-term investments / marketable debt securities",
+      "url": "https://www.sec.gov/Archives/edgar/data/200406/000020040626000016/jnj-20251228.htm"
      }
     },
     {
@@ -648,6 +888,18 @@
      "fcf": {
       "value": 15118000000,
       "line": "cfo - capex, computed from the two printed lines",
+      "url": "https://www.sec.gov/Archives/edgar/data/200406/000020040626000197/jnj-20260927.htm"
+     },
+     "debt": {
+      "value": 44651000000,
+      "field": "total_debt",
+      "line": "borrowings: short-term borrowings, commercial paper, the current portion and the long-term debt on the balance sheet (and its debt note), carrying amounts",
+      "url": "https://www.sec.gov/Archives/edgar/data/200406/000020040626000197/jnj-20260927.htm"
+     },
+     "cash": {
+      "value": 17228000000,
+      "field": "cash_sti",
+      "line": "cash and cash equivalents plus current short-term investments / marketable debt securities",
       "url": "https://www.sec.gov/Archives/edgar/data/200406/000020040626000197/jnj-20260927.htm"
      }
     }
@@ -685,6 +937,18 @@
       "value": 14923000000,
       "line": "cfo - capex, computed from the two printed lines",
       "url": "https://www.sec.gov/Archives/edgar/data/104169/000010416926000055/wmt-20260131.htm"
+     },
+     "debt": {
+      "value": 44762000000,
+      "field": "total_debt",
+      "line": "borrowings: short-term borrowings, commercial paper, the current portion and the long-term debt on the balance sheet (and its debt note), carrying amounts",
+      "url": "https://www.sec.gov/Archives/edgar/data/104169/000010416926000055/wmt-20260131.htm"
+     },
+     "cash": {
+      "value": 10727000000,
+      "field": "cash_sti",
+      "line": "cash and cash equivalents plus current short-term investments / marketable debt securities",
+      "url": "https://www.sec.gov/Archives/edgar/data/104169/000010416926000055/wmt-20260131.htm"
      }
     },
     {
@@ -715,6 +979,18 @@
      "fcf": {
       "value": 5529000000,
       "line": "cfo - capex, computed from the two printed lines",
+      "url": "https://www.sec.gov/Archives/edgar/data/104169/000010416926000154/wmt-20260731.htm"
+     },
+     "debt": {
+      "value": 50411000000,
+      "field": "total_debt",
+      "line": "borrowings: short-term borrowings, commercial paper, the current portion and the long-term debt on the balance sheet (and its debt note), carrying amounts",
+      "url": "https://www.sec.gov/Archives/edgar/data/104169/000010416926000154/wmt-20260731.htm"
+     },
+     "cash": {
+      "value": 11529000000,
+      "field": "cash_sti",
+      "line": "cash and cash equivalents plus current short-term investments / marketable debt securities",
       "url": "https://www.sec.gov/Archives/edgar/data/104169/000010416926000154/wmt-20260731.htm"
      }
     }
@@ -756,6 +1032,18 @@
       "value": 7453000000,
       "line": "cfo - capex, computed from the two printed lines",
       "url": "https://www.sec.gov/Archives/edgar/data/18230/000001823026000008/cat-20251231.htm"
+     },
+     "debt": {
+      "value": 43330000000,
+      "field": "total_debt",
+      "line": "borrowings: short-term borrowings, commercial paper, the current portion and the long-term debt on the balance sheet (and its debt note), carrying amounts",
+      "url": "https://www.sec.gov/Archives/edgar/data/18230/000001823026000008/cat-20251231.htm"
+     },
+     "cash": {
+      "value": 9980000000,
+      "field": "cash_sti",
+      "line": "cash and cash equivalents plus current short-term investments / marketable debt securities",
+      "url": "https://www.sec.gov/Archives/edgar/data/18230/000001823026000008/cat-20251231.htm"
      }
     },
     {
@@ -790,6 +1078,18 @@
      "fcf": {
       "value": 7367000000,
       "line": "cfo - capex, computed from the two printed lines",
+      "url": "https://www.sec.gov/Archives/edgar/data/18230/000001823026000057/cat-20260930.htm"
+     },
+     "debt": {
+      "value": 45201000000,
+      "field": "total_debt",
+      "line": "borrowings: short-term borrowings, commercial paper, the current portion and the long-term debt on the balance sheet (and its debt note), carrying amounts",
+      "url": "https://www.sec.gov/Archives/edgar/data/18230/000001823026000057/cat-20260930.htm"
+     },
+     "cash": {
+      "value": 7929000000,
+      "field": "cash_sti",
+      "line": "cash and cash equivalents plus current short-term investments / marketable debt securities",
       "url": "https://www.sec.gov/Archives/edgar/data/18230/000001823026000057/cat-20260930.htm"
      }
     }
@@ -826,6 +1126,18 @@
       "value": 19442000000,
       "line": "cfo - capex, computed from the two printed lines",
       "url": "https://www.sec.gov/Archives/edgar/data/732717/000073271726000120/t-20251231.htm"
+     },
+     "debt": {
+      "value": 136100000000,
+      "field": "total_debt",
+      "line": "borrowings: short-term borrowings, commercial paper, the current portion and the long-term debt on the balance sheet (and its debt note), carrying amounts",
+      "url": "https://www.sec.gov/Archives/edgar/data/732717/000073271726000120/t-20251231.htm"
+     },
+     "cash": {
+      "value": 18234000000,
+      "field": "cash_sti",
+      "line": "cash and cash equivalents plus current short-term investments / marketable debt securities",
+      "url": "https://www.sec.gov/Archives/edgar/data/732717/000073271726000120/t-20251231.htm"
      }
     },
     {
@@ -858,6 +1170,18 @@
       "line": "cfo (continuing operations) - capex, computed from the two printed lines",
       "url": "https://www.sec.gov/Archives/edgar/data/732717/000073271726000372/t-20260930.htm",
       "field": "fcf_continuing"
+     },
+     "debt": {
+      "value": 159627000000,
+      "field": "total_debt",
+      "line": "borrowings: short-term borrowings, commercial paper, the current portion and the long-term debt on the balance sheet (and its debt note), carrying amounts",
+      "url": "https://www.sec.gov/Archives/edgar/data/732717/000073271726000372/t-20260930.htm"
+     },
+     "cash": {
+      "value": 10767000000,
+      "field": "cash_sti",
+      "line": "cash and cash equivalents plus current short-term investments / marketable debt securities",
+      "url": "https://www.sec.gov/Archives/edgar/data/732717/000073271726000372/t-20260930.htm"
      }
     }
    ]
@@ -894,6 +1218,18 @@
       "value": 9382000000,
       "line": "cfo - capex, computed from the two printed lines",
       "url": "https://www.sec.gov/Archives/edgar/data/909832/000090983226000093/cost-20260830.htm"
+     },
+     "debt": {
+      "value": 6162000000,
+      "field": "total_debt",
+      "line": "borrowings: short-term borrowings, commercial paper, the current portion and the long-term debt on the balance sheet (and its debt note), carrying amounts",
+      "url": "https://www.sec.gov/Archives/edgar/data/909832/000090983226000093/cost-20260830.htm"
+     },
+     "cash": {
+      "value": 21301000000,
+      "field": "cash_sti",
+      "line": "cash and cash equivalents plus current short-term investments / marketable debt securities",
+      "url": "https://www.sec.gov/Archives/edgar/data/909832/000090983226000093/cost-20260830.htm"
      }
     },
     {
@@ -924,6 +1260,18 @@
      "fcf": {
       "value": 6905000000,
       "line": "cfo - capex, computed from the two printed lines",
+      "url": "https://www.sec.gov/Archives/edgar/data/909832/000090983226000051/cost-20260510.htm"
+     },
+     "debt": {
+      "value": 5670000000,
+      "field": "total_debt",
+      "line": "borrowings: short-term borrowings, commercial paper, the current portion and the long-term debt on the balance sheet (and its debt note), carrying amounts",
+      "url": "https://www.sec.gov/Archives/edgar/data/909832/000090983226000051/cost-20260510.htm"
+     },
+     "cash": {
+      "value": 19996000000,
+      "field": "cash_sti",
+      "line": "cash and cash equivalents plus current short-term investments / marketable debt securities",
       "url": "https://www.sec.gov/Archives/edgar/data/909832/000090983226000051/cost-20260510.htm"
      }
     }
@@ -960,6 +1308,18 @@
       "value": -4949000000,
       "line": "cfo - capex, computed from the two printed lines",
       "url": "https://www.sec.gov/Archives/edgar/data/50863/000005086326000011/intc-20251227.htm"
+     },
+     "debt": {
+      "value": 46585000000,
+      "field": "total_debt",
+      "line": "borrowings: short-term borrowings, commercial paper, the current portion and the long-term debt on the balance sheet (and its debt note), carrying amounts",
+      "url": "https://www.sec.gov/Archives/edgar/data/50863/000005086326000011/intc-20251227.htm"
+     },
+     "cash": {
+      "value": 37416000000,
+      "field": "cash_sti",
+      "line": "cash and cash equivalents plus current short-term investments / marketable debt securities",
+      "url": "https://www.sec.gov/Archives/edgar/data/50863/000005086326000011/intc-20251227.htm"
      }
     },
     {
@@ -989,6 +1349,18 @@
      "fcf": {
       "value": 2968000000,
       "line": "cfo - capex, computed from the two printed lines",
+      "url": "https://www.sec.gov/Archives/edgar/data/50863/000005086326000191/intc-20260926.htm"
+     },
+     "debt": {
+      "value": 50134000000,
+      "field": "total_debt",
+      "line": "borrowings: short-term borrowings, commercial paper, the current portion and the long-term debt on the balance sheet (and its debt note), carrying amounts",
+      "url": "https://www.sec.gov/Archives/edgar/data/50863/000005086326000191/intc-20260926.htm"
+     },
+     "cash": {
+      "value": 54005000000,
+      "field": "cash_sti",
+      "line": "cash and cash equivalents plus current short-term investments / marketable debt securities",
       "url": "https://www.sec.gov/Archives/edgar/data/50863/000005086326000191/intc-20260926.htm"
      }
     }

@@ -216,14 +216,23 @@ export function checkBasis(s, close = null) {
   return out;
 }
 
-/** golden: the hand-read cash-flow values, to the dollar */
+/** golden: the hand-read cash-flow values, to the dollar; POST-HOC (2026-12-01, fifth round): the hand-read borrowings
+ *  (`debt`, total_debt) and cash and short-term investments (`cash`, cash_sti) at the filing's balance-sheet date, within
+ *  1% of the value or one of its `alt`ernative definitions (carrying amounts against the face value some notes print) */
 export function checkGolden(s, g) {
   const out = [];
-  for (const f of g.filings ?? []) for (const k of ['cfo', 'capex', 'fcf']) {
-    const want = f[k]?.value, field = f[k]?.field ?? k;
+  for (const f of g.filings ?? []) for (const k of ['cfo', 'capex', 'fcf', 'debt', 'cash']) {
+    const want = f[k]?.value, field = f[k]?.field ?? k, bal = k === 'debt' || k === 'cash';
     if (want == null) continue;
     const base = { check: 'golden', period: `${f.form} ${f.start}..${f.end}`, field, other: want, url: f[k].url ?? f.url };
     let got = null;
+    if (bal) {
+      const p = /^10-K/.test(f.form) ? s.fin : s.fq;
+      got = val(p.series[field]?.[p.ends.indexOf(f.end)]);
+      const hit = got != null && [want, ...(f[k].alt ?? [])].some((w) => Math.abs(got - w) <= 0.01 * Math.abs(w));
+      out.push(hit ? pass({ ...base, sec: got }) : fail({ ...base, sec: got, diff: got == null ? null : got - want, cause: got == null ? 'not in the SEC series' : 'over 1% from the filing as read' }));
+      continue;
+    }
     if (/^10-K/.test(f.form)) got = val(s.fin.series[field][s.fin.ends.indexOf(f.end)]);
     else {
       const qs = s.fq.series[field].filter((q) => val(q) != null && q.start >= f.start && q.end <= f.end);

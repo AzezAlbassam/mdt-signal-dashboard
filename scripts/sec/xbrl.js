@@ -206,9 +206,39 @@ export function classOf(inst, ticker) {
 }
 
 const CLASS_EPS = ['EarningsPerShareDiluted', 'EarningsPerShareBasicAndDiluted'];
+// POST-HOC (2026-12-01, fifth round, after the SEC accuracy study): the us-gaap elements a balance sheet shows its
+// borrowings under (as seen on the balance sheets of the 2,288 filings read so far), leases apart
+export const DEBT_LINES = new Set(['ShortTermBorrowings', 'CommercialPaper', 'OtherShortTermBorrowings', 'DebtCurrent', 'LongTermDebtCurrent', 'LongTermDebtAndCapitalLeaseObligationsCurrent',
+  'NotesPayableCurrent', 'LongTermDebtNoncurrent', 'LongTermDebtAndCapitalLeaseObligations', 'LongTermNotesPayable', 'LongTermDebt', 'DebtLongtermAndShorttermCombinedAmount',
+  'LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities', 'ConvertibleNotesPayable', 'ConvertibleNotesPayableCurrent', 'ConvertibleLongTermNotesPayable', 'ConvertibleDebt',
+  'ConvertibleDebtCurrent', 'ConvertibleDebtNoncurrent', 'SecuredDebt', 'SecuredDebtCurrent', 'SecuredLongTermDebt', 'UnsecuredLongTermDebt', 'SeniorNotes', 'SeniorNotesCurrent',
+  'SeniorLongTermNotes', 'LinesOfCreditCurrent', 'LineOfCredit', 'LongTermLineOfCredit', 'LoansPayable', 'LoansPayableCurrent', 'LongTermLoansPayable', 'LoansPayableToBankCurrent',
+  'NotesPayable', 'OtherLongTermDebt', 'OtherLongTermDebtCurrent', 'OtherLongTermDebtNoncurrent', 'ShortTermBankLoansAndNotesPayable', 'LongTermNotesAndLoans', 'DebtAndCapitalLeaseObligations',
+  'UnsecuredDebt', 'UnsecuredDebtCurrent', 'LongTermLoansFromBank', 'CommercialPaperNoncurrent', 'SubordinatedDebt', 'SubordinatedDebtCurrent', 'SubordinatedLongTermDebt',
+  'NotesPayableToBankCurrent', 'NotesPayableToBankNoncurrent', 'ConvertibleSubordinatedDebt', 'ConvertibleSubordinatedDebtCurrent', 'ConvertibleSubordinatedDebtNoncurrent']);
+const isLiabTotal = (el, labels) => /liabilit/i.test(`${el} ${[].concat(labels?.get?.(el) ?? labels?.[el] ?? []).join(' ')}`);
+const faceDebt = (a) => a.kind === 'balance' && a.to.startsWith('us-gaap:') && DEBT_LINES.has(local(a.to));
+/** The borrowing lines of a filing's balance sheet (its candidates, as cached; POST-HOC, fifth round, scripts/site/debt.js
+ *  balanceAt `face`): { accn, lines: [us-gaap local names of the DEBT_LINES elements directly under a liabilities total],
+ *  ext: whether a company element labelled as a borrowing sits there too }, or null when it shows none. */
+export function debtFace(c) {
+  const labels = c.labels ?? {}, arcs = (c.arcs ?? []).filter((a) => (a.kind ?? roleKind(a.role)) === 'balance' && isLiabTotal(a.from, labels));
+  const lines = [...new Set(arcs.filter((a) => faceDebt({ ...a, kind: 'balance' })).map((a) => local(a.to)))];
+  const ext = arcs.some((a) => a.to.startsWith('ext:') && [].concat(labels[a.to] ?? []).some((t) => DEBT.test(t) && !NOT_DEBT.test(t)));
+  return lines.length || ext ? { accn: c.accn ?? null, lines, ext } : null;
+}
+/** a cached extract of format 3 whose balance sheet shows a borrowing line with no non-dimensional fact (a line filed
+ *  only per segment): read again for its members (format 4) */
+export const needsMembers = (c) => c.v === 3 && (c.arcs ?? []).some((a) => faceDebt(a) && !(c.facts ?? []).some((f) => f.el === a.to && !f.start));
+
 /** What is kept of one filing in the cache (the instance itself is megabytes), enough to map it again without reading
  *  it: the non-dimensional facts of the elements in its statements' calculations and of its per-share elements, their
- *  labels, the statements' calculation arcs, and the listed class's EPS and diluted weighted shares. */
+ *  labels, the statements' calculation arcs, and the listed class's EPS and diluted weighted shares.
+ *  POST-HOC (2026-12-01, fifth round, format 4): a borrowing line of the balance sheet (DEBT_LINES) with no
+ *  non-dimensional fact at a date, filed per member of ONE axis, is kept as the sum of its members (`members` names
+ *  them): a machinery maker files its current maturities only as 35 (machinery) + 7,085 (financial products), no total.
+ *  Where the liabilities total the line sits under is split on the same axis into parts that add up to its own figure,
+ *  only those members (the balance sheet's columns) count; else every member, one of exactly another's value counted once. */
 export function candidates(inst, arcs, labels, meta) {
   const st = arcs.filter((a) => roleKind(a.role)).map((a) => ({ role: String(a.role).split('/').pop(), kind: roleKind(a.role), from: a.from, to: a.to, weight: a.weight }));
   const inCalc = new Set(st.flatMap((a) => [a.from, a.to])), facts = [], els = new Set();
@@ -218,9 +248,34 @@ export function candidates(inst, arcs, labels, meta) {
     facts.push({ el: f.el, start: c.instant ? null : c.start, end: c.end, val: f.val, unit: f.unit });
     els.add(f.el);
   }
+  // single-axis instants, by element and date: member -> value per axis (a fact repeated in an inline document counts once)
+  const face = new Set(st.filter(faceDebt).map((a) => a.to)), plain = new Map(facts.filter((f) => !f.start).map((f) => [`${f.el}|${f.end}`, f.val])), dim = new Map();
+  for (const f of inst.facts) {
+    const c = inst.contexts.get(f.ctx), ax = c ? Object.keys(c.dims) : [];
+    if (f.unit !== 'USD' || !c?.instant || c.typed || ax.length !== 1) continue;
+    const k = `${f.el}|${c.end}`, byAxis = dim.get(k) ?? dim.set(k, new Map()).get(k);
+    (byAxis.get(ax[0]) ?? byAxis.set(ax[0], new Map()).get(ax[0])).set(c.dims[ax[0]], f.val);
+  }
+  // the columns of the balance sheet: members of an axis on which a liabilities total the line sits under is split, whose
+  // values add up to that total's own figure (within 0.5%): only those members of the line are added (a note's segment
+  // member, filed for the line beside them, is not a column)
+  const parents = (el) => st.filter((a) => a.kind === 'balance' && a.to === el).map((a) => a.from);
+  for (const [k, byAxis] of dim) {
+    const [el, end] = k.split('|');
+    if (!face.has(el) || plain.has(k) || byAxis.size !== 1) continue;
+    const [axis, ms] = [...byAxis][0];
+    const cols = parents(el).map((p) => { const t = plain.get(`${p}|${end}`), pm = dim.get(`${p}|${end}`)?.get(axis); return t != null && pm?.size > 1 && Math.abs([...pm.values()].reduce((x, v) => x + v, 0) - t) <= 0.005 * Math.abs(t) ? pm : null; }).find(Boolean);
+    // no total split into columns: the line's own members are its rows (a machinery maker prints its debt per business
+    // line); a member of exactly another's value is that amount seen a second time (its segment beside its products line)
+    // (not when a member names a total, the consolidated figure or eliminations: those rows are not parts to add)
+    const use = cols ? [...ms].filter(([m]) => cols.has(m)) : [...ms].some(([m]) => /consolidat|total|eliminat/i.test(m)) ? [] : [...ms].filter(([, v], i, all) => !all.slice(0, i).some(([, w]) => w === v));
+    if (!use.length) continue;
+    facts.push({ el, start: null, end, val: use.reduce((x, [, v]) => x + v, 0), unit: 'USD', members: `${axis}: ${use.map(([m]) => m).join(' + ')}` });
+    els.add(el);
+  }
   for (const a of st) { if (els.has(a.to)) els.add(a.from); }
   const fy = inst.facts.find((f) => f.el === 'dei:DocumentFiscalYearFocus')?.val, fp = inst.facts.find((f) => f.el === 'dei:DocumentFiscalPeriodFocus')?.val;
-  const out = { v: 3, ...meta, fy: fy ? +fy : null, fp: fp ?? null, facts, labels: Object.fromEntries([...els].filter((e) => labels.has(e)).map((e) => [e, labels.get(e)])), arcs: st.filter((a) => els.has(a.to) || els.has(a.from)) };
+  const out = { v: 4, ...meta, fy: fy ? +fy : null, fp: fp ?? null, facts, labels: Object.fromEntries([...els].filter((e) => labels.has(e)).map((e) => [e, labels.get(e)])), arcs: st.filter((a) => els.has(a.to) || els.has(a.from) || face.has(a.to)) };
   // per share class: the dei trading symbols of each class, and EPS and weighted shares filed per class (resolved for the
   // listed ticker at mapping time, classFacts, so one cached filing serves Berkshire's two tickers)
   const one = (f) => { const c = inst.contexts.get(f.ctx); return c && Object.keys(c.dims).length === 1 ? c.dims.StatementClassOfStockAxis : null; };
@@ -267,7 +322,7 @@ export function mapCandidates(c, readTags = new Set(), ticker = null, own = new 
   const maps = all.filter((m) => m.line !== 'revenue_part' || (!hasRevenue && new Set(parts.map((p) => p.parent)).size === 1));
   const byEl = new Map(maps.map((m) => [m.element, m])), facts = [], debt = new Map();
   // the loader's own us-gaap elements, as the filing's instance holds them (company facts can lack a period of them)
-  for (const f of c.facts ?? []) if (own.has(f.el)) facts.push({ tag: local(f.el), element: f.el, how: "the loader's own element, from the filing's instance", start: f.start, end: f.end, val: f.val, unit: f.unit });
+  for (const f of c.facts ?? []) if (own.has(f.el)) facts.push({ tag: local(f.el), element: f.el, how: f.members ? `the loader's own element, filed per member only, added up (${f.members})` : "the loader's own element, from the filing's instance", start: f.start, end: f.end, val: f.val, unit: f.unit, ...(f.members ? { members: f.members } : {}) });
   for (const f of c.facts ?? []) {
     const m = byEl.get(f.el);
     if (!m || (m.line === 'borrowings') !== !f.start) continue;
@@ -290,11 +345,11 @@ export const extract = (inst, arcs, labels, ticker, meta, readTags = new Set()) 
 export function inject(cf, extracts, has) {
   const g = { ...(cf.facts?.['us-gaap'] ?? {}) }, added = [];
   for (const x of extracts) for (const f of x.facts ?? []) {
-    if (has(f.tag, f.unit, f.start, f.end)) continue;
+    if (has(f.tag, f.unit, f.start, f.end, f.element)) continue;
     const t = (g[f.tag] = { ...(g[f.tag] ?? {}), units: { ...(g[f.tag]?.units ?? {}) } });
     const rows = (t.units[f.unit] = [...(t.units[f.unit] ?? [])]);
     if (rows.some((r) => r.accn === x.accn && r.end === f.end && (r.start ?? null) === f.start)) continue;
-    rows.push({ ...(f.start ? { start: f.start } : {}), end: f.end, val: f.val, accn: x.accn, fy: x.fy, fp: x.fp, form: x.form, filed: x.filed, element: f.element });
+    rows.push({ ...(f.start ? { start: f.start } : {}), end: f.end, val: f.val, accn: x.accn, fy: x.fy, fp: x.fp, form: x.form, filed: x.filed, element: f.element, ...(f.members ? { members: f.members } : {}) });
     added.push({ tag: f.tag, element: f.element, accn: x.accn, start: f.start, end: f.end, val: f.val });
   }
   return { cf: { ...cf, facts: { ...cf.facts, 'us-gaap': g } }, added };
