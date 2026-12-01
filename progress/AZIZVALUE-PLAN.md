@@ -134,9 +134,12 @@ then deploy and check the live page.
   (acquired by Fox Corporation, $95.30 in cash and 0.9799 FOXA shares a share) -> $FOXA, $INDV (merged with Supernus
   Pharmaceuticals and renamed Supernus, Inc.) -> $SUPN, swapped in lists/us; no other symbol missing from SEC's list.
   Open: $FOXA and $SUPN have no saved price until the stocks page or quotes.js saves one.
-- [ ] D3. Newly listed companies with no fiscal year on record ($SPCX, $ANT): a valuation that does not need its own
+- [x] D3 (2026-12-01). Newly listed companies with no fiscal year on record ($SPCX, $ANT): a valuation that does not need its own
   history (peers' multiples on the filed quarters, annualised; the prospectus figures), researched from reliable
   sources first, written down before it is run.
+  2026-12-01: rule L, `scripts/site/young.js` (header committed in 5741df4 before the first run; one POST-HOC fix), the
+  hand file azsec/listed, the panel "An early valuation: listed recently" (AZIZVALUE-SITE.md "Newly listed companies").
+  Not ranked until a backtest supports it; the backtest needs monthly prices for past IPOs (open).
 - [ ] D4. The talk's sector methods (the transcript he sent) on the site as a switch: "the sector analysts' view" on
   or off, per stock, with every method it named that the filings allow; Aziz Value stays the default.
 - [ ] D5. The most accurate valuation per sector, searched further: more candidate methods per sector, a new

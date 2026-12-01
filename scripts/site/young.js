@@ -62,6 +62,15 @@
 //    sales, and that as a multiple of its last four quarters' sales. Every figure is shown with its filing.
 // L8 Disclosure [decided]: where the hand file gives one (Anthropic, which makes the assistant that runs this project),
 //    one neutral line on the stock's page. The rule and arithmetic are the same for every stock.
+//
+// POST-HOC, after the first run on real data (2026-12-01; the only change):
+//   p1 (L3, L4) borrowings and cash are those of the site's SEC statements at their latest quarter (the loader's
+//      `total_debt`, which is balanceAt read with the latest 10-K's balance-sheet lines, plus finance-lease liabilities
+//      not inside it; `cash_sti`), for the stock and every peer; balanceAt alone on company facts only when a company
+//      has no SEC statements file. The first run read balanceAt without those lines and found no borrowings for three
+//      peers that have them: a GPU cloud ($46.9B in the statements; EV/sales 2.6 instead of 7.3), Oracle ($125.3B; 4.0
+//      instead of 5.7) and a satellite operator ($2.1B; 4.9 instead of 7.3). A peer whose statements tag no borrowings
+//      at all counts none, and the page names it.
 import { financialSic } from '../../engine/fairvalue.js'
 
 export const L_NOTE = 'An early valuation: listed recently, valued against listed peers on its sales; not ranked until a backtest supports the rule'
@@ -119,7 +128,7 @@ export function peerRow(p, s, bal) {
   if (!pos(cap)) return { ...row, none: 'no saved market value' }
   if (!b) return { ...row, none: 'its cash and debt are not read' }
   const ev = cap + b.debt - b.cash, m = (x) => (pos(x) && ev / x > 0 && ev / x <= CAP ? ev / x : null)
-  return { ...row, ev, bal: b.how ?? 'SEC', evs: m(sales), fevs: m(fwd), ...(pos(sales) && !m(sales) ? { evsOut: ev / sales } : {}), ...(pos(fwd) && !m(fwd) ? { fevsOut: ev / fwd } : {}) }
+  return { ...row, ev, bal: b.how ?? 'SEC', ...(b.noDebt ? { noDebt: true } : {}), evs: m(sales), fevs: m(fwd), ...(pos(sales) && !m(sales) ? { evsOut: ev / sales } : {}), ...(pos(fwd) && !m(fwd) ? { fevsOut: ev / fwd } : {}) }
 }
 
 /** L2/L3: each group's medians and the two legs' multiples, weighted by segment sales when there are segments.

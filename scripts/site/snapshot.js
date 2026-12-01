@@ -21,6 +21,9 @@
 // through compute.cjs): a stock still on the lists with such an event has no Aziz Value and no signals, its reason as the
 // note, and `dl` (what happened, when, to whom, the filing); one already swapped out of the lists is in `gone`, a row with
 // its explanation only (no details, no price).
+// 2026-12-01: rule L (scripts/site/young.js; its rows come with azsector/rows): a company listed recently carries `pr: 'L'`,
+// its early valuation as `az` with `sus` (shown, not ranked) and L_NOTE, and `ly` in its details (the figures, the legs,
+// the peers, the sales the price needs).
 // The plain snapshot holds TradingView's numbers for the owner's own use: it stays out of the repository
 // (scripts/site/seal.js seals it for the deploy workflow).
 import fs from 'node:fs'
@@ -37,6 +40,7 @@ import { debtPanel } from './debt.js'
 import { cutStock, contractsPanel, navOf, changeSentence, changeNote, monthsSince } from './change.js'
 import { cashPanel, PIPELINE } from './sector.js'
 import { tangiblePanel, priceToTangible } from './tangible.js'
+import { L_NOTE } from './young.js'
 
 const fin = (x) => (Number.isFinite(x) ? x : null)
 const r4 = (x) => (Number.isFinite(x) ? +x.toPrecision(6) : null)
@@ -120,11 +124,11 @@ export function buildSnapshot(computed, now = Date.now(), market = null) {
     const sig = signals(s, val, bb, pc)
     const tg = s.market === 'us' ? tangiblePanel(s.tangFacts, q) : null, ptb = priceToTangible(tg), dl = s.delist ? dlOf(s.delist) : null
     stocks.push({ sym: s.sym, s: t, x, m: s.market, fav: !!s.fav, n: q.description ?? '', sec: q.sector ?? '', cur: q.currency ?? (s.market === 'sa' ? 'SAR' : 'USD'), c: fin(q.close), ch: Number.isFinite(q.change) ? +q.change.toFixed(2) : null,
-      lg: /^[a-z0-9-]{1,80}$/.test(s.logo ?? '') ? s.logo : null, az: r4(a.az), u: a.used, nf: a.families.length, note: a.note ?? suspect(a.az, q.close), sus: !a.note && !!suspect(a.az, q.close), ...(a.profile ? { pr: a.profile } : {}), p: Number.isFinite(q.net_income_ttm) ? q.net_income_ttm > 0 : null, b: bb.year ?? null, sg: applying(sig), sh: shCode(s.shariah), ...forward(q), ...(ptb != null ? { ptb } : {}), at: s.quoteAt ? day(s.quoteAt) : null, ...(dl ? { az: null, u: 0, nf: 0, note: dl.short, sus: false, sg: {}, dl } : {}) })
+      lg: /^[a-z0-9-]{1,80}$/.test(s.logo ?? '') ? s.logo : null, az: r4(a.az), u: a.used, nf: a.families.length, note: a.note ?? suspect(a.az, q.close), sus: !a.note && !!suspect(a.az, q.close), ...(a.profile ? { pr: a.profile } : {}), p: Number.isFinite(q.net_income_ttm) ? q.net_income_ttm > 0 : null, b: bb.year ?? null, sg: applying(sig), sh: shCode(s.shariah), ...forward(q), ...(ptb != null ? { ptb } : {}), at: s.quoteAt ? day(s.quoteAt) : null, ...(a.profile === 'L' ? { note: a.az > 0 ? L_NOTE : a.note, sus: a.az > 0 } : {}), ...(dl ? { az: null, u: 0, nf: 0, note: dl.short, sus: false, sg: {}, dl } : {}) })
     ;(details[bucketOf(s.sym)] ??= {})[s.sym] = { models: a.models.map((m) => ({ k: m.k, name: m.name, fam: m.fam, v: r4(m.v), used: m.used, why: m.why })), fams: a.families.map((x) => ({ k: x.k, name: x.name, v: r4(x.v), n: x.n })), profile: s.fair?.profile ?? null, blend: r4(s.fair?.blend), ind: q.industry ?? '',
       src: statementsSource(s), val, bb, sig, shariah: s.shariah ?? null, pace: pc, ...(sig.debt.on === true ? { debt: debtPanel(s) } : {}), key: keyNumbers(s, tg), ...(tg ? { tg } : {}), years: s.years ?? [],
       ...(s.change ? { ch: { kind: s.change.kind, from: s.change.from, was: s.change.was ?? null, src: s.change.src ?? null, months: monthsSince(s.change.from, s.quoteAt ?? now), cut: changeSentence(s.change, q.description, s.quoteAt ?? now), note: changeNote(s.change) } } : s.checked ? { checked: s.checked } : {}),
-      ...(s.ai ? { ct: contractsPanel(s, members, s.quoteAt ?? now) } : {}), ...(s.treasury ? { tr: treasuryPanel(s) } : {}), ...(PIPELINE.includes(a.profile) ? { sc: cashPanel(s) } : {}), score: Number.isFinite(s.score) ? +s.score.toFixed(1) : null, earn: fin(q.earnings_release_next_date), ...(dl ? { dl } : {}) }
+      ...(s.ai ? { ct: contractsPanel(s, members, s.quoteAt ?? now) } : {}), ...(s.treasury ? { tr: treasuryPanel(s) } : {}), ...(PIPELINE.includes(a.profile) ? { sc: cashPanel(s) } : {}), ...(a.profile === 'L' ? { ly: { ...s.sector, ...a.young } } : {}), score: Number.isFinite(s.score) ? +s.score.toFixed(1) : null, earn: fin(q.earnings_release_next_date), ...(dl ? { dl } : {}) }
   }
   // the same two lines for the indexes, from 2000 where the series reaches that far
   const idx = market?.idx ? Object.fromEntries(Object.entries(market.idx).map(([k, x]) => { const ms = Object.keys(x.c).filter((m) => m >= '2000-01').sort(); return [k, { name: x.name, src: x.src, ...pace(ms, ms.map((m) => x.c[m]), market.cpi) }] })) : null

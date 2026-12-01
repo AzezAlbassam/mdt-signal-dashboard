@@ -160,6 +160,9 @@ footer{font:400 12px/1.7 var(--f);color:var(--axt)}
 .ptable .th{font:500 11.5px/1.35 var(--f);color:var(--axt)}.ptable .me{font-weight:800;color:var(--acc)}
 .ltable{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr));gap:0 12px;font:400 13.5px var(--f);font-variant-numeric:tabular-nums;margin-top:14px}
 .ltable>div{padding:5px 0;border-bottom:1px solid var(--axis);min-width:0;color:var(--mut)}.ltable>div:not(:nth-child(4n+1)){text-align:end}
+.ytable{display:grid;grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr));gap:0 12px;font:400 13.5px var(--f);font-variant-numeric:tabular-nums;margin-top:14px}
+.ytable>div{padding:5px 0;border-bottom:1px solid var(--axis);min-width:0;color:var(--mut);text-align:end}.ytable>div.l{text-align:start;overflow-wrap:anywhere}
+.ytable .th{font:500 11.5px/1.35 var(--f);color:var(--axt)}.ytable .grp{grid-column:1/-1;text-align:start;font-weight:700;color:var(--ink);padding-top:12px;overflow-wrap:anywhere}.ytable .md{font-weight:800;color:var(--acc)}
 .ltable .th{font:500 11.5px/1.35 var(--f);color:var(--axt)}.ltable .tot{font-weight:700;color:var(--ink)}.ltable .me{font-weight:800;color:var(--acc)}
 .keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px 24px;margin-top:10px}
 .key{min-width:0}
@@ -237,6 +240,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   .vtable{gap:0 8px;font-size:13px}
   .ptable{gap:0 6px;font-size:12px}.ptable .th{font-size:10.5px}
   .ltable{gap:0 6px;font-size:12px}.ltable .th{font-size:10.5px}
+  .ytable{gap:0 6px;font-size:12px}.ytable .th{font-size:10.5px}
   .shr,.hrow{grid-template-columns:minmax(0,1fr) auto;gap:0 10px}
   .shr.th,.hrow.th,.frow.th{display:none}
   .shr>b,.hrow>b{grid-column:1/-1}
@@ -450,6 +454,17 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       <div class="tiles" id="scTiles"></div>
       <div class="src" id="scSrc"></div>
     </section>
+    <section class="panel s12" id="lyPanel" hidden>
+      <div class="keep">
+      <div class="eyebrow">An early valuation: listed recently</div>
+      <h2 class="claim" id="lyTitle"></h2>
+      <p class="sub" id="lySub"></p>
+      <p class="sub" id="lyDisc" hidden></p>
+      </div>
+      <div class="tiles" id="lyTiles"></div>
+      <div class="ytable" id="lyPeers"></div>
+      <div class="src" id="lySrc"></div>
+    </section>
     <section class="panel s12" id="modelsPanel">
       <div class="keep">
       <div class="eyebrow">Every model, one by one</div>
@@ -642,12 +657,14 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   let sel = null, pinnedUntil = 0, ring = [], cycle = []
 
   // ---- the Aziz Value card (the list's small one and the stock page's big one). Its title is its claim.
-  const cardClaim = (o) => (o.g == null ? (o.sus ? `$${o.s} is not ranked against its Aziz Value` : `$${o.s} has no Aziz Value`)
+  const early = (o) => o.pr === 'L' && o.az > 0 && o.c > 0 // rule L: an early valuation, shown with its gap, not ranked
+  const cardClaim = (o) => (early(o) ? (Math.abs(o.c / o.az - 1) < 0.005 ? `$${o.s} is priced at its early valuation of ${money(o, o.az)}` : `$${o.s} is priced ${pc0(o.c / o.az - 1)} ${o.c < o.az ? 'below' : 'above'} its early valuation of ${money(o, o.az)}`)
+    : o.g == null ? (o.sus ? `$${o.s} is not ranked against its Aziz Value` : `$${o.s} has no Aziz Value`)
     : Math.abs(o.d) < 0.005 ? `$${o.s} is priced at its Aziz Value of ${money(o, o.az)}` : `$${o.s} is priced ${pc0(o.d)} ${o.d < 0 ? 'below' : 'above'} its Aziz Value of ${money(o, o.az)}`)
   function cardHtml(o, bigCard) {
     const open = bigCard ? '' : `<div><a class="open" href="#s-${slug(o)}">Open its page →</a></div>`, from = o.at ? `Price from ${day(o.at)}` : 'No price is saved'
     const head = `<div class="eyebrow">Aziz Value</div><h2 class="claim">${esc(cardClaim(o))}</h2><div class="nm nmrow">${logoHtml(o)}<span>${esc(o.n)}</span></div>`
-    if (o.g == null) return `${head}<p class="sub">${esc(o.note ?? 'No Aziz Value for this stock')}.</p><div class="tiles">${tilesHtml([o.c > 0 ? [money(o, o.c), from] : null, o.az > 0 ? [money(o, o.az), 'the value the models compute, not ranked'] : null])}</div>${open}`
+    if (o.g == null) return `${head}<p class="sub">${esc(o.note ?? 'No Aziz Value for this stock')}.</p><div class="tiles">${tilesHtml([o.c > 0 ? [money(o, o.c), from] : null, o.az > 0 ? [money(o, o.az), o.pr === 'L' ? 'its early valuation against listed peers, not ranked' : 'the value the models compute, not ranked'] : null])}</div>${open}`
     return `${head}
       <p class="sub">${o.pr === 'S' ? 'Aziz Value is gross profit against its own history; the other models are shown, not counted' : o.pr === 'E' ? `Aziz Value is the plain average of its ${o.u} through-cycle ${plural(o.u, 'model')} (rule E: 10-year average earnings, 10-year average margin, its own P/S); the rest are shown, not counted` : `Aziz Value is the average of ${o.nf} ${plural(o.nf, 'family', 'families')} of valuation models; ${o.u} ${plural(o.u, 'model counts', 'models count')} for this stock`}</p>
       <svg class="gauge" role="img" aria-label="Price against Aziz Value"></svg>
@@ -845,9 +862,9 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     drawGauge($('sfv'), o)
     $('shot').hidden = o.g == null
     $('shot').disabled = true // until its models are loaded, which the image lists
-    for (const id of ['modelsCap', 'modelsTiles', 'models', 'modelsSrc', 'sigTitle', 'sigTiles', 'sigList', 'shTitle', 'shSub', 'shWhy', 'shRows', 'shCalc', 'shSrc', 'shNotes', 'debtTitle', 'debtSub', 'debtTiles', 'debtSrc', 'tgTitle', 'tgSub', 'tgTiles', 'tgTable', 'tgSrc', 'ctTitle', 'ctSub', 'ctTiles', 'ctPeers', 'ctSrc', 'trTitle', 'trSub', 'trTiles', 'trSrc', 'paceBox', 'valTitle', 'valSub', 'valTiles', 'zbar', 'valCap', 'valTable', 'bbTitle', 'bbSub', 'bbTiles', 'bbCap', 'keysTitle', 'keys', 'yearsTitle', 'yearsSub', 'yearsTiles', 'yearsCap']) $(id).innerHTML = ''
+    for (const id of ['modelsCap', 'modelsTiles', 'models', 'modelsSrc', 'sigTitle', 'sigTiles', 'sigList', 'shTitle', 'shSub', 'shWhy', 'shRows', 'shCalc', 'shSrc', 'shNotes', 'debtTitle', 'debtSub', 'debtTiles', 'debtSrc', 'tgTitle', 'tgSub', 'tgTiles', 'tgTable', 'tgSrc', 'ctTitle', 'ctSub', 'ctTiles', 'ctPeers', 'ctSrc', 'trTitle', 'trSub', 'trTiles', 'trSrc', 'lyTitle', 'lySub', 'lyDisc', 'lyTiles', 'lyPeers', 'lySrc', 'paceBox', 'valTitle', 'valSub', 'valTiles', 'zbar', 'valCap', 'valTable', 'bbTitle', 'bbSub', 'bbTiles', 'bbCap', 'keysTitle', 'keys', 'yearsTitle', 'yearsSub', 'yearsTiles', 'yearsCap']) $(id).innerHTML = ''
     for (const id of ['modelsSvg', 'debtSvg', 'ctSvg', 'trSvg', 'val', 'bb', 'years']) off($(id))
-    $('debtPanel').hidden = true; $('tgPanel').hidden = true; $('ctPanel').hidden = true; $('trPanel').hidden = true
+    $('debtPanel').hidden = true; $('tgPanel').hidden = true; $('ctPanel').hidden = true; $('trPanel').hidden = true; $('lyPanel').hidden = true
     $('modelsTitle').textContent = 'Opening its numbers…'
     let d = null
     try { d = await getDetail(o.sym) } catch (e) { if (openSym === o.sym) $('modelsTitle').textContent = `Could not load its numbers: ${e.message}` ; return }
@@ -858,7 +875,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     drawDetail(o, d)
   }
   const paceSrc = (o) => `The scale is in equal steps of growth, so a doubling is the same height everywhere. The latest months use the last consumer-price level published. Consumer prices: ${SNAP.cpiSrc ?? 'no source saved'}${SNAP.marketAt ? `, fetched ${SNAP.marketAt}` : ''}. ${o.at ? `Price from ${day(o.at)}.` : ''}`
-  function drawDetail(o, d) { drawCt(o, d); drawTr(o, d); drawSc(o, d); drawModels(o, d); drawSig(o, d); drawDebt(o, d); drawTg(o, d); drawSh(o, d); paceBlock($('paceBox'), d.pace, `$${o.s}`, paceSrc(o)); drawVal(o, d); drawBb(o, d); drawKeys(o, d); drawYears(o, d) }
+  function drawDetail(o, d) { drawCt(o, d); drawTr(o, d); drawSc(o, d); drawLy(o, d); drawModels(o, d); drawSig(o, d); drawDebt(o, d); drawTg(o, d); drawSh(o, d); paceBlock($('paceBox'), d.pace, `$${o.s}`, paceSrc(o)); drawVal(o, d); drawBb(o, d); drawKeys(o, d); drawYears(o, d) }
 
   // ---- every model: the counted ones as bars against today's price, then all of them in a table, each with its value or its reason
   function drawModels(o, d) {
@@ -881,7 +898,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       svg.innerHTML = s + words
     }
     const nOff = d.models.length - n
-    $('modelsTiles').innerHTML = tilesHtml([o.az > 0 ? [money(o, o.az), o.pr === 'S' ? 'Aziz Value: gross profit against its own history, the one counted model for a semiconductor maker' : o.pr === 'E' ? `Aziz Value: the plain average of its ${n} counted through-cycle ${plural(n, 'model')} (rule E)` : `Aziz Value: the average of ${d.fams.length} ${plural(d.fams.length, 'family', 'families')}, from the ${n} counted ${plural(n, 'model')}`] : null,
+    $('modelsTiles').innerHTML = tilesHtml([o.az > 0 ? [money(o, o.az), o.pr === 'L' ? `Early valuation: the plain mean of its ${n} counted ${plural(n, 'leg')} against listed peers (rule L), not ranked` : o.pr === 'S' ? 'Aziz Value: gross profit against its own history, the one counted model for a semiconductor maker' : o.pr === 'E' ? `Aziz Value: the plain average of its ${n} counted through-cycle ${plural(n, 'model')} (rule E)` : `Aziz Value: the average of ${d.fams.length} ${plural(d.fams.length, 'family', 'families')}, from the ${n} counted ${plural(n, 'model')}`] : null,
       n > 1 ? [`${money(o, used.at(-1).v)} to ${money(o, used[0].v)}`, 'from the lowest counted model to the highest'] : n ? [money(o, used[0].v), 'the only counted model'] : null,
       [`${nOff} of ${d.models.length}`, `${plural(nOff, 'model is', 'models are')} not counted; each says why in the table`]])
     $('models').innerHTML = FAM.map(([k, name]) => { const f = d.fams.find((x) => x.k === k); return `<div class="fam"><b>${name}</b><span>${f ? `${money(o, f.v)} from ${f.n} model${f.n === 1 ? '' : 's'}` : 'no model of this family counts for it'}</span></div>` +
@@ -1318,6 +1335,34 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     const how = p.src === 'sec' ? `cash (${p.cash.tag}) and borrowings (${p.debt?.how ?? 'none tagged'}) from ${filed(p.cash)}; shares from the cover page of ${filed(p.shares)}${cfo ? `; cash from operations over the 12 months to ${on(cfo)} from ${filed(cfo)}${cfo.how ? `, ${cfo.how}` : ''}` : ''}${p.rd12 ? `; research and development from ${filed(p.rd12)}${p.rd12.how ? `, ${p.rd12.how}` : ''}` : ''}${p.rpo ? `; backlog from ${filed(p.rpo)}` : ''}`
       : `the data source's latest quarter, because ${p.srcWhy ?? 'its SEC figures are not read'}`
     $('scSrc').textContent = `Source: ${how}. Months of cash = cash and short-term investments ÷ the cash its operations used over the last 12 months × 12. Why this panel: SIC ${p.sic}${p.sicd ? ` (${p.sicd})` : ''}, ${p.how}${p.quote ? `; its own description, ${p.quote.form} filed ${dmy(p.quote.filed)}: "${p.quote.quote}"` : ''}. Filed figures, not advice.`
+  }
+
+  // ---- a company listed recently (rule L, scripts/site/young.js): valued against listed peers on its sales, not ranked.
+  // The claim is the sales its price needs at the peers' multiple; the tiles are the two legs and that figure; the table
+  // is every peer with its reason, the group medians in the accent.
+  function drawLy(o, d) {
+    const p = d.ly, S = `$${o.s}`, usd = (x) => big({ cur: 'USD' }, x), legOf = (k) => p?.legs?.find((x) => x.k === k)
+    $('lyPanel').hidden = !p
+    if (!p) return
+    const listed = p.listed ? `Listed ${dmy(p.listed)}${p.ipoPrice ? ` at ${money(o, p.ipoPrice)}` : ''}` : 'Listed recently'
+    const fy = p.fy ? `one fiscal year on record (no comparative year)` : 'no fiscal year on record yet'
+    $('lyTitle').textContent = p.ratio != null ? `At its peers' sales multiple, ${S}'s price needs ${p.ratio.toFixed(1)} times the sales of its last four quarters`
+      : p.v > 0 ? `Against its listed peers, ${S} is worth ${money(o, p.v)} a share` : `${S} is listed recently and has no early valuation yet`
+    $('lySub').textContent = `${listed}: ${fy}, so its own history cannot value it. It is valued against listed peers on its sales, the plain mean of two legs: the last four quarters' sales at the peers' median EV/sales, and the latest quarter × 4 at their median EV/forecast sales (no analyst consensus is saved for ${S}, so the latest quarter × 4 stands in for its forecast). This rule is not backtested: prices for past newly listed companies are not available here, so the value is shown as an early valuation and ${S} is not ranked.${p.why ? ` ${p.why}.` : ''}`
+    $('lyDisc').hidden = !p.disclosure; $('lyDisc').textContent = p.disclosure ?? ''
+    const t = legOf('t'), f = legOf('f')
+    const leg = (x, what) => (x?.v > 0 ? [money(o, x.v), `${what}: ${usd(x.sales)} × ${xx(x.m)} the peers' median, plus cash less borrowings, a share`] : [null, `${what}: ${x?.why ?? p.why ?? 'no value'}`])
+    $('lyTiles').innerHTML = tilesHtml(p.why ? [] : [leg(t, "Trailing leg, the last four quarters' sales"), leg(f, 'Forward leg, the latest quarter × 4'),
+      p.needs != null ? [usd(p.needs), `the sales of a year its price needs at the peers' median ${xx(p.mT)}: ${p.ratio.toFixed(1)} times its last four quarters' ${usd(p.ttm.v)}. Shown, not counted`, true] : [null, "The sales the price needs: no price or no peers' multiple"]])
+    const cell = (v, cls = '') => `<div${cls ? ` class="${cls}"` : ''}>${esc(v)}</div>`, one = (p.groups ?? []).length === 1
+    $('lyPeers').innerHTML = !(p.groups ?? []).length ? '' : ['Peer, and why it is one', 'EV / sales, last 12 months', 'EV / forecast sales', 'Price from'].map((h, i) => cell(h, `th${i ? '' : ' l'}`)).join('') +
+      p.groups.map((g) => (one ? '' : `<div class="grp">${esc(`${g.name}: ${pc0(g.wT)} of its last four quarters' sales, ${pc0(g.wF)} of its latest quarter's`)}</div>`) +
+        g.rows.map((x) => cell(`$${x.sym.split(':')[1]} · ${x.why}${x.none ? ` (${x.none})` : ''}`, 'l') + cell(x.evs != null ? xx(x.evs) : x.evsOut != null ? `${xx(x.evsOut)}, over 100: left out` : '—') + cell(x.fevs != null ? xx(x.fevs) : x.fevsOut != null ? `${xx(x.fevsOut)}, over 100: left out` : '—') + cell(x.at ? day(new Date(x.at).toISOString()) : '—')).join('') +
+        cell(`Median${one ? '' : `, ${g.name}`} (${g.nT} and ${g.nF} peers)`, 'l md') + cell(g.medT != null ? xx(g.medT) : 'too few', 'md') + cell(g.medF != null ? xx(g.medF) : 'too few', 'md') + cell('', 'md')).join('') +
+      (one ? '' : cell("Weighted by its segments' sales", 'l md') + cell(p.mT != null ? xx(p.mT) : '—', 'md') + cell(p.mF != null ? xx(p.mF) : '—', 'md') + cell('', 'md'))
+    const qs = (p.quarters ?? []).filter((x) => (p.ttm?.q ?? []).includes(x.q) || x.q === p.last?.q)
+    const src = (x) => x?.src ?? 'its filings'
+    $('lySrc').textContent = `Why rule L: ${p.how}. Sales by quarter: ${qs.map((x) => `${x.q} ${usd(x.rev)} (${src(x)})`).join('; ')}.${p.segSrc ? ` Segments: ${p.segSrc}.` : ''}${p.cash ? ` Cash and short-term investments ${usd(p.cash.v)}, borrowings and finance leases ${usd(p.debt.v)}: ${p.cash.src ?? `${p.cash.form ?? 'its filing'} for ${p.cash.end ? dmy(p.cash.end) : 'its latest quarter'}${p.cash.tag ? ` (${p.cash.tag}; borrowings: ${p.debt.how ?? 'none tagged'})` : ''}`}.` : ''}${p.shares ? ` Shares: ${Math.round(p.shares.v).toLocaleString('en-US')}, ${p.shares.src}.` : ''}${p.cap ? ` Market value ${usd(p.cap)} at ${money(o, o.c)}${o.at ? ` (${day(o.at)})` : ''}; enterprise value ${usd(p.ev)}.` : ''} Peers: frozen by hand before the first run, each with its reason; EV = its saved market value plus borrowings and finance leases less cash from its latest SEC balance sheet; sales of the last 12 months from the site's statements; forecast sales: the data source's consensus for the fiscal year in progress, as saved; a multiple over 100 is left out; 5 peers with a value are needed.${(() => { const nd = [...new Set((p.groups ?? []).flatMap((g) => g.rows).filter((x) => x.noDebt).map((x) => `$${x.sym.split(':')[1]}`))]; return nd.length ? ` No borrowings are tagged at the latest balance sheet of ${nd.join(', ')}, so none are counted.` : '' })()} It moves to the normal method once two fiscal years are filed (its first 10-K and the year before it). Orange: the medians. Filed figures, not advice.`
   }
 
   // ---- the growth line and the risk line (scripts/site/pace.js), for a stock and for an index. One claim (the growth

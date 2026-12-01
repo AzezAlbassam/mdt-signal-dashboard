@@ -536,3 +536,32 @@ weekly (progress/SHARIAH-REFRESH.md step 2b) and before compute in each earnings
 (progress/EARNINGS-WATCH.md step 11). First run (703 US stocks): $ROKU acquired by Fox Corporation (8-K of 6 Nov 2026)
 -> $FOXA, $INDV merged with Supernus Pharmaceuticals and renamed (8-K of 2 Nov 2026) -> $SUPN; no other symbol of the
 list is missing from SEC's ticker list.
+
+## Newly listed companies: rule L (2026-12-01, plan D3)
+
+The owner: a valuation for $SPCX and $ANT, which have no fiscal year on record, researched first and written down before
+it is run. The research (Damodaran, McKinsey, the CFA curriculum, Kim and Ritter 1999, Purnanandam and Swaminathan 2004,
+Liu, Nissim and Thomas 2002; the filings; the peer lists) is in the scratchpad `d3/RESULT.md`. The rule is the header of
+`scripts/site/young.js`, committed (5741df4) before its first run on real data; one POST-HOC change after it, marked there.
+- Who: a US stock whose SEC statements hold fewer than 2 fiscal years, counting the comparative year of its first 10-K
+  (shadow.js `secInfo` carries `young`); or one with no SEC statements whose figures are in the hand file. After P and T,
+  before B ... S. Inside it, a company on B, D, N or M's lists that loses money on its quarters takes that rule.
+- Value: the plain mean of two legs against a frozen hand list of listed peers (5 at least, a reason each, per segment
+  when the 10-Q reports segments): the last four quarters' sales x the peers' median EV/sales, and the latest quarter x 4
+  x their median EV/forecast sales; plus cash, less borrowings and finance leases (the site's SEC statements; the
+  prospectus's pro forma until the first 10-Q), over every share class with economic rights. Shown as "an early
+  valuation", not ranked (`sus`), until a backtest supports it (prices for past IPOs are not available here). Shown, not
+  counted: the sales the price needs at the peers' multiple.
+- Data: the hand file is the artifact document `azsec/listed` (prospectus quarters with filing and page, segment sales,
+  ANT's post-IPO cash, debt and shares, the peer lists with reasons, the disclosure line for ANT). Private: never
+  committed. `sector.js` reads it from `<export>/azsec/listed.json` and writes the L rows with its own (azsector/rows);
+  `aziz.js` values them; `snapshot.js` carries `ly`; the page draws the panel "An early valuation: listed recently".
+  `sector.js` reads peers' borrowings from `<scratchpad>/secstmt/out/stocks` (the same folder as `--statements`).
+- To add a company to L's valued list: read its prospectus figures and pick its peers by hand, with a reason each, into
+  `azsec/listed` BEFORE its first run. Without a peer list it shows its reason and no value.
+- First run, 2026-12-01 (prices of 1 Dec, 14:06 UTC, i.e. the 30 Nov close; peers' saved quotes of 27 Nov): $SPCX $18.86
+  (trailing $14.30, forward $23.41; its price needs 12.7 times its last four quarters' sales); $ANT $39.59 (trailing
+  $31.78, forward $47.39; 4.4 times). Four other companies in L have no peer list yet; five took B or D inside L.
+  $ANT was added to lists/us for this (document lists/us, version 11), and the prices of $SPCX, $ANT, $FOXA and $SUPN
+  were saved as azq/2026-12-01-01 (one TradingView call; price columns only).
+

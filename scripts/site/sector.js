@@ -97,6 +97,9 @@
 //   method better than today's (software: the cross-section regression missed by 65% against 49%; semiconductors: the
 //   through-cycle set 40% against 37%; solar 94% against 65%). (Semiconductors: superseded by rule S below.)
 // Precedence: rules P and T (change.js) first; then B, D, N, E, M in that order.
+// RULE L (added 2026-12-01, plan D3; its rules are the header of scripts/site/young.js, committed before its first run):
+//   a company with fewer than 2 fiscal years on record comes after P and T and before every rule here; inside it, a
+//   company on B, D, N or M's lists that loses money on its quarters takes that rule (pipelineOf), marked `young`.
 //
 // RULE S (added 2026-12-01, after the pre-registered valuation backtest; approved by the owner the same day, «موافق
 //   بدل»): semiconductors and electronic components are valued on "gross profit against its own history" (model `pgp`,
@@ -129,6 +132,7 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { flow12, lastInstant } from './change.js'
+import { youngRow, quartersOf, lossOnQuarters, peerRow } from './young.js'
 import { financialSic } from '../../engine/fairvalue.js'
 
 export { financialSic }
@@ -169,6 +173,12 @@ export function ruleOf({ T, sic, hist, cfo12, preRevenue, hand = {}, smTagged = 
     return { rule: 'Mp', how: `SIC ${c}, a producer` }
   }
   return null
+}
+
+/** Rule L's pipeline arm (scripts/site/young.js L0): the rule a company on B, D, N or M's lists takes, by SIC or the hand lists. */
+export function pipelineOf(sic, T, hand = {}) {
+  const c = +sic
+  return SIC.B.includes(c) ? 'B' : SIC.D.includes(c) || hand.quantum?.[T] ? 'D' : SIC.N.includes(c) || (c === 3674 && hand.solar?.[T]) ? 'N' : SIC.M.includes(c) ? 'M' : null
 }
 
 /** Rule S: the protocol's SEMI group (SIC 3670-3679). Applied only where ruleOf gives no rule. */
@@ -302,6 +312,32 @@ async function main() {
     return { acc: x.acc ?? acc, rep: x.rep ?? rep, filed: x.filed ?? r.filingDate[i], ...smTotal(x.facts, x.rep ?? rep) }
   }
   const rows = {}, report = { rows: [], kept: [], errors: [], financial: [] }
+  // rule L (young.js): the hand file of figures read from prospectuses and the frozen peer lists (document azsec/listed)
+  const LH = existsSync(`${dir}/azsec/listed.json`) ? JSON.parse(readFileSync(`${dir}/azsec/listed.json`, 'utf8')).stocks ?? {} : {}
+  const bySym = Object.fromEntries(computed.stocks.map((x) => [x.sym, x]))
+  // cash, and borrowings plus finance-lease liabilities, at the latest balance sheet with cash in company facts: for a company
+  // with no SEC statements file (young.js L3, L4, POST-HOC p1)
+  const evBal = (cf) => {
+    const x = cf?.facts?.['us-gaap'] ? balance(cf, balanceAt) : null
+    if (!x) return null
+    const b = balanceAt(cf, x.end), fl = !b.debt?.leaseIn && b.finl?.v > 0 ? b.finl.v : 0
+    return { ...x, noDebt: !b.debt, debt: { ...x.debt, v: x.debt.v + fl, ...(fl ? { finl: fl, how: `${x.debt.how ?? 'borrowings'} plus finance-lease liabilities` } : {}) } }
+  }
+  // POST-HOC p1 (young.js): the site's SEC statements' latest quarter, as the loader read it (balanceAt with the latest
+  // 10-K's balance-sheet lines): borrowings (total_debt) plus finance leases not inside them, and cash_sti
+  const evSec = (sym) => {
+    const f = `${S}/secstmt/out/stocks/${sym.replace(':', '_')}.json`
+    if (!existsSync(f)) return null
+    const q = JSON.parse(readFileSync(f, 'utf8')).fq, i = (q?.labels?.length ?? 0) - 1, at = (k) => q?.series?.[k]?.[i] ?? {}
+    const d = at('total_debt'), l = at('leases'), c = at('cash_sti')
+    if (i < 0 || c.value == null) return null
+    const finl = /CapitalLease/.test(d.tag ?? '') ? 0 : (l.from ?? []).filter((x) => /^FinanceLease/.test(x.tag ?? '')).reduce((a, x) => a + x.value, 0)
+    return { end: q.ends[i], cash: c.value, debt: (d.value ?? 0) + finl, noDebt: d.value == null, how: `its SEC statements, quarter ended ${q.ends[i]}`, cashTag: c.tag ?? null, debtTag: d.tag ?? null, finl }
+  }
+  const peersOf = (list) => list.map((p) => {
+    const t = p.sym.split(':')[1], ck = cikOf[t.replace('.', '-')], e = evSec(p.sym), b = e ? null : ck ? evBal(factsOf(ck)) : null
+    return peerRow(p, bySym[p.sym], e ?? (b ? { cash: b.cash.v, debt: b.debt.v, how: `${b.cash.form} for ${b.end}`, ...(b.noDebt ? { noDebt: true } : {}) } : null))
+  })
   const us = computed.stocks.filter((s) => s.market === 'us')
   let k = 0
   for (const s of us) {
@@ -312,18 +348,34 @@ async function main() {
     try {
       const sub = get(`https://data.sec.gov/submissions/CIK${String(cik).padStart(10, '0')}.json`), c = +sub?.sic
       if (financialSic(c) || s.q?.sector === 'Finance') report.financial.push({ T, sic: c, sicd: sub?.sicDescription ?? null, tv: s.q?.sector ?? null, financial: financialSic(c) })
+      // rule L: fewer than 2 fiscal years (shadow.js secInfo `young`), or no SEC statements and figures in the hand file
+      const young = s.sec?.young ?? (s.statements !== 'sec' && LH[s.sym] ? { fy: 0, before: 0, q: [] } : null)
+      let yr = null
+      if (young && !s.ai && !s.treasury) {
+        const lt = lossOnQuarters(quartersOf(young, LH[s.sym])), pr = pipelineOf(c, T, hand), $m = (x) => `${(x / 1e6).toFixed(1)}M`
+        if (pr && lt.in) yr = { rule: pr, how: `listed recently (${young.fy ? 'one fiscal year' : 'no fiscal year'} on record); over its last ${lt.n} filed quarters a net loss of ${$m(-lt.ni)} and cash used in operations of ${$m(-lt.cfo)}` }
+        else {
+          const cf = factsOf(cik), h = LH[s.sym], tg = s.tangFacts?.shares, cs = coverShares(cf)
+          const e = evSec(s.sym), bal = h?.balance ? { cash: { v: h.balance.cash, end: h.balance.end, src: h.balance.src }, debt: { v: h.balance.debt, end: h.balance.end, src: h.balance.src } }
+            : e ? { cash: { v: e.cash, end: e.end, tag: e.cashTag, src: `${e.how}: cash ${e.cashTag}` }, debt: { v: e.debt, end: e.end, how: `${e.debtTag ?? 'no borrowings tagged'}${e.finl ? ' plus finance-lease liabilities' : ''}` } } : evBal(cf)
+          const shares = h?.shares ? { v: h.shares.v, end: h.shares.end, src: h.shares.src } : tg?.v > 0 ? { v: tg.v, end: tg.asOf, src: `${tg.how} of its ${s.tangFacts.form} for ${s.tangFacts.end} (${s.tangFacts.accn}, filed ${s.tangFacts.filed})` } : cs ? { v: cs.v, end: cs.end, src: `the cover page of its ${cs.form} (${cs.accn}, filed ${cs.filed})` } : null
+          rows[s.sym] = youngRow({ s, young, hand: h, sic: c, sicd: sub?.sicDescription ?? null, peersOf, bal, shares })
+          report.rows.push({ T, rule: 'L', sic: c, how: rows[s.sym].how, why: rows[s.sym].why ?? null })
+          continue
+        }
+      }
       const all = [...SIC.B, ...SIC.D, ...SIC.N, ...SIC.E, 1381, ...SIC.M], semi = semiOf(c), viaHand = hand.quantum?.[T] || (c === 3674 && hand.solar?.[T])
-      if (!all.includes(c) && !semi && !viaHand) continue
+      if (!yr && !all.includes(c) && !semi && !viaHand) continue
       if (s.ai || s.treasury) { report.kept.push({ T, sic: c, why: s.ai ? 'rule P first' : 'rule T first' }); continue }
-      if (semi && !viaHand) { rows[s.sym] = { rule: 'S', sic: c, sicd: sub.sicDescription ?? null, how: semi.how }; report.rows.push({ T, rule: 'S', sic: c, how: semi.how, src: null }); continue } // rule S: only N or D (by the hand lists) can come first in 3670-3679
+      if (semi && !viaHand && !yr) { rows[s.sym] = { rule: 'S', sic: c, sicd: sub.sicDescription ?? null, how: semi.how }; report.rows.push({ T, rule: 'S', sic: c, how: semi.how, src: null }); continue } // rule S: only N or D (by the hand lists) can come first in 3670-3679
       const cf = factsOf(cik), cfoSec = flow12(cf, ['NetCashProvidedByUsedInOperatingActivities', 'NetCashProvidedByUsedInOperatingActivitiesContinuingOperations'])
       const q = s.q ?? {}, cfo12 = cfoSec ? pick(cfoSec) : Number.isFinite(q.cash_f_operating_activities_ttm) ? { v: q.cash_f_operating_activities_ttm, src: 'quote' } : null
       const sm = SIC.E.includes(c) || c === 1381 ? smOf(cik, sub) : null
       const preRevenue = s.fair?.profile === 'Pre-revenue' || !(q.total_revenue_ttm > 0)
-      const r = ruleOf({ T, sic: c, hist: s.hist, cfo12: cfo12?.v, preRevenue, hand, smTagged: sm?.v > 0 }) ?? semi
+      const r = yr ?? ruleOf({ T, sic: c, hist: s.hist, cfo12: cfo12?.v, preRevenue, hand, smTagged: sm?.v > 0 }) ?? semi
       if (!r) { report.kept.push({ T, sic: c, why: c === 1381 ? `SIC 1381 and its 10-K does not tag the standardized measure (${sm?.why ?? 'none'})` : lossTest(s.hist, cfo12?.v).why }); continue }
       if (r.rule === 'G') { report.kept.push({ T, sic: c, why: `gold or silver producer, today's method (${r.how})` }); continue }
-      const row = { rule: r.rule, sic: c, sicd: sub.sicDescription ?? null, how: r.how, ...(r.by ? { by: r.by } : {}), cfo12 }
+      const row = { rule: r.rule, sic: c, sicd: sub.sicDescription ?? null, how: r.how, ...(r.by ? { by: r.by } : {}), ...(yr ? { young: true } : {}), cfo12 }
       if (r.by === 'quantum') row.quote = hand.quantum[T]
       if (r.by === 'solar') row.quote = hand.solar[T]
       if (PIPELINE.includes(r.rule)) {

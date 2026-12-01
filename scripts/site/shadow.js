@@ -56,6 +56,7 @@
 //                  TradingView), and the page and the models then read them as not reported.
 import fs from 'node:fs'
 import path from 'node:path'
+import { youngFacts } from './young.js'
 
 export const FIELDS = ['revenue', 'gross_profit', 'net_income', 'eps', 'fcf', 'ebitda', 'total_debt']
 const val = (x) => (Number.isFinite(x?.value) ? x.value : null)
@@ -134,7 +135,8 @@ export function secInfo(sec, free = debtFree(sec)) {
   const i = q.labels.length - 1, rows = i < 0 ? [] : ['net_income', 'revenue', 'eps', 'cfo'].flatMap((k) => { const x = q.series[k]?.[i]; return x ? [x, ...(Array.isArray(x.from) ? x.from.filter((f) => typeof f === 'object') : [])] : [] }).filter((x) => x.filed && x.accn)
   const top = rows.sort((a, b) => b.filed.localeCompare(a.filed))[0]
   const end = q.ends?.[i] ?? null, latest = top ? { form: top.form ?? (end && end === y.ends?.at(-1) ? '10-K' : '10-Q'), end, filed: top.filed, accn: top.accn } : null
-  return { at: sec.at ?? null, latest, ebitda: sec.meta?.ebitda?.definition ?? null, why, hist }
+  // rule L (scripts/site/young.js): fewer than 2 fiscal years, so what that rule needs; else null
+  return { at: sec.at ?? null, latest, ebitda: sec.meta?.ebitda?.definition ?? null, why, hist, young: youngFacts(sec) }
 }
 const toUnix = (d) => (d ? Date.parse(d + 'T00:00:00Z') / 1000 : null)
 const qn = (l) => { const m = /^Q([1-4]) (\d{4})$/.exec(l ?? ''); return m ? +m[2] * 4 + +m[1] : null }

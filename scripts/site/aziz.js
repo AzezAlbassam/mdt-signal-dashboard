@@ -28,9 +28,13 @@
 // semiconductor or electronic-component maker (SEC SIC 3670-3679) has gross profit against its own history (`pgp`) as its
 // Aziz Value; every other model is shown, not counted, with SEMI_WHY; with no pgp value it has no Aziz Value and pgp's
 // own reason is its note. The history cut, P, T, B, D, N, E, M and F come first.
+// 2026-12-01 (rule L, written in scripts/site/young.js's header before its first run): a company with fewer than 2 fiscal
+// years is valued on two legs against its listed peers' sales multiples (their plain mean); every other model is shown,
+// not counted. One that takes rule B, D, N or M inside L (`young`) gets that rule's treatment without its saved years.
 import { extraModels } from './models.js'
 import { changeSentence, OWN_HISTORY } from './change.js'
 import { PIPELINE, NOTE as SECTOR_NOTE, WHO, throughCycle, reserveValue, SEMI_WHY } from './sector.js'
+import { youngValue, L_WHY } from './young.js'
 
 export const FAMILIES = { earn: 'Earnings', cash: 'Cash flow', sales: 'Sales', assets: 'Assets', peers: 'Its industry' }
 // [key, name, family]; the first nine are the stocks page's engine, the rest scripts/site/models.js
@@ -118,6 +122,12 @@ export function whyFar(k, s) {
 export function azizValue(s, peers = {}, now = Date.now()) {
   const blank = (note) => ({ az: null, used: 0, families: [], note, models: MODELS.map(([k, name, fam]) => ({ k, name, fam, v: null, used: false, why: note })) })
   if (!s.q || !pos(s.q.close)) return blank('No saved price for this stock yet')
+  // rule L comes before the check for saved fiscal years: it is for companies that have fewer than two
+  if (s.sector?.rule === 'L') return youngAz(s)
+  if (s.sector?.young && PIPELINE.includes(s.sector.rule)) {
+    const why = `Not counted: ${SECTOR_NOTE[s.sector.rule].replace(/^V/, 'it is v')} (rule ${s.sector.rule}: ${WHO[s.sector.rule]}, listed recently)`
+    return { az: null, used: 0, families: [], note: SECTOR_NOTE[s.sector.rule], models: MODELS.map(([k, name, fam]) => ({ k, name, fam, v: null, used: false, why })), profile: s.sector.rule }
+  }
   if (s.noFin || !s.hasFin) return blank(s.statements === 'sec' && s.sec?.why?.fin ? s.sec.why.fin[0].toUpperCase() + s.sec.why.fin.slice(1) : 'No annual financial statements are saved for this stock')
   if (!s.fair && !(s.ai || s.treasury || s.change || s.sector)) return blank('The engine could not value it from the saved statements')
   const f = s.fair ?? { values: {}, profile: null }, pre = f.profile === 'Pre-revenue', extra = extraModels(s, peers, now)
@@ -214,6 +224,16 @@ function semiValue(models, cut) {
   if (!(g.v > 0)) return { az: null, used: 0, families: [], note: g.why, models, profile: 'S' }
   Object.assign(g, { used: true, why: null })
   return { az: g.v, used: 1, families: famsOf([g]), note: null, models, profile: 'S' }
+}
+// rule L (scripts/site/young.js): the two legs against listed peers, their plain mean; every other model shown, not counted
+const L_NAMES = { t: "Peers' EV/sales on its last four quarters' sales", f: "Peers' forecast EV/sales on its latest quarter × 4" }
+const cap1 = (x) => (x ? x[0].toUpperCase() + x.slice(1) : x)
+function youngAz(s) {
+  const y = youngValue(s.sector, s.q.close), f = s.fair?.values ?? {}
+  const legs = (y.legs.length ? y.legs : [{ k: 't' }, { k: 'f' }]).map((l) => ({ k: `l${l.k}`, name: L_NAMES[l.k], fam: 'peers', v: pos(l.v) ? l.v : null, used: pos(l.v), why: pos(l.v) ? null : cap1(l.why ?? y.why) }))
+  const used = legs.filter((m) => m.used)
+  return { az: y.v, used: used.length, families: famsOf(used), note: y.v ? null : y.why, profile: 'L', young: y,
+    models: [...legs, ...MODELS.map(([k, name, fam]) => ({ k, name, fam, v: pos(f[k]) ? f[k] : null, used: false, why: L_WHY }))] }
 }
 const TR_WHY = 'Not counted for a crypto-treasury company: it is worth the coins it holds less what it owes'
 const famsOf = (used) => Object.entries(FAMILIES).map(([k, name]) => { const v = used.filter((m) => m.fam === k).map((m) => m.v); return v.length ? { k, name, v: mean(v), n: v.length } : null }).filter(Boolean)

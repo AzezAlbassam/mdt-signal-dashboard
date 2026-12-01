@@ -74,3 +74,32 @@ test('youngRow: no hand list, a financial company, and a full row with segments'
   assert.equal(r.mT, 0.75 * 2 + 0.25 * 6); assert.equal(r.mF, 0.75 * 2 + 0.25 * 6)
   assert.equal(youngValue(r, 10).v, (300 + 5 + 480 + 5) / 2)
 })
+
+test('aziz.js and snapshot.js: an L stock has an early valuation, shown and not ranked; a young pipeline stock gets that rule', async () => {
+  const { azizValue } = await import('../scripts/site/aziz.js')
+  const { buildSnapshot, bucketOf } = await import('../scripts/site/snapshot.js')
+  const { L_NOTE, L_WHY } = await import('../scripts/site/young.js')
+  const row = { rule: 'L', young: true, mT: 5, mF: 4, ttm: { v: 100e6 }, last: { rev: 40e6 }, cash: { v: 50e6 }, debt: { v: 30e6 }, shares: { v: 10e6 }, groups: [] }
+  const s = { sym: 'NASDAQ:NEWCO', market: 'us', q: { close: 120, description: 'Newco' }, hasFin: false, noFin: true, fair: null, hist: [], sector: row }
+  const a = azizValue(s)
+  assert.equal(a.profile, 'L'); assert.equal(a.az, (52 + 66) / 2); assert.equal(a.used, 2)
+  assert.deepEqual(a.models.slice(0, 2).map((m) => [m.k, m.fam, m.used]), [['lt', 'peers', true], ['lf', 'peers', true]])
+  assert.ok(a.models.slice(2).every((m) => !m.used && m.why === L_WHY))
+  const none = azizValue({ ...s, sector: { ...row, why: 'No hand-read list of listed peers exists for it yet' } })
+  assert.equal(none.az, null); assert.match(none.note, /No hand-read list/); assert.match(none.models[0].why, /No hand-read list/)
+  const bio = azizValue({ ...s, sym: 'NASDAQ:NEWBIO', sector: { rule: 'B', young: true } })
+  assert.equal(bio.profile, 'B'); assert.match(bio.models[0].why, /listed recently/)
+  const snap = buildSnapshot({ stocks: [s, { ...s, sym: 'NASDAQ:NOPEER', sector: { ...row, why: 'No hand-read list of listed peers exists for it yet' } }] }, Date.UTC(2026, 11, 1))
+  const o = snap.stocks.find((x) => x.s === 'NEWCO'), d = snap.details[bucketOf(o.sym)][o.sym]
+  assert.deepEqual([o.pr, o.az, o.sus, o.note], ['L', 59, true, L_NOTE])
+  assert.equal(d.ly.ratio, 2.36); assert.equal(d.ly.legs.length, 2)
+  const n = snap.stocks.find((x) => x.s === 'NOPEER')
+  assert.deepEqual([n.pr, n.az, n.sus], ['L', null, false]); assert.match(n.note, /No hand-read list/)
+})
+
+test("L0's pipeline arm: the rule a company on B, D, N or M's lists takes inside L", async () => {
+  const { pipelineOf } = await import('../scripts/site/sector.js')
+  assert.deepEqual([2834, 3721, 3690, 1000, 7370, 3674].map((c) => pipelineOf(c, 'X')), ['B', 'D', 'N', 'M', null, null])
+  assert.equal(pipelineOf(7372, 'QQ', { quantum: { QQ: {} } }), 'D')
+  assert.equal(pipelineOf(3674, 'SS', { solar: { SS: {} } }), 'N')
+})
