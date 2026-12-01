@@ -8,6 +8,9 @@
 // and `pr: 'treasury'`, a stock with a change of business `ch` (the evidence and, under 36 months, the sentence).
 // 2026-12-01: `pring`, StockCharts' Pring Bottom Fisher for the Market page (scripts/site/pring.js; its series is StockCharts'
 // data, so it comes only from the private database through compute.cjs, never from a file in this repository).
+// 2026-12-01: `tg`, what would be left for the common shareholders (scripts/site/tangible.js, from the private documents
+// aztang/bNN through compute.cjs: s.tangFacts): tangible book, net current assets and a liquidation value a share; two
+// of them also in the key numbers, and `ptb` (price ÷ tangible book) on the list row for its sort. US stocks only.
 // 2026-12-01: rules B, D, N, E and M (scripts/site/sector.js; its rows are `s.sector`, from the private document
 // azsector/rows given as the second argument): `pr` is the rule, and a stock valued on cash and runway carries `sc`.
 // The plain snapshot holds TradingView's numbers for the owner's own use: it stays out of the repository
@@ -25,6 +28,7 @@ import { listing } from './zones.js'
 import { debtPanel } from './debt.js'
 import { cutStock, contractsPanel, navOf, changeSentence, changeNote, monthsSince } from './change.js'
 import { cashPanel, PIPELINE } from './sector.js'
+import { tangiblePanel, priceToTangible } from './tangible.js'
 
 const fin = (x) => (Number.isFinite(x) ? x : null)
 const r4 = (x) => (Number.isFinite(x) ? +x.toPrecision(6) : null)
@@ -36,11 +40,12 @@ export const suspect = (az, close) => (!(az > 0 && close > 0) ? null : az > 3 * 
 export const bucketOf = (sym) => `b${String([...sym].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 32).padStart(2, '0')}`
 
 /** The key numbers of a stock, each with its value or the reason it has none. */
-export function keyNumbers(s) {
+export function keyNumbers(s, tg = null) {
   const q = s.q ?? {}, lost = Number.isFinite(q.earnings_per_share_diluted_ttm) && q.earnings_per_share_diluted_ttm <= 0
   const N = 'Not reported by the data source'
   const row = (k, label, v, unit, why) => ({ k, label, v: fin(v), unit, why: Number.isFinite(v) ? null : why })
   const runway = q.free_cash_flow_ttm < 0 && q.cash_n_short_term_invest_fq > 0 ? q.cash_n_short_term_invest_fq / -q.free_cash_flow_ttm : null
+  const tgWhy = !tg ? (s.market === 'sa' ? 'Saudi companies do not file with the SEC; their balance sheets are not read here' : 'Its SEC balance sheet has not been read for this panel yet') : tg.none ?? (tg.fin ? 'Does not fit a bank or an insurer: its assets are loans and securities, and its balance sheet has no current assets' : tg.why)
   const margin = Number.isFinite(q.net_income_ttm) && q.total_revenue_ttm > 0 ? (100 * q.net_income_ttm) / q.total_revenue_ttm : null
   return [
     row('cap', 'Market value', q.market_cap_basic, 'money', N),
@@ -61,6 +66,8 @@ export function keyNumbers(s) {
     row('target', "Analysts' 1-year target", q.price_target_1y, 'price', 'No analyst publishes a target for it'),
     row('hi', '52-week high', q.price_52_week_high, 'price', N),
     row('lo', '52-week low', q.price_52_week_low, 'price', N),
+    row('tbps', 'Tangible book a share', tg?.tb, 'price', tgWhy),
+    row('ncav', 'Net current assets a share', tg?.ncav, 'price', tgWhy),
     row('runway', 'Cash runway at the current burn', runway, 'years', q.free_cash_flow_ttm >= 0 ? 'It is not burning cash: free cash flow is positive' : 'Cash or free cash flow is not reported'),
   ]
 }
@@ -91,10 +98,11 @@ export function buildSnapshot(computed, now = Date.now(), market = null) {
     const pc = s.change && !s.px?.t?.length ? { none: changeSentence(s.change, q.description, s.quoteAt ?? now) ?? 'No monthly prices are saved since its present business started' } : s.market !== 'us' ? { none: 'No consumer-price series is saved for this market, so the inflation lines are not drawn' } : !market?.cpi ? { none: 'No consumer-price series is saved' }
       : !own ? { none: s.px?.t?.length ? 'Its saved monthly prices are more than a month older than its quote' : 'No monthly prices are saved for this stock' } : own.months.length < 13 ? { none: `Only ${own.months.length} months of its own prices are saved` } : pace(own.months, own.closes, market.cpi)
     const sig = signals(s, val, bb, pc)
+    const tg = s.market === 'us' ? tangiblePanel(s.tangFacts, q) : null, ptb = priceToTangible(tg)
     stocks.push({ sym: s.sym, s: t, x, m: s.market, fav: !!s.fav, n: q.description ?? '', sec: q.sector ?? '', cur: q.currency ?? (s.market === 'sa' ? 'SAR' : 'USD'), c: fin(q.close), ch: Number.isFinite(q.change) ? +q.change.toFixed(2) : null,
-      lg: /^[a-z0-9-]{1,80}$/.test(s.logo ?? '') ? s.logo : null, az: r4(a.az), u: a.used, nf: a.families.length, note: a.note ?? suspect(a.az, q.close), sus: !a.note && !!suspect(a.az, q.close), ...(a.profile ? { pr: a.profile } : {}), p: Number.isFinite(q.net_income_ttm) ? q.net_income_ttm > 0 : null, b: bb.year ?? null, sg: applying(sig), sh: shCode(s.shariah), ...forward(q), at: s.quoteAt ? day(s.quoteAt) : null })
+      lg: /^[a-z0-9-]{1,80}$/.test(s.logo ?? '') ? s.logo : null, az: r4(a.az), u: a.used, nf: a.families.length, note: a.note ?? suspect(a.az, q.close), sus: !a.note && !!suspect(a.az, q.close), ...(a.profile ? { pr: a.profile } : {}), p: Number.isFinite(q.net_income_ttm) ? q.net_income_ttm > 0 : null, b: bb.year ?? null, sg: applying(sig), sh: shCode(s.shariah), ...forward(q), ...(ptb != null ? { ptb } : {}), at: s.quoteAt ? day(s.quoteAt) : null })
     ;(details[bucketOf(s.sym)] ??= {})[s.sym] = { models: a.models.map((m) => ({ k: m.k, name: m.name, fam: m.fam, v: r4(m.v), used: m.used, why: m.why })), fams: a.families.map((x) => ({ k: x.k, name: x.name, v: r4(x.v), n: x.n })), profile: s.fair?.profile ?? null, blend: r4(s.fair?.blend), ind: q.industry ?? '',
-      val, bb, sig, shariah: s.shariah ?? null, pace: pc, ...(sig.debt.on === true ? { debt: debtPanel(s) } : {}), key: keyNumbers(s), years: s.years ?? [],
+      val, bb, sig, shariah: s.shariah ?? null, pace: pc, ...(sig.debt.on === true ? { debt: debtPanel(s) } : {}), key: keyNumbers(s, tg), ...(tg ? { tg } : {}), years: s.years ?? [],
       ...(s.change ? { ch: { kind: s.change.kind, from: s.change.from, was: s.change.was ?? null, src: s.change.src ?? null, months: monthsSince(s.change.from, s.quoteAt ?? now), cut: changeSentence(s.change, q.description, s.quoteAt ?? now), note: changeNote(s.change) } } : s.checked ? { checked: s.checked } : {}),
       ...(s.ai ? { ct: contractsPanel(s, members, s.quoteAt ?? now) } : {}), ...(s.treasury ? { tr: treasuryPanel(s) } : {}), ...(PIPELINE.includes(a.profile) ? { sc: cashPanel(s) } : {}), score: Number.isFinite(s.score) ? +s.score.toFixed(1) : null, earn: fin(q.earnings_release_next_date) }
   }

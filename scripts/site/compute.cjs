@@ -197,6 +197,10 @@ html = html.replace(HOOK, () => '  window.__az = { state, compute, putQuote, wea
   const debt = {}
   for (const k of Object.keys(store).filter((x) => x.startsWith('azdebt/'))) Object.assign(debt, store[k].rows ?? {})
   for (const s of out.stocks) s.debtFacts = debt[s.sym] ?? null
+  // each US company's latest balance sheet at the SEC (documents aztang/b00 … b31; scripts/site/tangible.js)
+  const tang = {}
+  for (const k of Object.keys(store).filter((x) => x.startsWith('aztang/'))) Object.assign(tang, store[k].rows ?? {})
+  for (const s of out.stocks) s.tangFacts = tang[s.sym] ?? null
   // each stock's logo on TradingView's logo server (document azlogo/map, written by scripts/site/logos.js)
   { const m = store['azlogo/map']?.m ?? {}; for (const s of out.stocks) s.logo = m[s.sym] ?? null }
   // StockCharts' Pring Bottom Fisher, day by day (documents azpring/y<year> and azpring/meta; scripts/site/pring.js): the Market page

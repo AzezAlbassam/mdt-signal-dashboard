@@ -346,7 +346,7 @@ threshold or reason is written a second time in `scripts/site/` or in the templa
    query {limit: 1000} and every `next_cursor`, `out_dir` <scratchpad>/sdb, for the collections `cache`, `q`, `qsnap`,
    `lists`, `meta` (it holds `azlisted`, the listing months), `fvlog`, `azq`, `azdebt`, `sh` (the Shariah screen's saved quarter
    averages; empty so far), `secx` (the SEC inputs of his US stocks outside data/fq; without it those stocks get no
-   Shariah verdict), `azpring` (the Pring Bottom Fisher, below), `azsector` (the sector rules' hand file and rows, below). Give this to a subagent: the listings are long.
+   Shariah verdict), `azpring` (the Pring Bottom Fisher, below), `azsector` (the sector rules' hand file and rows, below), `aztang` (each US stock's latest SEC balance sheet, below). Give this to a subagent: the listings are long.
 3. `node scripts/build-stocks-page.js`, then `NODE_PATH=$(npm root -g) node scripts/site/compute.cjs <scratchpad>/sdb
    <scratchpad>/computed.json`, then `node scripts/site/sector.js <scratchpad>/computed.json <scratchpad>/sdb
    <scratchpad>/sdb/azsector/hand.json` (SEC_USER_AGENT; set the document azsector/rows from <scratchpad>/sdb/azsector/rows.json),
@@ -451,3 +451,16 @@ from the evidence. The research (test plan written before it ran, the history ch
   month's readings with the close 12 months later (`adoptionMiss` in sector.js: median |ln(value / close)| of each
   method on the same stock-months). If the through-cycle set misses by more than today's method, revert rules E and M's
   producer arm, marked POST-HOC with the numbers.
+
+## If it were wound up: tangible book, net current assets, liquidation value (2026-12-01)
+
+The owner: «نبي نضيف القيمة الملموسة لكل سهم … لو السهم أفلس وش بيكون سعره». Rules in the header of
+`scripts/site/tangible.js` (written before the first run; two POST-HOC changes there with what the run showed). Each US
+stock's latest balance sheet at the SEC, per common share on the filing's cover count: tangible book, net current assets
+(Graham's net-net) and a liquidation value at Graham & Dodd's rates (Security Analysis, 1934, chapter 43), built line by
+line. Banks and insurers: tangible book only. A panel "If it were wound up" after the debt panel, two key numbers, and the
+list's sort "Lowest price to tangible book" (`ptb` on the list row).
+- Data: `node scripts/site/tangible.js <computed.json> <export> <SEC cache> [cover dir]` (SEC_USER_AGENT; at most 2
+  requests a second; company facts and submissions from the cache, a filing's instance only for a multi-class cover)
+  writes `<export>/aztang/b00 … b31`, saved as the artifact documents `aztang/bNN` (private: they name his stocks).
+  `compute.cjs` attaches them as `s.tangFacts`; re-run after new 10-Qs/10-Ks, before `compute.cjs`.

@@ -154,6 +154,9 @@ footer{font:400 12px/1.7 var(--f);color:var(--axt)}
 .ptable{display:grid;grid-template-columns:minmax(0,1.2fr) repeat(4,minmax(0,1fr));gap:0 12px;font:400 13.5px var(--f);font-variant-numeric:tabular-nums;margin-top:14px}
 .ptable>div{padding:5px 0;border-bottom:1px solid var(--axis);min-width:0;color:var(--mut)}.ptable>div:not(:nth-child(5n+1)){text-align:end}
 .ptable .th{font:500 11.5px/1.35 var(--f);color:var(--axt)}.ptable .me{font-weight:800;color:var(--acc)}
+.ltable{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr));gap:0 12px;font:400 13.5px var(--f);font-variant-numeric:tabular-nums;margin-top:14px}
+.ltable>div{padding:5px 0;border-bottom:1px solid var(--axis);min-width:0;color:var(--mut)}.ltable>div:not(:nth-child(4n+1)){text-align:end}
+.ltable .th{font:500 11.5px/1.35 var(--f);color:var(--axt)}.ltable .tot{font-weight:700;color:var(--ink)}.ltable .me{font-weight:800;color:var(--acc)}
 .keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px 24px;margin-top:10px}
 .key{min-width:0}
 .key span{display:block;font:400 12.5px/1.4 var(--f);color:var(--mut)}
@@ -229,6 +232,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   .zc{font-size:12.5px;gap:0 8px}
   .vtable{gap:0 8px;font-size:13px}
   .ptable{gap:0 6px;font-size:12px}.ptable .th{font-size:10.5px}
+  .ltable{gap:0 6px;font-size:12px}.ltable .th{font-size:10.5px}
   .shr,.hrow{grid-template-columns:minmax(0,1fr) auto;gap:0 10px}
   .shr.th,.hrow.th,.frow.th{display:none}
   .shr>b,.hrow>b{grid-column:1/-1}
@@ -355,6 +359,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
             <option value="sym">Ticker A to Z</option>
             <option value="models">Most models</option>
             <option value="bb">Biggest buybacks</option>
+            <option value="ptb">Lowest price to tangible book</option>
           </select>
         </label>
       </div>
@@ -466,6 +471,16 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       </div>
       <div class="tiles" id="debtTiles"></div>
       <div class="src" id="debtSrc"></div>
+    </section>
+    <section class="panel s12" id="tgPanel" hidden>
+      <div class="keep">
+      <div class="eyebrow">If it were wound up</div>
+      <h2 class="claim" id="tgTitle"></h2>
+      <p class="sub" id="tgSub"></p>
+      </div>
+      <div class="tiles" id="tgTiles"></div>
+      <div class="ltable" id="tgTable"></div>
+      <div class="src" id="tgSrc"></div>
     </section>
     <section class="panel s12" id="shPanel">
       <div class="keep">
@@ -677,7 +692,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   }
 
   // ---- the table
-  const SORT = { gap: (a, b) => (b.g ?? -9) - (a.g ?? -9), gapr: (a, b) => (a.g ?? 9) - (b.g ?? 9), sym: (a, b) => (a.s < b.s ? -1 : a.s > b.s ? 1 : 0), models: (a, b) => (b.u ?? 0) - (a.u ?? 0) || (b.g ?? -9) - (a.g ?? -9), bb: (a, b) => (a.b ?? 9) - (b.b ?? 9) }
+  const SORT = { gap: (a, b) => (b.g ?? -9) - (a.g ?? -9), gapr: (a, b) => (a.g ?? 9) - (b.g ?? 9), sym: (a, b) => (a.s < b.s ? -1 : a.s > b.s ? 1 : 0), models: (a, b) => (b.u ?? 0) - (a.u ?? 0) || (b.g ?? -9) - (a.g ?? -9), bb: (a, b) => (a.b ?? 9) - (b.b ?? 9), ptb: (a, b) => (a.ptb ?? 1e9) - (b.ptb ?? 1e9) }
   function rowsNow() {
     const q = view.q.trim().toLowerCase()
     return scope().filter((o) => (view.kind === 'all' || (view.kind === 'p' ? o.p === true : o.p === false)) && view.sig.every((k) => o.sg && k in o.sg) && (!q || o.s.toLowerCase().includes(q) || o.n.toLowerCase().includes(q))).sort(SORT[view.sort])
@@ -686,7 +701,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     const items = rowsNow(), n = items.length, ranked = items.filter((o) => o.g != null).length, k = view.sig.length
     $('tableTitle').textContent = k ? (n ? `${n} ${plural(n, 'stock meets', 'stocks meet')} the ${k === 1 ? 'ticked signal' : `${k} ticked signals`}` : `No stock meets the ${k === 1 ? 'ticked signal' : `${k} ticked signals`}`)
       : n ? `${n} ${scopeWord()} listed, ${ranked} of them with a ranked Aziz Value` : `No ${scopeWord()} match the search and the filters`
-    $('rows').innerHTML = items.slice(0, view.shown).map((o) => `<a class="row" href="#s-${slug(o)}"><span class="t">${logoSlot(o)}$${esc(o.s)}</span><span class="pf">${esc(o.n)}${o.g == null ? '' : ` · ${money(o, o.c)} → ${money(o, o.az)}`}${view.sort === 'bb' && o.b != null && !view.sig.includes('bb') ? ` · shares ${rate(o.b)} a year` : ''}</span>${o.g == null ? `<span class="gapc why">${esc(o.note ?? 'no value')}</span>` : `<span class="gapc${low(o) ? ' lo' : ''}">${side(o)}</span>`}${view.sig.length ? `<span class="sgl">${view.sig.map((k) => esc(SIG[k].text(o.sg[k]))).join(' · ')}</span>` : ''}</a>`).join('')
+    $('rows').innerHTML = items.slice(0, view.shown).map((o) => `<a class="row" href="#s-${slug(o)}"><span class="t">${logoSlot(o)}$${esc(o.s)}</span><span class="pf">${esc(o.n)}${o.g == null ? '' : ` · ${money(o, o.c)} → ${money(o, o.az)}`}${view.sort === 'bb' && o.b != null && !view.sig.includes('bb') ? ` · shares ${rate(o.b)} a year` : ''}${view.sort === 'ptb' ? (o.ptb != null ? ` · price ${o.ptb.toFixed(2)}× tangible book` : ' · no positive tangible book') : ''}</span>${o.g == null ? `<span class="gapc why">${esc(o.note ?? 'no value')}</span>` : `<span class="gapc${low(o) ? ' lo' : ''}">${side(o)}</span>`}${view.sig.length ? `<span class="sgl">${view.sig.map((k) => esc(SIG[k].text(o.sg[k]))).join(' · ')}</span>` : ''}</a>`).join('')
     const shN = (cs) => scope().filter((o) => cs.includes(o.sh ?? '-')).length // what the Shariah box leaves out, by verdict
     $('rowsCap').textContent = (items.length ? `Showing ${Math.min(view.shown, items.length)} of ${items.length}. Each row: price → Aziz Value, and how far the price is below or above it.` : 'No stock matches. Clear the search or pick another filter.')
       + (view.sig.includes('sh') ? ` Shariah verdicts of all ${scope().length} ${scopeWord()}: ${shN('pm')} compliant, ${shN('x')} not compliant, ${shN('u')} cannot be judged, ${shN('-')} with no verdict.` : '')
@@ -813,9 +828,9 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     drawGauge($('sfv'), o)
     $('shot').hidden = o.g == null
     $('shot').disabled = true // until its models are loaded, which the image lists
-    for (const id of ['modelsCap', 'modelsTiles', 'models', 'modelsSrc', 'sigTitle', 'sigTiles', 'sigList', 'shTitle', 'shSub', 'shWhy', 'shRows', 'shCalc', 'shSrc', 'shNotes', 'debtTitle', 'debtSub', 'debtTiles', 'debtSrc', 'ctTitle', 'ctSub', 'ctTiles', 'ctPeers', 'ctSrc', 'trTitle', 'trSub', 'trTiles', 'trSrc', 'paceBox', 'valTitle', 'valSub', 'valTiles', 'zbar', 'valCap', 'valTable', 'bbTitle', 'bbSub', 'bbTiles', 'bbCap', 'keysTitle', 'keys', 'yearsTitle', 'yearsSub', 'yearsTiles', 'yearsCap']) $(id).innerHTML = ''
+    for (const id of ['modelsCap', 'modelsTiles', 'models', 'modelsSrc', 'sigTitle', 'sigTiles', 'sigList', 'shTitle', 'shSub', 'shWhy', 'shRows', 'shCalc', 'shSrc', 'shNotes', 'debtTitle', 'debtSub', 'debtTiles', 'debtSrc', 'tgTitle', 'tgSub', 'tgTiles', 'tgTable', 'tgSrc', 'ctTitle', 'ctSub', 'ctTiles', 'ctPeers', 'ctSrc', 'trTitle', 'trSub', 'trTiles', 'trSrc', 'paceBox', 'valTitle', 'valSub', 'valTiles', 'zbar', 'valCap', 'valTable', 'bbTitle', 'bbSub', 'bbTiles', 'bbCap', 'keysTitle', 'keys', 'yearsTitle', 'yearsSub', 'yearsTiles', 'yearsCap']) $(id).innerHTML = ''
     for (const id of ['modelsSvg', 'debtSvg', 'ctSvg', 'trSvg', 'val', 'bb', 'years']) off($(id))
-    $('debtPanel').hidden = true; $('ctPanel').hidden = true; $('trPanel').hidden = true
+    $('debtPanel').hidden = true; $('tgPanel').hidden = true; $('ctPanel').hidden = true; $('trPanel').hidden = true
     $('modelsTitle').textContent = 'Opening its numbers…'
     let d = null
     try { d = await getDetail(o.sym) } catch (e) { if (openSym === o.sym) $('modelsTitle').textContent = `Could not load its numbers: ${e.message}` ; return }
@@ -826,7 +841,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     drawDetail(o, d)
   }
   const paceSrc = (o) => `The scale is in equal steps of growth, so a doubling is the same height everywhere. The latest months use the last consumer-price level published. Consumer prices: ${SNAP.cpiSrc ?? 'no source saved'}${SNAP.marketAt ? `, fetched ${SNAP.marketAt}` : ''}. ${o.at ? `Price from ${day(o.at)}.` : ''}`
-  function drawDetail(o, d) { drawCt(o, d); drawTr(o, d); drawSc(o, d); drawModels(o, d); drawSig(o, d); drawDebt(o, d); drawSh(o, d); paceBlock($('paceBox'), d.pace, `$${o.s}`, paceSrc(o)); drawVal(o, d); drawBb(o, d); drawKeys(o, d); drawYears(o, d) }
+  function drawDetail(o, d) { drawCt(o, d); drawTr(o, d); drawSc(o, d); drawModels(o, d); drawSig(o, d); drawDebt(o, d); drawTg(o, d); drawSh(o, d); paceBlock($('paceBox'), d.pace, `$${o.s}`, paceSrc(o)); drawVal(o, d); drawBb(o, d); drawKeys(o, d); drawYears(o, d) }
 
   // ---- every model: the counted ones as bars against today's price, then all of them in a table, each with its value or its reason
   function drawModels(o, d) {
@@ -1163,6 +1178,38 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     $('debtSrc').textContent = `Source: ${p.name ?? 'the company'}'s ${filed(yr0)} for the fiscal year ended ${dmy(yr0.end)} and its earlier annual reports${bal ? `; its balance sheet at ${dmy(bal.end)} from ${filed(bal)}` : ''}${ls ? `; lease liabilities at ${dmy(ls.end)} from ${filed(ls)}` : ''}${rp ? `; remaining performance obligations at ${dmy(rp.end)} from ${filed(rp)}` : ''}. Read through the SEC's XBRL company facts on ${dmy(p.at)}. Orange: capital expenditures. Grey: cash from operations.${p.how ? ` Borrowings are ${p.how}, as tagged; debt shown under other tags is not in them.` : ''} The heavy-debt signal above uses the data source's net debt, so the two can differ. Filed figures, not advice.`
   }
 
+  // ---- if it were wound up (the snapshot's `tg`, every US stock; scripts/site/tangible.js). Three readings of its latest
+  // balance sheet a common share, each against the price: tangible book, net current assets (Graham's net-net) and a
+  // liquidation value at Graham & Dodd's rates, built line by line in the table. One claim, computed: what the common
+  // shareholders would be left with. No cause is given: the filings do not state one.
+  function drawTg(o, d) {
+    const p = d.tg, S = `$${o.s}`, U = { cur: 'USD' }, usd = (x) => big(U, x), m = (x) => (x < 0 ? `−${money(o, -x)}` : money(o, x)), c = p?.price
+    $('tgPanel').hidden = !p
+    if (!p) return
+    if (p.none) { $('tgTitle').textContent = `${S}'s balance sheet is not read for this panel`; $('tgSub').textContent = `${p.none}.`; $('tgSrc').textContent = 'This panel reads the latest balance sheet the company filed with the SEC.'; return }
+    const L = p.liq, pre = p.pref + p.temp, debts = pre > 0 ? 'its debts and preferred shares' : 'its debts', vs = (x) => (!(c > 0) ? '' : x <= 0 ? '' : x >= c ? `, ${(x / c).toFixed(1)} times today's price of ${money(o, c)}` : `, ${pc0(x / c)} of today's price of ${money(o, c)}`)
+    $('tgTitle').textContent = !L ? (p.tb > 0 && c > 0 ? `${S} trades at ${(c / p.tb).toFixed(2)} times its tangible book of ${m(p.tb)} a share` : `${S}'s tangible book is ${m(p.tb)} a share${p.tb <= 0 ? ': nothing tangible is left for its common shareholders' : ''}`)
+      : L.v >= 0 ? `In a wind-up ${S}'s common shareholders might get about ${m(L.v)} a share${vs(L.v)}`
+        : p.book < 0 ? `${S}'s common shareholders would be left with nothing: ${debts} exceed its assets by ${m(-p.book)} a share`
+          : `${S}'s common shareholders would be left with nothing in a wind-up: at Graham's liquidation values ${debts} exceed what its assets would fetch by ${m(-L.v)} a share`
+    $('tgSub').textContent = !L ? `${p.why}. Its tangible book is shown: its equity less goodwill and intangible assets, at ${dmy(p.end)}.`
+      : `What each common share would get if the company stopped, sold what it owns and paid what it owes first: three readings of its balance sheet at ${dmy(p.end)}, from book value without goodwill and intangibles to each asset at the part of its book value a liquidation is expected to fetch.`
+    const sh = `${p.shares >= 1e9 ? `${(p.shares / 1e9).toFixed(2)}B` : `${(p.shares / 1e6).toFixed(1)}M`} shares`, ahead = [p.pref ? `preferred stock ${usd(p.pref)}` : '', p.temp ? `redeemable (temporary) equity ${usd(p.temp)}` : '', p.nci ? `minority interests ${usd(p.nci)}` : ''].filter(Boolean)
+    const tbTile = [m(p.tb), `Tangible book a share: common equity of ${usd(p.common)}${p.goodwill || p.intang ? ` (${m(p.book)} a share)` : ''}${p.goodwill ? ` less goodwill of ${usd(p.goodwill)}` : ''}${p.intang ? ` less ${p.withGoodwill ? 'goodwill and intangibles' : 'intangible assets'} of ${usd(p.intang)}` : ''}, over ${sh}${p.tb > 0 && c > 0 ? `; today's price is ${(c / p.tb).toFixed(2)} times it` : p.tb <= 0 ? '; nothing tangible is left after what is owed ahead' : ''}`, !L]
+    $('tgTiles').innerHTML = tilesHtml([tbTile,
+      p.ncav != null ? [m(p.ncav), `Net current assets a share (Graham's net-net): current assets of ${usd(p.cur)} less all liabilities of ${usd(p.liab)}${ahead.length ? ` and ${ahead.join(', ')}` : ''}${p.ncav > 0 && c > 0 ? (c < p.ncav ? '; today\'s price is below it' : `; ${pc0(p.ncav / c)} of today's price`) : '; its current assets do not cover what it owes'}`] : [null, p.fin ? 'Net current assets a share: does not fit a bank or an insurer, for the reason above' : `Net current assets a share: ${p.why.charAt(0).toLowerCase()}${p.why.slice(1)}`],
+      L ? [m(L.v), `Liquidation value a share at Graham and Dodd's rough averages; the ends of their normal ranges give ${m(L.lo)} to ${m(L.hi)}`, true] : [null, 'Liquidation value a share: not read, for the reason above']])
+    if (L) {
+      const pc = (r) => `${r === 2 / 3 ? '66⅔' : Math.round(100 * r)}%`
+      const rows = [['th', 'Line, at ' + dmy(p.end), 'On its books', 'Counted', 'In a wind-up'], ...L.lines.map((x) => ['', x.label, usd(x.book), pc(x.rate), usd(x.got)]),
+        ['tot', 'What the assets would fetch', usd(p.assets), '', usd(L.got)], ['', `Less what is owed ahead: liabilities ${usd(p.liab)}${ahead.length ? `, ${ahead.join(', ')}` : ''}`, '', '', `−${usd(L.owed).replace('−', '')}`],
+        ['tot', 'Left for the common shareholders', '', '', usd(L.got - L.owed)], ['me', `A share, over ${sh}`, '', '', m(L.v)]]
+      $('tgTable').innerHTML = rows.map(([k, ...cells]) => cells.map((x) => `<div${k ? ` class="${k}"` : ''}>${esc(x)}</div>`).join('')).join('')
+    }
+    const T = p.tags, tg = (k) => (T[k] ? ` (${T[k]})` : '')
+    $('tgSrc').textContent = `Source: ${p.name ?? 'the company'}'s Form ${p.form} for ${dmy(p.end)} (filed ${dmy(p.filed)}), read through the SEC's XBRL company facts on ${dmy(p.at)}: equity${tg('equity')}, goodwill${tg('goodwill') || ' (none tagged)'}, intangibles${tg('intang') || ' (none tagged)'}, preferred${tg('pref') || ' (none tagged)'}, temporary equity${tg('temp') || ' (none tagged)'}, liabilities${tg('liab')}, current assets${tg('cur') || ' (none tagged)'}. Shares: ${p.sharesHow.replace('the cover page', 'the cover page of that filing')}, as of ${dmy(p.sharesAsOf)}. ${L ? `Rates: Graham & Dodd, Security Analysis (1934), chapter 43, "Significance of the Current-Asset Value": cash and securities at market 100%, receivables 80% (normal range 75-90), inventories 66⅔% (50-75), fixed and miscellaneous assets, intangibles included, 15% (1-50); other current assets are counted with the last. ` : ''}${p.prefNote ? `Preferred stock at ${p.prefNote}. ` : ''}${p.recNote ? `Receivables: ${p.recNote}. ` : ''}${p.open ? `Its filed totals do not close: assets less liabilities, temporary equity and minority interests differ from its equity by ${usd(p.open)}. ` : ''}Orange: ${L ? 'the liquidation value a share' : 'tangible book a share'}. Book values as filed, not a forecast; not advice.`
+  }
+
   // ---- an AI-infrastructure company (rule P, scripts/site/change.js): valued on its contracts. The claim is where its EV
   // over contracted backlog stands among the profile's members; the bars are every member's, this one in the accent.
   const KIND = { cloud: 'a GPU cloud (it sells computing on graphics processors it owns)', landlord: 'a data-centre landlord (it leases powered capacity to others)' }
@@ -1470,7 +1517,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     $('bbCap').textContent = `Orange: the fiscal years the yearly rate is measured over (${fromY} to ${lastY}); grey: the years before${b.now ? ' and the count today' : ''}. Falling bars mean the company is retiring shares, so each share left owns more of it. Not shown yet: buyback programmes it has announced for the future.`
   }
   function drawKeys(o, d) {
-    const show = (r) => (r.unit === 'money' ? big(o, r.v) : r.unit === 'price' ? money(o, r.v) : r.unit === '%' ? `${r.v.toFixed(1).replace('-', '−')}%` : r.unit === 'years' ? `${r.v.toFixed(1)} years` : r.v.toFixed(r.v >= 100 ? 0 : 1).replace('-', '−'))
+    const show = (r) => (r.unit === 'money' ? big(o, r.v) : r.unit === 'price' ? (r.v < 0 ? `−${money(o, -r.v)}` : money(o, r.v)) : r.unit === '%' ? `${r.v.toFixed(1).replace('-', '−')}%` : r.unit === 'years' ? `${r.v.toFixed(1)} years` : r.v.toFixed(r.v >= 100 ? 0 : 1).replace('-', '−'))
     const extra = [d.ind ? { label: 'Industry', text: d.ind } : null, d.score != null ? { label: 'Quality score (the stocks page, out of 10)', text: d.score.toFixed(1) } : null,
       d.earn * 1000 > Date.now() ? { label: 'Next results', text: new Date(d.earn * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) } : { label: 'Next results', why: 'No date is announced yet' }].filter(Boolean)
     const all = [...d.key.map((r) => (r.v == null ? { label: r.label, why: r.why } : { label: r.label, text: show(r) })), ...extra], have = all.filter((r) => r.text != null).length
