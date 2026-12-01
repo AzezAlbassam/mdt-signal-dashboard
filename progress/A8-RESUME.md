@@ -1,0 +1,50 @@
+# A8 (deeper monthly prices): how to finish it
+
+Plan item A8 in `progress/AZIZVALUE-PLAN.md`. Started 2026-12-01. The stock names live only in the scratchpad and in
+the stocks database; this file names none (the repository is public).
+
+## What is stored, and how
+
+- The monthly closes are the stocks page's own `px` field of each document `cache/<sym>` in the stocks database
+  (https://claude.ai/artifact/TUkdHCEyfRfBorus6K5MDa): `{ t: [bar open, unix seconds], c: [close] }`, oldest first,
+  from TradingView `mcp-tv-get-ohlcv` 1M bars, which are split-adjusted only (not for dividends). `compute.cjs` and the
+  page read it as it is; nothing in the code changed.
+- A8 only PREPENDS the older months TradingView has (back to 2005-12, the depth of the page's own 252-month series,
+  so the page's monthly refresh keeps them: it trims to 252) to the saved series. Saved bars are never changed.
+- Rule, applied per stock before writing: the months both series hold (the saved last bar excluded, it may have been
+  saved while still forming) must agree within 0.5%, and there must be at least one; otherwise the stock is skipped
+  and listed. Split check on 2026-12-01 over the whole saved series of the three stocks with recent splits the brief
+  named (251, 207 and 71 shared months, the splits inside them): every month exact (0.000%).
+- Writes: ArtifactData `batch` of `update` writes (field `px` only), each pinned with `if_version` from a fresh
+  `query` of the same documents, at most 50 a batch.
+
+## The work list
+
+`<scratchpad>/a6x/A8-todo.txt`: every stock whose saved series holds exactly 72 or 120 months (638 on 2026-12-01),
+favourites first (none needed it), then US stocks by market value, then Saudi stocks by market value.
+`<scratchpad>/a6x/A8-remaining.txt`: the ones not yet written, same order. `done.txt`: the ones written.
+(`<scratchpad>` = /tmp/claude-0/-home-user-mdt-signal-dashboard/54968d20-8dbc-546c-8282-8a92848f6362/scratchpad.)
+If the scratchpad is gone, rebuild the list from a fresh export: stocks with `cache/<sym>.px.t.length` 72 or 120.
+
+## To finish (one TradingView call per stock; keep 25 calls a day for the 05:13 update)
+
+1. `python3 -I <scratchpad>/a6x/next.py 5` prints the next stocks and the `date_to` of each call (the last day of the
+   month two months after the saved first bar, so three saved months overlap).
+2. For each: `mcp-tv-get-ohlcv` symbol, interval `1M`, `date_from` 2005-12-01, that `date_to`, count 8000, format
+   `columns`. Five calls a message.
+3. `python3 -I <scratchpad>/a6x/extract.py <this agent's transcript .jsonl>` copies every answer from the session
+   transcript (`~/.claude/projects/-home-user-mdt-signal-dashboard/<session>/subagents/agent-<id>.jsonl`) into
+   `a6x/raw/` without retyping a number.
+4. Every 25 to 50 stocks: ArtifactData `query` on `cache` with `where [["sym","in",[...]]]` and `out_dir`
+   `<scratchpad>/a6x/live` (note each version), `python3 -I a6x/merge.py a6x/live a6x/upd/bNN SYM...` (prints OK, SKIP
+   with the reason, or SAME when TradingView has nothing older), then one pinned `batch` of the OK files. Add the
+   written ones to `done.txt` and the skipped ones to `skipped.txt`, then `python3 -I a6x/remaining.py`.
+5. The next export (AZIZVALUE-SITE.md update steps) carries the deeper series into `compute.cjs`; nothing else to run.
+
+Cost to know: each answer is about 180 bars of six columns (roughly 15,000 tokens of the agent's context), so one
+agent gets through a few dozen stocks before its context is the limit, not TradingView's allowance. Give each run a
+fresh agent with this file, and let it stop and write its progress here.
+
+## Progress
+
+- 2026-12-01: 16 stocks written (the largest US ones by market value), 0 skipped; 622 left (462 US, 160 Saudi).
