@@ -119,7 +119,7 @@ then deploy and check the live page.
 
 ## Part D: the owner's answers of 2026-12-01 evening (in this order; one heavy job at a time)
 
-- [ ] D1. Data source, settled by evidence: TradingView's saved statements against the hand-read golden set
+- [x] D1 (2026-12-01; the study in the scratchpad d1/RESULT.md, the fixes in 604a1ce). SEC within 0.5% on 399 of 408 hand-read figures, TradingView on 250 of 276 (132 more missing); of 40 sampled disagreements read in the filing, SEC right in 21, TradingView in 4 (each a loader bug, fixed). Pine `request.financial` works on his plan and matched SEC on all 56 AAPL figures: kept as a cross-check for flagged stocks, not a source. Data source, settled by evidence: TradingView's saved statements against the hand-read golden set
   (30 companies, read from the 10-Ks) and against the SEC loader, field by field. The SEC loader stays the source
   where it is closer; TradingView calls go only to what SEC cannot give (prices, bars, and anything the study shows
   TradingView reads better). Includes checking what his new TradingView plan (AI Copilot + MCP, bought 2026-12-01)
@@ -149,7 +149,7 @@ then deploy and check the live page.
   has a value for 347, 231 have none (each with its reason, 164 because none of their sector's methods has a value),
   397 are not offered (271 Saudi, 106 not on SEC 10-K/10-Q data, 13 crypto treasuries, 7 AI infrastructure); second
   option 46 valued of 79 offered. Aziz Values unchanged (the earlier computed file through the new code: 0 differences).
-- [ ] D5. The most accurate valuation per sector, searched further: more candidate methods per sector, a new
+- [x] D5 (2026-12-01; protocol 62c9782, results e05b74e). No new default in any group or for all stocks; second options shown beside Aziz Value for semiconductors (nm) and instruments/medical (evgp). The most accurate valuation per sector, searched further: more candidate methods per sector, a new
   pre-registered addendum (protocol committed before results), and where two methods are close, both offered as a
   choice. The goal is the closest to the price a year later; the result is kept even when no method wins.
 
