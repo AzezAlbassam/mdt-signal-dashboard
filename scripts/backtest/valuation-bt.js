@@ -290,7 +290,7 @@ export function cfAnnual(cf, tags, day) {
   return out
 }
 export const TAGS = {
-  goodwill: ['Goodwill'], intangibles: ['IntangibleAssetsNetExcludingGoodwill', 'FiniteLivedIntangibleAssetsNet'], preferred: ['PreferredStockValue'],
+  goodwill: ['Goodwill'], intangibles: ['IntangibleAssetsNetExcludingGoodwill', 'FiniteLivedIntangibleAssetsNet'], preferred: ['PreferredStockValue', 'PreferredStockLiquidationPreferenceValue'],
   gains: ['GainsLossesOnSalesOfInvestmentRealEstate', 'GainLossOnSaleOfRealEstateInvestmentProperty', 'GainLossOnSaleOfProperties'],
   sm: ['StandardizedMeasureOfDiscountedFutureNetCashFlowsRelatingToProvedOilAndGasReserves'],
 }

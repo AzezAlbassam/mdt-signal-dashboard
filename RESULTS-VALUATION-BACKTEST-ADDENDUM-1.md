@@ -87,3 +87,11 @@ The talk itself said stories dominate in good times. Most of the test period (20
   <export>/azchange/rows.json --facts <secstmt>/cache --out <scratchpad>/results-a1` (49 s).
 - **Deviations from the addendum: none.** The descriptive table of the distinctive methods is an extra analysis, marked
   POST-HOC above. It was requested after the run, and it changes no decision.
+
+## POST-HOC fix, 2026-12-01 (after these results)
+
+A bank that tags its preferred stock only as `PreferredStockLiquidationPreferenceValue` (JPMorgan, for one, since
+2009) had no preferred deducted from equity in the talk's price-to-tangible-book method, so its tangible book was
+overstated. `TAGS.preferred` in scripts/backtest/valuation-bt.js now also reads that tag. Rerun on the same inputs:
+TALK and TALK50 moved by at most 0.001 in an IC or an interval bound; every other number is identical and no decision
+changes.

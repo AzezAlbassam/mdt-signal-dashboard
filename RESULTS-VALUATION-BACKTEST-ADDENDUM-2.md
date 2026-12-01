@@ -227,3 +227,11 @@ and semiconductors (+0.002). Aerospace had no gap date with 8 stocks; instrument
   number here is POST-HOC.
 - **Nothing is applied to the site.** The two second options (`nm` for semiconductors, `evgp` for instruments and
   medical), utilities' unconfirmed `TC` and utilities' `evebit` ranking result go to the owner first (§8.3).
+
+## POST-HOC fix, 2026-12-01 (after these results)
+
+A bank that tags its preferred stock only as `PreferredStockLiquidationPreferenceValue` (JPMorgan, for one, since
+2009) had no preferred deducted from equity in the talk's price-to-tangible-book method, so its tangible book was
+overstated. `TAGS.preferred` in scripts/backtest/valuation-bt.js now also reads that tag. Rerun on the same inputs:
+TALK and TALK50 moved by at most 0.001 in an IC or an interval bound; every other number is identical and no decision
+changes.
