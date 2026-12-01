@@ -43,7 +43,7 @@ test('concept: statement lines, and the look-alikes that are not', () => {
   assert.equal(concept('TOTAL COMPREHENSIVE INCOME ATTRIBUTABLE TO:', 'Shareholders of the parent'), null);
   assert.equal(concept('Earnings per ADS (4 ordinary shares equals 1 ADS):', '-Diluted'), 'eps_diluted_ads');
   assert.equal(concept('Weighted average number of ordinary shares (in millions) used in computing per share amounts:', 'Diluted'), 'shares_diluted');
-  assert.equal(concept('Diluted earnings per share', 'Net earnings used in the computation of diluted earnings per share'), null);
+  assert.equal(concept('Diluted earnings per share', 'Net earnings used in the computation of diluted earnings per share'), 'net_income_diluted'); // (POST-HOC 2026-12-01: the diluted numerator, its own line)
   assert.equal(concept('Acquisitions of:', 'Property, plant and equipment'), 'capex');
   assert.equal(concept('', 'Capital expenditures'), 'capex_other'); // an MD&A line, kept apart from the statement's
   assert.equal(concept('', 'Non-GAAP operating profit'), null);
@@ -181,7 +181,7 @@ test('POST-HOC (2026-12-01, all foreign filers): "9M 2026" headers, "DKK million
   assert.equal(concept('', 'Net profit (loss) per share attributable to ordinary shareholders, basic'), null);
   assert.equal(concept('', 'Net income attributable to ordinary shareholders'), 'net_income_common');
   assert.equal(concept('', 'Net income (loss) attributable to Canadian Solar Inc.'), 'net_income_parent');
-  assert.equal(concept('', 'Diluted net income/(loss) from continuing operations per share/ADS attributable to Sohu.com Limited'), null);
+  assert.equal(concept('', 'Diluted net income/(loss) from continuing operations per share/ADS attributable to Sohu.com Limited'), 'eps_cont_diluted_ads'); // (POST-HOC 2026-12-01: read as its own line, not as EPS)
   assert.equal(concept('', 'Depreciation, amortisation and impairment losses'), null); // holds impairment
   assert.equal(adsRatio('American Depositary Receipts, each representing one B Share'), 1);
   assert.equal(adsRatio('ADSs, each representing five ordinary shares'), 5);

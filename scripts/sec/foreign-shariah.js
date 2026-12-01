@@ -28,6 +28,10 @@
 // FRED's H.10 noon rates. The interest-to-revenue ratio is the same at any rate; the debt ratio compares dollars of debt
 // on the quarter's last day with the dollar market value of the quarter. Nothing is converted when the company reports
 // in dollars.
+// Lending (POST-HOC 2026-12-01): a company with loans receivable of 5% of its assets or more on the period's balance sheet,
+// or whose results document names a credit or lending business beside its revenue, earns interest inside its revenue
+// that no line read here separates; its interest test can prove a fail, never a pass (illicitOpen; an A8 estimate is not
+// used), with the reason in foreign.lending (Sea: 62.2M of interest income against Monee's lending book of 12.6B).
 // Shares: on the basis of the US-listed security, the count the page multiplies by the US price: ordinary shares divided
 // by the ordinary shares one ADS represents, read from the 20-F cover (XBRL viewer page R1) or the 6-K text, or from the
 // EPS the release prints per share and per ADS. A company whose US security is an ADS of unknown ratio gets no count.
@@ -218,6 +222,7 @@ export function balanceSheets(html) {
   return out;
 }
 
+const LOAN_BOOK = /^(loans?|loans and advances|advances) (receivable|to customers|to clients)\b|^(consumer|customer|personal|sme|mortgage|margin|credit card) (loans?|receivables)\b|^loans and advances\b|^financ(e|ing) receivables?\b|^credit card receivables?\b|^loans?,? net\b/i;
 // One date's balance sheet -> the figures the screen uses (in the reporting currency), or null without liabilities.
 export function readBalance(bs) {
   if (!bs) return null;
@@ -242,9 +247,11 @@ export function readBalance(bs) {
   if (one('tcl') != null && one('tncl') != null && one('tl') != null) checks.liabilities = Math.abs(one('tcl') + one('tncl') - one('tl')) <= bs.scale * 2 ? 'ok' : 'differs';
   if (one('tle') != null && one('tl') != null && (eq ?? eqp) != null) checks.balance = Math.abs(one('tl') + (eq ?? eqp) - one('tle')) <= bs.scale * 2 || (eq == null && one('tle') > one('tl') + eqp) ? 'ok' : 'differs';
   checks.debtWithin = debt <= high + bs.scale * 2 ? 'ok' : 'differs';
+  // loans the company has lent (a lending book: POST-HOC 2026-12-01, see foreignInputs), not loans to related parties
+  const loanRows = rows.filter((x) => x.kind === 'plain' && LOAN_BOOK.test(clean(x.label)) && !/related part|associate|joint venture|employee|director|shareholder/i.test(x.label));
   return { tl, tlFrom, debt, debtHigh: Math.max(debt, high), leases, bookEquity: eqp ?? eq ?? (one('tle') != null ? one('tle') - tl : null),
     cash, invest, investCur, unexplained, interestBearing: cash != null ? cash + invest + unexplained : null, checks,
-    rows: { debt: debtRows, lease: leaseRows } };
+    ta: one('ta'), loans: loanRows.reduce((s, x) => s + x.value, 0), rows: { debt: debtRows, lease: leaseRows, loans: loanRows } };
 }
 
 // ---- the ADS ratio ----
@@ -353,6 +360,10 @@ export function adsFor(cik, sub, get, today = new Date().toISOString().slice(0, 
   };
 }
 
+// a credit or lending business named beside the revenue ('Monee revenue and operating income are primarily attributed to
+// the consumer and SME credit business')
+const LENDING_TEXT = /revenues?\b[^.]{0,200}\b(?:credit|lending|loan) (?:business|segment|operations)\b|\b(?:credit|lending|loan) (?:business|segment)\b[^.]{0,200}\brevenues?\b/i;
+
 // ---- one company ----
 // ctx: {get (sec-lib getter, archive-cached), fx (fxRates), avgYield (sec-lib yieldAverager), today}. sub, cf: the
 // company's submissions and companyfacts (inputsFor already fetched them). Returns the inputs, or {foreignError} with the
@@ -416,7 +427,7 @@ export function foreignInputs(cik, sub, cf, { get, fx, avgYield, today = new Dat
       // (a period ending after the document was filed is a misread column: a year-only header taken for a full year)
       const filed = r.filingDate[i];
       for (const e of Object.keys(bs)) if (e > filed) delete bs[e];
-      docs.push({ doc: dir + it.name, accession: r.accessionNumber[i], filed, facts: facts.filter((f) => f.end <= filed), bs, ccy: statedCcy(t.slice(0, 200000)) });
+      docs.push({ doc: dir + it.name, accession: r.accessionNumber[i], filed, facts: facts.filter((f) => f.end <= filed), bs, ccy: statedCcy(t.slice(0, 200000)), lending: LENDING_TEXT.exec(t)?.[0] ?? null });
       const d = docs.at(-1);
       if (!stopAt && d.facts.some((f) => f.concept === 'revenue' && (f.months === 3 || f.months === 6) && f.end >= minEnd && Object.keys(d.bs).some((e) => snap(e) === snap(f.end)))) stopAt = addDays(filed, -120);
     }
@@ -484,6 +495,19 @@ export function foreignInputs(cik, sub, cf, { get, fx, avgYield, today = new Dat
   }
   // an estimate proves no pass for a credit, brokerage or asset-management business (sec-facts.js, SIC 6100-6299, 6411)
   if (estimate && /^(6[12]\d\d|6411)$/.test(String(sub?.sic ?? ''))) illicitOpen = true;
+  // POST-HOC 2026-12-01: a company that lends (loans receivable of 5% of its assets or more on the period's balance sheet,
+  // or a credit or lending business named beside its revenue in the period's results document) earns interest on its
+  // loans inside its revenue, which no line read here separates (Sea: 62.2M of interest income read, against Monee's
+  // 1,621.9M of revenue, mostly lending interest on 12.6B of loans). Its interest test can then prove a fail, never a
+  // pass: an exact or bounded figure stays a floor (illicitOpen, «ما ينحكم» unless it fails), an estimate is not used.
+  const loanBook = B?.b?.loans > 0 && B.b.ta > 0 && B.b.loans >= 0.05 * B.b.ta ? B.b : null;
+  const revDoc = docs.find((d) => d.doc === (mRev ?? rev).doc) ?? docs.find((d) => d.lending);
+  const lending = loanBook ? `the balance sheet holds loans receivable of ${Math.round(loanBook.loans).toLocaleString('en-US')} ${ccy} (${loanBook.rows.loans.map((x) => x.label).join('; ')}), ${(100 * loanBook.loans / loanBook.ta).toFixed(1)}% of total assets`
+    : revDoc?.lending ? `its results document names a lending business beside its revenue ("${revDoc.lending}")` : null;
+  if (lending) {
+    if (estimate) { illicit = null; illicitEstimated = false; estimate = null; }
+    else if (illicit != null) illicitOpen = true;
+  }
   // shares: the period's weighted count (basic, else diluted) on the US security's basis
   // the share count against net income / EPS of the same period (as engine/sec-facts.js checks a cover count): a count a
   // thousand times off is a unit the document stated elsewhere, corrected; any other gap leaves no count. No count printed:
@@ -539,6 +563,7 @@ export function foreignInputs(cik, sub, cf, { get, fx, avgYield, today = new Dat
       path: '6-K HTML', ccy, adsRatio: k, adsSource: kSource, months,
       fx: ccy === 'USD' ? null : { bs: { date: endReported, usdPer: fxBs }, flow: { start, end: endReported, usdPer: fxFlow }, source: `FRED ${H10[ccy]}` },
       ...(local != null ? { localRate: local } : {}), ...(noEstimate && illicit == null ? { noEstimate } : {}),
+      ...(lending ? { lending: `${lending}: interest on its loans is inside its revenue and not separated, so the interest test cannot pass` } : {}),
       bsDate: B ? B.e : null, checks,
       local: { revenue: rev.value, interest: illicit != null && !estimate ? illicit : null, debt: b?.debt ?? null, debtHigh: b?.debtHigh ?? null, leases: b?.leases ?? null, cash: b?.cash ?? null, invest: b?.invest ?? null, totalLiabilities: b?.tl ?? null, bookEquity: b?.bookEquity ?? null, sharesOrdinary: sh?.value ?? null },
       sources: { revenue: src(rev.derived ? rev : mRev), interest: src(illicitTag ? (exact && !illicitEstimated ? exact : illicitOpen ? net : upper) : null), shares: src(sh),

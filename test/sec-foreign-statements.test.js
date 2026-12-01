@@ -42,23 +42,23 @@ test('startOf: the same period always gets the same start', () => {
   assert.equal(startOf('2026-09-27', 3), '2026-06-29'); // (no other end known: 91 days back)
 });
 
-test('inUsd: money at the rate of each period end, EPS per ADS, shares in ADSs, the local value kept', () => {
+test('inUsd: flows at the average rate of each period (POST-HOC 2026-12-01: was its end\'s), EPS per ADS, shares in ADSs, the local value kept', () => {
   const h = { labels: ['Q2 2026', 'Q3 2026'], ends: ['2026-06-30', '2026-09-30'], series: {
     revenue: [{ value: 1000, end: '2026-06-30' }, { value: 2000, end: '2026-09-30' }],
     eps: [{ value: 2, unrounded: 2.004, end: '2026-06-30' }, { value: null }],
     diluted_shares: [{ value: 500 }, { value: 500 }],
   } };
-  const rate = { '2026-06-30': 0.5, '2026-09-30': 0.25 };
-  const u = inUsd(h, { ccy: 'XXX', usdPer: (e) => rate[e] ?? null, ads: 5 });
+  const rate = { '2026-06-30': 0.5, '2026-09-30': 0.25 }; // (averages of the quarter ending then)
+  const u = inUsd(h, { ccy: 'XXX', fx: { avg: (c, a, e) => (a === `${e.slice(0, 5)}${String(+e.slice(5, 7) - 2).padStart(2, '0')}-01` ? rate[e] ?? null : null), close: () => null }, ads: 5 });
   assert.deepEqual(u.series.revenue.map((x) => x.value), [500, 500]);
   assert.deepEqual(u.series.revenue.map((x) => x.local), [1000, 2000]);
   assert.equal(u.series.eps[0].value, 5); // 2 x 0.5 x 5 shares an ADS
   assert.equal(u.series.eps[0].unrounded, 2.004 * 0.5 * 5);
   assert.equal(u.series.diluted_shares[0].value, 100);
-  const none = inUsd(h, { ccy: 'XXX', usdPer: () => null, ads: 1 });
+  const none = inUsd(h, { ccy: 'XXX', fx: { avg: () => null, close: () => null }, ads: 1 });
   assert.equal(none.series.revenue[0].value, null);
-  assert.match(none.series.revenue[0].missing, /no XXX rate on FRED/);
-  assert.equal(inUsd(h, { ccy: 'USD', usdPer: () => null, ads: 1 }).series.revenue[1].value, 2000);
+  assert.match(none.series.revenue[0].missing, /no XXX average rate on FRED/);
+  assert.equal(inUsd(h, { ccy: 'USD', ads: 1 }).series.revenue[1].value, 2000);
 });
 
 test('halfYears: H1 as filed, H2 = the year less H1, EPS never subtracted', () => {
@@ -117,9 +117,10 @@ const DOCS = {
   ASML: { fye: 12, ccy: 'EUR', docs: [['asml-q3-2026-statements.htm', '2026-10-14', '0001628280-26-065813']] },
   BABA: { fye: 3, ccy: 'CNY', docs: [['baba-2026q3-release.htm', '2026-11-13', '0001104659-26-130115']] },
   NVO: { fye: 12, ccy: 'DKK', docs: [['nvo-2026q3-report.htm', '2026-11-04', '0001628280-26-069805']] },
-  SPOT: { fye: 12, ccy: 'EUR', docs: [['spot-2026q3-statements.htm', '2026-10-22', '0001628280-26-066889'], ['spot-2026h1-cashflow.htm', '2026-08-04', '0001628280-26-052543']] },
+  SPOT: { fye: 12, ccy: 'EUR', docs: [['spot-2026q3-statements.htm', '2026-10-22', '0001628280-26-066889'], ['spot-2026h1-cashflow.htm', '2026-08-04', '0001628280-26-052543'], ['spot-2025q4-release.htm', '2026-02-10', '0001140361-26-004482']] },
+  GLOB: { fye: 12, ccy: 'USD', docs: [['glob-2026q3-release.htm', '2026-11-19', '0001104659-26-130143']] },
 };
-test('golden fixture: five companies, every value with its document and line', () => {
+test('golden fixture: six companies, every value with its document and line', () => {
   assert.deepEqual(Object.keys(golden).sort(), Object.keys(DOCS).sort());
   for (const [t, g] of Object.entries(golden)) for (const v of g.values) assert.match(v.where, /\S/, `${t} ${v.field}`);
 });
@@ -128,7 +129,7 @@ for (const [t, d] of Object.entries(DOCS)) {
     const docs = d.docs.map(([f, filed, accn]) => ({ doc: `https://www.sec.gov/Archives/edgar/data/0/${accn.replace(/-/g, '')}/${f}`, filed, facts: extract(fx(f), { ccy: d.ccy, fyeMonth: d.fye }).facts }));
     const local = inject({ facts: { 'us-gaap': {} } }, htmlExtracts(merge(docs), { ads: golden[t].ads }), () => false).cf;
     const st = buildStatements(local);
-    const s = { fq: inUsd(st.fq, { ccy: 'USD', usdPer: () => 1, ads: 1 }), fin: inUsd(st.fin, { ccy: 'USD', usdPer: () => 1, ads: 1 }), foreign: { ads: golden[t].ads } };
+    const s = { fq: inUsd(st.fq, { ccy: 'USD', ads: 1 }), fin: inUsd(st.fin, { ccy: 'USD', ads: 1 }), foreign: { ads: golden[t].ads } };
     const bad = checkGolden(s, golden[t]).filter((r) => !r.ok).map((r) => `${r.period} ${r.field}: read ${r.got}, printed ${r.want}`);
     assert.deepEqual(bad, []);
   });
