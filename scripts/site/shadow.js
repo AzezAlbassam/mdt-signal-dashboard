@@ -38,6 +38,9 @@
 //                  its first empty cell in the twelve months' quarters or the latest fiscal year (compute.cjs: `s.sec`).
 //                  The site's models and key numbers say that sentence where their input is missing (aziz.js secWhy,
 //                  snapshot.js keyNumbers).
+//                  POST-HOC (2026-12-01, fourth round): (f) in a period with discontinued operations and no diluted share
+//                  count, net income is net income to common less discontinued operations (continuing EPS's numerator),
+//                  not empty; an empty continuing EPS says the loader's own reason when it refused it.
 //   window         the same years and quarters the TradingView save covered (from its first label on; with no save,
 //                  the last 16, the page's own length), so a longer SEC history does not move a median by itself.
 //   period ends    cache.fyEnd and q.fqEnd are the SEC's last fiscal-year and quarter ends; fetchedAt is when the SEC
@@ -72,9 +75,12 @@ export function cell(k, series, i, free) {
   if (k === 'total_debt') return { value: debtAt(series, i, free) }
   const x = series[k]?.[i]
   if ((k === 'eps' || k === 'net_income') && disc(series, i)) {
-    const e = epsValue(series.eps_continuing?.[i]), sh = val(series.diluted_shares?.[i])
-    const value = k === 'eps' ? e : e != null && sh > 0 ? e * sh : null
-    return { value, basis: 'continuing operations', total: num(k, x), ...(value == null ? { why: 'discontinued operations in the period, and no continuing-operations EPS filed or derivable' } : {}) }
+    const e = epsValue(series.eps_continuing?.[i]), sh = val(series.diluted_shares?.[i]), nic = val(series.net_income_common?.[i]), d = val(series.discontinued?.[i])
+    // POST-HOC (2026-12-01, fourth round): without a diluted share count (or a continuing EPS), net income is continuing
+    // EPS's own numerator, net income to common less discontinued operations: a company that tags only basic weighted
+    // shares had every year's net income empty beside its filed net income
+    const value = k === 'eps' ? e : e != null && sh > 0 ? e * sh : nic != null && d != null ? nic - d : null
+    return { value, basis: 'continuing operations', total: num(k, x), ...(value == null ? { why: k === 'eps' ? series.eps_continuing?.[i]?.refused ?? 'discontinued operations in the period, and no continuing-operations EPS filed or derivable' : 'discontinued operations in the period, and no net income to common to take them from' } : {}) }
   }
   const value = num(k, x)
   return value == null ? { value, why: x?.refused ?? x?.missing ?? emptyWhy(k, series, i) } : { value }
@@ -108,7 +114,8 @@ export function secInfo(sec, free = debtFree(sec)) {
   // a period by its end date (the labels are calendar quarters; a fiscal quarter can end in another month)
   const on = (d, l) => (d ? `${+d.slice(8, 10)} ${M[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}` : l)
   if (!t.secTtm) why.ttm = q.labels.length ? `the last twelve months cannot be added up: no four consecutive quarters with results up to the quarter ended ${on(q.ends?.at(-1), q.labels.at(-1))}` : 'the last twelve months cannot be added up: no quarter is filed'
-  if (!y.labels.length) why.fin = 'its SEC filings hold no annual report (10-K) yet, so there is no fiscal year to value'
+  const bare = sec.tenKNoXbrl?.at(-1) // POST-HOC (fourth round): a 10-K filed without XBRL data is not "no 10-K yet"
+  if (!y.labels.length) why.fin = bare ? `its annual report (10-K for the year ended ${on(bare.period)}, filed ${on(bare.filed)}) was filed without XBRL data, so the SEC's data holds no fiscal year to value` : 'its SEC filings hold no annual report (10-K) yet, so there is no fiscal year to value'
   const qi = t.secTtm ? [3, 2, 1, 0].map((d) => q.labels.indexOf(t.secTtm.to) - d).reverse() : []
   for (const k of Object.keys(LINE)) {
     const spots = [...qi.map((i) => [q, i, `the quarter ended ${on(q.ends?.[i], q.labels[i])}`]), ...(y.labels.length ? [[y, y.labels.length - 1, `the fiscal year ended ${on(y.ends?.at(-1), y.labels.at(-1))}`]] : [])]

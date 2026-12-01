@@ -199,6 +199,27 @@
 //                 bitcoin miner's fiscal 2026 10-K), and a filed EPS of the opposite sign to, or over 10 times away from,
 //                 its period's net income to common / diluted shares is refused (epsAgrees: loss years tagged as positive
 //                 EPS; a SPAC's own net income beside its target's restated EPS). Each keeps its reason; nothing replaces it.
+//
+// POST-HOC, 2026-12-01, fourth round: two faults found by hand on the owner's list (a 2026 listing's share count shown
+// 1,000 times too big; a serial reverse-splitter whose per-share history came out in the millions of dollars a share):
+//   share scale   fixShareScale also divides back a weighted count tagged 1,000 or 1,000,000 times TOO BIG (the filer
+//                 printed 95,141,928 under the inline-XBRL scale of thousands), only when the corrected count is within
+//                 a fifth to five times a share count outstanding the same filing tags.
+//   split ledger  a pair of filings whose window holds splits already found is that basis change seen from an older
+//                 filing, not another split: both were applied (a serial reverse-splitter: 1/84 and 1/24 dated by one
+//                 filing, 2,016 times where the filings say 84; another company's two 2-for-1 splits counted three
+//                 times, its EPS before 2023 halved). Shortest window first, a pair adds only the factor the splits
+//                 inside its window do not account for, dated by the old filing of the first of them (detectSplits).
+//   basis check   the ledger is checked against the filings it rests on (basisBreak): every share count filed twice for
+//                 the same period (weighted diluted or basic, or outstanding), both put on today's basis, must agree
+//                 within a factor of 1.4 (a scale error of 1,000 or 1,000,000 in one filing excepted: that is a tag, read
+//                 elsewhere). A disagreement counts when a second share count of the same two filings is off by the same
+//                 factor (within 3%): one stray fact is a tag error (a merger-year count in one 10-K), not a basis. Where
+//                 they do not, a split no pair of filings or ratio tag names (a ratio over 100, or
+//                 several splits between two filings) lies before the later filing: every per-share figure and share
+//                 count (EPS, continuing-operations EPS, dividends per share, diluted and outstanding shares) filed
+//                 before it is refused with the reason, and no earnings-release EPS filed before it is read. Values
+//                 filed on or after it stay. A stock with no per-share history says why; never a figure on a wrong basis.
 import { balanceAt } from '../site/debt.js';
 import { GAIN_TAGS } from './xbrl.js';
 
@@ -354,6 +375,17 @@ export function detectSplits(cf) {
     if (hit) { hit.after = hit.after > e.after ? hit.after : e.after; hit.by = hit.by < e.by ? hit.by : e.by; hit.pairs += 1; }
     else events.push({ ...e, pairs: 1, jumps: 0 });
   }
+  // POST-HOC (fourth round): shortest window first, a pair whose ratio the splits already found inside its window account
+  // for is the same basis change seen from an older filing (no split of its own); otherwise only its remainder is a split,
+  // dated by the old filing of the first split found inside it (that filing is already on the remainder's new basis)
+  const kept = [];
+  for (const e of events.sort((a, b) => span(a.after, a.by) - span(b.after, b.by))) {
+    const inside = kept.filter((x) => x.by > e.after && x.by <= e.by), r = e.ratio / inside.reduce((f, x) => f * x.ratio, 1);
+    if (Math.abs(Math.log(r)) < 0.01) continue;
+    const later = inside.filter((x) => x.after > e.after).sort((a, b) => a.after.localeCompare(b.after))[0];
+    kept.push({ ...e, ratio: r, by: later ? later.after : e.by });
+  }
+  events.splice(0, events.length, ...kept);
   const tagged = rowsOf(cf, 'StockholdersEquityNoteStockSplitConversionRatio1', 'pure');
   const isTagged = (r) => tagged.some((t) => t.val > 0 && sameRatio(t.val, r));
   const unconfirmed = [];
@@ -374,6 +406,45 @@ export function adjust(x, unit, splits) {
   const f = unit === 'shares' || unit === 'USD/shares' ? splitFactor(x.filed, splits) : 1;
   if (f === 1) return x;
   return { ...x, val: unit === 'shares' ? x.val * f : x.val / f, asFiled: x.val, split: f };
+}
+
+/** POST-HOC (fourth round, header "basis check"): the latest filing whose share counts the ledger cannot put on one basis
+ *  with an earlier filing of the same period, { date, reason }, or null */
+export function basisBreak(cf, splits) {
+  let worst = null;
+  const seen = [];
+  for (const tag of SHARE_TAGS) {
+    const by = new Map();
+    for (const x of rowsOf(cf, tag, 'shares')) if (x.val > 0) { const k = `${x.start ?? ''}|${x.end}`; (by.get(k) ?? by.set(k, []).get(k)).push(x); }
+    for (const v of by.values()) {
+      v.sort((a, b) => a.filed.localeCompare(b.filed));
+      for (let i = 1; i < v.length; i++) {
+        const a = v[i - 1], b = v[i];
+        if (a.filed === b.filed) continue;
+        const r = adjust(b, 'shares', splits).val / adjust(a, 'shares', splits).val, m = Math.max(r, 1 / r);
+        if (m < 1.4 || [1e3, 1e6].some((k) => Math.abs(m / k - 1) < 0.15)) continue;
+        // corroborated: another share count of the same two filings off by the same factor (one stray fact is a tag error)
+        const twin = seen.find((x) => x.a.filed === a.filed && x.b.filed === b.filed && Math.abs(Math.log(x.r / r)) < 0.03);
+        seen.push({ a, b, r });
+        if (twin && (!worst || b.filed > worst.b.filed)) worst = { a, b, m, tag };
+      }
+    }
+  }
+  if (!worst) return null;
+  const { a, b, m, tag } = worst, per = a.start ? `${a.start} to ${a.end}` : `at ${a.end}`;
+  return { date: b.filed, tag, accn: b.accn, reason: `per-share figures and share counts filed before ${b.filed} are on a basis the splits found cannot set: the ${tag} ${per} filed ${a.filed} (${a.val}) and again on ${b.filed} (${b.val}) are ${m.toFixed(1)} times apart on today's basis (a split no pair of filings or ratio tag confirms)` };
+}
+/** refuses, in place, the per-share figures and share counts filed before the break (`from` filings included) */
+const BASIS_FIELDS = ['diluted_shares', 'shares_outstanding', 'eps', 'eps_continuing', 'dps'];
+export function refuseBeforeBreak(p, brk) {
+  for (const f of BASIS_FIELDS) p.series[f] = p.series[f].map((x, i) => {
+    if (x?.value == null) return x;
+    const dates = [x.filed, ...(Array.isArray(x.from) ? x.from.map((y) => y?.filed) : [])].filter(Boolean);
+    const onShares = Array.isArray(x.from) && x.from.includes('diluted_shares') && p.series.diluted_shares[i]?.refused; // derived from a refused count
+    if (!onShares && !dates.some((d) => d < brk.date)) return x;
+    return { value: null, start: x.start ?? null, end: x.end, tag: x.tag, accn: x.accn ?? null, was: x.value, refused: brk.reason };
+  });
+  return p;
 }
 
 // ---- one tag's periods
@@ -551,25 +622,35 @@ const SCALE_NI = ['NetIncomeLossAvailableToCommonStockholdersDiluted', 'NetIncom
 /** A weighted share count tagged in thousands or millions (McDonald's 713.5 for 713.5 million; a 2022 listing's 2020 count
  *  750): where the same filing's net income / (shares x EPS) of the same period is 1,000 or 1,000,000 within 15%, the
  *  count is multiplied by it, flagged `scaled` with the tagged number in `asTagged`. A count of a filing with no such
- *  check takes the factor its other counts of the same tag agree on. Returns { cf, fixed: [{ tag, accn, period, factor }] }. */
+ *  check takes the factor its other counts of the same tag agree on. Returns { cf, fixed: [{ tag, accn, period, factor }] }.
+ *  POST-HOC (2026-12-01, fourth round): a count tagged 1,000 or 1,000,000 times TOO BIG (the ratio near 1/1,000 or
+ *  1/1,000,000) is divided back, but only when the corrected count is within a fifth to five times the shares
+ *  outstanding the same filing tags (balance sheet or cover page): a filer printed 95,141,928 with the inline-XBRL scale
+ *  of thousands, so company facts hold 95,141,928,000 shares beside its filed EPS of -0.12 on a $11.7M loss; the
+ *  outstanding count rules out the other reading (an EPS tagged 1,000 times too big). The same check now holds for a
+ *  count multiplied back, where the filing tags an outstanding count: a pre-listing 10-Q tagged its NET INCOME in
+ *  dollars for thousands (-499,085,000 for -499,085), and its 9.5M weighted shares were multiplied to 9.5 billion. */
 export function fixShareScale(cf) {
   const g = cf?.facts?.['us-gaap'], fixed = [];
   if (!g) return { cf, fixed };
   const key = (x) => `${x.accn}|${x.start}|${x.end}`;
   const index = (tags, unit) => { const m = new Map(); for (const t of tags) for (const x of g[t]?.units?.[unit] ?? []) if (x.start && !m.has(key(x))) m.set(key(x), x.val); return m; };
   const ni = index(SCALE_NI, 'USD'), out = { ...cf, facts: { ...cf.facts, 'us-gaap': { ...g } } };
+  const outstanding = new Map(); // accession -> the share counts outstanding it tags (balance sheet, cover page)
+  for (const x of [...(g.CommonStockSharesOutstanding?.units?.shares ?? []), ...(cf.facts?.dei?.EntityCommonStockSharesOutstanding?.units?.shares ?? [])]) if (x.val > 0) (outstanding.get(x.accn) ?? outstanding.set(x.accn, []).get(x.accn)).push(x.val);
+  const fits = (x, k) => { const o = outstanding.get(x.accn) ?? []; return o.length ? o.some((v) => x.val * k >= v / 5 && x.val * k <= v * 5) : k > 1; };
   for (const [tag, epsTags] of Object.entries(SCALED_SHARES)) {
     const rows = g[tag]?.units?.shares;
     if (!rows) continue;
     const eps = index(epsTags, 'USD/shares');
-    const own = (x) => { const n = ni.get(key(x)), e = eps.get(key(x)); if (!(x.val > 0) || !n || !(Math.abs(e) >= 0.01)) return null; const r = n / (x.val * e); return [1e3, 1e6].find((k) => Math.abs(r / k - 1) < 0.15) ?? (Math.abs(r - 1) < 0.15 ? 1 : null); };
+    const own = (x) => { const n = ni.get(key(x)), e = eps.get(key(x)); if (!(x.val > 0) || !n || !(Math.abs(e) >= 0.01)) return null; const r = n / (x.val * e); return [1e3, 1e6, 1e-3, 1e-6].find((k) => Math.abs(r / k - 1) < 0.15 && fits(x, k)) ?? (Math.abs(r - 1) < 0.15 ? 1 : null); };
     const byAccn = new Map();
     for (const x of rows) { const f = own(x); if (f != null) (byAccn.get(x.accn) ?? byAccn.set(x.accn, new Set()).get(x.accn)).add(f); }
     out.facts['us-gaap'][tag] = { ...g[tag], units: { ...g[tag].units, shares: rows.map((x) => {
-      const acc = byAccn.get(x.accn), f = own(x) ?? (acc?.size === 1 ? [...acc][0] : 1);
+      const acc = byAccn.get(x.accn), f = own(x) ?? (acc?.size === 1 && fits(x, [...acc][0]) ? [...acc][0] : 1);
       if (f === 1) return x;
       fixed.push({ tag, accn: x.accn, period: `${x.start}..${x.end}`, factor: f, asTagged: x.val });
-      return { ...x, val: x.val * f, scaled: f, asTagged: x.val };
+      return { ...x, val: f < 1 ? x.val / Math.round(1 / f) : x.val * f, scaled: f, asTagged: x.val };
     }) } };
   }
   return { cf: out, fixed };
@@ -780,8 +861,9 @@ export function fiscalQuarterOf(cf, end) {
 export function buildStatements(cf0, { sic = null, ipo = null, listed = null, gains = null, revenueTag = null } = {}) {
   const kind = kindOf(sic), notes = [], refused = [];
   const { cf, fixed: scaled } = fixShareScale(cf0);
-  if (scaled.length) notes.push(`share counts tagged in thousands or millions, multiplied back: ${scaled.length} facts (${[...new Set(scaled.map((x) => x.factor))].join(', ')})`);
-  const { splits, unplaced, unconfirmed } = detectSplits(cf);
+  if (scaled.length) notes.push(`share counts tagged at the wrong scale (thousands, millions, or 1,000 times too big), put back: ${scaled.length} facts (x ${[...new Set(scaled.map((x) => x.factor))].join(', ')})`);
+  const { splits, unplaced, unconfirmed } = detectSplits(cf), brk = basisBreak(cf, splits);
+  if (brk) notes.push(brk.reason);
   if (unplaced.length) notes.push(`split ratio tagged but not dated by any pair of filings: ${unplaced.join(', ')} (not applied)`);
   if (unconfirmed.length) notes.push(`share-count jumps no split confirms: ${unconfirmed.map((u) => `${u.ratio} (${u.window.join('..')})`).join(', ')} (not applied)`);
   const starts = yearStarts(cf);
@@ -818,6 +900,7 @@ export function buildStatements(cf0, { sic = null, ipo = null, listed = null, ga
   // not on the same basis, and is left empty with the reason (POST-HOC, second round), never the gross figure
   if ([...fq.series.revenue, ...fin.series.revenue].some((x) => x.net)) for (const p of [fq, fin]) p.series.revenue = p.series.revenue.map((x, i) => (x.value == null || x.net || !TAGS.revenue.includes(x.tag) || x.tag === 'RevenuesNetOfInterestExpense' ? x
     : { value: null, start: x.start, end: x.end, tag: x.tag, refused: 'gross sales of assets: the cost of the assets sold is not tagged for this period, so no net revenue', was: x.value, accn: x.accn ?? null }));
+  if (brk) for (const p of [fq, fin]) refuseBeforeBreak(p, brk);
   for (const p of [fq, fin]) epsAgrees(p);
   q4Eps(fq, fin);
   fq.fiscal = qRows.map((x) => fiscalQuarterOf(cf, x.end));
@@ -837,7 +920,7 @@ export function buildStatements(cf0, { sic = null, ipo = null, listed = null, ga
   const twoClass = TWO_CLASS.filter((t) => cf.facts?.['us-gaap']?.[t]);
   refused.length = 0; // every value refused, with its reason, as the series hold it
   for (const [p, nm] of [[fq, 'Q'], [fin, 'FY']]) for (const [f, v] of Object.entries(p.series)) v.forEach((x, i) => { if (x?.refused) refused.push({ field: f, period: `${nm === 'FY' ? 'FY ' : ''}${p.labels[i]}`, end: p.ends[i], was: x.was ?? null, accn: x.accn ?? null, reason: x.refused }); });
-  return { cik: cf.cik == null ? null : String(cf.cik).padStart(10, '0'), name: cf.entityName ?? null, sic, kind, splits, notes, twoClass, refused, ...(scaled.length ? { scaled } : {}),
+  return { cik: cf.cik == null ? null : String(cf.cik).padStart(10, '0'), name: cf.entityName ?? null, sic, kind, splits, notes, twoClass, refused, ...(scaled.length ? { scaled } : {}), ...(brk ? { basisBreak: brk } : {}),
     ...(ipo ? { ipo } : {}), ...(listed ? { listed } : {}), ...(cf.predecessor ? { predecessor: cf.predecessor } : {}), fq, fin, meta };
 }
 
@@ -991,7 +1074,7 @@ export function releaseRows(text) {
 export function applyReleases(s, releases) {
   for (const rel of releases ?? []) {
     const i = s.fq.ends.indexOf(rel.end), e = s.fq.series.eps[i];
-    if (i < 0 || !e || !(e.derived || e.value == null)) continue;
+    if (i < 0 || !e || !(e.derived || e.value == null) || rel.filed < (s.basisBreak?.date ?? '')) continue;
     const f = splitFactor(rel.filed, s.splits ?? []), inWindow = (s.splits ?? []).some((x) => rel.filed > x.window?.[0] && rel.filed < x.date);
     const basis = (v) => (inWindow && f !== 1 ? [v / f, v] : [v / f]);
     const rows = rel.rows ?? (rel.eps ?? []).map((v) => ({ head: 'Diluted', nums: [v] }));

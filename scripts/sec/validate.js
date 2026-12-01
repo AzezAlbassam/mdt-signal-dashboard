@@ -45,9 +45,19 @@
 //             _fy fields are adjusted (non-GAAP) and are never compared. eps_ttm: the sum of four quarters on each side
 //             (TradingView's TTM is the sum of its four quarterly EPS). A bank's revenue difference is named when
 //             TradingView's is the gross figure (interest income + noninterest income).
+//   basis     POST-HOC (2026-12-01, fourth round, after two faults found by hand: a share count 1,000 times too big, and a
+//             per-share history put on a wrong split basis with the page's net income empty): per stock, (1) a weighted
+//             share count 1,000 or 1,000,000 times (or 1/1,000 of) the same period's shares outstanding, within 15%
+//             (either may be the one tagged at the wrong scale; outstanding counts are not used by the site);
+//             (2) the loader's basis check fired (statements.js basisBreak: per-share figures filed before a date are
+//             refused), one row with its reason; (3) a fiscal year's EPS as the page reads it (shadow.js cell) over 100
+//             times today's price in absolute value, from the export's saved quotes: a split the ledger missed, or a real
+//             collapse of the share basis, to be read by hand; (4) a fiscal year whose SEC net income is filed but whose
+//             net income as the page reads it is empty.
 import { readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { splitRatio, addDays, unitOf } from './statements.js';
+import { cell } from '../site/shadow.js';
 
 const val = (x) => (x && Number.isFinite(x.value) ? x.value : null);
 const filing = (x) => (x ? (x.accn ? `${x.form ?? ''} ${x.accn} filed ${x.filed}` : x.derived ? `derived: ${x.derived}${x.from?.[0]?.accn ? ` (${x.from.map((p) => (typeof p === 'string' ? p : `${p.accn}`)).join(', ')})` : ''}` : x.from ? x.from.map((p) => p.accn).join(' + ') : '') : '');
@@ -188,6 +198,24 @@ export function checkSplits(s) {
 }
 const epsJump = (r) => { for (const k of [2, 3, 4, 5, 10, 20]) { if (Math.abs(r * k - 1) <= 0.03) return 1 / k; if (Math.abs(r / k - 1) <= 0.03) return k; } return null; };
 
+/** basis: share counts, per-share figures and the page's net income on one basis (see the header); close: today's price */
+export function checkBasis(s, close = null) {
+  const out = [], near = (m) => [1e3, 1e6].some((k) => Math.abs(m / k - 1) < 0.15);
+  for (const [p, nm] of [[s.fq, ''], [s.fin, 'FY ']]) p.labels.forEach((l, i) => {
+    const d = val(p.series.diluted_shares?.[i]), o = val(p.series.shares_outstanding?.[i]);
+    if (!(d > 0) || !(o > 0)) return;
+    const base = { check: 'basis', period: nm + l, field: 'diluted_shares' };
+    out.push(near(Math.max(d / o, o / d)) ? fail({ ...base, sec: d, other: o, cause: 'diluted and outstanding share counts 1,000 times apart: one of them tagged at the wrong scale and not put back', filing: filing(p.series.diluted_shares[i]) }) : pass(base));
+  });
+  if (s.basisBreak) out.push(fail({ check: 'basis', period: `filed before ${s.basisBreak.date}`, field: 'per-share', cause: 'per-share history refused: the split ledger does not reconcile the filings', sec: null, other: null, filing: s.basisBreak.accn }));
+  s.fin.labels.forEach((l, i) => {
+    const e = cell('eps', s.fin.series, i).value, ni = cell('net_income', s.fin.series, i), filed = val(s.fin.series.net_income?.[i]);
+    if (e != null && close > 0) out.push(Math.abs(e) > 100 * close ? fail({ check: 'basis', period: `FY ${l}`, field: 'eps', sec: e, other: close, cause: 'EPS over 100 times today\'s price: a split basis to check by hand', filing: filing(s.fin.series.eps_continuing?.[i]?.value != null ? s.fin.series.eps_continuing[i] : s.fin.series.eps[i]) }) : pass({ check: 'basis', period: `FY ${l}`, field: 'eps' }));
+    if (filed != null) out.push(ni.value == null ? fail({ check: 'basis', period: `FY ${l}`, field: 'net_income', sec: filed, other: null, cause: `the page's net income is empty where the SEC's is filed: ${ni.why ?? 'no reason'}` }) : pass({ check: 'basis', period: `FY ${l}`, field: 'net_income' }));
+  });
+  return out;
+}
+
 /** golden: the hand-read cash-flow values, to the dollar */
 export function checkGolden(s, g) {
   const out = [];
@@ -320,8 +348,8 @@ export function fcfEvidence(s, tvQ, tvFin) {
   return rows;
 }
 
-export function validateStock(s, tv, golden) {
-  return [...checkSums(s), ...checkEps(s), ...checkGross(s), ...checkBalance(s), ...checkFcf(s), ...checkPeriods(s), ...checkSplits(s), ...checkGaps(s),
+export function validateStock(s, tv, golden, close = null) {
+  return [...checkSums(s), ...checkEps(s), ...checkGross(s), ...checkBalance(s), ...checkFcf(s), ...checkPeriods(s), ...checkSplits(s), ...checkGaps(s), ...checkBasis(s, close),
     ...(golden ? checkGolden(s, golden) : []), ...(tv ? [...compareTv(s, tv.fq, tv.fin), ...compareTtm(s, tv.fq)] : [])];
 }
 
@@ -352,10 +380,13 @@ function main() {
   const read = (f) => (existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null);
   const results = {}, lines = [], evidence = [];
   const stocks = readdirSync(`${out}/stocks`).map((f) => read(`${out}/stocks/${f}`));
+  // today's price per symbol: the newest saved quote of the export (qsnap rows), for the basis check
+  const close = {};
+  for (const f of existsSync(`${dir}/qsnap`) ? readdirSync(`${dir}/qsnap`) : []) for (const r of Object.values(((d) => d?.data ?? d)(read(`${dir}/qsnap/${f}`))?.rows ?? {})) if (r?.sym && r.row?.close > 0 && !(close[r.sym]?.at > r.at)) close[r.sym] = { at: r.at, c: r.row.close };
   for (const s of stocks) {
     const tv = { fq: read(`${dir}/q/${s.sym}.json`)?.fq, fin: read(`${dir}/cache/${s.sym}.json`)?.fin };
     const t = s.sym.split(':')[1];
-    results[s.sym] = validateStock(s, tv, golden[t]);
+    results[s.sym] = validateStock(s, tv, golden[t], close[s.sym]?.c ?? null);
     evidence.push(...fcfEvidence(s, tv.fq, tv.fin));
   }
   for (const t of Object.keys(golden)) { const s = read(`${out}/golden/${t}.json`); if (s) results[`golden:${t}`] = validateStock(s, null, golden[t]); }

@@ -107,6 +107,18 @@ export function firstTenK(sub, get) {
   return successor ? null : first;
 }
 
+/** POST-HOC (2026-12-01, fourth round): the 10-Ks in the submissions, for a fiscal year after the last one the statements
+ *  hold, of which company facts hold no fact: filed without XBRL (a 2026 listing's first 10-K carries no inline XBRL and no
+ *  instance, so its year is in no SEC data the loader reads). [{ accn, period, filed }]; the site says so instead of
+ *  "no 10-K yet". */
+export function tenKsWithoutFacts(sub, cf, after = '') {
+  const have = new Set();
+  for (const ns of Object.values(cf?.facts ?? {})) for (const t of Object.values(ns)) for (const rows of Object.values(t.units ?? {})) for (const x of rows) have.add(x.accn);
+  const r = sub?.filings?.recent, out = [];
+  r?.form?.forEach((f, i) => { if (/^10-KT?$/.test(f) && (r.reportDate?.[i] ?? '') > after && !have.has(r.accessionNumber[i])) out.push({ accn: r.accessionNumber[i], period: r.reportDate[i], filed: r.filingDate[i] }); });
+  return out;
+}
+
 export const WINDOW = 16, YEARS = 10; // ponytail: 10 fiscal years for the XBRL reading (each filing costs 4 requests at 3 a second); 16 if older years matter
 const v = (x) => Number.isFinite(x?.value);
 /** The lines company facts left empty in the site's window: [{ field, kind: 'q' | 'y', end }] (see the header) */
@@ -297,6 +309,8 @@ export function loadOne(t, cik, get, years = 4, cacheDir = null, hand = new Set(
   const all = c10 && !c10.none && !['bank', 'broker', 'insurer'].includes(s.kind) ? capexAllLines(s, c10, k10, (f) => filingCandidates(cik, f, get, cacheDir), sub, hand, cfNow) : null;
   if (all) { const ext = s.ext; s = buildStatements({ ...cfNow, facts: { ...cfNow.facts, loader: { CapexAllLines: { units: { USD: all.rows } } } } }, opts); s.capexLines = all.info; if (ext) s.ext = ext; }
   if (years) applyReleases(s, (s.releases = releasesFor(s, sub, get, years)));
+  const bare = tenKsWithoutFacts(sub, cfNow, s.fin.ends.at(-1) ?? '');
+  if (bare.length) { s.tenKNoXbrl = bare; s.notes.push(`10-K filed without XBRL data (not in company facts): ${bare.map((k) => `${k.accn} for the year ended ${k.period}, filed ${k.filed}`).join('; ')}`); }
   return { row: { cik, type, name: s.name, sic: s.sic, kind: s.kind, quarters: s.fq.labels.length, years: s.fin.labels.length, ...(old ? { predecessor: s.predecessor.cik } : {}) }, s };
 }
 
