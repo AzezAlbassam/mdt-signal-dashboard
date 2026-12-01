@@ -87,7 +87,7 @@ test('a company before profits (rule B) has no value, with the reason; a stock w
 test('the second options: the 10-year margin for semiconductors, EV/gross profit for medical, none elsewhere', () => {
   const chip = stock({ vf: vfOf(3674) }), x = secondView(chip, NOW)
   assert.equal(x.k, 'nm')
-  near(x.v, throughCycle(chip).nm.v)
+  near(x.v, throughCycle(chip, NOW).nm.v)
   assert.match(x.test, /typical miss of 45% against 47% on the 2010–2023 dates, 101% against 95% on 2024–25/)
   // EV / gross profit each month: ($100 x 100M + $500M) / $1B = 10.5; today (10.5 x $1.2B - $500M) / 100M = $121
   const med = secondView(stock({ vf: vfOf(3845, { gp: f10(1.2e9, 'GrossProfit', { how: 'the four quarters to 30 Sep 2026' }) }) }), NOW)

@@ -2,7 +2,7 @@
 // synthetic or household names.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { lossTest, ruleOf, financialSic, throughCycle, reserveValue, cashPanel, adoptionMiss, smFacts, smTotal, coverShares, NOTE, semiOf, SEMI_WHY } from '../scripts/site/sector.js'
+import { lossTest, ruleOf, financialSic, throughCycle, cycleMonths, reserveValue, cashPanel, adoptionMiss, smFacts, smTotal, coverShares, NOTE, semiOf, SEMI_WHY } from '../scripts/site/sector.js'
 import { profileOf } from '../engine/fairvalue.js'
 import { azizValue } from '../scripts/site/aziz.js'
 import { buildSnapshot, bucketOf } from '../scripts/site/snapshot.js'
@@ -166,4 +166,25 @@ test('review fix 7: a missing debt or cash figure is not read as zero; the reser
   const row = { rule: 'B', sic: 2836, how: 'net losses', src: 'quote', cash: { v: 1.2e9 }, debt: null, shares: { v: 1e8 }, cfo12: { v: -6e8 } }
   const p = cashPanel(cyc({ sym: 'NASDAQ:BIOX', sector: row }))
   assert.deepEqual([p.cashPS, p.netPS], [12, null]) // the quote has no debt figure: no net cash, not cash less 0
+})
+
+// POST-HOC 2026-12-01 (the independent code review of that day, finding 6): rule E's months read the fiscal year by its
+// label (`ufy`: the year labelled with the month's calendar year from May on), so a month could read a year not yet ended.
+test('POST-HOC 2026-12-01: rule E\'s monthly multiples (pen10, nm) read no fiscal year before its end plus 3 months', () => {
+  // years labelled as ORCL's are (the "2010" year ends 31 May 2011); the newest year (read by today's month) is never changed
+  const hist = Array.from({ length: 16 }, (_, k) => { const y = 2010 + k; return { y, end: `${y + 1}-05-31`, ni: 10 + ((k * 7) % 5), rev: 100 + 3 * k, shares: 10 } })
+  const px = { t: Array.from({ length: 60 }, (_, i) => Date.UTC(2022, i, 1) / 1000), c: Array.from({ length: 60 }, (_, i) => 20 + (i % 7)) }
+  const now = Date.UTC(2026, 11, 15), month = (ms) => { const d = new Date(ms); return d.getUTCFullYear() * 12 + d.getUTCMonth() }
+  const all = (h) => Object.fromEntries(['pen10', 'nm'].map((f) => [f, new Map(cycleMonths({ hist: h, px }, f, now))]))
+  const base = all(hist)
+  assert.equal(base.pen10.size, 60)
+  let later = 0
+  for (let k = 0; k < hist.length - 1; k += 1) {
+    const got = all(hist.map((r, j) => (j === k ? { ...r, ni: r.ni * 9, rev: r.rev * 2 } : r))), from = month(Date.parse(hist[k].end)) + 3
+    for (const f of ['pen10', 'nm']) for (const [m, x] of base[f]) {
+      if (m < from) assert.equal(got[f].get(m), x, `${f}: year ${hist[k].y} changed month ${Math.floor(m / 12)}-${(m % 12) + 1}`)
+      else if (got[f].get(m) !== x) later += 1
+    }
+  }
+  assert.ok(later > 100, 'a changed year does move the later months')
 })

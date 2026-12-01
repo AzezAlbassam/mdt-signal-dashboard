@@ -14,6 +14,9 @@
 // ending in May read from the January before; a December year in January and February). ownEV now uses ownMedian's rule
 // (models.js yearAt). The three studies were rerun on the same inputs: each RESULTS file's "POST-HOC correction,
 // 2026-12-01" section. The protocols are unchanged.
+// Second POST-HOC fix, same day, same finding: `nm` and `pen10` (sector.js throughCycle, imported here) read each month's
+// fiscal year by its label (`ufy`); they now use yearAt too (sector.js r6). Rerun again on the same inputs: each RESULTS
+// file's second POST-HOC section of 2026-12-01.
 import { readFileSync, readdirSync, existsSync, writeFileSync, mkdirSync, statSync } from 'node:fs'
 import { execSync } from 'node:child_process'
 import { gunzipSync } from 'node:zlib'
@@ -246,7 +249,7 @@ export function stockAt(rec, m) {
 
 /** The base values of one stock-date (§5): today's method, its generic form, every model, every family. */
 export function valuesOf(s, peers) {
-  const now = s.quoteAt, az = azizValue(s, peers, now), azg = azizValue({ ...s, sector: undefined }, peers, now), tc = throughCycle(s)
+  const now = s.quoteAt, az = azizValue(s, peers, now), azg = azizValue({ ...s, sector: undefined }, peers, now), tc = throughCycle(s, now)
   const v = { AZ: pos(az.az) ? az.az : null, AZG: pos(azg.az) ? azg.az : null }
   for (const m of azg.models) if (SINGLES.includes(m.k)) v[m.k] = pos(m.v) ? m.v : null
   v.pen10 = pos(tc.pen10?.v) ? tc.pen10.v : null

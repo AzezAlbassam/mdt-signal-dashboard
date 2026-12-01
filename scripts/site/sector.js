@@ -61,7 +61,7 @@
 //       years' EPS (net income / shares, consecutive back from the latest, at least 5) on its own median multiple, the
 //       median over the last 60 monthly closes of close / the 10-year average then known (in month m, the fiscal
 //       year ending in m's calendar year from May on, else the year before, never past the latest saved year:
-//       dryrun.cjs tc()), each multiple <= 100, at least 12 months;
+//       dryrun.cjs tc()), each multiple <= 100, at least 12 months (the month's year: POST-HOC r6 below);
 //     - the 10-year average net margin x today's 12-month sales per share (the quote's total_revenue_ttm over its
 //       shares outstanding; the latest fiscal year's when the quote has none), on its own median multiple of the same
 //       figure built on each month's latest fiscal year, as the research did (nm);
@@ -137,16 +137,22 @@
 //   r7 (finding 7): a missing figure is no longer read as 0. The reserve value's net debt needs both the borrowings and
 //      the cash at the 10-K date, else no reserve value and the reason; the cash panel's net cash a share needs the
 //      borrowings (a quote without total_debt_fq gave cash less 0), else none (the page says its borrowings are not read).
-//   KNOWN LOOK-AHEAD, NOT CHANGED (finding 6, left for a later decision): rule E's pen10 and nm read, in month m, the
-//      fiscal year labelled with m's calendar year from May on (`ufy`, the research's dryrun.cjs tc()), by the year's
-//      label, not its end date. For a company whose fiscal year ends after April and whose data source labels the year
-//      by its start (ORCL's "2025" ends 31 May 2026), that year is read before it ended. It is the research's documented
-//      definition, so it stays until the owner decides; models.js ownMedian was moved to the end date plus 3 months.
+//   r6 (finding 6), POST-HOC 2026-12-01, fixed the same day: rule E's pen10 and nm (also rule M's producers, and the
+//      backtest's `nm` through valuation-bt.js) read, in month m, the fiscal year labelled with m's calendar year from
+//      May on (`ufy`, the research's dryrun.cjs tc()), by the year's label, not its end date. For a company whose fiscal
+//      year ends after April and whose data source labels the year by its start (ORCL's "2025" ends 31 May 2026), that
+//      year was read before it ended; a December year was read from the May of its own year. Now each month reads the
+//      latest fiscal year usable then, from 3 months after its own end (models.js yearAt, the rule of ownMedian since
+//      adb1795); today's month reads every saved year, as before. Test first: changing a fiscal year changes no month's
+//      multiple before its end plus 3 months (test/site-sector.test.js). This changes rules E and Mp's values on the site
+//      and the backtests' `nm` (each RESULTS file's second POST-HOC section of 2026-12-01). Rules E and Mp's original
+//      evidence, the history check in the scratchpad (sectors/: backtest.cjs, dryrun.cjs, backtest-output.txt), used
+//      the look-ahead definition and was not rerun.
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { flow12, lastInstant } from './change.js'
 import { youngRow, quartersOf, lossOnQuarters, peerRow } from './young.js'
-import { sharesOf } from './models.js'
+import { sharesOf, yearAt } from './models.js'
 import { financialSic } from '../../engine/fairvalue.js'
 
 export { financialSic }
@@ -202,7 +208,6 @@ export const SEMI_WHY = 'Backtest 2010–2025: for semiconductors, gross profit 
 
 // ---- rule E's through-cycle models (a port of the research's backtest.cjs st() and dryrun.cjs tc())
 const ym = (t) => { const d = new Date(t * 1000); return d.getUTCFullYear() * 12 + d.getUTCMonth() }
-const ufy = (m) => { const y = Math.floor(m / 12); return m % 12 >= 4 ? y - 1 : y - 2 } // the fiscal year usable in month m (May rule)
 function st(H, y) {
   const h = H.get(y)
   if (!h || !pos(h.shares)) return null
@@ -212,21 +217,34 @@ function st(H, y) {
   const m = avg((x) => x.ni / x.rev)
   return { pen10: avg((x) => x.ni / x.shares), margin: m, nm: m != null && pos(h.rev) ? (m * h.rev) / h.shares : null, n: yrs.length }
 }
-/** { pen10: { v, per, mult, n, months } | { why }, nm: ... } for one computed stock (its saved years and monthly closes). */
-export function throughCycle(s) {
-  const no = (why) => ({ pen10: { why }, nm: { why } })
+/** Rule E's multiple in each of the 60 months to the last close, [[month index, close / figure f]], each month on the
+ *  10 years to the latest fiscal year usable then: from 3 months after its end, models.js yearAt, as ownMedian (POST-HOC
+ *  2026-12-01, review finding 6; was the year labelled with the month's calendar year from May on). Multiples above 100
+ *  left out. */
+export function cycleMonths(s, f, now = Date.now()) {
   const P = new Map(), H = new Map((s.hist ?? []).map((h) => [h.y, h]))
   ;(s.px?.t ?? []).forEach((t, i) => { if (pos(s.px.c[i])) P.set(ym(t), s.px.c[i]) })
-  if (!H.size || !P.size) return no('No saved yearly statements or monthly prices')
-  const y = Math.max(...H.keys()), now = Math.max(...P.keys()), cur = st(H, y)
+  if (!H.size || !P.size) return []
+  const last = Math.max(...P.keys()), yearOf = yearAt(s, now), out = []
+  for (let m = last; m > last - 60; m -= 1) {
+    const c = P.get(m), r = pos(c) ? yearOf(Date.UTC(Math.floor(m / 12), m % 12, 15) / 1000) : null, s2 = r ? st(H, r.y) : null
+    if (s2 && pos(s2[f]) && c / s2[f] <= 100) out.push([m, c / s2[f]])
+  }
+  return out
+}
+/** { pen10: { v, per, mult, n, months } | { why }, nm: ... } for one computed stock (its saved years and monthly closes). */
+export function throughCycle(s, now = Date.now()) {
+  const no = (why) => ({ pen10: { why }, nm: { why } })
+  const H = new Map((s.hist ?? []).map((h) => [h.y, h]))
+  if (!H.size || !(s.px?.c ?? []).some(pos)) return no('No saved yearly statements or monthly prices')
+  const y = Math.max(...H.keys()), cur = st(H, y)
   if (!cur || cur.pen10 == null) return no(`Fewer than 5 consecutive saved fiscal years with sales and profit (${cur?.n ?? 0}), and 5 are needed for a 10-year average`)
   const q = s.q ?? {}, sh = sharesOf(s), ttm = pos(q.total_revenue_ttm) && pos(sh) ? q.total_revenue_ttm / sh : null // POST-HOC r1: every share class
   const today = { pen10: cur.pen10, nm: ttm != null ? cur.margin * ttm : cur.nm }
   const out = {}
   for (const f of ['pen10', 'nm']) {
     if (!pos(today[f])) { out[f] = { why: f === 'pen10' ? `Its average earnings over its last ${cur.n} fiscal years are a loss` : `Its average net margin over its last ${cur.n} fiscal years is a loss` }; continue }
-    const h = []
-    for (let j = 0; j < 60; j += 1) { const m = now - j, c = P.get(m); if (!pos(c)) continue; const s2 = st(H, Math.min(y, ufy(m) + 1)); if (!s2 || !pos(s2[f])) continue; const x = c / s2[f]; if (x <= 100) h.push(x) }
+    const h = cycleMonths(s, f, now).map((x) => x[1])
     out[f] = h.length >= 12 ? { v: today[f] * median(h), per: today[f], mult: median(h), n: cur.n, months: h.length, ...(f === 'nm' ? { margin: cur.margin, sales: ttm != null ? 'ttm' : 'fy' } : {}) }
       : { why: `Too few months (${h.length}) in the last 5 years with a multiple of at most 100 on this figure; 12 are needed` }
   }

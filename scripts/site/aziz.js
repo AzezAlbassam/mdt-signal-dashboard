@@ -168,7 +168,7 @@ export function azizValue(s, peers = {}, now = Date.now()) {
     for (const m of models) Object.assign(m, { used: false, why: m.v == null && m.why === cut ? cut : why + (m.v == null && m.why && m.why !== cut ? `. ${m.why}` : '') })
     return { az: null, used: 0, families: [], note: SECTOR_NOTE[sec.rule], models, profile: sec.rule }
   }
-  if (sec && (sec.rule === 'E' || sec.rule === 'Mp')) return cycleValue(s, models, cut, sec)
+  if (sec && (sec.rule === 'E' || sec.rule === 'Mp')) return cycleValue(s, models, cut, sec, now)
   if (sec?.rule === 'S' && f.profile !== 'Financial') return semiValue(models, cut)
   const w = s.statements === 'sec' ? s.sec?.why ?? {} : {}, secRev = w.revenue ?? (w.ttm ? `In its SEC filings, ${w.ttm}` : null)
   if (pre) return { az: null, used: 0, families: [], note: secRev && !(s.q?.total_revenue_ttm > 0) ? `${secRev}; so it is read as having no sales, and nothing is valued` : 'It has no sales yet, so there is nothing to value', models }
@@ -199,8 +199,8 @@ const AI_WHY = {
 }
 // rule E (scripts/site/sector.js): the three through-cycle models counted; the rest shown with why they are not
 const SPOT = ['pe', 'fpe', 'peg', 'graham', 'epv', 'dcf', 'pfcf', 'pgp', 'ev', 'peerPE', 'peerPS']
-function cycleValue(s, models, cut, sec) {
-  const who = WHO[sec.rule], rule = sec.rule === 'E' ? 'rule E' : "rule E's set, as a producer under rule M", tc = throughCycle(s)
+function cycleValue(s, models, cut, sec, now) {
+  const who = WHO[sec.rule], rule = sec.rule === 'E' ? 'rule E' : "rule E's set, as a producer under rule M", tc = throughCycle(s, now)
   const add = (k, name, x) => ({ k, name, fam: 'earn', v: cut ? null : x.v ?? null, used: !cut && x.v > 0, why: cut ?? (x.v > 0 ? null : x.why) })
   const pen10 = add('pen10', 'P/E on 10-year average earnings', tc.pen10), nm = add('nm', "10-year average net margin on today's sales", tc.nm)
   for (const m of models) {

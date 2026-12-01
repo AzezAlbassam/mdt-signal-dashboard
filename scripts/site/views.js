@@ -179,7 +179,7 @@ export function secondView(s, now = Date.now()) {
   if (!x) return null
   const base = { k: x.k, n: x.name, test: secondTestLine(g) }
   if (x.k === 'nm') {
-    const tc = throughCycle(s).nm
+    const tc = throughCycle(s, now).nm
     if (!pos(tc?.v)) return { ...base, v: null, why: tc?.why ?? 'It could not be computed', in: [] }
     return { ...base, v: r4(tc.v), why: null, in: [[`Average net margin over its last ${tc.n} fiscal years`, pc(tc.margin), 'its SEC statements'], ['Sales a share', usd(tc.per / tc.margin), tc.sales === 'ttm' ? 'the last 12 months over the quote\'s shares' : 'its latest fiscal year'], ['Margin × sales a share', usd(tc.per), null], ['Its usual multiple of that figure', times(tc.mult), `the median of ${tc.months} monthly closes in the last 5 years`]] }
   }
