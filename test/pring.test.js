@@ -145,3 +145,69 @@ test('backfill: a missed past day takes an exact reading, guarded', async () => 
   assert.equal(m['2026-11-27'].s, 'hv')
   assert.equal(mergeSeries(saved, { '2026-11-27': { v: -9.0, s: 'h' } })['2026-11-27'].s, 'h')
 })
+
+// ---- StockCharts' Nasdaq Record High Percent ($RHCOMPQ), the same reader and rules (series=rhcompq)
+test('$RHCOMPQ: a 0-100 chart in the same layout is read, its header checked with the previous close, its lines warned', async () => {
+  const { SERIES, crossedUnder } = await import('../scripts/site/pring.js')
+  const S = SERIES.rhcompq, value = (i) => 40 + 35 * Math.sin(i / 15) // 5 to 75; the legend's corner (over 90) is left empty
+  const { buf, truth, days } = chart({ value, A: 158, B: -0.4, labels: [90, 80, 70, 50, 30, 20, 10, 0] }) // 4 and 6 are not in the font: 40 and 60 left out
+  const dated = dateDashes(readChart(decodePng(buf)), days.at(-1))
+  assert.equal(dated.days.length, days.length)
+  for (const [d, v] of dated.days) assert.ok(Math.abs(v - truth[d]) <= 0.4, `${d}: ${v} against ${truth[d]}`)
+  const [pd, pv] = dated.days.at(-2), lastV = dated.days.at(-1)[1]
+  const r = { date: '2026-11-30', close: lastV + 0.3, prev: pv - 0.2, ema20: 30 }
+  assert.deepEqual(checkReading(r, dated, {}, S.fields), [])
+  assert.match(checkReading({ ...r, ema20: undefined }, dated, {}, S.fields).join(), /ema20 is missing/)
+  assert.match(checkReading({ ...r, prev: pv + 2 }, dated, {}, S.fields).join(), new RegExp(`dash for ${pd} reads .* previous close`))
+  assert.match(checkReading(r, dated, { [pd]: { v: pv + 0.5, s: 'hv' } }, S.fields).join(), /not the saved exact reading/)
+  assert.deepEqual(checkReading(r, dated, { [pd]: { v: r.prev, s: 'h' } }, S.fields), [])
+  // the first reading keeps the whole image; the header's figures are saved with the day
+  const next = dayUpdate(r, dated, {}, Infinity, S.fields)
+  assert.equal(Object.keys(next).length, days.length)
+  assert.deepEqual(next['2026-11-30'], { v: r.close, s: 'h', prev: r.prev, ema20: 30 })
+  // the owner's lines: under 20 heavy selling, under 5
+  assert.deepEqual(S.lines, [20, 5])
+  assert.deepEqual(crossedUnder({ '2026-11-27': { v: 22, s: 'd1' } }, '2026-11-30', 4, S.lines), [20, 5]) // across Thanksgiving's weekend
+  assert.deepEqual(crossedUnder({ '2026-11-27': { v: 19, s: 'h' } }, '2026-11-30', 18, S.lines), [])
+  assert.deepEqual(crossedUnder({}, '2026-11-30', 1, S.lines), [])
+  // its year documents are told apart from Pring's
+  assert.deepEqual(fromStore({ 'azrhcompq/y2026': { rows: { a: 1 } }, 'azpring/y2026': { rows: { b: 2 } } }, 'azrhcompq'), { a: 1 })
+})
+
+test('$RHCOMPQ from the command line: refused without its figures, then saved to azrhcompq with the push lines', async () => {
+  const { execFileSync, spawnSync } = await import('node:child_process'), os = await import('node:os'), path = await import('node:path')
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rhcompq-')), cli = new URL('../scripts/site/pring.js', import.meta.url).pathname
+  const { buf, days } = chart({ value: (i) => (i < 250 ? 40 + 35 * Math.sin(i / 15) : 3), A: 158, B: -0.4, labels: [90, 80, 70, 50, 30, 20, 10, 0] })
+  fs.writeFileSync(`${dir}/rh.png`, buf)
+  const dated = dateDashes(readChart(decodePng(buf)), days.at(-1)), close = dated.days.at(-1)[1], prev = dated.days.at(-2)[1]
+  const bad = spawnSync('node', [cli, 'add', `${dir}/rh.png`, `${dir}/sdb`, `${dir}/out`, 'series=rhcompq', 'date=2026-11-30', `close=${close}`, `prev=${prev}`], { encoding: 'utf8' })
+  assert.equal(bad.status, 1); assert.match(bad.stderr, /ema20 is missing/)
+  const ok = execFileSync('node', [cli, 'add', `${dir}/rh.png`, `${dir}/sdb`, `${dir}/out`, 'series=rhcompq', 'date=2026-11-30', `close=${close}`, `prev=${prev}`, 'ema20=30'], { encoding: 'utf8' })
+  assert.match(ok, /collection azrhcompq: .*y2026\.json -> y2026/)
+  assert.ok(prev > 5 && prev < 20 && close < 5); assert.match(ok, /PUSH: \$RHCOMPQ went under 5 on 2026-11-30/); assert.doesNotMatch(ok, /under 20/) // from about 12 to 3
+  const y = JSON.parse(fs.readFileSync(`${dir}/out/y2026.json`, 'utf8'))
+  assert.equal(y.rows['2026-11-30'].s, 'h'); assert.equal(y.rows['2026-11-30'].ema20, 30)
+  // a missed day backfilled as 'hv' from the saved export
+  fs.mkdirSync(`${dir}/sdb/azrhcompq`, { recursive: true })
+  for (const f of fs.readdirSync(`${dir}/out`)) fs.copyFileSync(`${dir}/out/${f}`, `${dir}/sdb/azrhcompq/${f}`)
+  const d = dated.days.at(-5)
+  const bf = execFileSync('node', [cli, 'backfill', `${dir}/sdb`, `${dir}/out2`, 'series=rhcompq', `date=${d[0]}`, `close=${d[1] + 0.2}`], { encoding: 'utf8' })
+  assert.match(bf, /\(hv\); write with ArtifactData to collection azrhcompq/)
+  assert.equal(JSON.parse(fs.readFileSync(`${dir}/out2/y2026.json`, 'utf8')).rows[d[0]].s, 'hv')
+  fs.rmSync(dir, { recursive: true })
+})
+
+test('$RHCOMPQ on the Market page: StockCharts\' series replaces the TradingView counts once 30 days are saved', async () => {
+  const { rhPanel } = await import('../scripts/site/breadth.js')
+  const days = tradingDays('2026-01-02', '2026-11-30'), rows = Object.fromEntries(days.map((d, i) => [d, { v: i % 50 === 7 ? 2 : 30 + (i % 20), s: 'd1' }]))
+  rows['2026-11-30'] = { v: 2.88, s: 'h', prev: 3.1, ema20: 12 }; rows['2026-11-27'].s = 'hv'
+  const p = rhPanel(rows)
+  assert.equal(p.sc, true); assert.equal(p.last, 2.88); assert.equal(p.headerAt, '2026-11-30'); assert.equal(p.ema20, 12)
+  assert.deepEqual(p.p.at(-1), ['2026-11-30', 2.88, 1]); assert.equal(p.p.at(-2)[2], 1); assert.equal(p.p[0][2], 2)
+  assert.equal(p.line, 20); assert.ok(p.episodes.length > 1)
+  assert.match(rhPanel({}).none, /Fewer than 30/)
+  const tv = { src: 'test counts', fetched: '2026-11-28', days: Object.fromEntries(days.slice(-40).map((d) => [d, [10, 40]])) }
+  const stocks = [{ sym: 'NASDAQ:TEST', market: 'us', q: { close: 10 }, fair: null }]
+  assert.equal(buildSnapshot({ stocks, rhcompq: { rows } }, Date.UTC(2026, 11, 1), { breadth: tv }).breadth.sc, true)
+  assert.equal(buildSnapshot({ stocks, rhcompq: { rows: { '2026-11-30': rows['2026-11-30'] } } }, Date.UTC(2026, 11, 1), { breadth: tv }).breadth.src, 'test counts')
+})

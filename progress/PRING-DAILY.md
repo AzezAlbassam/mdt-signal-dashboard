@@ -60,17 +60,33 @@ stop and say so in one line: the cloud check will warn the owner.
    and, for each missed day, `node scripts/site/pring.js backfill <scratchpad>/sdb <scratchpad>/pring-out date=… close=…`
    (copy each changed year file back into `<scratchpad>/sdb/azpring` before the next command). A REFUSED reading is
    not saved; it is reported with its reasons.
-3. Write the changed `azpring` year documents (ArtifactData set, pinned), then update `azpringin`/<date> with
-   `ingested: <now>`.
+   Then the document's `rhcompq` the same way, with `series=rhcompq` and its own collection: decode `rhcompq.png` into
+   `<scratchpad>/pringin/rhcompq-<date>.png`; export `azrhcompq` into `<scratchpad>/sdb`;
+   `node scripts/site/pring.js add <png> <scratchpad>/sdb <scratchpad>/rh-out series=rhcompq date=… close=… prev=… ema20=…`
+   (the first reading saves every day of the image as `d1`; it is also refused when the header's previous close is more
+   than 1 point from the image's dash for that day, or 0.1 from a saved exact reading of it), and for each of its missed
+   days `node scripts/site/pring.js backfill <scratchpad>/sdb <scratchpad>/rh-out series=rhcompq date=… close=…`, saved
+   as `hv` (copy each changed file back into `<scratchpad>/sdb/azrhcompq` before the next command). A document with no
+   `rhcompq` (Part A could not read it) is reported, and its day is read by A's next run as a missed day.
+3. Write the changed `azpring` and `azrhcompq` year documents (ArtifactData set, pinned), then update
+   `azpringin`/<date> with `ingested: <now>` once both are done (a refused reading counts as done: it was reported).
 4. Warn the owner with a push notification (PushNotification) when:
    - at 10:17 Riyadh the last NYSE trading day has no reading saved: «قراءة Pring لـ<date> ما وصلت: تأكد إن الجهاز
      شغال و Claude in Chrome مسجّل دخول، وراح أقرأها تلقائياً بأول تشغيل»;
    - a new close crosses under −10 («Pring نزل تحت −10: بداية منطقة قاع») or under −30 («Pring نزل تحت −30: قاع
-     قوي»), comparing with the day before.
+     قوي»), comparing with the day before;
+   - $RHCOMPQ crosses under 20 («نسبة قمم الناسداق نزلت تحت 20: بيع قوي») or under 5 («نسبة قمم الناسداق نزلت تحت 5»), comparing with the day before. The owner's lines, from scripts/site/breadth.js.
+   `pring.js add` and `backfill` print a line `PUSH: <series> went under <line> on <date> (<value>)` for each crossing
+   (against the previous trading day's saved value); send one notification per printed line.
 5. The site picks the new rows up at the next snapshot build (progress/AZIZVALUE-SITE.md); when a crossing was warned
    about, run that build now.
 
 $RHCOMPQ (2026-12-01, the owner: «مع حق قمم الناسداق او قيعانه»): his post read StockCharts' Nasdaq Record High Percent;
 our rebuild from TradingView's counts (scripts/site/breadth.js) does not match it (20 Nov: 2.88 against 1.29). From now
 on part A also reads it in his browser, and part B saves it to the collection `azrhcompq` (StockCharts' data: never in
-this repository) once its checks are built; until then its readings wait in `azpringin`.
+this repository) with `pring.js series=rhcompq` (built 2026-12-01). Once 30 days are saved, the Market page's Nasdaq
+panel draws StockCharts' series alone and says it is StockCharts' own figure; TradingView's rebuild is no longer drawn,
+because it counts differently and joining the two would draw a jump the market never made. The reader assumes Pring's
+image layout: the image could not be fetched from the cloud to check it (StockCharts answered 404 to a plain request,
+2026-12-01, not retried). If the first real reading is REFUSED for the image (no panel, too few axis labels, gridlines
+off), the reason is printed and the png stays in `azpringin`: fix the reader from that image before the next run.

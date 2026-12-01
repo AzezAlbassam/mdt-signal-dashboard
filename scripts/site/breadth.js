@@ -10,10 +10,14 @@
 //   node scripts/site/breadth.js <highs ohlcv json> <lows ohlcv json>   merges two mcp-tv-get-ohlcv results (format
 //   columns, interval 1D) into scripts/site/data/breadth.json; a day already saved is replaced by the newer reading.
 // Public market figures: the file is committed.
+// From 2026-12-01 StockCharts' own $RHCOMPQ is read in the owner's browser and saved like Pring's (rhPanel below). Once 30
+// days of it are saved the page draws it alone: these counts are a different measure (2.88 against 1.29), so joining the
+// two would draw a jump the market never made, and StockCharts' first one-year image already gives a year of its own.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-const LINE = 20, DEEP = 5, GAP = 20
+export const LINE = 20, DEEP = 5
+const GAP = 20
 const day = (t) => new Date(t * 1000).toISOString().slice(0, 10)
 
 /** Merges one highs and one lows ohlcv result into { days: { 'YYYY-MM-DD': [highs, lows] } }. Both must be the expected
@@ -27,19 +31,33 @@ export function merge(old, highs, lows) {
   return { days: Object.fromEntries(Object.entries(days).sort(([a], [b]) => (a < b ? -1 : 1))) }
 }
 
-/** What the page draws: the daily share, the latest day, and the facts its tiles state. */
-export function breadthPanel(data) {
-  const all = Object.entries(data?.days ?? {})
-  if (all.length < 30) return { none: 'Fewer than 30 trading days of Nasdaq highs and lows are saved' }
-  const p = all.map(([d, [h, l]]) => [d, h + l ? +(100 * h / (h + l)).toFixed(2) : null])
-  const [lastDay, [h, l]] = all.at(-1), last = p.at(-1)[1], recent = p.slice(-10).filter((x) => x[1] != null)
-  const month = p.slice(-21).filter((x) => x[1] != null), low = month.reduce((a, b) => (b[1] < a[1] ? b : a), month[0])
+/** The facts the panel's title and tiles state, from [[date, share, ...]] in date order. */
+function facts(p) {
+  const recent = p.slice(-10).filter((x) => x[1] != null), month = p.slice(-21).filter((x) => x[1] != null), low = month.reduce((a, b) => (b[1] < a[1] ? b : a), month[0])
   const episodes = []
   let quiet = GAP
   for (const [d, v] of p) {
     if (v != null && v < DEEP) { if (quiet >= GAP) episodes.push(d); quiet = 0 } else quiet += 1
   }
-  return { from: all[0][0], to: lastDay, p, last, h, l, line: LINE, deep: DEEP, under: recent.filter((x) => x[1] < LINE).length, of: recent.length, low, episodes }
+  return { from: p[0][0], to: p.at(-1)[0], p, last: p.at(-1)[1], line: LINE, deep: DEEP, under: recent.filter((x) => x[1] < LINE).length, of: recent.length, low, episodes }
+}
+
+/** What the page draws: the daily share, the latest day, and the facts its tiles state. */
+export function breadthPanel(data) {
+  const all = Object.entries(data?.days ?? {})
+  if (all.length < 30) return { none: 'Fewer than 30 trading days of Nasdaq highs and lows are saved' }
+  const [h, l] = all.at(-1)[1]
+  return { ...facts(all.map(([d, [h, l]]) => [d, h + l ? +(100 * h / (h + l)).toFixed(2) : null])), h, l }
+}
+
+/** The same panel from StockCharts' own Nasdaq Record High Percent ($RHCOMPQ), saved day by day like Pring's
+ *  (scripts/site/pring.js series=rhcompq, collection azrhcompq): each point carries 1 for an exact reading (header, or
+ *  read for that day in the owner's browser) and 2 for one digitized from the one-year image. */
+export function rhPanel(rows) {
+  const all = Object.entries(rows ?? {}).filter(([, r]) => Number.isFinite(r?.v)).sort(([a], [b]) => (a < b ? -1 : 1))
+  if (all.length < 30) return { none: "Fewer than 30 trading days of StockCharts' $RHCOMPQ are saved" }
+  const lastH = all.filter(([, r]) => r.s === 'h').at(-1)
+  return { ...facts(all.map(([d, r]) => [d, r.v, ['h', 'hv'].includes(r.s) ? 1 : 2])), sc: true, lastSrc: all.at(-1)[1].s, headerAt: lastH?.[0] ?? null, ema20: lastH?.[1].ema20 ?? null }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

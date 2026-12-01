@@ -26,10 +26,19 @@
 //   node scripts/site/pring.js add <png> <export> <out> date=YYYY-MM-DD close= ma50= ma200= macd= signal= hist= rsi=
 //                                                               validates, writes the changed year documents to <out>
 //   node scripts/site/pring.js seed <image2.json> <png> <out> date=… (same figures)   the history, once (2026-12-01)
+// The same code reads StockCharts' Nasdaq Record High Percent ($RHCOMPQ, the owner 2026-12-01: «مع حق قمم الناسداق او
+// قيعانه») with `series=rhcompq` on add and backfill: header figures close, prev, ema20; collection `azrhcompq`, one document
+// a year, StockCharts' data like Pring's (never in this repository). Its own rules on top of Pring's: the header's previous
+// close must sit within 1 point of the image's dash for the previous trading day, and within 0.1 of a saved exact reading
+// of that day. Its first reading keeps every day of the image ('d1'), later ones the last 60. Its lines are the owner's
+// (scripts/site/breadth.js): under 20 heavy selling, under 5 an episode. The layout is assumed to be Pring's: the image could
+// not be fetched from the cloud on 2026-12-01 (StockCharts answered 404, not retried), so a different layout is refused
+// with its reason and the png waits in `azpringin` for the reader to be fixed from it.
 import fs from 'node:fs'
 import zlib from 'node:zlib'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { LINE, DEEP } from './breadth.js'
 
 export const URL1Y = 'https://stockcharts.com/c-sc/sc?s=%21PRBFISH&p=D&yr=1&mn=0&dy=0&i=t'
 export const SRC = {
@@ -204,6 +213,11 @@ export function dateDashes(chart, lastDate) {
 
 // ---- the saved series: { 'YYYY-MM-DD': { v, s, ...header figures } }, split into year documents for the database
 export const FIELDS = ['close', 'ma50', 'ma200', 'macd', 'signal', 'hist', 'rsi']
+/** What each StockCharts series reads from its header, where it is saved, and the owner's lines that warn when crossed. */
+export const SERIES = {
+  pring: { name: 'Pring', coll: 'azpring', fields: FIELDS, lines: [ZONE, STRONG] },
+  rhcompq: { name: '$RHCOMPQ', coll: 'azrhcompq', fields: ['close', 'prev', 'ema20'], lines: [LINE, DEEP] },
+}
 /** Puts fresh values in, a value of the same or a finer source replacing a coarser one; a header reading is never replaced. */
 export function mergeSeries(old, fresh) {
   const out = { ...old }
@@ -211,12 +225,18 @@ export function mergeSeries(old, fresh) {
   return Object.fromEntries(Object.entries(out).sort(([p], [q]) => (p < q ? -1 : 1)))
 }
 export const toDocs = (rows) => { const docs = {}; for (const [d, r] of Object.entries(rows)) ((docs[`y${d.slice(0, 4)}`] ??= { rows: {} }).rows[d] = r); return docs }
-export const fromStore = (store) => Object.assign({}, ...Object.keys(store).filter((k) => /^azpring\/y\d{4}$/.test(k)).sort().map((k) => store[k].rows ?? {}))
+export const fromStore = (store, coll = 'azpring') => Object.assign({}, ...Object.keys(store).filter((k) => k.startsWith(`${coll}/`) && /^y\d{4}$/.test(k.slice(coll.length + 1))).sort().map((k) => store[k].rows ?? {}))
+const dayBefore = (date) => tradingDays(new Date(Date.parse(date) - 14 * 864e5).toISOString().slice(0, 10), date).at(-2)
+/** The owner's lines the new reading went under, against the previous trading day's saved value (any source). */
+export function crossedUnder(saved, date, v, lines) {
+  const p = saved[dayBefore(date)]?.v
+  return Number.isFinite(p) ? lines.filter((l) => p >= l && v < l) : []
+}
 
 /** Checks a header reading typed back by Claude against the image and the saved series; returns the problems (none = good). */
-export function checkReading(r, dated, saved) {
+export function checkReading(r, dated, saved, fields = FIELDS) {
   const bad = []
-  for (const f of FIELDS) if (!Number.isFinite(r[f])) bad.push(`${f} is missing or not a number`)
+  for (const f of fields) if (!Number.isFinite(r[f])) bad.push(`${f} is missing or not a number`)
   if (!/^\d{4}-\d\d-\d\d$/.test(r.date ?? '') || tradingDays(r.date, r.date).length !== 1) bad.push(`${r.date} is not an NYSE trading day`)
   const lastH = Object.keys(saved).filter((d) => saved[d].s === 'h').sort().at(-1)
   if (lastH && !(r.date > lastH)) bad.push(`${r.date} is not newer than the last header reading (${lastH})`)
@@ -224,13 +244,18 @@ export function checkReading(r, dated, saved) {
   if (!lastDash || lastDash[0] !== r.date) bad.push(`the image's last dash is not on ${r.date}`)
   else if (Math.abs(lastDash[1] - r.close) > 1) bad.push(`the image's last dash reads ${lastDash[1]}, the header close ${r.close}: more than 1 point apart`)
   for (const [d, v] of dated.days) if (saved[d]?.s === 'h' && Math.abs(saved[d].v - v) > 1) bad.push(`on ${d} the image reads ${v} where the header read ${saved[d].v}`)
+  if (fields.includes('prev') && Number.isFinite(r.prev)) { // $RHCOMPQ: the header's previous close
+    const pd = dayBefore(r.date), img = dated.days.find(([d]) => d === pd)?.[1]
+    if (img != null && Math.abs(img - r.prev) > 1) bad.push(`the image's dash for ${pd} reads ${img}, the header's previous close ${r.prev}: more than 1 point apart`)
+    if (['h', 'hv'].includes(saved[pd]?.s) && Math.abs(saved[pd].v - r.prev) > 0.1) bad.push(`the header's previous close ${r.prev} is not the saved exact reading of ${pd} (${saved[pd].v})`)
+  }
   return bad
 }
 
 /** The day's update: the last 60 trading days of the image as 'd1', the header reading as 'h'. */
-export function dayUpdate(r, dated, saved, keep = 60) {
+export function dayUpdate(r, dated, saved, keep = 60, fields = FIELDS) {
   const fresh = Object.fromEntries(dated.days.slice(-keep).filter(([d]) => d !== r.date).map(([d, v]) => [d, { v, s: 'd1' }]))
-  fresh[r.date] = { v: r.close, s: 'h', ...Object.fromEntries(FIELDS.filter((f) => f !== 'close').map((f) => [f, r[f]])) }
+  fresh[r.date] = { v: r.close, s: 'h', ...Object.fromEntries(fields.filter((f) => f !== 'close').map((f) => [f, r[f]])) }
   return mergeSeries(saved, fresh)
 }
 
@@ -289,8 +314,11 @@ export function pringPanel(rows) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [cmd, ...a] = process.argv.slice(2)
-  const kv = Object.fromEntries(a.filter((x) => x.includes('=')).map((x) => x.split('=')).map(([k, v]) => [k, k === 'date' ? v : +v])), pos = a.filter((x) => !x.includes('='))
-  const readDir = (dir) => { const st = {}; const d = `${dir}/azpring`; if (fs.existsSync(d)) for (const f of fs.readdirSync(d)) if (f.endsWith('.json')) { const j = JSON.parse(fs.readFileSync(`${d}/${f}`, 'utf8')); st[`azpring/${f.slice(0, -5)}`] = j.data ?? j } return fromStore(st) }
+  const kv = Object.fromEntries(a.filter((x) => x.includes('=')).map((x) => x.split('=')).map(([k, v]) => [k, ['date', 'series'].includes(k) ? v : +v])), pos = a.filter((x) => !x.includes('='))
+  const S = SERIES[kv.series ?? 'pring']
+  if (!S) { console.error(`unknown series ${kv.series}: ${Object.keys(SERIES).join(' or ')}`); process.exit(1) }
+  const readDir = (dir) => { const st = {}; const d = `${dir}/${S.coll}`; if (fs.existsSync(d)) for (const f of fs.readdirSync(d)) if (f.endsWith('.json')) { const j = JSON.parse(fs.readFileSync(`${d}/${f}`, 'utf8')); st[`${S.coll}/${f.slice(0, -5)}`] = j.data ?? j } return fromStore(st, S.coll) }
+  const push = (date, v, saved) => { for (const l of crossedUnder(saved, date, v, S.lines)) console.log(`PUSH: ${S.name} went under ${l} on ${date} (${v})`) }
   // a document counts as changed only when its content differs: the database returns keys in its own order
   const write = (out, next, prev) => { fs.mkdirSync(out, { recursive: true }); const nd = toDocs(next), od = toDocs(prev), canon = (o) => JSON.stringify(o, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([p], [q]) => (p < q ? -1 : 1))) : v)), changed = Object.keys(nd).filter((k) => canon(nd[k]) !== canon(od[k])); for (const k of changed) fs.writeFileSync(`${out}/${k}.json`, JSON.stringify(nd[k])); return changed }
   if (cmd === 'fetch') {
@@ -301,7 +329,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (img.w !== 700 || img.h !== 530) { console.error(`unexpected image size ${img.w}x${img.h}: stop and report`); process.exit(2) }
     console.log(file)
   } else if (cmd === 'add' || cmd === 'seed') {
-    const r = { date: kv.date, ...Object.fromEntries(FIELDS.map((f) => [f, kv[f]])) }
+    const r = { date: kv.date, ...Object.fromEntries(S.fields.map((f) => [f, kv[f]])) }
     const [png, base, out] = cmd === 'add' ? [pos[0], pos[1], pos[2]] : [pos[1], null, pos[2]]
     let dated
     try { dated = dateDashes(readChart(decodePng(fs.readFileSync(png))), r.date) } catch (e) { console.error(`REFUSED, nothing written:\n- ${e.message}`); process.exit(1) }
@@ -315,17 +343,20 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       saved = Object.fromEntries(Object.entries(ten).filter(([d]) => d < dated.days[0][0]).map(([d, v]) => [d, { v, s: 'd10' }]))
       saved = mergeSeries(saved, Object.fromEntries(dated.days.map(([d, v]) => [d, { v, s: 'd1' }])))
     }
-    const bad = checkReading(r, dated, saved)
+    const bad = checkReading(r, dated, saved, S.fields)
     if (bad.length) { console.error(`REFUSED, nothing written:\n- ${bad.join('\n- ')}`); process.exit(1) }
-    const next = dayUpdate(r, dated, saved, cmd === 'seed' ? Infinity : 60), changed = write(out, next, cmd === 'seed' ? {} : saved)
-    const p = pringPanel(next)
+    // the whole image on a series' first reading, then the last 60 days
+    const next = dayUpdate(r, dated, saved, cmd === 'seed' || !Object.keys(saved).length ? Infinity : 60, S.fields), changed = write(out, next, cmd === 'seed' ? {} : saved)
+    const p = S === SERIES.pring ? pringPanel(next) : { none: true }
     console.log(`${r.date}: close ${r.close}, image's last dash ${dated.days.at(-1)[1]}; ${dated.days.length} dashes dated (pitch ${dated.pitch.toFixed(3)} px/day, gridlines within ${dated.gridOff.toFixed(2)} px)`)
+    push(r.date, r.close, next)
     if (!p.none) console.log(`MA50 from the series ${p.p.at(-1)[2]} (header ${r.ma50}), MA200 ${p.p.at(-1)[3]} (header ${r.ma200}); ${Object.keys(next).length} days ${p.from}..${p.to}`)
-    console.log(`write with ArtifactData to collection azpring: ${changed.map((k) => `${out}/${k}.json -> ${k}`).join(', ') || 'nothing changed'}`)
+    console.log(`write with ArtifactData to collection ${S.coll}: ${changed.map((k) => `${out}/${k}.json -> ${k}`).join(', ') || 'nothing changed'}`)
   } else if (cmd === 'backfill') {
     const saved = readDir(pos[0]), bad = checkBackfill(kv.date, kv.close, saved)
     if (bad.length) { console.error(`REFUSED, nothing written:\n- ${bad.join('\n- ')}`); process.exit(1) }
     const changed = write(pos[1], mergeSeries(saved, { [kv.date]: { v: kv.close, s: 'hv' } }), saved)
-    console.log(`${kv.date}: ${kv.close} (hv); write with ArtifactData to collection azpring: ${changed.map((k) => `${pos[1]}/${k}.json -> ${k}`).join(', ')}`)
-  } else { console.error('usage: node scripts/site/pring.js fetch <dir> | add <png> <export> <out> date=… close=… ma50=… ma200=… macd=… signal=… hist=… rsi=… | backfill <export> <out> date=… close=…'); process.exit(1) }
+    push(kv.date, kv.close, saved)
+    console.log(`${kv.date}: ${kv.close} (hv); write with ArtifactData to collection ${S.coll}: ${changed.map((k) => `${pos[1]}/${k}.json -> ${k}`).join(', ')}`)
+  } else { console.error('usage: node scripts/site/pring.js fetch <dir> | add <png> <export> <out> date=… close=… ma50=… ma200=… macd=… signal=… hist=… rsi=… | backfill <export> <out> date=… close=…  (add series=rhcompq for $RHCOMPQ: close= prev= ema20=)'); process.exit(1) }
 }

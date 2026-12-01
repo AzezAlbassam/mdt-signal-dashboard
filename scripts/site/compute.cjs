@@ -220,6 +220,7 @@ html = html.replace(HOOK, () => '  window.__az = { state, compute, putQuote, wea
   { const m = store['azlogo/map']?.m ?? {}; for (const s of out.stocks) s.logo = m[s.sym] ?? null }
   // StockCharts' Pring Bottom Fisher, day by day (documents azpring/y<year> and azpring/meta; scripts/site/pring.js): the Market page
   { const ks = Object.keys(store).filter((k) => /^azpring\/y\d{4}$/.test(k)).sort(); if (ks.length) out.pring = { rows: Object.assign({}, ...ks.map((k) => store[k].rows ?? {})), meta: store['azpring/meta'] ?? null } }
+  { const ks = Object.keys(store).filter((k) => /^azrhcompq\/y\d{4}$/.test(k)).sort(); if (ks.length) out.rhcompq = { rows: Object.assign({}, ...ks.map((k) => store[k].rows ?? {})) } } // StockCharts' $RHCOMPQ, the same way (series=rhcompq)
   // the saved quarterly results (documents q/<sym>, written by the stocks page from TradingView) for the "Interesting" signal
   for (const s of out.stocks) { const d = store[`q/${s.sym}`]; s.quarters = d?.fq?.labels?.length ? { labels: d.fq.labels, eps: (d.fq.series?.eps ?? []).map((x) => x?.value ?? null), rev: (d.fq.series?.revenue ?? []).map((x) => x?.value ?? null), end: d.fqEnd ?? null, fetched: d.fetchedAt ?? null } : null }
   if (logs.length) { console.error(logs.slice(0, 5).join('\n')); process.exit(1) }

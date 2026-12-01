@@ -141,10 +141,16 @@ const mk = (i) => {
   const prDays = tradingDays('2025-06-02', '2026-11-27'), prRows = Object.fromEntries(prDays.map((d, i) => [d, { v: d === '2026-04-01' ? -24 : +(15 * Math.sin(i / 12) - 2).toFixed(2), s: i < 120 ? 'd10' : 'd1' }]))
   prRows['2026-11-27'] = { v: -8.5, s: 'h', ma50: -1.33, ma200: -1.3, macd: -3.6, signal: -2.7, hist: -0.9, rsi: 23 }
   prRows['2025-10-01'] = { v: -33, s: 'd10' }
-  const snap = buildSnapshot({ stocks: [...Array.from({ length: 30 }, (_, i) => mk(i)), ...extra], gone: [DL_GONE], funds: FUNDS, shariahBuilt: '2026-11-27T22:17:56.714Z', pring: { rows: prRows, meta: { d10err: { n: 239, median: 0.75, p90: 3.16, max: 7.35 } } } }, Date.UTC(2026, 10, 28), market)
+  const computed = { stocks: [...Array.from({ length: 30 }, (_, i) => mk(i)), ...extra], gone: [DL_GONE], funds: FUNDS, shariahBuilt: '2026-11-27T22:17:56.714Z', pring: { rows: prRows, meta: { d10err: { n: 239, median: 0.75, p90: 3.16, max: 7.35 } } } }
+  const snap = buildSnapshot(computed, Date.UTC(2026, 10, 28), market)
   const docs = Object.fromEntries(documentsOf(snap))
-  const fake = (mode) => `window.firebase = (() => {
-    const DOCS = ${JSON.stringify(docs)}
+  // the phone visit gets StockCharts' own $RHCOMPQ as compute.cjs passes it from the azrhcompq documents (scripts/site/pring.js
+  // series=rhcompq), the last day read from the header; the desktop visit keeps TradingView's counts
+  const rhRows = Object.fromEntries(tradingDays('2025-12-01', '2026-11-27').map((d, i) => [d, { v: +(35 + 25 * Math.sin(i / 9)).toFixed(2), s: i % 40 === 3 ? 'hv' : 'd1' }]))
+  rhRows['2026-11-27'] = { v: 2.88, s: 'h', prev: 3.4, ema20: 14.2 }
+  const docsSc = Object.fromEntries(documentsOf(buildSnapshot({ ...computed, rhcompq: { rows: rhRows } }, Date.UTC(2026, 10, 28), market)))
+  const fake = (mode, d = docs) => `window.firebase = (() => {
+    const DOCS = ${JSON.stringify(d)}
     let user = null, cb = () => {}
     window.__reads = []
     const auth = { onAuthStateChanged: (f) => { cb = f; setTimeout(() => f(user), 0) }, signInWithPopup: async () => { user = { email: 'owner@example.com' }; cb(user) }, signOut: async () => { user = null; window.__signedOut = true } }
@@ -166,7 +172,7 @@ const mk = (i) => {
     await page.route('http://az.test/**', (r) => {
       const u = new URL(r.request().url()).pathname
       if (u === '/') return r.fulfill({ contentType: 'text/html', body: fs.readFileSync(path.join(out, 'index.html'), 'utf8') })
-      if (u === '/__/firebase/init.js') return r.fulfill({ contentType: 'text/javascript', body: fake(mode) })
+      if (u === '/__/firebase/init.js') return r.fulfill({ contentType: 'text/javascript', body: fake(mode, mode === 'owner' && vp.width < 700 ? docsSc : docs) })
       if (u.startsWith('/__/firebase/')) return r.fulfill({ contentType: 'text/javascript', body: '' })
       return r.fulfill({ status: 404, body: '' })
     })
@@ -221,7 +227,15 @@ const mk = (i) => {
       const document_text_fp = await page.textContent('#fpBox')
       const fpPts = snap.stocks.filter((o) => o.fav && !o.sus && o.fp >= 2 && o.xp > 0).sort((a, b) => b.xp - a.xp).slice(0, 14), fpUnder = fpPts.filter((o) => o.fp < 20).length, fpTitle = await page.textContent('#fpBox .claim')
       check(`${tag}: the forecast P/E map plots the favourites with a forecast, and its title counts those under 20 times`, (await page.locator('#fpBox svg circle').count()) === fpPts.length && (await page.locator('#fpBox svg text').count()) >= 8 && /\$T[A-Z]{2} \d/.test(await page.textContent('#fpBox svg')) && fpUnder > 0 && fpUnder < fpPts.length && fpTitle === `${fpUnder} of the ${fpPts.length} largest favourites ${fpUnder === 1 ? 'trades' : 'trade'} under 20 times forecast earnings` && fpPts.every((o) => new RegExp(`\\$${o.s} \\d`).test(document_text_fp)) && /fiscal year in progress/.test(document_text_fp), [fpTitle, fpUnder, fpPts.length])
-      check(`${tag}: the Nasdaq highs-and-lows panel states its reading, draws the line and its 20 mark, and names its source`, /% of the Nasdaq stocks at a 52-week extreme made a new high on /.test(await page.textContent('#brBox h2')) && (await page.locator('#brBox svg path').count()) === 1 && (await page.locator('#brBox .tile').count()) === 3 && /test counts/.test(await page.textContent('#brBox .src')) && !/undefined|NaN|null/.test(await page.textContent('#brBox')), (await page.textContent('#brBox')).slice(0, 200))
+      if (vp.width >= 700) check(`${tag}: the Nasdaq highs-and-lows panel states its reading, draws the line and its 20 mark, and names its source`, /% of the Nasdaq stocks at a 52-week extreme made a new high on /.test(await page.textContent('#brBox h2')) && (await page.locator('#brBox svg path').count()) === 1 && (await page.locator('#brBox .tile').count()) === 3 && /test counts/.test(await page.textContent('#brBox .src')) && !/undefined|NaN|null/.test(await page.textContent('#brBox')), (await page.textContent('#brBox')).slice(0, 200))
+      else {
+        const t = await page.textContent('#brBox')
+        check(`${tag}: with $RHCOMPQ saved, the Nasdaq panel shows StockCharts' own figure under the owner's 20 line, says it is StockCharts', and does not join TradingView's counts`, (await page.textContent('#brBox h2')) === "StockCharts' Nasdaq Record High Percent was 2.9 on Nov 27, 2026, under the 20 line" && (await page.locator('#brBox svg path').count()) === 1 && (await page.locator('#brBox svg line[stroke-dasharray]').count()) === 1 && (await page.locator('#brBox .tile').count()) === 3
+          && /StockCharts' own figure \(\$RHCOMPQ\), not ours/.test(t) && /read from its chart's header on Nov 27, 2026/.test(t) && /so the two are not joined/.test(t) && !/test counts|undefined|NaN|null/.test(t), t.slice(0, 300))
+        await page.locator('#brBox svg').scrollIntoViewIfNeeded(); const by = await page.locator('#brBox svg').boundingBox()
+        await page.mouse.move(by.x + by.width * 0.5, by.y + 40); await page.waitForTimeout(100)
+        check(`${tag}: hovering a $RHCOMPQ day names how it was read`, /, 2026: [\d.]+ \((read from StockCharts' chart|digitized from its one-year chart)\)/.test(await page.textContent('#brBox .vtip')), await page.textContent('#brBox .vtip'))
+      }
       { const pr = snap.pring, want = `Pring's Bottom Fisher is at −8.5, under its 50-day average of −1.3; the last time it was under −30 was October 2025`
         check(`${tag}: the Pring Bottom Fisher panel states its reading against its 50-day average and its last month under −30 (the owner's strong bottom), computed from the data`, pr.lastStrong === '2025-10-01' && pr.since > 0 && (await page.textContent('#prBox h2')) === want, [await page.textContent('#prBox h2'), pr.lastStrong, pr.since])
         const txt = await page.textContent('#prBox')

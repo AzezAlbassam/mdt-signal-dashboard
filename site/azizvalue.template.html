@@ -1508,24 +1508,30 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     }
     svg.innerHTML = s + words
   }
-  // ---- the Nasdaq's new highs against its new lows, each trading day (scripts/site/breadth.js)
+  // ---- the Nasdaq's new highs against its new lows, each trading day (scripts/site/breadth.js): StockCharts' own
+  // $RHCOMPQ once it is saved (b.sc, rhPanel), before that the rebuild from TradingView's counts (breadthPanel)
   let brSpan = 'y1' // the last year by default; the whole history on a tap
   function drawBreadth() {
     const el = $('brBox'), b = SNAP.breadth
     if (!b || b.none) { el.innerHTML = `<h2 class="claim">No count of Nasdaq highs and lows is saved yet</h2><p class="sub">${esc(b?.none ?? 'It has not been fetched')}.</p>`; return }
     const longDay = (iso) => `${day(iso)}, ${iso.slice(0, 4)}`, v1 = (x) => x.toFixed(x < 10 ? 1 : 0)
+    const said = (x) => (b.sc ? `StockCharts' Nasdaq Record High Percent was ${v1(x)} on ${longDay(b.to)}` : `${v1(x)}% of the Nasdaq stocks at a 52-week extreme made a new high on ${longDay(b.to)}`)
     const title = b.last == null ? `No Nasdaq stock made a new 52-week high or low on ${longDay(b.to)}`
-      : b.last < b.line ? `Only ${v1(b.last)}% of the Nasdaq stocks at a 52-week extreme made a new high on ${longDay(b.to)}, under the ${b.line} line`
-        : b.under ? `${v1(b.last)}% of the Nasdaq stocks at a 52-week extreme made a new high on ${longDay(b.to)}, after ${b.under} of the last ${b.of} trading days under ${b.line}`
-          : `${v1(b.last)}% of the Nasdaq stocks at a 52-week extreme made a new high on ${longDay(b.to)}, above ${b.line} for the last ${b.of} trading days`
+      : b.last < b.line ? `${b.sc ? '' : 'Only '}${said(b.last)}, under the ${b.line} line`
+        : b.under ? `${said(b.last)}, after ${b.under} of the last ${b.of} trading days under ${b.line}`
+          : `${said(b.last)}, above ${b.line} for the last ${b.of} trading days`
     const prev = b.episodes.filter((d) => d < b.p.at(-22)?.[0]), lastPrev = prev.at(-1)
-    el.innerHTML = `<h2 class="claim">${esc(title)}</h2><p class="sub">New 52-week highs ÷ (new highs + new lows) among Nasdaq stocks, each trading day since ${esc(longDay(b.from))}. On ${esc(day(b.to))}: ${b.h} new highs, ${b.l} new lows.</p>
+    const sub = b.sc ? `StockCharts' own figure ($RHCOMPQ), not ours: the Nasdaq's new 52-week highs as a percent of its new highs and new lows, as StockCharts counts them, each trading day since ${esc(longDay(b.from))}.`
+      : `New 52-week highs ÷ (new highs + new lows) among Nasdaq stocks, each trading day since ${esc(longDay(b.from))}. On ${esc(day(b.to))}: ${b.h} new highs, ${b.l} new lows.`
+    const src = b.sc ? `Source: StockCharts, Nasdaq Record High Percent ($RHCOMPQ, end of day). The value is StockCharts' own figure${b.headerAt ? `, read from its chart's header on ${esc(longDay(b.headerAt))}` : ''}; a day not read exactly is digitized from its one-year chart image. The ${b.line} line is the owner's reading from his post of 22 Nov 2026 ("under 20 = heavy selling"). Before StockCharts was read every day this panel drew a rebuild from TradingView's counts, which count differently (on 20 Nov 2026 they gave 1.29 where StockCharts read 2.88), so the two are not joined. A low reading says sellers dominate; it does not say when they stop.`
+      : `Source: ${esc(b.src)}, fetched ${esc(b.fetched)}. The ${b.line} line is the owner's reading from his post of 22 Nov 2026 ("under 20 = heavy selling"). That post read StockCharts' Nasdaq Record High Percent ($RHCOMPQ), which counts differently: on 20 Nov 2026 it read 2.88 where these counts give 1.29. A low reading says sellers dominate; it does not say when they stop.`
+    el.innerHTML = `<h2 class="claim">${esc(title)}</h2><p class="sub">${sub}</p>
       <div class="seg" id="brSeg" role="group" aria-label="How far back"><button type="button" data-v="y1" aria-pressed="${brSpan === 'y1'}">Last 12 months</button><button type="button" data-v="all" aria-pressed="${brSpan === 'all'}">Since ${b.from.slice(0, 4)}</button></div>
-      <svg class="chart" role="img" aria-label="The share of new highs among Nasdaq stocks at a 52-week extreme, each trading day"></svg><div class="vtip" hidden></div>
+      <svg class="chart" role="img" aria-label="${b.sc ? "StockCharts' Nasdaq Record High Percent" : 'The share of new highs among Nasdaq stocks at a 52-week extreme'}, each trading day, with the line at ${b.line}"></svg><div class="vtip" hidden></div>
       <div class="tiles">${tilesHtml([[`${b.under} of ${b.of}`, `of the last ${b.of} trading days were under ${b.line}`],
         [b.low ? `${v1(b.low[1])}%` : '—', b.low ? `its lowest in the last month, on ${longDay(b.low[0])}` : 'no reading in the last month'],
         [`${b.episodes.length} times`, `it fell under ${b.deep} since ${b.from.slice(0, 4)}${lastPrev ? `; the last time before this month began on ${longDay(lastPrev)}` : ''}`]])}</div>
-      <div class="src">Source: ${esc(b.src)}, fetched ${esc(b.fetched)}. The ${b.line} line is the owner's reading from his post of 22 Nov 2026 ("under 20 = heavy selling"). That post read StockCharts' Nasdaq Record High Percent ($RHCOMPQ), which counts differently: on 20 Nov 2026 it read 2.88 where these counts give 1.29. A low reading says sellers dominate; it does not say when they stop.</div>`
+      <div class="src">${src}</div>`
     const svg = el.querySelector('svg'), tip = el.querySelector('.vtip'), W = box(svg, innerWidth < 700 ? 240 : 300), H = svg.clientHeight, small = W < 560, L = 40, R = small ? 96 : 130, T0 = 12, B = H - 26
     el.querySelector('#brSeg').onclick = (e) => { const v = e.target.closest('button')?.dataset.v; if (v && v !== brSpan) { brSpan = v; drawBreadth() } }
     const yAgo = `${+b.to.slice(0, 4) - 1}${b.to.slice(4)}`, from = brSpan === 'y1' ? yAgo : b.from
@@ -1545,7 +1551,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       const r = svg.getBoundingClientRect(), d = t0 + ((e.clientX - r.left) * W / r.width - L) / (W - L - R) * (t1 - t0)
       let best = pts[0]; for (const x of pts) if (Math.abs(dayN(x[0]) - d) < Math.abs(dayN(best[0]) - d)) best = x
       const x = X(best[0]); cross.setAttribute('x1', x); cross.setAttribute('x2', x); cross.setAttribute('visibility', 'visible')
-      tip.textContent = `${longDay(best[0])}: ${v1(best[1])}% of the stocks at an extreme made a new high`
+      tip.textContent = b.sc ? `${longDay(best[0])}: ${v1(best[1])} (${best[2] === 1 ? "read from StockCharts' chart" : 'digitized from its one-year chart'})` : `${longDay(best[0])}: ${v1(best[1])}% of the stocks at an extreme made a new high`
       tip.hidden = false; tip.style.left = `${Math.max(0, Math.min(r.width - tip.offsetWidth, x * r.width / W - tip.offsetWidth / 2))}px`
     }
     svg.onpointerleave = () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden') }
