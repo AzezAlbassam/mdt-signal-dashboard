@@ -148,6 +148,27 @@
 //      and the backtests' `nm` (each RESULTS file's second POST-HOC section of 2026-12-01). Rules E and Mp's original
 //      evidence, the history check in the scratchpad (sectors/: backtest.cjs, dryrun.cjs, backtest-output.txt), used
 //      the look-ahead definition and was not rerun.
+//      RECHECK, POST-HOC 2026-12-01 (after efa5110; no rule, cap or minimum changed): the history check was rerun as
+//      written, same saved inputs, with each month's year read by models.js yearAt (end + 3 months; at an origin too, with
+//      no "today reads every year" exception) in place of its May rule (scratchpad sectors/backtest-r6.cjs, outputs
+//      backtest-output-{orig,r6}.txt; `orig` reproduces backtest-output.txt exactly). Correction to the sentence above:
+//      backtest.cjs itself never used the label rule; it read fiscal year Y from May of Y+1 at origins and history
+//      months alike. The label rule (+1 year) was dryrun.cjs tc()'s, today's values only, and was ported here. Pre-set rule
+//      (test-plan.txt): lower median |ln(value / close 12 months later)| than today's method (GEN) on the same
+//      stock-origins. Median miss, TC against GEN, before -> after:
+//        oil & gas producers (6 stocks, 34 stock-origins)        25% vs 33%  ->  25% vs 31%   rule E still passes
+//        refiners (3, 18)                                         16% vs 38%  ->  17% vs 37%   rule E still passes
+//        base, battery & uranium miners (5, 35)                  33% vs 40%  ->  31% vs 36%   rule Mp still passes
+//        precious-metal miners (3, 16 -> 4, 17)                  51% vs 40%  ->  53% vs 40%   still fails: gold stays out
+//      Both still miss by more than the price itself (producers 14%, refiners 21%, miners 24%), as before. Small samples,
+//      no confidence interval in the pre-set rule. The six stocks that lost their Aziz Value with efa5110 (among them
+//      Occidental, Freeport-McMoRan and Devon) lost it to the look-ahead's removal, not to a change in the evidence: in the
+//      history check, under both year rules, only 90 of 185 producer and refiner stock-origins and 46 of 196 miner ones
+//      had 2 of the 3 models, and all six were already under 2 at some origin. The cap (a multiple over 100 is left out:
+//      engine/fairvalue.js MULT_MAX, a POST-HOC fix of 2026-10-14 for revenue or profit ramping up from near zero) and the
+//      12-month minimum (the engine's PARAMS.minSamples) were fixed in test-plan.txt before any run and are the engine's
+//      own-history values; nothing written allows tuning them on this data. Changing them would be a new POST-HOC rule
+//      needing its own check before use; the written revision path is the adoption test (8).
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { flow12, lastInstant } from './change.js'
