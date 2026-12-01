@@ -1,0 +1,133 @@
+// scripts/site/pring.js: StockCharts' Pring Bottom Fisher read from its chart image. Synthetic fixtures only: a chart
+// drawn here in StockCharts' layout (frame, axis labels in its font, month gridlines, one dash a trading day).
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import zlib from 'node:zlib'
+import { decodePng, tradingDays, readChart, dateDashes, checkReading, dayUpdate, mergeSeries, fromColumns, pringPanel, toDocs, fromStore, GLYPHS } from '../scripts/site/pring.js'
+import { buildSnapshot } from '../scripts/site/snapshot.js'
+import { documentsOf } from '../scripts/site/upload.js'
+
+// ---- a PNG writer for the fixtures (RGB, filter 0)
+function png(w, h, px) {
+  const chunk = (t, d) => { const len = Buffer.alloc(4), crc = Buffer.alloc(4); len.writeUInt32BE(d.length); crc.writeUInt32BE(zlib.crc32(Buffer.concat([Buffer.from(t), d])) >>> 0); return Buffer.concat([len, Buffer.from(t), d, crc]) }
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2
+  const raw = Buffer.alloc(h * (w * 3 + 1)); for (let y = 0; y < h; y++) px.copy(raw, y * (w * 3 + 1) + 1, y * w * 3, (y + 1) * w * 3)
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))])
+}
+const GLYPH = Object.fromEntries(Object.entries(GLYPHS).map(([g, c]) => [c, g.split('|')]))
+
+/** A one-year chart in StockCharts' layout. `value(i)` gives trading day i's reading; `labels` the axis values to print. */
+function chart({ last = '2026-11-30', value = (i) => 12 * Math.sin(i / 9) - 3, A = 49.5, B = -0.185, pitch = 2.52, labels = [25, 20, 15, 10, 5, 0, -5, -10, -15, -20], skewLabel = null } = {}) {
+  const w = 700, h = 530, px = Buffer.alloc(w * h * 3, 255), set = (x, y, c) => { const o = (y * w + x) * 3; px[o] = c[0]; px[o + 1] = c[1]; px[o + 2] = c[2] }
+  const FRAME = [192, 192, 192], top = 125, bottom = 403, left = 16, right = 656
+  for (const y of [28, top, bottom, 417, 514]) for (let x = 0; x < w; x++) set(x, y, FRAME)
+  for (let y = top; y <= bottom; y++) { set(left, y, FRAME); set(right, y, FRAME) }
+  const cal = tradingDays('2025-01-01', last), n = 251, days = cal.slice(-n), x0 = right - 6 - pitch * (n - 1), X = (i) => x0 + pitch * i
+  // month gridlines on each month's first trading day, the year line darker
+  days.forEach((d, i) => { if (i && d.slice(0, 7) !== days[i - 1].slice(0, 7)) for (let y = top + 1; y < bottom; y++) set(Math.round(X(i)), y, d.slice(5, 7) === '01' ? [208, 208, 208] : [232, 232, 232]) })
+  // the axis: a tick and its label at each value's row
+  for (const v of labels) {
+    const row = Math.round((v - A) / B) + (v === skewLabel ? 3 : 0)
+    set(right + 1, row, FRAME); set(right + 2, row, FRAME)
+    let x = right + 5
+    for (const ch of (v.toFixed(1)).replace('.0', '.0')) { const g = GLYPH[ch]; g.forEach((r, k) => [...r].forEach((c, j) => { if (c === '#') set(x + j, row - 4 + k, [0, 0, 0]) })); x += g[0].length + 1 }
+  }
+  // one dash a day, 2 or 3 px wide, black when up and red when down
+  const truth = {}
+  days.forEach((d, i) => {
+    const v = value(i), y = Math.round((v - A) / B), c = i && v < value(i - 1) ? [208, 0, 48] : [0, 0, 0], xa = Math.floor(X(i) - 0.75), xb = Math.min(xa + 2, Math.floor(X(i + 1) - 0.75) - 1) // 2 or 3 px, never touching the next day's
+    for (let x = xa; x <= xb; x++) set(x, y, c)
+    truth[d] = +(A + B * y).toFixed(2)
+  })
+  return { buf: png(w, h, px), truth, days }
+}
+
+test('NYSE trading days by rule match the Nasdaq days TradingView counted, 2016 to 2026', () => {
+  const tv = Object.keys(JSON.parse(fs.readFileSync(new URL('../scripts/site/data/breadth.json', import.meta.url), 'utf8')).days)
+  // TradingView's counts also carry three 2025 holidays the exchange was closed on (Memorial Day, Juneteenth, 4 July)
+  assert.deepEqual(tradingDays(tv[0], tv.at(-1)), tv.filter((d) => !['2025-05-26', '2025-06-19', '2025-07-04'].includes(d)))
+  assert.deepEqual(tradingDays('2026-11-26', '2026-11-30'), ['2026-11-27', '2026-11-30']) // Thanksgiving, a weekend
+})
+
+test('the PNG decoder reads back what was written', () => {
+  const px = Buffer.from([255, 0, 0, 0, 255, 0, 0, 0, 255, 9, 9, 9]), img = decodePng(png(2, 2, px))
+  assert.equal(img.w, 2); assert.deepEqual([...img.px], [...px])
+})
+
+test('the digitizer scales from the printed axis labels and dates each dash from the month gridlines', () => {
+  const { buf, truth, days } = chart(), c = readChart(decodePng(buf))
+  assert.equal(c.scale.labels.length, 10)
+  assert.ok(Math.abs(c.scale.b + 0.185) < 0.002 && Math.abs(c.scale.a - 49.5) < 0.3, JSON.stringify(c.scale))
+  const d = dateDashes(c, days.at(-1))
+  assert.ok(Math.abs(d.pitch - 2.52) < 0.02, String(d.pitch))
+  assert.equal(d.days.length, days.length)
+  for (const [day, v] of d.days) assert.ok(Math.abs(v - truth[day]) <= 0.3, `${day}: ${v} against ${truth[day]}`)
+  assert.equal(d.days.at(-1)[0], '2026-11-30')
+  // a header date one trading day off moves every gridline by a day's width: refused
+  assert.throws(() => dateDashes(c, '2026-11-27'), /gridlines do not sit/)
+  assert.throws(() => dateDashes(c, '2026-11-29'), /not an NYSE trading day/)
+})
+
+test('a chart whose labels are not on one straight scale, or that has too few, is refused', () => {
+  assert.throws(() => readChart(decodePng(chart({ skewLabel: 10 }).buf)), /not on one straight scale/)
+  assert.throws(() => readChart(decodePng(chart({ labels: [0, 10] }).buf)), /only 2 axis labels/)
+})
+
+test('a header reading is checked against the image, the calendar and the saved readings', () => {
+  const { buf, days } = chart(), dated = dateDashes(readChart(decodePng(buf)), days.at(-1)), lastV = dated.days.at(-1)[1]
+  const r = { date: '2026-11-30', close: lastV + 0.4, ma50: -1.3, ma200: -1.3, macd: -3.6, signal: -2.7, hist: -0.9, rsi: 23 }
+  const saved = { '2026-11-27': { v: dated.days.at(-2)[1], s: 'h' } }
+  assert.deepEqual(checkReading(r, dated, saved), [])
+  assert.match(checkReading({ ...r, close: lastV + 1.5 }, dated, saved).join(), /more than 1 point apart/)
+  assert.match(checkReading({ ...r, rsi: undefined }, dated, saved).join(), /rsi is missing/)
+  assert.match(checkReading({ ...r, date: '2026-11-29' }, dated, saved).join(), /not an NYSE trading day/)
+  assert.match(checkReading(r, dated, { '2026-11-30': { v: lastV, s: 'h' } }).join(), /not newer than the last header reading/)
+  assert.match(checkReading(r, dated, { '2026-11-27': { v: dated.days.at(-2)[1] + 3, s: 'h' } }).join(), /on 2026-11-27 the image reads/)
+  // the day's update: the header for the day, the last 60 days digitized, an older header untouched
+  const next = dayUpdate(r, dated, { ...saved, '2026-01-02': { v: 1, s: 'd10' } })
+  assert.equal(next['2026-11-30'].s, 'h'); assert.equal(next['2026-11-30'].v, r.close); assert.equal(next['2026-11-30'].rsi, 23)
+  assert.equal(next['2026-11-27'].s, 'h'); assert.equal(next['2026-01-02'].s, 'd10')
+  assert.equal(Object.values(next).filter((x) => x.s === 'd1').length, dated.days.slice(-60).length - 2)
+})
+
+test('merging: a finer source replaces a coarser one, nothing replaces a header reading, a new header does', () => {
+  const old = { a: { v: 1, s: 'd10' }, b: { v: 2, s: 'd1' }, c: { v: 3, s: 'h' }, d: { v: 4, s: 'd1' } }
+  const m = mergeSeries(old, { a: { v: 1.5, s: 'd1' }, b: { v: 9, s: 'd10' }, c: { v: 9, s: 'd1' }, d: { v: 4.2, s: 'd1' }, e: { v: 5, s: 'd10' } })
+  assert.deepEqual(Object.fromEntries(Object.entries(m).map(([k, x]) => [k, x.v])), { a: 1.5, b: 2, c: 3, d: 4.2, e: 5 })
+  assert.equal(mergeSeries(old, { c: { v: 3.1, s: 'h' } }).c.v, 3.1)
+  // year documents and back
+  const rows = { '2025-12-31': { v: 1, s: 'd1' }, '2026-01-02': { v: 2, s: 'h' } }, docs = toDocs(rows)
+  assert.deepEqual(Object.keys(docs), ['y2025', 'y2026'])
+  assert.deepEqual(fromStore({ 'azpring/y2026': docs.y2026, 'azpring/y2025': docs.y2025, 'azpring/meta': { x: 1 } }), rows)
+})
+
+test('the ten-year columns become days, the red 200-day line dropped from a column', () => {
+  const days = tradingDays('2017-01-03', '2018-03-01'), cols = days.map((d, i) => ({ x: 34 + i, date: d, vals: i % 7 === 3 ? [] : [10 * Math.sin(i / 20), 0.1] }))
+  const out = fromColumns(cols, days)
+  assert.equal(Object.keys(out).length, days.length) // a day with an empty column takes its neighbours' mean
+  assert.ok(Math.abs(out[days[260]] - 10 * Math.sin(260 / 20)) < 0.01) // after 200 days the line near 0 is dropped
+})
+
+test('the panel: today against its averages, the owner\'s lines (-10 a bottom zone, -30 a strong bottom) and the year\'s low', () => {
+  const days = tradingDays('2025-01-02', '2026-11-30'), rows = {}
+  days.forEach((d, i) => { if (i % 13 !== 5 || d === '2025-03-03') rows[d] = { v: d === '2026-04-01' ? -24 : d === '2025-03-03' ? -35 : 5 * Math.sin(i / 10), s: i > days.length - 250 ? 'd1' : 'd10' } })
+  rows['2026-11-30'] = { v: -11.5, s: 'h', ma50: -1.33, ma200: -1.3 }
+  const p = pringPanel(rows)
+  assert.equal(p.last, -11.5); assert.equal(p.ma50, -1.33); assert.equal(p.maSrc, 'h')
+  assert.deepEqual(p.line, [-10, -30])
+  assert.equal(p.lastStrong, '2025-03-03'); assert.equal(p.lastZone, '2026-11-30'); assert.equal(p.since, 0) // under -10 today
+  assert.deepEqual(p.low, ['2026-04-01', -24]) // the -35 is older than 12 months
+  assert.deepEqual(p.strongYears, ['2025']); assert.deepEqual(p.zoneYears, ['2025', '2026'])
+  delete rows['2025-03-03']; rows['2026-11-30'].v = -8
+  const q = pringPanel(rows)
+  assert.equal(q.lastStrong, null); assert.equal(q.lastZone, '2026-04-01')
+  assert.equal(q.since, Object.keys(rows).filter((d) => rows[d].v != null).length - 1 - Object.keys(rows).indexOf('2026-04-01'))
+  rows['2026-11-30'].v = -11.5
+  assert.equal(p.p.at(-1)[4], 1); assert.ok(p.p.at(-1)[2] != null && p.p.at(-1)[3] != null)
+  assert.match(pringPanel({}).none, /Fewer than 250/)
+  // into the snapshot's market part and the uploaded list document
+  const snap = buildSnapshot({ stocks: [{ sym: 'NASDAQ:TEST', market: 'us', q: { close: 10 }, fair: null }], pring: { rows, meta: { d10err: { n: 5, median: 0.8, p90: 3, max: 7 } } } }, Date.UTC(2026, 11, 1))
+  assert.equal(snap.pring.last, -11.5); assert.equal(snap.pring.err.median, 0.8)
+  assert.equal(JSON.parse(Object.fromEntries(documentsOf(snap))['site/snapshot'].json).pring.to, '2026-11-30')
+})

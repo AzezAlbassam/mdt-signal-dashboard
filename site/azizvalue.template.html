@@ -376,6 +376,10 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       <div class="vwrap"><div id="brBox"></div></div>
     </section>
     <section class="panel s12">
+      <div class="eyebrow">Pring Bottom Fisher</div>
+      <div class="vwrap"><div id="prBox"></div></div>
+    </section>
+    <section class="panel s12">
       <div class="eyebrow">Forecast P/E against the profit analysts expect</div>
       <div id="fpBox"></div>
     </section>
@@ -423,6 +427,15 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       </div>
       <div class="tiles" id="trTiles"></div>
       <div class="src" id="trSrc"></div>
+    </section>
+    <section class="panel s12" id="scPanel" hidden>
+      <div class="keep">
+      <div class="eyebrow" id="scEye"></div>
+      <h2 class="claim" id="scTitle"></h2>
+      <p class="sub" id="scSub"></p>
+      </div>
+      <div class="tiles" id="scTiles"></div>
+      <div class="src" id="scSrc"></div>
     </section>
     <section class="panel s12" id="modelsPanel">
       <div class="keep">
@@ -610,7 +623,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     const head = `<div class="eyebrow">Aziz Value</div><h2 class="claim">${esc(cardClaim(o))}</h2><div class="nm nmrow">${logoHtml(o)}<span>${esc(o.n)}</span></div>`
     if (o.g == null) return `${head}<p class="sub">${esc(o.note ?? 'No Aziz Value for this stock')}.</p><div class="tiles">${tilesHtml([o.c > 0 ? [money(o, o.c), from] : null, o.az > 0 ? [money(o, o.az), 'the value the models compute, not ranked'] : null])}</div>${open}`
     return `${head}
-      <p class="sub">Aziz Value is the average of ${o.nf} ${plural(o.nf, 'family', 'families')} of valuation models; ${o.u} ${plural(o.u, 'model counts', 'models count')} for this stock</p>
+      <p class="sub">${o.pr === 'E' ? `Aziz Value is the plain average of its ${o.u} through-cycle ${plural(o.u, 'model')} (rule E: 10-year average earnings, 10-year average margin, its own P/S); the rest are shown, not counted` : `Aziz Value is the average of ${o.nf} ${plural(o.nf, 'family', 'families')} of valuation models; ${o.u} ${plural(o.u, 'model counts', 'models count')} for this stock`}</p>
       <svg class="gauge" role="img" aria-label="Price against Aziz Value"></svg>
       <div class="tiles">${tilesHtml([[money(o, o.c), from], [`${o.u}`, `valuation ${plural(o.u, 'model counts', 'models count')} for it`], [`${o.nf} of ${FAM.length}`, `model families give it a value`]])}</div>
       <div class="src">${o.p ? 'Profitable over the last 12 months' : o.p === false ? 'Not yet profitable over the last 12 months' : 'Its profit is not reported'}.</div>${open}`
@@ -813,7 +826,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     drawDetail(o, d)
   }
   const paceSrc = (o) => `The scale is in equal steps of growth, so a doubling is the same height everywhere. The latest months use the last consumer-price level published. Consumer prices: ${SNAP.cpiSrc ?? 'no source saved'}${SNAP.marketAt ? `, fetched ${SNAP.marketAt}` : ''}. ${o.at ? `Price from ${day(o.at)}.` : ''}`
-  function drawDetail(o, d) { drawCt(o, d); drawTr(o, d); drawModels(o, d); drawSig(o, d); drawDebt(o, d); drawSh(o, d); paceBlock($('paceBox'), d.pace, `$${o.s}`, paceSrc(o)); drawVal(o, d); drawBb(o, d); drawKeys(o, d); drawYears(o, d) }
+  function drawDetail(o, d) { drawCt(o, d); drawTr(o, d); drawSc(o, d); drawModels(o, d); drawSig(o, d); drawDebt(o, d); drawSh(o, d); paceBlock($('paceBox'), d.pace, `$${o.s}`, paceSrc(o)); drawVal(o, d); drawBb(o, d); drawKeys(o, d); drawYears(o, d) }
 
   // ---- every model: the counted ones as bars against today's price, then all of them in a table, each with its value or its reason
   function drawModels(o, d) {
@@ -836,7 +849,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       svg.innerHTML = s + words
     }
     const nOff = d.models.length - n
-    $('modelsTiles').innerHTML = tilesHtml([o.az > 0 ? [money(o, o.az), `Aziz Value: the average of ${d.fams.length} ${plural(d.fams.length, 'family', 'families')}, from the ${n} counted ${plural(n, 'model')}`] : null,
+    $('modelsTiles').innerHTML = tilesHtml([o.az > 0 ? [money(o, o.az), o.pr === 'E' ? `Aziz Value: the plain average of its ${n} counted through-cycle ${plural(n, 'model')} (rule E)` : `Aziz Value: the average of ${d.fams.length} ${plural(d.fams.length, 'family', 'families')}, from the ${n} counted ${plural(n, 'model')}`] : null,
       n > 1 ? [`${money(o, used.at(-1).v)} to ${money(o, used[0].v)}`, 'from the lowest counted model to the highest'] : n ? [money(o, used[0].v), 'the only counted model'] : null,
       [`${nOff} of ${d.models.length}`, `${plural(nOff, 'model is', 'models are')} not counted; each says why in the table`]])
     $('models').innerHTML = FAM.map(([k, name]) => { const f = d.fams.find((x) => x.k === k); return `<div class="fam"><b>${name}</b><span>${f ? `${money(o, f.v)} from ${f.n} model${f.n === 1 ? '' : 's'}` : 'no model of this family counts for it'}</span></div>` +
@@ -1212,6 +1225,30 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     $('trSrc').textContent = `Source: its ${p.form} for ${dmy(p.end)}${p.filed ? ` (filed ${dmy(p.filed)})` : ''}: coins ${sr(p.src.units)}; cash ${sr(p.src.cash)}; debt ${sr(p.src.debt)}; preferred ${sr(p.src.pref)}; diluted shares ${sr(p.src.shares)}${p.other > 0 ? `; other crypto = its crypto assets at fair value less the ${p.coinName.toLowerCase()} at $${Math.round(p.priceB[1]).toLocaleString('en-US')} on ${dmy(p.priceB[0])}` : ''}. ${p.coinName} price: Coinbase's daily close, FRED ${p.coin === 'btc' ? 'CBBTCUSD' : 'CBETHUSD'}. Every part is at one balance-sheet date; coins bought later are not counted, nor the shares sold to buy them.${p.policy ? ` Its treasury policy: 8-K of ${dmy(p.policy.d)}.` : ''} Orange: the net asset value a share. Filed figures, not advice.`
   }
 
+  // ---- a company valued on cash and runway (rules B, D, N, and M's mine developers; scripts/site/sector.js): no Aziz
+  // Value; the claim is how long its cash lasts at the last 12 months' operating burn, the tiles what a share holds.
+  const SC_ON = { B: 'pipeline', D: 'technology', N: 'technology', M: 'deposits' }
+  function drawSc(o, d) {
+    const p = d.sc, S = `$${o.s}`, usd = (x) => big({ cur: 'USD' }, x), on = (x) => (x?.end ? dmy(x.end) : 'its latest quarter'), filed = (x) => (x?.form ? `its ${x.form} for ${dmy(x.end)} (filed ${dmy(x.filed)})` : "the data source's latest quarter")
+    $('scPanel').hidden = !p
+    if (!p) return
+    const m = p.months, cfo = p.cfo12, n = (x) => Math.round(x).toLocaleString('en-US')
+    $('scEye').textContent = o.note ?? ''
+    $('scTitle').textContent = m != null ? `${S} has ${m >= 60 ? `${n(m / 12)} years` : `${n(m)} ${plural(Math.round(m), 'month')}`} of cash at its last 12 months' burn`
+      : p.cashPS == null ? `${S} is valued on its ${SC_ON[p.rule]}, and its cash is not read from its filings`
+        : !p.burning && cfo ? `${S} is not burning cash: its operations brought in ${usd(cfo.v)} over the 12 months to ${on(cfo)}` : `${S} holds ${money(o, p.cashPS)} a share in cash and short-term investments`
+    $('scSub').textContent = `${S} is ${p.who}, so it is valued on its ${SC_ON[p.rule]}, which its filings do not price: it has no Aziz Value and is not ranked. What the filings do show is the cash it holds and how long that lasts.`
+    const sh = p.shares?.v ? `${(p.shares.v / 1e6).toFixed(1)}M shares` : 'its shares'
+    $('scTiles').innerHTML = tilesHtml([
+      p.cashPS != null ? [money(o, p.cashPS), `cash and short-term investments a share: ${usd(p.cash.v)} at ${on(p.cash)} over ${sh}`] : [null, 'Cash and short-term investments: not read from its filings'],
+      p.netPS != null ? [money(o, p.netPS), `net cash a share, after borrowings of ${usd(p.debt?.v ?? 0)}${p.debt?.how ? ` (${p.debt.how})` : ''}`, p.netPS < 0] : [null, 'Net cash: its borrowings are not read'],
+      p.rd12 ? [usd(p.rd12.v), `spent on research and development over the 12 months to ${on(p.rd12)}${cfo && p.burning ? `, while its operations used ${usd(-cfo.v)} of cash` : ''}`] : [null, 'Research and development over 12 months: not tagged in its filings'],
+      p.rpo ? [usd(p.rpo.v), `backlog: revenue under contract not yet recognised (remaining performance obligations) at ${on(p.rpo)}`] : null])
+    const how = p.src === 'sec' ? `cash (${p.cash.tag}) and borrowings (${p.debt?.how ?? 'none tagged'}) from ${filed(p.cash)}; shares from the cover page of ${filed(p.shares)}${cfo ? `; cash from operations over the 12 months to ${on(cfo)} from ${filed(cfo)}${cfo.how ? `, ${cfo.how}` : ''}` : ''}${p.rd12 ? `; research and development from ${filed(p.rd12)}${p.rd12.how ? `, ${p.rd12.how}` : ''}` : ''}${p.rpo ? `; backlog from ${filed(p.rpo)}` : ''}`
+      : `the data source's latest quarter, because ${p.srcWhy ?? 'its SEC figures are not read'}`
+    $('scSrc').textContent = `Source: ${how}. Months of cash = cash and short-term investments ÷ the cash its operations used over the last 12 months × 12. Why this panel: SIC ${p.sic}${p.sicd ? ` (${p.sicd})` : ''}, ${p.how}${p.quote ? `; its own description, ${p.quote.form} filed ${dmy(p.quote.filed)}: "${p.quote.quote}"` : ''}. Filed figures, not advice.`
+  }
+
   // ---- the growth line and the risk line (scripts/site/pace.js), for a stock and for an index. One claim (the growth
   // against 8% a year plus inflation); the drawdown is the tiles.
   function paceBlock(el, p, what, src) {
@@ -1355,8 +1392,54 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     }
     svg.onpointerleave = () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden') }
   }
+  // ---- StockCharts' Pring Bottom Fisher (!PRBFISH), each trading day (scripts/site/pring.js; the series is StockCharts')
+  let prSpan = 'y1' // the last year by default; the whole history on a tap
+  function drawPring() {
+    const el = $('prBox'), b = SNAP.pring
+    if (!b || b.none) { el.innerHTML = `<h2 class="claim">No reading of the Pring Bottom Fisher is saved yet</h2><p class="sub">${esc(b?.none ?? 'It has not been read from StockCharts yet')}.</p>`; return }
+    const FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+    const n1 = (x) => `${x < 0 ? '−' : x > 0 ? '+' : ''}${Math.abs(x).toFixed(1)}`, longDay = (iso) => `${day(iso)}, ${iso.slice(0, 4)}`, month = (iso) => `${FULL[+iso.slice(5, 7) - 1]} ${iso.slice(0, 4)}`
+    // the owner's lines (his cards of 20 Nov 2026): under −10 a bottom zone begins, under −30 a strong bottom
+    const [lo, hi] = b.line, nL = (x) => n1(x).replace('.0', ''), side = b.last < b.ma50 ? 'under' : 'above'
+    const ref = b.lastStrong ? hi : lo, refAt = b.lastStrong ?? b.lastZone // the title names −30 when the history ever went under it, else −10
+    const title = `Pring's Bottom Fisher is at ${n1(b.last)}, ${side} its 50-day average of ${n1(b.ma50)}; ${!refAt ? `it has not been under ${nL(lo)} since ${b.from.slice(0, 4)}` : refAt === b.to ? `it is under ${nL(ref)} now` : `the last time it was under ${nL(ref)} was ${month(refAt)}`}`
+    const which = b.lastStrong ? `The title names the last month under ${nL(hi)}, the strong bottom` : `This history was never under ${nL(hi)}, the strong bottom, so the title names the last month under ${nL(lo)}, where the bottom zone begins`
+    const e = b.err, from1 = b.first1 ? month(b.first1) : null
+    el.innerHTML = `<h2 class="claim">${esc(title)}</h2><p class="sub">StockCharts' indicator comparing the 30 Dow stocks whose short-term daily momentum (Pring's KST) is in its "spring" phase with those in its "winter" phase, each trading day since ${esc(longDay(b.from))}.</p>
+      <div class="seg" id="prSeg" role="group" aria-label="How far back"><button type="button" data-v="y1" aria-pressed="${prSpan === 'y1'}">Last 12 months</button><button type="button" data-v="all" aria-pressed="${prSpan === 'all'}">Since ${b.from.slice(0, 4)}</button></div>
+      <svg class="chart" role="img" aria-label="Pring's Bottom Fisher each trading day, with its 50-day and 200-day averages and the lines at ${nL(lo)} (bottom zone) and ${nL(hi)} (strong bottom)"></svg><div class="vtip" hidden></div>
+      <div class="tiles">${tilesHtml([[n1(b.last), `on ${longDay(b.to)}, against ${n1(b.ma50)} for its 50-day average and ${n1(b.ma200)} for its 200-day`],
+        b.since === 0 ? ['today', `it is under ${nL(lo)} now, in the bottom zone`] : b.lastZone ? [`${b.since} days`, `trading days since its last reading under ${nL(lo)}, on ${longDay(b.lastZone)}`] : [null, `not under ${nL(lo)} since ${b.from.slice(0, 4)}`],
+        [n1(b.low[1]), `its lowest of the past 12 months, on ${longDay(b.low[0])}`]])}</div>
+      <div class="src">Source: StockCharts, Pring Bottom Fisher (!PRBFISH, end of day), its daily chart${b.headerAt ? ` of ${esc(longDay(b.headerAt))}` : ''}: ${b.maSrc === 'h' ? 'the reading and its 50- and 200-day averages are read from the chart\'s header' : 'the averages are worked out from this line'}. The line is digitized from StockCharts' one-year chart image (±0.3)${from1 ? ` from ${esc(from1)}` : ''}${e && b.src.d10 ? `; before that, from its ten-year chart image (the owner's screenshot of 30 Nov 2026), whose days came within ${e.median} points of the one-year reading on half of the ${e.n} days both cover and within ${e.p90} on nine in ten (the worst ${e.max})` : ''}; the two average lines are worked out from it. Dashed lines at ${nL(lo)} and ${nL(hi)}, from the owner's cards of 20 Nov 2026: under ${nL(lo)} a bottom zone begins, under ${nL(hi)} a strong bottom. This history went under ${nL(lo)} in ${esc(b.zoneYears.join(', ') || 'no year')} and under ${nL(hi)} in ${esc(b.strongYears.join(', ') || 'no year')}. ${which}. A reading does not say when a fall stops.</div>`
+    const svg = el.querySelector('svg'), tip = el.querySelector('.vtip'), W = box(svg, innerWidth < 700 ? 240 : 300), H = svg.clientHeight, small = W < 560, L = 34, R = small ? 96 : 130, T0 = 12, B = H - 26
+    el.querySelector('#prSeg').onclick = (ev) => { const v = ev.target.closest('button')?.dataset.v; if (v && v !== prSpan) { prSpan = v; drawPring() } }
+    const yAgo = `${+b.to.slice(0, 4) - 1}${b.to.slice(4)}`, pts = b.p.filter((x) => x[0] >= (prSpan === 'y1' ? yAgo : b.from)), dayN = (d) => Date.parse(d) / 864e5, t0 = dayN(pts[0][0]), t1 = dayN(b.to)
+    const vs = pts.flatMap((x) => [x[1], x[2], x[3]]).filter((v) => v != null), vlo = Math.min(hi, ...vs) - 2, vhi = Math.max(0, ...vs) + 2
+    const X = (d) => L + (W - L - R) * (dayN(d) - t0) / Math.max(1, t1 - t0), Y = (v) => T0 + (B - T0) * (vhi - v) / (vhi - vlo)
+    let s = [hi, lo, 0].map((g) => T(L - 6, Y(g) + 4, 'ax', nL(g), 'end')).join('')
+    if (prSpan === 'y1') { for (let k = 0; k < 13; k += small ? 3 : 2) { const d = new Date(Date.UTC(+yAgo.slice(0, 4), +yAgo.slice(5, 7) - 1 + k, 1)).toISOString().slice(0, 10); if (dayN(d) > t0 && dayN(d) < t1) s += T(X(d), H - 6, 'ax', `${MONTHS[+d.slice(5, 7) - 1]}${d.slice(5, 7) === '01' ? ` ${d.slice(0, 4)}` : ''}`, 'middle') } }
+    else for (let y = +b.from.slice(0, 4) + 1; y <= +b.to.slice(0, 4); y += small ? 2 : 1) s += T(X(`${y}-01-01`), H - 6, 'ax', y, 'middle')
+    for (const [g, name] of [[lo, 'bottom zone'], [hi, 'strong bottom']]) s += `<line x1="${L}" x2="${W - R}" y1="${f1(Y(g))}" y2="${f1(Y(g))}" stroke="${C.bench}" stroke-dasharray="5 5"/>` + T(L + 4, Y(g) + 13, 'bench', name)
+    s += `<path d="${P(pts.map((x) => [X(x[0]), Y(x[1])]))}" fill="none" stroke="${C.ctx}" stroke-width="${prSpan === 'y1' ? 1.5 : 1}" stroke-linejoin="round"/>`
+    const line = (k) => P(pts.filter((x) => x[k] != null).map((x) => [X(x[0]), Y(x[k])]))
+    s += `<path d="${line(3)}" fill="none" stroke="${C.axt}" stroke-width="1"/><path d="${line(2)}" fill="none" stroke="${C.bench}" stroke-width="1.2"/>`
+    const lastPt = pts.at(-1)
+    s += `<circle cx="${f1(X(lastPt[0]))}" cy="${f1(Y(lastPt[1]))}" r="4.5" fill="${C.acc}"/>`
+    s += endLabels(W - R + 10, [{ y: Y(lastPt[1]), cls: 'focus', lines: [`${day(lastPt[0])}: ${n1(lastPt[1])}`] }, ...(lastPt[2] != null ? [{ y: Y(lastPt[2]), cls: 'bench', lines: [small ? '50-day' : '50-day average'] }] : []), ...(lastPt[3] != null ? [{ y: Y(lastPt[3]), cls: 'ax', lines: [small ? '200-day' : '200-day average'] }] : [])], T0, B)
+    svg.innerHTML = s + `<line class="cross" y1="${T0}" y2="${B}" stroke="${C.bench}" visibility="hidden"/>`
+    const cross = svg.querySelector('.cross'), how = { 1: "read from StockCharts' header", 2: 'digitized from the one-year chart', 3: 'digitized from the ten-year chart' }
+    svg.onpointermove = (ev) => {
+      const r = svg.getBoundingClientRect(), d = t0 + ((ev.clientX - r.left) * W / r.width - L) / (W - L - R) * (t1 - t0)
+      let best = pts[0]; for (const x of pts) if (Math.abs(dayN(x[0]) - d) < Math.abs(dayN(best[0]) - d)) best = x
+      const x = X(best[0]); cross.setAttribute('x1', x); cross.setAttribute('x2', x); cross.setAttribute('visibility', 'visible')
+      tip.textContent = `${longDay(best[0])}: ${n1(best[1])} (${how[best[4]]})${best[2] != null ? `; 50-day average ${n1(best[2])}` : ''}${best[3] != null ? `, 200-day ${n1(best[3])}` : ''}`
+      tip.hidden = false; tip.style.left = `${Math.max(0, Math.min(r.width - tip.offsetWidth, x * r.width / W - tip.offsetWidth / 2))}px`
+    }
+    svg.onpointerleave = () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden') }
+  }
   function drawIdx() {
-    drawRace(); drawBreadth(); drawFp()
+    drawRace(); drawBreadth(); drawPring(); drawFp()
     const box = $('idxList')
     if (!SNAP.idx) { box.innerHTML = '<section class="panel"><h2 class="claim">No index series has been uploaded yet</h2></section>'; return }
     box.innerHTML = Object.keys(SNAP.idx).map((k) => `<section class="panel"><div class="eyebrow">${esc(SNAP.idx[k].name)}: growth and risk</div><div data-k="${k}"></div></section>`).join('')

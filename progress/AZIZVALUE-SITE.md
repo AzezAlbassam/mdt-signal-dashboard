@@ -346,9 +346,11 @@ threshold or reason is written a second time in `scripts/site/` or in the templa
    query {limit: 1000} and every `next_cursor`, `out_dir` <scratchpad>/sdb, for the collections `cache`, `q`, `qsnap`,
    `lists`, `meta` (it holds `azlisted`, the listing months), `fvlog`, `azq`, `azdebt`, `sh` (the Shariah screen's saved quarter
    averages; empty so far), `secx` (the SEC inputs of his US stocks outside data/fq; without it those stocks get no
-   Shariah verdict). Give this to a subagent: the listings are long.
+   Shariah verdict), `azpring` (the Pring Bottom Fisher, below), `azsector` (the sector rules' hand file and rows, below). Give this to a subagent: the listings are long.
 3. `node scripts/build-stocks-page.js`, then `NODE_PATH=$(npm root -g) node scripts/site/compute.cjs <scratchpad>/sdb
-   <scratchpad>/computed.json`, then `node scripts/site/snapshot.js <scratchpad>/computed.json > <scratchpad>/snapshot.json`.
+   <scratchpad>/computed.json`, then `node scripts/site/sector.js <scratchpad>/computed.json <scratchpad>/sdb
+   <scratchpad>/sdb/azsector/hand.json` (SEC_USER_AGENT; set the document azsector/rows from <scratchpad>/sdb/azsector/rows.json),
+   then `node scripts/site/snapshot.js <scratchpad>/computed.json <scratchpad>/sdb/azsector/rows.json > <scratchpad>/snapshot.json`.
    The plain files stay in the scratchpad: never commit them.
    Then the Shariah acceptance test: `NODE_PATH=$(npm root -g) node scripts/site/compute.cjs --shariah-check <scratchpad>/sdb
    <scratchpad>/snapshot.json` must end with "No difference".
@@ -393,3 +395,59 @@ every fix after the full run is marked POST-HOC there with what the run showed):
 - Data: `node scripts/site/change.js <computed.json> <export> <hand.json> [work]` writes `<export>/azchange/rows.json`,
   saved as the artifact document `azchange/rows` (private; a new export must include `azchange`). `hand.json` (the
   reads by hand, each with its filing) stays in the scratchpad (`change/hand.json`). Re-run after new filings.
+
+## Pring Bottom Fisher, every trading day (2026-12-01)
+
+The Market page's panel of StockCharts' Pring Bottom Fisher (!PRBFISH), read from StockCharts' own chart, because our
+rebuild from the Dow stocks failed its test (AZIZVALUE-HANDOFF.md, W3). The rules are in the header of
+`scripts/site/pring.js`. The series is StockCharts' data: it lives only in the stocks database (collection `azpring`:
+`y2017` … `y2026`, one document a year, each day `{ v, s }` with `s` = `h` read from the chart's header, `d1` digitized
+from the one-year image, `d10` digitized from the owner's ten-year screenshot; `meta` holds the ten-year reading's
+measured error) and in the sealed snapshot. Never write it to a file in this repository.
+- History (done once, 2026-12-01): `node scripts/site/pring.js seed <scratchpad>/pring/image2.json <one-year png> <out>
+  date=2026-11-30 close=-11.50 ma50=-1.33 ma200=-1.30 macd=-3.605 signal=-2.711 hist=-0.894 rsi=23.04`: 2,472 days from
+  4 Jan 2017; the ten-year reading came within 0.75 points of the one-year one on half of 239 shared days, 3.16 on nine in
+  ten, 7.35 at worst; the 50- and 200-day averages worked out from the series: -1.32 and -1.30 on 30 Nov (StockCharts
+  printed -1.33 and -1.30), -1.47 and -1.22 on 20 Nov (printed -1.49 and -1.23).
+- BLOCKED 2026-12-01: StockCharts' chart server answers a plain request (curl's own client name) with 404; it answered
+  one request that called itself "Mozilla/5.0". That is a filter of non-browser clients, so the daily fetch does not
+  get around it and stops; the owner decides how the image is fetched (a real browser, e.g. Claude in Chrome opening the
+  same URL and saving the PNG, is not a workaround). Until then step 1 fails and the run stops there.
+
+The daily step, for the daily scheduled task (W4; not created: the owner's yes is needed). Run it on US trading days after
+StockCharts' end-of-day update (about 23:30 UTC), after `market.js` and the breadth step and before `compute.cjs`. An
+unattended run follows these steps exactly and stops at the first refusal:
+1. `node scripts/site/pring.js fetch <scratchpad>/pring/daily`: prints the saved image's path. Exit 2 = StockCharts
+   refused or the image is not 700x530: stop and report; do not retry another way, never log in. At most a few fetches a day.
+2. Read that PNG with the Read tool. From its header and legends write down: the date (top left, e.g. 30-Nov-2026), Close,
+   MA(50), MA(200), RSI(14), MACD(12,26,9) line, signal, histogram (the three numbers after "MACD(12,26,9)").
+3. Export `azpring` to <export> (ArtifactData `list`, collection `azpring`, `out_dir` <export>; note each document's version).
+4. `node scripts/site/pring.js add <png> <export> <scratchpad>/pring/out date=YYYY-MM-DD close=… ma50=… ma200=… macd=…
+   signal=… hist=… rsi=…`. It refuses (exit 1, "REFUSED, nothing written") when the date is not an NYSE trading day or not
+   newer than the last header reading (the image has not moved on: stop, try the next day), when the image's last dash
+   differs from the close by over 1 point (a misread: read the header again once, then stop), when the gridlines do not
+   sit on their months (the date is wrong or the image is not the day's), or when the re-read days disagree with an earlier
+   header reading by over 1 point. Otherwise it prints the documents that changed (usually `y<year>`).
+5. Write each printed file with ArtifactData `set` on `azpring/<doc>` with `file_path` and `if_version` = the version from
+   step 3 (a new year's document is created without it). Copy the files into <export>/azpring/ too.
+6. Then the usual update: `compute.cjs`, `snapshot.js` (the snapshot's market part carries `pring`), the Shariah check,
+   `seal.js`, commit, push (AZIZVALUE-HANDOFF.md, rules 1-2).
+
+## Sectors valued unfairly: rules B, D, N, E, M and F (2026-12-01)
+
+The owner asked whether other sectors are valued unfairly like the neoclouds were, and to fix the ones that are, deciding
+from the evidence. The research (test plan written before it ran, the history check, a dry run) is in the scratchpad
+`sectors/`; the rules as decided are the header of `scripts/site/sector.js`, written before the first run on his list.
+- B (drug developers before profits), D (deep tech before profits, with a quoted hand list of quantum companies), N
+  (new-energy hardware before profits), and M's mine developers: no Aziz Value, not ranked, a "cash and runway" panel.
+- E (oil and gas producers and refiners) and M's base-metal, battery-metal and uranium producers: the mean of three
+  through-cycle models; the reserve value per share shown, not counted. Gold and silver producers keep today's method.
+- F: the engine's Financial profile by SEC SIC code (engine/fairvalue.js `financialSic`; the stocks page reads the code
+  from each stock's SEC record).
+- Data: the hand file (quotes of the companies' own descriptions) is the artifact document `azsector/hand`; the rows,
+  `azsector/rows`. Both name his stocks: never in the repository. Re-read the hand file's companies when stocks are added.
+- ADOPTION TEST (rule 8, for E and M's producers), every update in a new month: `node scripts/site/sector.js --adopt
+  <computed.json> <rows.json>` and save its output as the document `azsector/a<YYYY>_<MM>`. From 2027-12, compare each
+  month's readings with the close 12 months later (`adoptionMiss` in sector.js: median |ln(value / close)| of each
+  method on the same stock-months). If the through-cycle set misses by more than today's method, revert rules E and M's
+  producer arm, marked POST-HOC with the numbers.

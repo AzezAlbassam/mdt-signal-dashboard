@@ -614,7 +614,11 @@
     const live = liveContext(funds, ttmFromQuarters(state.quarters[sym]?.fq), month, qShares, d.fyEnd ?? q.fiscal_period_end_fy)
     const s = scoreAt(funds, closes, q.sector, month, live, { debt: q.industry === REIT })
     state.scores[sym] = { ...s, f0: live.f0 ?? last, period: live.period, known: funds }
-    const fv = fairValuesAt(funds, closes, q.sector, month, live)
+    // rule F (2026-12-01): a financial by its SEC SIC code where its SEC record is here, else by TradingView's sector;
+    // POST-HOC: a property trust, and a company of SIC 6199 (finance services: card issuers and lenders with banks, but
+    // also bitcoin miners and crypto firms), keep the sector test, so they are handled exactly as before
+    const sic = +shIn(sym)?.sic
+    const fv = fairValuesAt(funds, closes, q.sector, month, live, sic > 0 && sic !== 6199 && q.industry !== REIT ? financialSic(sic) : q.sector === 'Finance')
     // POST-HOC (2026-10-22): a method whose multiple today is above MULT_MAX (earnings or EBITDA near
     // zero) gets no value, the engine's rule for history months (LYFT: $1.06 on EV/EBITDA 247).
     const now = multiplesAt(live.state(month), q.close)

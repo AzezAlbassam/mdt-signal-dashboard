@@ -1,0 +1,121 @@
+// Rules B, D, N, E, M and F (scripts/site/sector.js, engine/fairvalue.js), each with numbers worked by hand. Fixtures are
+// synthetic or household names.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { lossTest, ruleOf, financialSic, throughCycle, reserveValue, cashPanel, adoptionMiss, smFacts, smTotal, coverShares, NOTE } from '../scripts/site/sector.js'
+import { profileOf } from '../engine/fairvalue.js'
+import { azizValue } from '../scripts/site/aziz.js'
+import { buildSnapshot, bucketOf } from '../scripts/site/snapshot.js'
+
+const yrs = (nis) => nis.map((ni, i) => ({ y: 2026 - nis.length + i, ni, rev: 100, shares: 10 }))
+
+test('the loss test (POST-HOC p1): no profitable year in the last 5 saved, a negative 12-month operating cash flow; the exit needs two profitable years', () => {
+  assert.equal(lossTest(yrs([5, -1, -2, -3, -4, -5]), -5).in, true) // the profit is 6 years back: before profits
+  assert.match(lossTest(yrs([5, -1, -2, -3, -4]), -5).why, /profitable in fiscal 2021, within its last 5 saved fiscal years/) // Boeing's or Moderna's case
+  assert.match(lossTest(yrs([-1, -2]), 5).why, /operating cash flow over 12 months is not negative/)
+  assert.equal(lossTest(yrs([-1]), -5).in, true) // one saved year, a loss: all its saved years
+  assert.equal(lossTest(yrs([-1, -2, -3, -4, -5, 3]), 5).in, true) // its only profitable year after 5 without: still in
+  assert.equal(lossTest(yrs([4, 5, -1, -2, -3, -4, -5, 3]), 5).in, false) // POST-HOC p2: Boeing's shape, profits before the losses
+  assert.equal(lossTest(yrs([-1, -2, 3]), 5).in, true)
+  assert.equal(lossTest(yrs([-1, 1, 2]), -5).in, false) // two profitable years: out
+  assert.equal(lossTest(yrs([-1, -2, 0]), -5).in, true) // a break-even year is not a profit
+})
+
+test('entry: SIC and the loss test (B, D, N), the hand lists (quantum, solar, gold), E without a loss test, M split', () => {
+  const loss = { hist: yrs([-1, -2]), cfo12: -3 }, prof = { hist: yrs([1, 2]), cfo12: 3 }
+  assert.equal(ruleOf({ T: 'BA', sic: '3721', hist: yrs([5, 5, -1, -12, -4, -5, -2, -12, 2]), cfo12: 4 }), null) // a mature maker in a bad patch (POST-HOC p2)
+  const hand = { quantum: { QQQQ: { quote: 'a quantum computing company' } }, solar: { SOLR: {} }, gold: { SILV: {} } }
+  assert.equal(ruleOf({ T: 'MRNA', sic: '2836', ...loss }).rule, 'B')
+  assert.equal(ruleOf({ T: 'PFE', sic: '2834', ...prof }), null)
+  assert.equal(ruleOf({ T: 'X', sic: '3760', ...loss }).rule, 'D')
+  assert.deepEqual([ruleOf({ T: 'QQQQ', sic: '7373', ...loss, hand }).rule, ruleOf({ T: 'QQQQ', sic: '7373', ...loss, hand }).by], ['D', 'quantum'])
+  assert.equal(ruleOf({ T: 'OTHR', sic: '7373', ...loss, hand }), null)
+  assert.equal(ruleOf({ T: 'SOLR', sic: '3674', ...loss, hand }).rule, 'N')
+  assert.equal(ruleOf({ T: 'CHIP', sic: '3674', ...loss, hand }), null) // a loss-making chip maker that is not solar
+  assert.equal(ruleOf({ T: 'XOM', sic: '2911', ...prof }).rule, 'E')
+  assert.equal(ruleOf({ T: 'DRIL', sic: '1381', ...prof }), null)
+  assert.equal(ruleOf({ T: 'DRIL', sic: '1381', ...prof, smTagged: true }).rule, 'E')
+  assert.equal(ruleOf({ T: 'NEM', sic: '1040', ...prof }).rule, 'G')
+  assert.equal(ruleOf({ T: 'SILV', sic: '1400', ...prof, hand }).rule, 'G')
+  assert.equal(ruleOf({ T: 'FCX', sic: '1000', ...prof }).rule, 'Mp')
+  assert.equal(ruleOf({ T: 'DEV', sic: '1000', ...prof, preRevenue: true }).rule, 'M')
+  assert.equal(ruleOf({ T: 'DEV2', sic: '1040', ...loss }).rule, 'M') // a gold developer is valued on its deposits too
+})
+
+test('rule F: the Financial profile by SIC; the sector test stays the default', () => {
+  for (const c of [6021, 6036, 6311, 6324, 6411, 6211, 6141, 6153, 6159]) assert.equal(financialSic(c), true, String(c)) // 6324 health insurers
+  for (const c of [7389, 6200, 6282, 6798, 6199, 6020, 6037]) assert.equal(financialSic(c), false, String(c)) // V/MA, CME, BX; a REIT and 6199 keep the page's sector test (f1, f2)
+  const st = { rev: 100, shares: 10, eps: 2, revG: 0.05 }
+  assert.equal(profileOf(st, 40, 'Finance'), 'Financial')
+  assert.equal(profileOf(st, 40, 'Finance', false), 'Mature / profitable')
+  assert.equal(profileOf(st, 40, 'Commercial Services', true), 'Financial')
+})
+
+// ten fiscal years of net income 10 on sales 100 and 10 shares (EPS 1, margin 10%), a flat $20 close for 60 months
+const MON = (k) => Date.UTC(2021, 11 + k, 1) / 1000
+const cyc = (over = {}) => ({ sym: 'NYSE:OILY', market: 'us', hasFin: true, quoteAt: Date.UTC(2026, 10, 27), months: 60,
+  q: { close: 22, total_revenue_ttm: 120, total_shares_outstanding: 10, description: 'Oily Corp' },
+  hist: Array.from({ length: 10 }, (_, i) => ({ y: 2016 + i, ni: 10, rev: 100, shares: 10 })), px: { t: Array.from({ length: 60 }, (_, k) => MON(k)), c: Array(60).fill(20) },
+  fair: { profile: 'Mature / profitable', values: { pe: 50, ps: 30, dcf: 80, pen: 25, graham: 15 }, capped: [] }, in: { eps: 1, rev: 120, epsNorm: 1 }, ...over })
+
+test('rule E: 10-year average earnings and 10-year average margin on their own median multiples', () => {
+  const t = throughCycle(cyc())
+  assert.equal(t.pen10.v, 20) // EPS 1 x median 20 / 1
+  assert.equal(+t.nm.v.toFixed(6), 24) // 10% x today's sales a share 12 = 1.2, x median 20 / (10% x 10) = 20
+  assert.match(throughCycle(cyc({ hist: cyc().hist.slice(-4) })).pen10.why, /Fewer than 5 consecutive/)
+})
+
+test('rule E: the Aziz Value is the plain mean of the three; spot models are shown with the commodity reason', () => {
+  const a = azizValue(cyc({ sector: { rule: 'E', sm: { v: 1e9, nd: 2e8, sh: 4e7, rep: '2025-12-31', filed: '2026-02-20' } } }))
+  assert.equal(+a.az.toFixed(6), +((20 + 24 + 30) / 3).toFixed(6))
+  assert.equal(a.profile, 'E'); assert.equal(a.used, 3)
+  const m = Object.fromEntries(a.models.map((x) => [x.k, x]))
+  assert.equal(m.pe.used, false); assert.match(m.pe.why, /reads today's commodity price as permanent/)
+  assert.equal(m.dcf.used, false); assert.match(m.dcf.why, /commodity price/)
+  assert.match(m.pen.why, /10-year form is counted instead/)
+  assert.equal(m.ps.used, true)
+  assert.equal(m.res.v, 20); assert.equal(m.res.used, false); assert.match(m.res.why, /^Shown, not counted: .*1\.10 times/) // (1e9 - 2e8) / 4e7 = 20; 22 / 20
+  // fewer than 2 of the 3: no Aziz Value, and it says why
+  const b = azizValue(cyc({ hist: cyc().hist.slice(-4), sector: { rule: 'Mp' } }))
+  assert.equal(b.az, null); assert.match(b.note, /Fewer than 2 of its 3 through-cycle models/)
+})
+
+test('rule E: the reserve value per share and its reasons', () => {
+  assert.deepEqual(reserveValue({ v: 1e9, nd: 2e8, sh: 4e7 }, 30), { per: 20, ratio: 1.5 })
+  assert.match(reserveValue(null, 30).why, /does not tag the standardized measure/)
+  assert.match(reserveValue({ v: 1e9, nd: 2e9, sh: 4e7 }, 30).why, /net debt is larger/)
+  const xml = '<xbrli:context id="c1"><xbrli:period><xbrli:instant>2025-12-31</xbrli:instant></xbrli:period></xbrli:context><xbrli:context id="c2"><xbrli:entity><xbrli:segment><xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">country:US</xbrldi:explicitMember></xbrli:segment></xbrli:entity><xbrli:period><xbrli:instant>2025-12-31</xbrli:instant></xbrli:period></xbrli:context>' +
+    '<us-gaap:StandardizedMeasureOfDiscountedFutureNetCashFlowsRelatingToProvedOilAndGasReserves contextRef="c2" unitRef="usd">700</us-gaap:StandardizedMeasureOfDiscountedFutureNetCashFlowsRelatingToProvedOilAndGasReserves><us-gaap:StandardizedMeasureOfDiscountedFutureNetCashFlowsRelatingToProvedOilAndGasReserves contextRef="c1" unitRef="usd">900</us-gaap:StandardizedMeasureOfDiscountedFutureNetCashFlowsRelatingToProvedOilAndGasReserves>'
+  const f = smFacts(xml)
+  assert.equal(f.length, 2)
+  assert.deepEqual(smTotal(f, '2025-12-31'), { v: 900, how: 'no dimension' })
+  assert.match(smTotal(f.filter((x) => x.val === 700), '2025-12-31').why, /only by part/)
+})
+
+test('rules B, D, N: no Aziz Value, every model gives the reason; the panel holds cash, net cash and months of runway', () => {
+  const row = { rule: 'B', sic: 2836, how: 'net losses', src: 'sec', cash: { v: 1.2e9, end: '2026-09-30', form: '10-Q', filed: '2026-11-06' }, debt: { v: 2e8 }, shares: { v: 1e8 }, cfo12: { v: -6e8, end: '2026-09-30' }, rd12: { v: 5e8 } }
+  const s = cyc({ sym: 'NASDAQ:BIOX', sector: row })
+  const a = azizValue(s)
+  assert.equal(a.az, null); assert.equal(a.note, NOTE.B); assert.equal(a.profile, 'B')
+  assert.ok(a.models.every((m) => !m.used && /^Not counted: it is valued on its pipeline, which its filings do not price \(rule B/.test(m.why)))
+  const p = cashPanel(s)
+  assert.deepEqual([p.cashPS, p.netPS, p.months, p.burning], [12, 10, 24, true]) // 1.2B / 100M; (1.2B - 0.2B) / 100M; 12 x 1.2B / 0.6B
+  assert.equal(cashPanel({ ...s, sector: { ...row, cfo12: { v: 1e8 } } }).months, null) // not burning: no runway
+  const snap = buildSnapshot({ stocks: [s, cyc({ sector: { rule: 'E' } })] }, Date.UTC(2026, 10, 28))
+  const o = snap.stocks.find((x) => x.s === 'BIOX'), d = snap.details[bucketOf(o.sym)][o.sym]
+  assert.deepEqual([o.az, o.pr, o.note, d.sc.months], [null, 'B', NOTE.B, 24])
+  assert.equal(snap.stocks.find((x) => x.s === 'OILY').pr, 'E')
+})
+
+test('the cover-page share count: the latest, or the first on or after a date, classes summed', () => {
+  const cf = { facts: { dei: { EntityCommonStockSharesOutstanding: { units: { shares: [{ end: '2026-02-10', val: 70, form: '10-K', filed: '2026-02-20' }, { end: '2026-02-10', val: 30, form: '10-K', filed: '2026-02-20' }, { end: '2026-10-30', val: 110, form: '10-Q', filed: '2026-11-05' }] } } } } }
+  assert.equal(coverShares(cf).v, 110)
+  assert.equal(coverShares(cf, '2025-12-31').v, 100)
+})
+
+test('the adoption test: median miss of each method 12 months later, on the same stock-months', () => {
+  const r = adoptionMiss([{ at: '2025-11', rows: { A: { tc: 100, today: 200 }, B: { tc: 50, today: 100 } } }], (sym, at) => (at === '2026-11' ? 100 : null))
+  assert.equal(r.n, 2); assert.equal(r.keep, true)
+  assert.equal(+r.tc.toFixed(6), +(Math.log(2) / 2).toFixed(6)) // misses 0 and ln 2
+  assert.equal(+r.today.toFixed(6), +(Math.log(2) / 2).toFixed(6)) // misses ln 2 and 0
+})

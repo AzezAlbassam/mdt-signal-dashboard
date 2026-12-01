@@ -381,10 +381,17 @@ export function multiplesAt(st, close) {
   }
 }
 
-export function profileOf(st, close, sector) {
+// Rule F (2026-12-01, the owner's decision; scripts/site/sector.js): the Financial profile is entered by the company's SEC
+// SIC code where the page has it (banks 6021-6036, insurers 6311-6411, broker-dealers 6211, consumer lenders 6141, 6153,
+// 6159), not by TradingView's "Finance" sector, so payment networks, exchanges and asset managers leave it. Only the entry
+// test changed: `fin` defaults to the sector test, which every study, every stock without an SEC record, and (the page,
+// POST-HOC) every property trust and every SIC 6199 company still use.
+export const financialSic = (c) => (c >= 6021 && c <= 6036) || (c >= 6311 && c <= 6411) || [6211, 6141, 6153, 6159].includes(+c)
+
+export function profileOf(st, close, sector, fin = sector === 'Finance') {
   const mcap = pos(st.shares) ? close * st.shares : null
   if (st.rev == null || st.rev <= 0 || (mcap != null && st.rev < 0.01 * mcap)) return PRE
-  if (sector === 'Finance') return FIN
+  if (fin) return FIN
   if (!(st.eps > 0)) return UNPROF
   if (HEAVY_SECTORS.includes(sector)) return HEAVY
   if (TECH_SECTORS.includes(sector) || st.revG > 0.15) return GROWTH
@@ -395,10 +402,10 @@ const clampG = (g) => (g == null ? null : Math.max(-0.05, Math.min(PARAMS.maxGro
 
 /**
  * Fair value by every method at month `month`, for a stock with fundamentals `funds`,
- * monthly closes `closes` (Map month -> close) and TradingView sector `sector`.
+ * monthly closes `closes` (Map month -> close) and TradingView sector `sector`; `fin`: whether it is a financial (rule F).
  * Only months up to `month` are read.
  */
-export function fairValuesAt(funds, closes, sector, month, live = false) {
+export function fairValuesAt(funds, closes, sector, month, live = false, fin = sector === 'Finance') {
   const close = closes.get(month)
   const S = stateFn(funds, month, live)
   const st = S(month)
@@ -432,7 +439,7 @@ export function fairValuesAt(funds, closes, sector, month, live = false) {
     cash: null,
     pen: pos(st.epsNorm) && med('pen') != null ? ok(st.epsNorm * med('pen')) : null,
   }
-  return { close, profile: profileOf(st, close, sector), values, fiscalYear: st.fiscalYear }
+  return { close, profile: profileOf(st, close, sector, fin), values, fiscalYear: st.fiscalYear }
 }
 
 /** Weighted blend over methods that have a value, re-weighted as the Pine script does. */

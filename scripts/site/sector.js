@@ -1,0 +1,341 @@
+// Sectors the generic Aziz Value reads unfairly (the owner, 2026-12-01: are other sectors valued unfairly like the
+// neoclouds were? fix the ones that are, after research, deciding from the evidence). The research, its pre-written test
+// plan, the history check and a dry run are in the scratchpad (sectors/: test-plan.txt, backtest.cjs,
+// backtest-output.txt, backtest-result.json, dryrun.cjs, dryrun.json); this file is the rules as decided.
+//   node scripts/site/sector.js <computed.json> <export dir> <hand.json> [work dir]
+// writes <export dir>/azsector/rows.json (it names stocks of the private list: saved as the artifact document
+// azsector/rows of the stocks database, never committed) and <work dir>/report.json. The hand file (quotes of the
+// companies' own descriptions) is the artifact document azsector/hand, never committed either.
+//   node scripts/site/snapshot.js <computed.json> <export dir>/azsector/rows.json   then carries the rows to the site.
+//   node scripts/site/sector.js --adopt <computed.json> <rows.json>   prints this month's reading for the adoption test
+//   (rule 8 below), saved as the artifact document azsector/a<YYYY>_<MM>.
+//
+// PRE-REGISTRATION. These rules were written here before the first run on the owner's full list. A dry run of the
+// proposed rules on today's saved data (scratchpad sectors/dryrun.cjs and dryrun.json, 2026-12-01, no repository code)
+// had already been done, and the decisions below were taken after it; nothing was tuned on the full run. Anything
+// changed after the full run is marked POST-HOC with the reason.
+//
+// Data. SIC: the SEC submissions record of the company (data.sec.gov/submissions). Yearly profit or loss: the saved
+// yearly statements (computed.json `hist`, the stocks page's). Everything else from the company's SEC company facts
+// where they are tagged (us-gaap), each figure with its form, period end and filing date; a company whose facts are not
+// tagged (an IFRS or foreign filer) falls back to the saved quote's figures, labelled as the data source's.
+//
+// THE LOSS TEST (rules B, D, N, M): a net loss in each of the last 2 saved fiscal years AND a negative cash flow from
+//   operations over the last 12 months (SEC NetCashProvidedByUsedInOperatingActivities, read by flow12 in change.js;
+//   else the quote's cash_f_operating_activities_ttm). Exit after two profitable years. Read without a saved state (as
+//   rule P2): a company is in when the test holds now, and also when exactly one profitable fiscal year follows two loss
+//   years (one profitable year is not yet the two that the exit needs).
+//   POST-HOC p1 (2026-12-01, the coordinator's decision after the full run): the rules are for companies BEFORE profits,
+//   not mature companies in a bad patch: the first run let Boeing in (SIC 3721, losses in 2023 and 2024). The entry is now
+//   no profitable fiscal year among its last 5 saved fiscal years (all its saved years when fewer: the saved statements
+//   start near its first 10-K), plus the negative 12-month operating cash flow; the exit stays two profitable years
+//   (read statelessly: in when the latest year is its only profitable one after up to 5 years without a profit).
+//   Moderna leaves (profitable in 2021 and 2022), as does every other company with a profit in its last 5 years.
+//   POST-HOC p2 (same day, after p1's run): Boeing stayed under p1, as a company in its first profitable year after five
+//   without one (losses 2019-2024, a profit in 2025), so the stay is read as: its latest fiscal year is its ONLY profitable
+//   one among ALL its saved years. A company with profitable years before its losses (Boeing: 2010-2018) is a mature
+//   company in a bad patch, and its first profit back takes it out.
+//
+// RULE B: biotech and pharma before profits. Entry: SIC 2834, 2835, 2836 or 8731, and the loss test. No Aziz Value, not
+//   ranked. The page says it is valued on its pipeline, which its filings do not price; every model shows that reason.
+//   Shown instead, each with its filing and date: cash and short-term investments per share (debt.js balanceAt's cash
+//   at the latest balance sheet), net cash per share (that cash less balanceAt's borrowings), months of runway (cash /
+//   the operating cash burn of the last 12 months x 12), and research and development over the last 12 months
+//   (ResearchAndDevelopmentExpense, or its form excluding acquired in-process R&D). Shares: the cover page's count
+//   (dei:EntityCommonStockSharesOutstanding, the latest).
+// RULE D: pre-profit deep tech. Entry: SIC 3721, 3728, 3760, 3812, 3663, 4899, 3443 or 4911, or a quantum-computing
+//   company on the hand list (each kept with the quote from its own business description: the hand file's `quantum`;
+//   one read and left out is kept with its reason in `quantumNo`), AND the loss test.
+//   POST-HOC q1 (2026-12-01, the coordinator's decision after the full run): a company is on the quantum list only when
+//   quantum computing is its main business in its own 10-K or 10-Q description; one company (quantum computing one of three
+//   lines, post-quantum cryptography the others) moved to `quantumNo`. Treated as B ("valued on its
+//   technology"), plus its backlog (RevenueRemainingPerformanceObligation) when tagged within 120 days of that balance
+//   sheet (change.js's rule n1).
+// RULE N: new-energy hardware before profits. Entry: SIC 3690, 3620, 3621, 3629, 3612, 3613, 3511 or 3585, or 3674 when
+//   its own description says solar (hand file `solar`), AND the loss test. Treated as B ("valued on its technology").
+// RULE E: oil and gas producers and refiners. Entry: SIC 1311 or 2911; 1381 (drilling) only when its 10-K tags the
+//   standardized measure. Aziz Value = the plain mean (as the research's TC) of the three through-cycle models that have
+//   a value, at least 2 of the 3 required, else no Aziz Value with that reason:
+//     - P/E on 10-year average earnings (pen10): the engine's "P/E on average earnings" (pen) reads 5 years, so this one
+//       is defined here as the research did (backtest.cjs st/values, dryrun.cjs tc): the mean of up to 10 saved fiscal
+//       years' EPS (net income / shares, consecutive back from the latest, at least 5) on its own median multiple, the
+//       median over the last 60 monthly closes of close / the 10-year average then known (in month m, the fiscal
+//       year ending in m's calendar year from May on, else the year before, never past the latest saved year:
+//       dryrun.cjs tc()), each multiple <= 100, at least 12 months;
+//     - the 10-year average net margin x today's 12-month sales per share (the quote's total_revenue_ttm over its
+//       shares outstanding; the latest fiscal year's when the quote has none), on its own median multiple of the same
+//       figure built on each month's latest fiscal year, as the research did (nm);
+//     - P/S against its own history: the engine's model `ps`, as on every stock's page (the research's yearly P/S is
+//       the same idea; the page shows one P/S, not two).
+//   Not counted, with the reason "it reads today's commodity price as permanent": spot P/E, forward P/E, PEG, Graham,
+//   earnings power, DCF, P/FCF, gross profit, own-history EV/EBITDA and the industry multiples. The other models
+//   (5-year average P/E, forward P/S, dividend discount, P/B by ROE, net cash, sales DCF) are shown, not counted:
+//   rule E counts only its three. The stocks page's outlier rule is not applied to the three (the rule is their mean).
+//   Shown, not counted: the reserve value per share = (the standardized measure of discounted future net cash flows -
+//   net debt) / shares, and price / that, where tagged: us-gaap or srt
+//   StandardizedMeasureOfDiscountedFutureNetCashFlowsRelatingToProvedOilAndGasReserves read from the latest 10-K's own
+//   XBRL instance (company facts do not carry it), the fact without dimensions at the report date, else the
+//   consolidated member (scratchpad sectors/sm.mjs); net debt = balanceAt's borrowings less cash at that date; shares =
+//   the cover-page count of the first date on or after it.
+// RULE M: metal and uranium miners. Entry: SIC 1000, 1040, 1090, 1094, 1220 or 1400. Developers (pre-revenue, the
+//   engine's profile, or no sales in 12 months; or the loss test) are treated as B: "valued on its deposits; the
+//   reserve tables are not tagged". Producers of base metals, battery metals and uranium use rule E's set (no reserve
+//   value: the miners' reserve tables are not tagged). GOLD AND SILVER PRODUCERS (SIC 1040, or a gold or silver 10-K
+//   description, hand file `gold`) stay on today's method: the history check did not support the through-cycle set
+//   for them (median miss 51% against 40% for today's method, precious-metal miners, backtest-output.txt).
+// RULE F: the engine's "Financial" profile by SEC SIC, not TradingView's sector: banks 6021-6036, insurers 6311-6411,
+//   broker-dealers 6211, consumer lenders 6141, 6153, 6159 (engine/fairvalue.js financialSic, used by the stocks page
+//   from each stock's SEC record; a stock with no SEC record keeps TradingView's sector). Payment networks, exchanges
+//   and asset managers are no longer told their DCF "moves with deposits". Only the entry test changed.
+//   POST-HOC f1 and f2 (2026-12-01, the coordinator's decisions after the full run): SIC 6199 (finance services: card
+//   issuers and consumer lenders that own banks, e.g. American Express, SoFi) stays Financial; a property trust (the
+//   page's REIT industry, as it has always found them) keeps exactly its handling of before, REIT weights and REIT
+//   reasons. For both the entry stays TradingView's sector (the page: pages/stocks.app.js). Read as "stays", not "enters":
+//   a first try that put 6199 in financialSic made ten bitcoin miners and eight crypto and fintech firms Financial,
+//   because SEC files them under 6199 too. Health insurers (SIC 6324) entering is correct: insurers.
+// NO CHANGE (7): software, semiconductors, solar makers that are profitable, crypto miners: the history check showed no
+//   method better than today's (software: the cross-section regression missed by 65% against 49%; semiconductors: the
+//   through-cycle set 40% against 37%; solar 94% against 65%).
+// Precedence: rules P and T (change.js) first; then B, D, N, E, M in that order.
+//
+// ADOPTION TEST (8), for rules E and M's producers: every month the update saves, for each such stock, the price, the
+//   through-cycle Aziz Value and today's method's (`--adopt`, document azsector/a<YYYY>_<MM>). After 12 months of saved
+//   prices, the miss of each is |ln(value / the close 12 months later)| (the research's metric) and the medians are
+//   compared on the same stock-months (`adoptionMiss`). If the through-cycle set misses by more than today's method,
+//   rules E and M's producer arm are reverted, POST-HOC, with the numbers.
+//
+// POST-HOC, after the first run on the full list (2026-12-01): no rule changed. Wording only: the reasons a reserve value
+//   is missing name the case (a 20-F or 40-F filer; a registrant with no 10-K yet), a drilling company left out says it
+//   does not tag the measure, a through-cycle model with no month under 100 says so, and the profiles read "before
+//   steady profits" (a company kept in by the exit rule had one profitable year).
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { flow12, lastInstant } from './change.js'
+import { financialSic } from '../../engine/fairvalue.js'
+
+export { financialSic }
+export const SIC = {
+  B: [2834, 2835, 2836, 8731],
+  D: [3721, 3728, 3760, 3812, 3663, 4899, 3443, 4911],
+  N: [3690, 3620, 3621, 3629, 3612, 3613, 3511, 3585],
+  E: [1311, 2911],
+  M: [1000, 1040, 1090, 1094, 1220, 1400],
+}
+export const PIPELINE = ['B', 'D', 'N', 'M'] // valued on cash and runway; M here is a mine developer
+export const NOTE = { B: 'Valued on its pipeline, which its filings do not price', D: 'Valued on its technology, which its filings do not price', N: 'Valued on its technology, which its filings do not price', M: 'Valued on its deposits; the reserve tables are not tagged' }
+export const WHO = { B: 'a drug developer before steady profits', D: 'a deep-tech company before steady profits', N: 'a new-energy hardware maker before steady profits', M: 'a mine developer', E: 'an oil and gas producer or refiner', Mp: 'a metal or uranium miner' }
+const pos = (x) => Number.isFinite(x) && x > 0
+const median = (v) => { const s = [...v].sort((a, b) => a - b); return s.length ? (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2 : null }
+
+/** The loss test on the saved fiscal years [{ y, ni }] and the 12-month operating cash flow: { in, how } or { in: false, why }. */
+export function lossTest(hist, cfo12) {
+  const h = (hist ?? []).filter((r) => Number.isFinite(r.ni)), n = h.length
+  if (!n) return { in: false, why: 'no saved fiscal year with a profit or loss' }
+  const span = (a) => (a.length === 1 ? `fiscal ${a[0].y}` : `fiscal ${a[0].y} to ${a.at(-1).y}`), last5 = h.slice(-5)
+  if (last5.every((r) => r.ni <= 0)) return cfo12 < 0 ? { in: true, how: `no profitable fiscal year in ${span(last5)} and operating cash flow negative over 12 months` } : { in: false, why: `no profitable fiscal year in ${span(last5)}, but its operating cash flow over 12 months is not negative` }
+  if (n >= 2 && h[n - 1].ni > 0 && h.slice(0, -1).every((r) => r.ni <= 0)) return { in: true, how: `no profitable fiscal year in ${span(h.slice(0, -1))}, profitable in ${h[n - 1].y} only: the exit needs two profitable years` } // POST-HOC p2
+  return { in: false, why: `profitable in fiscal ${last5.filter((r) => r.ni > 0).map((r) => r.y).join(', ')}, within its last ${last5.length} saved fiscal years: not a company before profits` }
+}
+
+/** Which rule a company enters: { rule: 'B'|'D'|'N'|'E'|'M'|'Mp'|'G', how } or null. hand: the hand file;
+ *  smTagged: its latest 10-K tags the standardized measure (only read for 1311, 2911 and 1381). */
+export function ruleOf({ T, sic, hist, cfo12, preRevenue, hand = {}, smTagged = false }) {
+  const c = +sic, pp = lossTest(hist, cfo12), q = hand.quantum?.[T], sol = c === 3674 && hand.solar?.[T]
+  if (SIC.B.includes(c)) return pp.in ? { rule: 'B', how: pp.how } : null
+  if (SIC.D.includes(c) || q) return pp.in ? { rule: 'D', how: pp.how, ...(q ? { by: 'quantum' } : {}) } : null
+  if (SIC.N.includes(c) || sol) return pp.in ? { rule: 'N', how: pp.how, ...(sol ? { by: 'solar' } : {}) } : null
+  if (SIC.E.includes(c) || (c === 1381 && smTagged)) return { rule: 'E', how: `SIC ${c}${c === 1381 ? ' and its 10-K tags the standardized measure' : ''}` }
+  if (SIC.M.includes(c)) {
+    if (preRevenue || pp.in) return { rule: 'M', how: preRevenue ? 'no sales yet' : pp.how }
+    if (c === 1040 || hand.gold?.[T]) return { rule: 'G', how: c === 1040 ? 'SIC 1040, gold and silver ores' : 'its own description: a gold or silver producer' }
+    return { rule: 'Mp', how: `SIC ${c}, a producer` }
+  }
+  return null
+}
+
+// ---- rule E's through-cycle models (a port of the research's backtest.cjs st() and dryrun.cjs tc())
+const ym = (t) => { const d = new Date(t * 1000); return d.getUTCFullYear() * 12 + d.getUTCMonth() }
+const ufy = (m) => { const y = Math.floor(m / 12); return m % 12 >= 4 ? y - 1 : y - 2 } // the fiscal year usable in month m (May rule)
+function st(H, y) {
+  const h = H.get(y)
+  if (!h || !pos(h.shares)) return null
+  const yrs = []
+  for (let k = 0; k < 10; k += 1) { const x = H.get(y - k); if (x && Number.isFinite(x.ni) && pos(x.rev) && pos(x.shares)) yrs.push(x); else break }
+  const avg = (f) => (yrs.length >= 5 ? yrs.reduce((a, x) => a + f(x), 0) / yrs.length : null)
+  const m = avg((x) => x.ni / x.rev)
+  return { pen10: avg((x) => x.ni / x.shares), margin: m, nm: m != null && pos(h.rev) ? (m * h.rev) / h.shares : null, n: yrs.length }
+}
+/** { pen10: { v, per, mult, n, months } | { why }, nm: ... } for one computed stock (its saved years and monthly closes). */
+export function throughCycle(s) {
+  const no = (why) => ({ pen10: { why }, nm: { why } })
+  const P = new Map(), H = new Map((s.hist ?? []).map((h) => [h.y, h]))
+  ;(s.px?.t ?? []).forEach((t, i) => { if (pos(s.px.c[i])) P.set(ym(t), s.px.c[i]) })
+  if (!H.size || !P.size) return no('No saved yearly statements or monthly prices')
+  const y = Math.max(...H.keys()), now = Math.max(...P.keys()), cur = st(H, y)
+  if (!cur || cur.pen10 == null) return no(`Fewer than 5 consecutive saved fiscal years with sales and profit (${cur?.n ?? 0}), and 5 are needed for a 10-year average`)
+  const q = s.q ?? {}, ttm = pos(q.total_revenue_ttm) && pos(q.total_shares_outstanding) ? q.total_revenue_ttm / q.total_shares_outstanding : null
+  const today = { pen10: cur.pen10, nm: ttm != null ? cur.margin * ttm : cur.nm }
+  const out = {}
+  for (const f of ['pen10', 'nm']) {
+    if (!pos(today[f])) { out[f] = { why: f === 'pen10' ? `Its average earnings over its last ${cur.n} fiscal years are a loss` : `Its average net margin over its last ${cur.n} fiscal years is a loss` }; continue }
+    const h = []
+    for (let j = 0; j < 60; j += 1) { const m = now - j, c = P.get(m); if (!pos(c)) continue; const s2 = st(H, Math.min(y, ufy(m) + 1)); if (!s2 || !pos(s2[f])) continue; const x = c / s2[f]; if (x <= 100) h.push(x) }
+    out[f] = h.length >= 12 ? { v: today[f] * median(h), per: today[f], mult: median(h), n: cur.n, months: h.length, ...(f === 'nm' ? { margin: cur.margin, sales: ttm != null ? 'ttm' : 'fy' } : {}) }
+      : { why: `Too few months (${h.length}) in the last 5 years with a multiple of at most 100 on this figure; 12 are needed` }
+  }
+  return out
+}
+
+/** Rule E's reserve value per share from the filed figures (row.sm) and the price: { per, ratio } or { why }. */
+export function reserveValue(sm, close) {
+  if (!sm) return { why: 'Its latest 10-K does not tag the standardized measure of its proved reserves' }
+  if (!pos(sm.sh)) return { why: 'The shares outstanding at its 10-K date are not tagged' }
+  const per = (sm.v - (sm.nd ?? 0)) / sm.sh
+  return per > 0 ? { per, ratio: pos(close) ? close / per : null } : { why: 'Its net debt is larger than the standardized measure of its proved reserves' }
+}
+
+/** What the page draws for a company valued on cash and runway (rules B, D, N and M's developers). */
+export function cashPanel(s) {
+  const r = s.sector, sh = r.shares?.v, cash = r.cash?.v, debt = r.debt?.v ?? 0, burn = Number.isFinite(r.cfo12?.v) ? -r.cfo12.v : null
+  const ps = (x) => (pos(sh) && Number.isFinite(x) ? +(x / sh).toPrecision(6) : null)
+  return { rule: r.rule, who: WHO[r.rule], sic: r.sic ?? null, sicd: r.sicd ?? null, by: r.by ?? null, how: r.how ?? null, quote: r.quote ?? null, src: r.src, srcWhy: r.why ?? null, cash: r.cash ?? null, debt: r.debt ?? null, shares: r.shares ?? null, cfo12: r.cfo12 ?? null, rd12: r.rd12 ?? null, rpo: r.rpo ?? null,
+    cashPS: ps(cash), netPS: Number.isFinite(cash) ? ps(cash - debt) : null, months: pos(burn) && pos(cash) ? +((12 * cash) / burn).toFixed(1) : null, burning: pos(burn) }
+}
+
+/** The adoption test's miss: median |ln(value / close 12 months later)| of each method on the same stock-months.
+ *  logs: [{ at: 'YYYY-MM', rows: { sym: { tc, today } } }]; later: (sym, 'YYYY-MM') -> the close that month. */
+export function adoptionMiss(logs, later) {
+  const a = [], b = []
+  for (const l of logs) {
+    const [y, m] = l.at.split('-').map(Number), at = `${y + 1}-${String(m).padStart(2, '0')}`
+    for (const [sym, r] of Object.entries(l.rows)) { const p = later(sym, at); if (pos(p) && pos(r.tc) && pos(r.today)) { a.push(Math.abs(Math.log(r.tc / p))); b.push(Math.abs(Math.log(r.today / p))) } }
+  }
+  return { n: a.length, tc: median(a), today: median(b), keep: a.length ? median(a) <= median(b) : null }
+}
+
+// ======================================================================================== the run (network: sec.gov)
+const usd = (cf, tag) => cf?.facts?.['us-gaap']?.[tag]?.units?.USD ?? []
+const PERIODIC = /^(10-Q|10-K|20-F|40-F)(\/A)?$/
+const pick = (x) => (x ? { v: x.v, end: x.end, form: x.form, filed: x.filed, accn: x.accn, tag: x.tag, ...(x.start ? { start: x.start } : {}), ...(x.how ? { how: x.how } : {}) } : null)
+/** The cover page's latest share count (dei), or the first one dated on or after `on`. */
+export function coverShares(cf, on = null) {
+  const rows = (cf?.facts?.dei?.EntityCommonStockSharesOutstanding?.units?.shares ?? []).filter((x) => PERIODIC.test(x.form))
+  const ends = [...new Set(rows.map((x) => x.end))].sort(), end = on ? ends.find((e) => e >= on) : ends.at(-1)
+  if (!end) return null
+  const at = rows.filter((x) => x.end === end), filed = at.map((x) => x.filed).sort().at(-1), same = at.filter((x) => x.filed === filed) // a cover can list several classes: their sum
+  return { v: same.reduce((t, x) => t + x.val, 0), end, form: same[0].form, filed, accn: same[0].accn, tag: 'EntityCommonStockSharesOutstanding' }
+}
+/** Cash, debt and dates at the latest balance sheet with cash (debt.js balanceAt). */
+function balance(cf, balanceAt) {
+  const e = [...new Set(['CashCashEquivalentsAndShortTermInvestments', 'CashAndCashEquivalentsAtCarryingValue', 'Cash'].flatMap((t) => usd(cf, t)).filter((x) => !x.start && PERIODIC.test(x.form)).map((x) => x.end))].sort().pop()
+  if (!e) return null
+  const b = balanceAt(cf, e), p = b.cash?.parts?.[0]
+  if (!b.cash) return null
+  return { end: e, cash: { v: b.cash.v, end: e, form: p.form, filed: p.filed, accn: p.accn, tag: b.cash.parts.map((x) => x.tag).join(' + ') },
+    debt: b.debt ? { v: b.debt.v, end: e, form: b.debt.parts[0].form, filed: b.debt.parts[0].filed, how: b.debt.how, tag: b.debt.parts.map((x) => x.tag).join(' + ') } : { v: 0, end: e, how: 'no borrowings tagged at that date' } }
+}
+const SM = /<(us-gaap|srt):StandardizedMeasureOfDiscountedFutureNetCashFlowsRelatingToProvedOilAndGasReserves\b[^>]*contextRef="([^"]+)"[^>]*>([^<]*)</g
+/** The standardized measure's facts in an XBRL instance: [{ end, dims, val }]. */
+export function smFacts(xml) {
+  const ctx = {}
+  for (const m of xml.matchAll(/<(?:xbrli:)?context id="([^"]+)">([\s\S]*?)<\/(?:xbrli:)?context>/g)) ctx[m[1]] = { end: m[2].match(/(?:endDate|instant)>([^<]+)/)?.[1], dims: Object.fromEntries([...m[2].matchAll(/dimension="([^"]+)">([^<]+)</g)].map((x) => [x[1], x[2]])) }
+  return [...xml.matchAll(SM)].map((m) => ({ end: ctx[m[2]]?.end ?? null, dims: ctx[m[2]]?.dims ?? {}, val: +m[3] })).filter((f) => Number.isFinite(f.val))
+}
+/** The total at the report date: the fact without dimensions, else the consolidated member, else none (and why). */
+export function smTotal(facts, rep) {
+  const at = facts.filter((f) => f.end === rep), nodim = at.find((f) => !Object.keys(f.dims).length)
+  const cons = at.find((f) => Object.keys(f.dims).length === 1 && Object.values(f.dims).some((v) => /Consolidated|Total/i.test(v)))
+  const x = nodim ?? cons
+  return x ? { v: x.val, how: nodim ? 'no dimension' : 'the consolidated member' } : { why: at.length ? 'tagged only by part (by country or segment), with no total' : 'not tagged' }
+}
+
+async function main() {
+  const argv = process.argv.slice(2)
+  if (argv[0] === '--adopt') return adopt(argv[1], argv[2])
+  const [file, dir, handFile, work = `${dir}/../sectors-run`] = argv
+  if (!file || !dir || !handFile) { console.error('usage: node scripts/site/sector.js <computed.json> <export dir> <hand.json> [work dir]'); process.exit(1) }
+  const { secGet, cacheKey } = await import('../sec/fetch.js'), { balanceAt } = await import('./debt.js')
+  const S = join(dir, '..'), caches = [`${S}/secstmt/cache`, `${S}/sec`].filter(existsSync)
+  mkdirSync(`${work}/tmp`, { recursive: true }); mkdirSync(`${work}/sm`, { recursive: true })
+  const raw = secGet(`${work}/tmp`, caches), sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+  let lastNet = 0, net = 0
+  const cached = (url) => [`${work}/tmp`, ...caches].some((d) => existsSync(join(d, cacheKey(url))))
+  const get = (url, json = true, o) => { if (!cached(url)) { const w = 520 - (Date.now() - lastNet); if (w > 0) sleep(w); lastNet = Date.now(); net += 1 } return raw(url, json, o) } // under 2 a second: SEC is shared
+  const hand = JSON.parse(readFileSync(handFile, 'utf8')), computed = JSON.parse(readFileSync(file, 'utf8'))
+  const tick = get('https://www.sec.gov/files/company_tickers.json'), cikOf = Object.fromEntries(Object.values(tick).map((v) => [v.ticker, v.cik_str]))
+  const factsOf = (cik) => { const p = String(cik).padStart(10, '0'), f = `${S}/sec-facts/CIK${p}.json`; if (existsSync(f)) return JSON.parse(readFileSync(f, 'utf8')); return get(`https://data.sec.gov/api/xbrl/companyfacts/CIK${p}.json`) }
+  const smOf = (cik, sub) => {
+    const r = sub.filings.recent, i = r.form.findIndex((f) => f === '10-K')
+    if (i < 0) return { why: r.form.some((f) => /^(20-F|40-F)/.test(f)) ? 'It files a 20-F or 40-F, whose reserve tables are not read here' : 'Its SEC registrant has filed no 10-K yet' }
+    const acc = r.accessionNumber[i], rep = r.reportDate[i], ck = `${work}/sm/${cik}_${acc}.json`
+    let x
+    if (existsSync(ck)) x = JSON.parse(readFileSync(ck, 'utf8'))
+    else {
+      const base = `https://www.sec.gov/Archives/edgar/data/${cik}/${acc.replace(/-/g, '')}/`, names = (get(base + 'index.json')?.directory?.item ?? []).map((it) => it.name)
+      const inst = names.find((n) => /_htm\.xml$/i.test(n)) ?? names.find((n) => /\.xml$/i.test(n) && !/(_cal|_def|_lab|_pre)\.xml$|FilingSummary|MetaLinks/i.test(n))
+      x = { acc, rep, filed: r.filingDate[i], inst: inst ?? null, facts: inst ? smFacts(get(base + inst, false, { store: false }) ?? '') : [] }
+      writeFileSync(ck, JSON.stringify(x))
+    }
+    return { acc: x.acc ?? acc, rep: x.rep ?? rep, filed: x.filed ?? r.filingDate[i], ...smTotal(x.facts, x.rep ?? rep) }
+  }
+  const rows = {}, report = { rows: [], kept: [], errors: [], financial: [] }
+  const us = computed.stocks.filter((s) => s.market === 'us')
+  let k = 0
+  for (const s of us) {
+    k += 1
+    if (k % 100 === 0) console.error(`${k}/${us.length} (${net} SEC requests)`)
+    const T = s.sym.split(':')[1], cik = cikOf[T.replace('.', '-')]
+    if (!cik) { report.errors.push(`${T}: no SEC company number`); continue }
+    try {
+      const sub = get(`https://data.sec.gov/submissions/CIK${String(cik).padStart(10, '0')}.json`), c = +sub?.sic
+      if (financialSic(c) || s.q?.sector === 'Finance') report.financial.push({ T, sic: c, sicd: sub?.sicDescription ?? null, tv: s.q?.sector ?? null, financial: financialSic(c) })
+      const all = [...SIC.B, ...SIC.D, ...SIC.N, ...SIC.E, 1381, ...SIC.M]
+      if (!all.includes(c) && !hand.quantum?.[T] && !(c === 3674 && hand.solar?.[T])) continue
+      if (s.ai || s.treasury) { report.kept.push({ T, sic: c, why: s.ai ? 'rule P first' : 'rule T first' }); continue }
+      const cf = factsOf(cik), cfoSec = flow12(cf, ['NetCashProvidedByUsedInOperatingActivities', 'NetCashProvidedByUsedInOperatingActivitiesContinuingOperations'])
+      const q = s.q ?? {}, cfo12 = cfoSec ? pick(cfoSec) : Number.isFinite(q.cash_f_operating_activities_ttm) ? { v: q.cash_f_operating_activities_ttm, src: 'quote' } : null
+      const sm = SIC.E.includes(c) || c === 1381 ? smOf(cik, sub) : null
+      const preRevenue = s.fair?.profile === 'Pre-revenue' || !(q.total_revenue_ttm > 0)
+      const r = ruleOf({ T, sic: c, hist: s.hist, cfo12: cfo12?.v, preRevenue, hand, smTagged: sm?.v > 0 })
+      if (!r) { report.kept.push({ T, sic: c, why: c === 1381 ? `SIC 1381 and its 10-K does not tag the standardized measure (${sm?.why ?? 'none'})` : lossTest(s.hist, cfo12?.v).why }); continue }
+      if (r.rule === 'G') { report.kept.push({ T, sic: c, why: `gold or silver producer, today's method (${r.how})` }); continue }
+      const row = { rule: r.rule, sic: c, sicd: sub.sicDescription ?? null, how: r.how, ...(r.by ? { by: r.by } : {}), cfo12 }
+      if (r.by === 'quantum') row.quote = hand.quantum[T]
+      if (r.by === 'solar') row.quote = hand.solar[T]
+      if (PIPELINE.includes(r.rule)) {
+        const b = balance(cf, balanceAt), sh = coverShares(cf)
+        if (b && sh) {
+          Object.assign(row, { src: 'sec', cash: b.cash, debt: b.debt, shares: sh, rd12: pick(flow12(cf, ['ResearchAndDevelopmentExpense', 'ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost'])) })
+          if (r.rule === 'D') { const x = lastInstant(cf, 'RevenueRemainingPerformanceObligation'); if (x && (new Date(b.end) - new Date(x.end)) / 864e5 <= 120) row.rpo = pick(x) }
+        } else Object.assign(row, { src: 'quote', cash: Number.isFinite(q.cash_n_short_term_invest_fq) ? { v: q.cash_n_short_term_invest_fq } : null, debt: Number.isFinite(q.total_debt_fq) ? { v: q.total_debt_fq } : null, shares: pos(q.total_shares_outstanding) ? { v: q.total_shares_outstanding } : null, rd12: null, why: cf?.facts?.['us-gaap'] ? 'its cash or cover-page shares are not tagged under the tags read here' : 'it does not file US-GAAP XBRL facts (an IFRS or foreign filer)' })
+      }
+      if (r.rule === 'E' && sm?.v > 0) {
+        const b = balanceAt(cf, sm.rep), sh = coverShares(cf, sm.rep)
+        row.sm = { v: sm.v, how: sm.how, rep: sm.rep, filed: sm.filed, acc: sm.acc, nd: (b.debt?.v ?? 0) - (b.cash?.v ?? 0), ndHow: b.debt ? b.debt.how : 'no borrowings tagged at that date', sh: sh?.v ?? null, shEnd: sh?.end ?? null }
+      } else if (r.rule === 'E') row.smWhy = sm?.why ?? null
+      rows[s.sym] = row
+      report.rows.push({ T, rule: r.rule, sic: c, how: r.how, src: row.src ?? null })
+    } catch (e) { report.errors.push(`${T}: ${e.message}`); if (/refused|did not answer/.test(e.message)) throw e }
+  }
+  mkdirSync(`${dir}/azsector`, { recursive: true })
+  writeFileSync(`${dir}/azsector/rows.json`, JSON.stringify({ at: Date.now(), rows }))
+  writeFileSync(`${work}/report.json`, JSON.stringify(report, null, 1))
+  const n = {}; for (const r of report.rows) n[r.rule] = (n[r.rule] ?? 0) + 1
+  console.log(`${us.length} US stocks; ${net} SEC requests. Entered: ${JSON.stringify(n)}; looked at and kept on today's method ${report.kept.length}; errors ${report.errors.length}`)
+}
+
+/** Rule 8's monthly reading: each E and producer-M stock's price, through-cycle value and today's method's value. */
+async function adopt(file, rowsFile) {
+  const { azizValue } = await import('./aziz.js'), { peerMedians } = await import('./models.js'), { cutStock } = await import('./change.js')
+  const computed = JSON.parse(readFileSync(file, 'utf8')), rows = JSON.parse(readFileSync(rowsFile, 'utf8')).rows, peers = peerMedians(computed.stocks), out = {}
+  for (const s0 of computed.stocks) {
+    const r = rows[s0.sym]
+    if (!r || !['E', 'Mp'].includes(r.rule)) continue
+    const s = cutStock(s0), tc = azizValue({ ...s, sector: r }, peers).az, today = azizValue({ ...s, sector: null }, peers).az
+    out[s0.sym] = { c: s.q?.close ?? null, tc: tc ?? null, today: today ?? null }
+  }
+  const at = new Date().toISOString().slice(0, 7)
+  process.stdout.write(JSON.stringify({ at, rows: out }))
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) main().catch((e) => { console.error(e); process.exit(1) })

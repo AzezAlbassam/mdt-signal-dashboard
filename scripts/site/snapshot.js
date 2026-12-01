@@ -1,11 +1,15 @@
 // Builds the AzizValue snapshot from what the stocks page's engine computed (scripts/site/compute.cjs):
-//   node scripts/site/snapshot.js <computed.json> > snapshot.json
+//   node scripts/site/snapshot.js <computed.json> [<export>/azsector/rows.json] > snapshot.json
 // { v: 2, builtAt, stocks: [one short row per stock, for the lists and the wheel], funds: the funds' Shariah results,
 //   details: { <bucket>: { <symbol>: the stock's page: every model, the key numbers, the yearly history, its Shariah
 //   result; `fund:<symbol>`: a fund's holdings } } }
 // 2026-12-01: each stock is read from the month its present business started (rule H, scripts/site/change.js: cutStock);
 // an AI-infrastructure stock carries `ct` (its contracts panel) and `pr: 'ai'`, a crypto-treasury stock `tr` (its NAV panel)
 // and `pr: 'treasury'`, a stock with a change of business `ch` (the evidence and, under 36 months, the sentence).
+// 2026-12-01: `pring`, StockCharts' Pring Bottom Fisher for the Market page (scripts/site/pring.js; its series is StockCharts'
+// data, so it comes only from the private database through compute.cjs, never from a file in this repository).
+// 2026-12-01: rules B, D, N, E and M (scripts/site/sector.js; its rows are `s.sector`, from the private document
+// azsector/rows given as the second argument): `pr` is the rule, and a stock valued on cash and runway carries `sc`.
 // The plain snapshot holds TradingView's numbers for the owner's own use: it stays out of the repository
 // (scripts/site/seal.js seals it for the deploy workflow).
 import fs from 'node:fs'
@@ -16,9 +20,11 @@ import { buybacks } from './buybacks.js'
 import { signals, applying, shCode } from './signals.js'
 import { pace, ownSeries, race } from './pace.js'
 import { breadthPanel } from './breadth.js'
+import { pringPanel } from './pring.js'
 import { listing } from './zones.js'
 import { debtPanel } from './debt.js'
 import { cutStock, contractsPanel, navOf, changeSentence, changeNote, monthsSince } from './change.js'
+import { cashPanel, PIPELINE } from './sector.js'
 
 const fin = (x) => (Number.isFinite(x) ? x : null)
 const r4 = (x) => (Number.isFinite(x) ? +x.toPrecision(6) : null)
@@ -90,7 +96,7 @@ export function buildSnapshot(computed, now = Date.now(), market = null) {
     ;(details[bucketOf(s.sym)] ??= {})[s.sym] = { models: a.models.map((m) => ({ k: m.k, name: m.name, fam: m.fam, v: r4(m.v), used: m.used, why: m.why })), fams: a.families.map((x) => ({ k: x.k, name: x.name, v: r4(x.v), n: x.n })), profile: s.fair?.profile ?? null, blend: r4(s.fair?.blend), ind: q.industry ?? '',
       val, bb, sig, shariah: s.shariah ?? null, pace: pc, ...(sig.debt.on === true ? { debt: debtPanel(s) } : {}), key: keyNumbers(s), years: s.years ?? [],
       ...(s.change ? { ch: { kind: s.change.kind, from: s.change.from, was: s.change.was ?? null, src: s.change.src ?? null, months: monthsSince(s.change.from, s.quoteAt ?? now), cut: changeSentence(s.change, q.description, s.quoteAt ?? now), note: changeNote(s.change) } } : s.checked ? { checked: s.checked } : {}),
-      ...(s.ai ? { ct: contractsPanel(s, members, s.quoteAt ?? now) } : {}), ...(s.treasury ? { tr: treasuryPanel(s) } : {}), score: Number.isFinite(s.score) ? +s.score.toFixed(1) : null, earn: fin(q.earnings_release_next_date) }
+      ...(s.ai ? { ct: contractsPanel(s, members, s.quoteAt ?? now) } : {}), ...(s.treasury ? { tr: treasuryPanel(s) } : {}), ...(PIPELINE.includes(a.profile) ? { sc: cashPanel(s) } : {}), score: Number.isFinite(s.score) ? +s.score.toFixed(1) : null, earn: fin(q.earnings_release_next_date) }
   }
   // the same two lines for the indexes, from 2000 where the series reaches that far
   const idx = market?.idx ? Object.fromEntries(Object.entries(market.idx).map(([k, x]) => { const ms = Object.keys(x.c).filter((m) => m >= '2000-01').sort(); return [k, { name: x.name, src: x.src, ...pace(ms, ms.map((m) => x.c[m]), market.cpi) }] })) : null
@@ -99,13 +105,15 @@ export function buildSnapshot(computed, now = Date.now(), market = null) {
   // the fund is opened; the list keeps each fund's verdict, weights, dates and calculator.
   const funds = computed.funds ? { ...computed.funds, list: computed.funds.list.map(({ bad, top, ...head }) => head) } : null
   for (const f of computed.funds?.list ?? []) (details[bucketOf(`fund:${f.sym}`)] ??= {})[`fund:${f.sym}`] = { bad: f.bad, top: f.top }
-  return { v: 2, builtAt: new Date(now).toISOString(), stocks, details, ...(funds ? { funds, shAt: computed.shariahBuilt ?? null } : {}), ...(idx ? { idx, cpiSrc: market.cpiSrc, marketAt: market.fetched, race: race(market.ytd) } : {}), ...(market?.breadth ? { breadth: { ...breadthPanel(market.breadth), src: market.breadth.src, fetched: market.breadth.fetched } } : {}) }
+  return { v: 2, builtAt: new Date(now).toISOString(), stocks, details, ...(funds ? { funds, shAt: computed.shariahBuilt ?? null } : {}), ...(idx ? { idx, cpiSrc: market.cpiSrc, marketAt: market.fetched, race: race(market.ytd) } : {}), ...(market?.breadth ? { breadth: { ...breadthPanel(market.breadth), src: market.breadth.src, fetched: market.breadth.fetched } } : {}), ...(computed.pring ? { pring: { ...pringPanel(computed.pring.rows), err: computed.pring.meta?.d10err ?? null } } : {}) }
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const file = process.argv[2]
-  if (!file) { console.error('usage: node scripts/site/snapshot.js <computed.json>'); process.exit(1) }
-  const snap = buildSnapshot(JSON.parse(fs.readFileSync(file, 'utf8')), Date.now(), { ...JSON.parse(fs.readFileSync(new URL('./data/market.json', import.meta.url), 'utf8')), ...(fs.existsSync(new URL('./data/breadth.json', import.meta.url)) ? { breadth: JSON.parse(fs.readFileSync(new URL('./data/breadth.json', import.meta.url), 'utf8')) } : {}) })
+  const [file, sectorFile] = process.argv.slice(2) // sectorFile: azsector/rows (scripts/site/sector.js), optional
+  if (!file) { console.error('usage: node scripts/site/snapshot.js <computed.json> [azsector rows.json]'); process.exit(1) }
+  const computed = JSON.parse(fs.readFileSync(file, 'utf8')), sector = sectorFile ? JSON.parse(fs.readFileSync(sectorFile, 'utf8')).rows : {}
+  for (const s of computed.stocks) s.sector = sector[s.sym] ?? null
+  const snap = buildSnapshot(computed, Date.now(), { ...JSON.parse(fs.readFileSync(new URL('./data/market.json', import.meta.url), 'utf8')), ...(fs.existsSync(new URL('./data/breadth.json', import.meta.url)) ? { breadth: JSON.parse(fs.readFileSync(new URL('./data/breadth.json', import.meta.url), 'utf8')) } : {}) })
   const valued = snap.stocks.filter((o) => o.az > 0).length
   if (snap.stocks.length < 5 || !valued) { console.error(`only ${snap.stocks.length} stocks, ${valued} valued: the computation looks incomplete`); process.exit(1) }
   console.error(`${snap.stocks.length} stocks, ${valued} with an Aziz Value (${snap.stocks.filter((o) => o.sus).length} of them not ranked), ${snap.stocks.filter((o) => o.fav).length} favourites`)

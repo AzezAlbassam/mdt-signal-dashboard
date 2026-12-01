@@ -16,8 +16,14 @@
 //     is shown with the reason it is not counted (P4).
 //   - T: a crypto-treasury company's Aziz Value is its net asset value per share (one model, "Assets" family); every
 //     other model is shown, not counted. A preferred share of one gets no value, with the reason.
+// 2026-12-01 (rules B, D, N, E and M, written in scripts/site/sector.js before their first run on the list; `s.sector` is
+// its row): a company valued on cash and runway (B, D, N, a mine developer) has NO Aziz Value and every model says why;
+// an oil and gas producer or refiner, or a base-metal, battery-metal or uranium producer, is valued on the mean of three
+// through-cycle models (10-year average earnings, 10-year average margin on today's sales, P/S against its own history),
+// the rest shown with the reason they are not counted.
 import { extraModels } from './models.js'
 import { changeSentence, OWN_HISTORY } from './change.js'
+import { PIPELINE, NOTE as SECTOR_NOTE, WHO, throughCycle, reserveValue } from './sector.js'
 
 export const FAMILIES = { earn: 'Earnings', cash: 'Cash flow', sales: 'Sales', assets: 'Assets', peers: 'Its industry' }
 // [key, name, family]; the first nine are the stocks page's engine, the rest scripts/site/models.js
@@ -77,7 +83,7 @@ export function azizValue(s, peers = {}, now = Date.now()) {
   const blank = (note) => ({ az: null, used: 0, families: [], note, models: MODELS.map(([k, name, fam]) => ({ k, name, fam, v: null, used: false, why: note })) })
   if (!s.q || !pos(s.q.close)) return blank('No saved price for this stock yet')
   if (s.noFin || !s.hasFin) return blank('No annual financial statements are saved for this stock')
-  if (!s.fair && !(s.ai || s.treasury || s.change)) return blank('The engine could not value it from the saved statements')
+  if (!s.fair && !(s.ai || s.treasury || s.change || s.sector)) return blank('The engine could not value it from the saved statements')
   const f = s.fair ?? { values: {}, profile: null }, pre = f.profile === 'Pre-revenue', extra = extraModels(s, peers, now)
   const models = MODELS.map(([k, name, fam]) => {
     const e = extra[k], v = e ? e.v ?? null : pos(f.values?.[k]) ? f.values[k] : null
@@ -100,6 +106,13 @@ export function azizValue(s, peers = {}, now = Date.now()) {
     return n.per > 0 ? { az: n.per, used: 1, families: [{ k: 'assets', name: FAMILIES.assets, v: n.per, n: 1 }], note: null, models: all, profile: 'treasury' }
       : { az: null, used: 0, families: [], note: n.why, models: all, profile: 'treasury' }
   }
+  const sec = s.sector
+  if (sec && PIPELINE.includes(sec.rule)) {
+    const why = `Not counted: ${SECTOR_NOTE[sec.rule].replace(/^V/, 'it is v')} (rule ${sec.rule}: ${WHO[sec.rule]})`
+    for (const m of models) Object.assign(m, { used: false, why: m.v == null && m.why === cut ? cut : why + (m.v == null && m.why && m.why !== cut ? `. ${m.why}` : '') })
+    return { az: null, used: 0, families: [], note: SECTOR_NOTE[sec.rule], models, profile: sec.rule }
+  }
+  if (sec && (sec.rule === 'E' || sec.rule === 'Mp')) return cycleValue(s, models, cut, sec)
   if (pre) return { az: null, used: 0, families: [], note: 'It has no sales yet, so there is nothing to value', models }
   const live = models.filter((m) => m.used)
   if (live.length >= 3) {
@@ -125,6 +138,30 @@ const AI_WHY = {
   ev: 'Not counted for an AI-infrastructure company: it has no history in this business to compare with, and its EBITDA is that of a company still building',
   peers: "Not counted for an AI-infrastructure company: the data source's industry puts it among software makers or bitcoin miners",
   other: 'Not counted for an AI-infrastructure company: not meaningful with net debt, no dividend and a thin book value',
+}
+// rule E (scripts/site/sector.js): the three through-cycle models counted; the rest shown with why they are not
+const SPOT = ['pe', 'fpe', 'peg', 'graham', 'epv', 'dcf', 'pfcf', 'pgp', 'ev', 'peerPE', 'peerPS']
+function cycleValue(s, models, cut, sec) {
+  const who = WHO[sec.rule], rule = sec.rule === 'E' ? 'rule E' : "rule E's set, as a producer under rule M", tc = throughCycle(s)
+  const add = (k, name, x) => ({ k, name, fam: 'earn', v: cut ? null : x.v ?? null, used: !cut && x.v > 0, why: cut ?? (x.v > 0 ? null : x.why) })
+  const pen10 = add('pen10', 'P/E on 10-year average earnings', tc.pen10), nm = add('nm', "10-year average net margin on today's sales", tc.nm)
+  for (const m of models) {
+    if (m.k === 'ps') continue // counted as it is (or it says its own reason)
+    const why = SPOT.includes(m.k) ? `Not counted for ${who} (${rule}): it reads today's commodity price as permanent`
+      : m.k === 'pen' ? `Not counted for ${who} (${rule}): its 10-year form is counted instead` : `Not counted for ${who} (${rule}): only its three through-cycle models are`
+    Object.assign(m, { used: false, why: m.v == null && m.why && m.why !== cut ? `${why}. ${m.why}` : m.v == null && m.why === cut ? cut : why })
+  }
+  const out = [...models]
+  out.splice(out.findIndex((m) => m.k === 'pen') + 1, 0, pen10, nm)
+  if (sec.rule === 'E') {
+    const r = reserveValue(sec.sm, s.q?.close), sm = sec.sm, b = (x) => `$${(x / 1e9).toFixed(2)}B`
+    const src = sm ? `the standardized measure of its proved reserves, ${b(sm.v)} in its 10-K for ${sm.rep} (filed ${sm.filed}), less net debt of ${b(sm.nd)} at that date, over ${(sm.sh / 1e6).toFixed(1)}M shares` : ''
+    out.splice(out.findIndex((m) => m.k === 'cash') + 1, 0, { k: 'res', name: 'Reserve value per share (standardized measure)', fam: 'assets', v: r.per ?? null, used: false,
+      why: r.per ? `Shown, not counted: ${src}. The price is ${r.ratio != null ? `${r.ratio.toFixed(2)} times` : 'not set against'} this value. The measure discounts the future cash flows of its proved reserves at 10% on the year's average prices, as the SEC prescribes` : /^[A-Z]/.test(sec.smWhy ?? '') ? sec.smWhy : /^tagged only/.test(sec.smWhy ?? '') ? `Its latest 10-K tags the standardized measure ${sec.smWhy.replace(/^tagged /, '')}` : r.why })
+  }
+  const counted = [pen10, nm, models.find((m) => m.k === 'ps')].filter((m) => m?.used && m.v > 0)
+  if (counted.length < 2) return { az: null, used: 0, families: [], note: `Fewer than 2 of its 3 through-cycle models have a value (${rule}), so it has no Aziz Value`, models: out, profile: 'E' }
+  return { az: mean(counted.map((m) => m.v)), used: counted.length, families: famsOf(counted), note: null, models: out, profile: 'E' }
 }
 const TR_WHY = 'Not counted for a crypto-treasury company: it is worth the coins it holds less what it owes'
 const famsOf = (used) => Object.entries(FAMILIES).map(([k, name]) => { const v = used.filter((m) => m.fam === k).map((m) => m.v); return v.length ? { k, name, v: mean(v), n: v.length } : null }).filter(Boolean)
