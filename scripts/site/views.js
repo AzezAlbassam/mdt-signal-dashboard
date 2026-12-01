@@ -74,7 +74,9 @@ export function viewFacts(sec, cfDir = null) {
   const years = {}
   ;(sec.fin?.labels ?? []).forEach((l, i) => { const at = (f) => cellOf(sec.fin.series?.[f]?.[i]); years[l] = { end: sec.fin.ends?.[i] ?? null, ni: at('net_income'), da: at('da'), dps: at('dps'), debt: at('total_debt'), gp: at('gross_profit') } })
   const ni = twelve(sec, 'net_income')
-  return { sic: +sec.sic, cik: sec.cik ?? null, years, nic: twelve(sec, 'net_income_common') ?? ni, dps: twelve(sec, 'dps'), gp: twelve(sec, 'gross_profit'),
+  // dq: every quarter's dividends a share as [period end, value or null], for the dividend yield's months (dividend.js)
+  const dq = (sec.fq?.labels ?? []).map((l, i) => [sec.fq.series?.dps?.[i]?.end ?? sec.fq.ends?.[i] ?? null, Number.isFinite(sec.fq.series?.dps?.[i]?.value) ? sec.fq.series.dps[i].value : null]).filter(([e]) => e)
+  return { sic: +sec.sic, cik: sec.cik ?? null, years, dq, nic: twelve(sec, 'net_income_common') ?? ni, dps: twelve(sec, 'dps'), gp: twelve(sec, 'gross_profit'),
     eq: balOf(sec, 'total_equity'), debt: balOf(sec, 'total_debt'), cf: cfDir ? factsFor(sec, cfDir) : null, cfRead: !!cfDir }
 }
 

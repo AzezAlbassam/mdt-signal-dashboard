@@ -23,11 +23,14 @@
 //   dd40   deep real drawdown: today it is 40% or more under its highest point, that point carried up with consumer
 //          prices (his risk metric). The numbers also say how long it has been there, against his 12-quarter limit.
 //   bb     buying back its shares: the share count down 1% a year or more (scripts/site/buybacks.js).
+//   dy     dividend yield high for it (plan B4, 2026-12-01): rule Y5 of scripts/site/dividend.js, which holds its rules
+//          (written before its first run); this file only carries the answer. Not backtested (Y6).
 //   sh     Shariah-compliant (the owner, 2026-11-30). NOT a rule of this file: it is the verdict the stocks page itself
 //          shows (Al Rajhi Capital's method, engine/shariah.js), carried word for word by scripts/site/compute.cjs. It
 //          applies on a compliant verdict («مختلط جائز» or «حلال (نقي)»), does not apply on «غير جائز», and cannot be
 //          read, with the page's own sentence, on «ما ينحكم» or when the page shows no verdict. Nothing is screened here.
 import { fullHist } from './zones.js'
+import { dividendSignal } from './dividend.js'
 const pos = (x) => Number.isFinite(x) && x > 0
 const r4 = (x) => +x.toFixed(4)
 
@@ -77,7 +80,7 @@ export function interesting(s) {
   return { on: earn && fall, v: { g: g.map((x) => (x == null ? null : +x.toFixed(4))), r: r == null ? null : +r.toFixed(4), off: +off.toFixed(4), m6: +m6.toFixed(4), q: Q.labels.at(-1), lo: eps[n - 4] <= 0 } }
 }
 
-export function signals(s, val, bb, pc = null) {
+export function signals(s, val, bb, pc = null, dy = null) {
   const q = s.q ?? {}, out = {}
   const set = (k, on, v, why) => { out[k] = on == null ? { on: null, why } : { on, v } }
 
@@ -133,6 +136,9 @@ export function signals(s, val, bb, pc = null) {
   if (!pc || pc.none) { for (const k of ['g8', 'dd40']) set(k, null, null, pc?.none ?? 'No monthly prices are saved for this stock') }
   else if (pc.years < 3) { for (const k of ['g8', 'dd40']) set(k, null, null, `Only ${Math.round(pc.years * 12)} months of its own prices are saved: 36 are needed`) }
   else { set('g8', pc.beat, { c: pc.real, n: pc.cagr, y: pc.years, from: pc.from }); set('dd40', pc.dd <= -0.4, { d: pc.dd, u: pc.under, l: pc.longest, w: pc.worst, from: pc.from }) }
+
+  // ---- dividend yield high for it (dividend.js Y5)
+  out.dy = dividendSignal(dy)
 
   // ---- buybacks
   if (!bb || bb.none) set('bb', null, null, bb?.none ?? 'No share counts are saved for this stock'); else set('bb', bb.kind === 'buying', { y: bb.year, n: bb.span })

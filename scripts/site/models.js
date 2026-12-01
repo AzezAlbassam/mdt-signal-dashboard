@@ -38,17 +38,24 @@ export function yearAt(s, now) {
 
 /** Median of price ÷ a per-share figure over the last 60 monthly closes, each month on the latest fiscal year known then. */
 export function ownMedian(s, per, now = Date.now()) {
-  const px = s.px, out = []
-  if (!px?.t?.length || !s.hist?.length) return null
-  const from = now / 1000 - WINDOW * 30.44 * 86400, yearOf = yearAt(s, now)
+  if (!s.px?.t?.length || !s.hist?.length) return null
+  const yearOf = yearAt(s, now)
+  return medianMultiple(s.px, (t) => { const row = yearOf(t); return row && pos(row.shares) ? per(row) / row.shares : null }, now)
+}
+
+/** ownMedian's rule on any per-share figure: the monthly multiples close ÷ figure(t) of the last 60 closes (px: { t, c },
+ *  t in epoch seconds), each at most 100, their median when 12 or more; also the multiples themselves (`all`). Shared by
+ *  ownMedian and the dividend yield (scripts/site/dividend.js), so both read the same window and limits. */
+export function medianMultiple(px, figure, now = Date.now(), all = false) {
+  const from = now / 1000 - WINDOW * 30.44 * 86400, out = []
   px.t.forEach((t, i) => {
     const c = px.c[i]
     if (t < from || !pos(c)) return
-    const row = yearOf(t)
-    const x = row && pos(row.shares) ? per(row) / row.shares : null
+    const x = figure(t, i)
     if (pos(x) && c / x <= MULT_MAX) out.push(c / x)
   })
-  return out.length >= MIN ? median(out) : null
+  const m = out.length >= MIN ? median(out) : null
+  return all ? { m, all: out, min: MIN, window: WINDOW, max: MULT_MAX } : m
 }
 
 /** Industry medians of P/E and P/S over the computed US stocks (an industry with fewer than 5 companies has none). */
