@@ -140,8 +140,15 @@ then deploy and check the live page.
   2026-12-01: rule L, `scripts/site/young.js` (header committed in 5741df4 before the first run; one POST-HOC fix), the
   hand file azsec/listed, the panel "An early valuation: listed recently" (AZIZVALUE-SITE.md "Newly listed companies").
   Not ranked until a backtest supports it; the backtest needs monthly prices for past IPOs (open).
-- [ ] D4. The talk's sector methods (the transcript he sent) on the site as a switch: "the sector analysts' view" on
+- [x] D4 (2026-12-01). The talk's sector methods (the transcript he sent) on the site as a switch: "the sector analysts' view" on
   or off, per stock, with every method it named that the filings allow; Aziz Value stays the default.
+  2026-12-01: `scripts/site/views.js` (rules in its header; formulas imported from the backtest), the switch above the
+  card (AZIZVALUE-SITE.md "Other ways of valuing a stock"). Methods per PROTOCOL-VALUATION-BACKTEST-ADDENDUM-1.md §3;
+  not available, with the reason: forward P/E, AFFO, oil at a conservative price, drug pipelines. Second options from
+  addendum 2: `nm` for semiconductors, `evgp` for instruments and medical. First run (975 stocks): the analysts' view
+  has a value for 347, 231 have none (each with its reason, 164 because none of their sector's methods has a value),
+  397 are not offered (271 Saudi, 106 not on SEC 10-K/10-Q data, 13 crypto treasuries, 7 AI infrastructure); second
+  option 46 valued of 79 offered. Aziz Values unchanged (the earlier computed file through the new code: 0 differences).
 - [ ] D5. The most accurate valuation per sector, searched further: more candidate methods per sector, a new
   pre-registered addendum (protocol committed before results), and where two methods are close, both offered as a
   choice. The goal is the closest to the price a year later; the result is kept even when no method wins.

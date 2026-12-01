@@ -196,6 +196,14 @@ html = html.replace(HOOK, () => '  window.__az = { state, compute, putQuote, wea
   // the month each former blank-cheque company began trading as itself (scripts/site/listing.js; document meta/azlisted)
   for (const s of out.stocks) s.listed = store['meta/azlisted']?.map?.[s.sym] ?? null
   { const sec = new Set(SHADOW?.syms ?? []); for (const s of out.stocks) { s.statements = sec.has(s.sym) ? 'sec' : 'tradingview'; s.sec = SHADOW?.info?.[s.sym] ?? null } }
+  // plan D4 (scripts/site/views.js): the inputs of the sector analysts' view and the second options, from the same SEC
+  // statements and, for banks and property trusts, the SEC company facts the loader saved beside them (<statements>/../cache)
+  if (SHADOW) {
+    const { viewFacts } = require('./views.js'), cf = path.join(STATEMENTS, '..', 'cache'), cfDir = fs.existsSync(cf) ? cf : null, vf = {}
+    for (const f of fs.readdirSync(path.join(STATEMENTS, 'stocks')).filter((x) => x.endsWith('.json'))) { const sec = JSON.parse(fs.readFileSync(path.join(STATEMENTS, 'stocks', f), 'utf8')); if (sec.sym) vf[sec.sym] = viewFacts(sec, cfDir) }
+    for (const s of out.stocks) s.vf = s.statements === 'sec' ? vf[s.sym] ?? null : null
+    console.error(`views: SEC inputs for ${out.stocks.filter((s) => s.vf).length} stocks; company facts ${cfDir ? `from ${cfDir}` : 'not found beside the statements: banks get no price to tangible book'}`)
+  }
   // fiscal years older than the 16 the page keeps (documents azdeep/<date>; scripts/site/zones.js fullHist), newest document last
   const deep = {}
   for (const k of Object.keys(store).filter((x) => x.startsWith('azdeep/')).sort()) Object.assign(deep, store[k].rows ?? {})

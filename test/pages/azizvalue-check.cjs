@@ -103,6 +103,17 @@ const mk = (i) => {
   // rule S (scripts/site/sector.js): a chip maker valued on gross profit against its own history alone
   extra.push({ ...mk(12), sym: 'NASDAQ:CHPZ', fav: false, q: { ...mk(12).q, description: 'Chpz Semiconductor Inc', total_shares_outstanding: 1e8 }, hist: mk(12).hist.map((h) => ({ ...h, gp: h.rev / 2 })),
     sector: { rule: 'S', sic: 3674, sicd: 'Semiconductors & Related Devices', how: "SIC 3674, semiconductors and electronic components (the backtest's SEMI group, 3670-3679)" } })
+  // plan D4 (scripts/site/views.js): the inputs compute.cjs attaches as `vf` for the views beside Aziz Value: a bank (the
+  // talk's justified price to tangible book, goodwill from its company facts), a medical-device maker (the talk's P/E and
+  // EV/EBITDA, and the second option EV/gross profit) and the chip maker above (the second option, 10-year margin)
+  const f10 = (v, tag, more = {}) => ({ v, form: '10-Q', end: '2026-09-30', filed: '2026-11-05', tag, ...more })
+  const vfOf = (sic, more = {}) => ({ sic, cik: '0000000077', years: Object.fromEntries([2019, 2020, 2021, 2022, 2023, 2024, 2025].map((y, k) => [y, { end: `${y}-12-31`, ni: null, da: null, dps: null, debt: { v: 5e8, form: '10-K', end: `${y}-12-31`, filed: `${y + 1}-02-20`, tag: 'LongTermDebt' }, gp: null }])),
+    nic: f10(2e8, 'NetIncomeLoss', { how: 'the four quarters to 30 Sep 2026' }), dps: null, gp: null, eq: f10(1.5e9, 'StockholdersEquity'), debt: f10(5e8, 'LongTermDebt'), cf: null, cfRead: true, ...more })
+  extra.push({ ...mk(21), sym: 'NYSE:BNKZ', fav: false, q: { ...mk(21).q, description: 'Bnkz Bancorp', total_shares_outstanding: 1e8 }, fair: { ...mk(21).fair, profile: 'Financial' },
+    vf: vfOf(6021, { cf: { facts: { 'us-gaap': { Goodwill: { units: { USD: [{ end: '2026-09-30', val: 3e8, filed: '2026-11-05', form: '10-Q', accn: 'g' }] } } } } } }) })
+  extra.push({ ...mk(25), sym: 'NASDAQ:MEDZ', fav: false, q: { ...mk(25).q, description: 'Medz Surgical Inc', total_shares_outstanding: 1e8 }, hist: mk(25).hist.map((h) => ({ ...h, gp: h.rev * 0.6 })),
+    vf: vfOf(3845, { gp: f10(1.8e9, 'GrossProfit', { how: 'the four quarters to 30 Sep 2026' }) }) })
+  extra.find((o) => o.sym === 'NASDAQ:CHPZ').vf = vfOf(3674)
   // rule L (scripts/site/young.js): a company listed recently, with two segments and a peer list from the fixture's own
   // stocks, and one with no peer list; rows built by the rule's own functions, as sector.js builds them
   const { youngRow, youngFacts } = await import(root + 'scripts/site/young.js')
@@ -458,6 +469,42 @@ const mk = (i) => {
       check(`${tag}: a fund that cannot be judged keeps its reason and offers no amount it does not know`, /Cannot be judged: non-compliant 0\.7% and unknown 20\.0% together reach 5% or more\./.test(await page.textContent('details[data-fund="UNKF"]')) && (await page.textContent('details[data-fund="UNKF"] .fbody > .ar')) === FUNDS.list[2].why && (await page.locator('input[data-fq="UNKF"]').count()) === 0 && /the figures of only 16\.0% of the fund are known/.test(await page.textContent('details[data-fund="UNKF"]')))
       fp = await fv()
       check(`${tag}: nothing unformatted on the funds page, and no sideways scroll`, clean(fp.text) && !/\[object/.test(fp.text) && (await seen('fundsView')).claims.length === 1 && (await noScroll()), fp.text.slice(0, 200))
+      // plan D4: the switch beside the card. Aziz Value by default; the sector analysts' view and, where the backtest found
+      // one, a second option change the card's value, its claim and its gap; the choice is kept in this browser
+      const vwOpen = async (sym) => { await open(snap.stocks.find((o) => o.sym === sym)); return page.evaluate(() => ({ bar: !document.getElementById('vwBar').hidden, btns: [...document.querySelectorAll('#vwSeg button')].map((b) => `${b.textContent}${b.getAttribute('aria-pressed') === 'true' ? '*' : ''}`), h2: document.querySelector('#sfv h2').textContent, eye: document.querySelector('#sfv .eyebrow').textContent, sfv: document.getElementById('sfv').innerText, det: document.getElementById('vwDet').hidden ? null : document.getElementById('vwDet').innerText, bench: document.querySelector('#sfv .gauge')?.textContent ?? null, ranks: document.getElementById('vwBar').innerText, store: (() => { try { return localStorage.getItem('azv.view') } catch { return 'blocked' } })() })) }
+      const claimOf = (o, v, of) => { const dd = o.c / v - 1; return `$${o.s} is priced ${Math.abs(100 * dd).toFixed(0)}% ${dd < 0 ? 'below' : 'above'} ${of} of $${v.toFixed(2)}` }
+      const bnk = snap.stocks.find((o) => o.sym === 'NYSE:BNKZ'), bv = detailOf(bnk.sym).vw, med = snap.stocks.find((o) => o.sym === 'NASDAQ:MEDZ'), mv = detailOf(med.sym).vw
+      let sw = await vwOpen(bnk.sym)
+      check(`${tag}: a stock's page offers the switch, Aziz Value pressed by default, and says the ranks stay on Aziz Value`, sw.bar && sw.btns.join('|') === "Aziz Value*|Sector analysts' view" && sw.eye === 'Aziz Value' && /Ranks, lists and signals stay on Aziz Value/.test(sw.ranks) && sw.det === null, sw)
+      await page.click('#vwSeg button[data-v="t"]'); await page.waitForTimeout(200)
+      sw = await page.evaluate(() => ({ h2: document.querySelector('#sfv h2').textContent, eye: document.querySelector('#sfv .eyebrow').textContent, sfv: document.getElementById('sfv').innerText, det: document.getElementById('vwDet').innerText, bench: document.querySelector('#sfv .gauge')?.textContent ?? '', store: localStorage.getItem('azv.view'), btns: [...document.querySelectorAll('#vwSeg button')].map((b) => `${b.textContent}${b.getAttribute('aria-pressed') === 'true' ? '*' : ''}`) }))
+      const ptbv = bv.t.m.find((m) => /tangible book/.test(m.n))
+      check(`${tag}: the sector analysts' view changes the card: its value, the claim with the gap, and the gauge's benchmark`, bv.t.v > 0 && sw.h2 === claimOf(bnk, bv.t.v, "the sector analysts' view") && sw.eye === "Sector analysts' view" && sw.bench.includes(`Analysts' view $${bv.t.v.toFixed(2)}`) && sw.btns.join('|') === "Aziz Value|Sector analysts' view*" && sw.store === 't', sw)
+      check(`${tag}: for a bank it shows P/E and price to tangible book with their inputs and filings, the forward P/E as not available, and the test's result`, ptbv.v > 0 && Math.abs(ptbv.v - 12 * ((2e8 / 1.2e9 - 0.025) / 0.065)) < 0.01 && /Price to tangible book, justified by the return on it/.test(sw.det) && /less goodwill\s+\$300\.0M/.test(sw.det) && /Form 10-Q for the period ended 30 Sep 2026, filed 5 Nov 2026 \(Goodwill\)/.test(sw.det) && /Return on tangible equity\s+16\.7%/.test(sw.det) && /Forward P\/E, one to two years out.*\s+not available\s+Not available: /.test(sw.det) && /financials and real estate \(a typical miss of 55% against 52%\)/.test(sw.sfv) && /passed the test in no sector/.test(sw.sfv), [ptbv, sw.det.slice(0, 400)])
+      check(`${tag}: nothing unformatted with the switch on, and no sideways scroll`, !/undefined|NaN|\bnull\b|\[object/.test(sw.sfv + sw.det) && (await noScroll()), sw.sfv.slice(0, 200))
+      // the choice is remembered: another stock opens on it, and so does the page after a reload and a new sign-in
+      sw = await vwOpen(med.sym)
+      check(`${tag}: the choice carries to the next stock, which offers its second option too`, sw.btns.join('|') === "Aziz Value|Sector analysts' view*|Second option" && sw.h2 === claimOf(med, mv.t.v, "the sector analysts' view"), sw)
+      await page.reload(); await page.waitForTimeout(300); await page.click('#in').catch(() => {}); await page.waitForTimeout(900)
+      sw = await vwOpen(med.sym)
+      check(`${tag}: after a reload the page opens on the remembered view`, sw.store === 't' && sw.eye === "Sector analysts' view" && sw.h2 === claimOf(med, mv.t.v, "the sector analysts' view"), sw)
+      await page.click('#vwSeg button[data-v="x"]'); await page.waitForTimeout(200)
+      sw = await vwOpen(med.sym)
+      check(`${tag}: the second option shows its value, claim, inputs and the test's result`, mv.x.k === 'evgp' && mv.x.v > 0 && sw.h2 === claimOf(med, mv.x.v, "the second option's value") && sw.eye === 'Second option' && /EV\/gross profit against its own history/.test(sw.det) && /Gross profit, 12 months\s+\$1\.80B/.test(sw.det) && /Its usual EV\/gross profit\s+\d+\.\d×/.test(sw.det) && /about as close to the price a year later as Aziz Value: a typical miss of 50% against 53% on the 2010–2023 dates, 81% against 87% on 2024–25/.test(sw.sfv) && sw.store === 'x', sw)
+      sw = await vwOpen(bnk.sym)
+      check(`${tag}: a stock with no second option shows Aziz Value while the choice is the second option`, sw.eye === 'Aziz Value' && sw.btns.join('|') === "Aziz Value*|Sector analysts' view" && sw.store === 'x', sw)
+      const chpV = snap.stocks.find((o) => o.sym === 'NASDAQ:CHPZ'), cv2 = detailOf(chpV.sym).vw
+      sw = await vwOpen(chpV.sym)
+      check(`${tag}: a chip maker's second option is the 10-year margin on today's sales`, cv2.x.k === 'nm' && cv2.x.v > 0 && sw.h2 === claimOf(chpV, cv2.x.v, "the second option's value") && /Average net margin over its last 7 fiscal years/.test(sw.det) && /typical miss of 45% against 47%/.test(sw.sfv), sw)
+      // a value the view cannot give says why, never a dash
+      await page.click('#vwSeg button[data-v="t"]'); await page.waitForTimeout(100)
+      sw = await vwOpen(first.sym)
+      check(`${tag}: a stock whose view has no value says why in the card`, sw.h2 === `$${first.s} has no value in the sector analysts' view` && /Its statements are not on the SEC's 10-K\/10-Q data here/.test(sw.sfv) && !/undefined|NaN|\bnull\b|—/.test(sw.sfv) && sw.det === '', sw)
+      const sa = snap.stocks.find((o) => o.m === 'sa'); sw = await vwOpen(sa.sym)
+      check(`${tag}: a Saudi stock says the talk's sectors are read from SEC industry codes, which it has none of`, /this market's stocks have none/.test(sw.sfv) && (await noScroll()), sw.sfv.slice(0, 200))
+      await page.click('#vwSeg button[data-v="az"]'); await page.waitForTimeout(100)
+      sw = await vwOpen(bnk.sym)
+      check(`${tag}: switching back gives the Aziz Value card and keeps that choice`, sw.eye === 'Aziz Value' && sw.store === 'az' && sw.det === null && !/Analysts' view/.test(sw.bench ?? ''), sw)
       check(`${tag}: no preview wording`, !(await page.content()).includes('preview'))
       await page.click('#out'); await page.waitForTimeout(300)
       check(`${tag}: sign out works`, await page.evaluate(() => window.__signedOut === true || document.getElementById('gate') !== null))

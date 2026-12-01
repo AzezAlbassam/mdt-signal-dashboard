@@ -75,6 +75,9 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{ou
 .seg button{all:unset;cursor:pointer;font:600 13px var(--f);padding:5px 12px;color:var(--mut);background:var(--paper)}
 .seg button[aria-pressed="true"]{background:var(--ink);color:var(--card)}
 .seg button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+#vwBar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:0 0 12px}#vwBar .seg{flex-wrap:wrap}#vwBar .dim{font:400 12.5px/1.4 var(--f);color:var(--axt)}
+.vwin{grid-column:1/-1;margin-top:2px}.vwin .vi{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;font:400 13px/1.5 var(--f);color:var(--mut)}.vwin .vi b{font-weight:500;text-align:end;color:var(--ink);font-variant-numeric:tabular-nums}.vwin .vi small{grid-column:1/-1;color:var(--axt);font-size:11.5px;overflow-wrap:anywhere;margin-bottom:3px}
+#vwDet .fam{margin-top:18px}
 .field{display:flex;flex-direction:column;gap:2px;font:500 11.5px var(--f);color:var(--axt);min-width:0}
 .field input,.field select{font:500 14px var(--f);color:var(--ink);background:var(--paper);border:0;padding:6px 10px;max-width:100%}
 .field input{width:210px}
@@ -417,8 +420,10 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     <div class="s12"><a class="back" id="back" href="#all">← Back to the list</a></div>
     <section class="panel s12" id="cardPanel">
       <p class="dlline" id="dlLine" hidden></p>
+      <div id="vwBar" hidden><div class="seg" id="vwSeg" role="group" aria-label="How the card values the stock"></div><span class="dim">Ranks, lists and signals stay on Aziz Value.</span></div>
       <article class="fv big" id="sfv"></article>
       <p class="sub" id="sfvNote" hidden>For semiconductors, Aziz Value is gross profit against its own history: in a 15-year test it came closest to the price a year later (a typical miss of 57%, against 71% before). It does not pick winners.</p>
+      <div id="vwDet" hidden></div>
       <div class="btns">
         <button class="btn" id="shot" type="button">Save the card as an image</button>
         <button class="btn sm" id="deck" type="button">Save the whole page as a PDF</button>
@@ -672,14 +677,15 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       <div class="src">${o.p ? 'Profitable over the last 12 months' : o.p === false ? 'Not yet profitable over the last 12 months' : 'Its profit is not reported'}.</div>${open}`
   }
   // one line from zero: the price as the focus dot, the Aziz Value as the dashed benchmark, the gap between them drawn
-  function drawGauge(el, o) {
+  function drawGauge(el, o, az = o.az, name = 'Aziz Value') {
     const svg = el.querySelector('.gauge'); if (!svg) return
+    o = { ...o, az, g: az / o.c - 1 }
     const W = svg.clientWidth || 280, H = 86, max = Math.max(o.c, o.az) * 1.25, x = (v) => 14 + (W - 28) * v / max, g = low(o) ? '' : ' g'
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`)
     const lab = (v, y, cls, s, per) => T(Math.min(W - s.length * per - 2, Math.max(s.length * per + 2, x(v))), y, cls, s, 'middle')
     svg.innerHTML = `<line x1="14" x2="${W - 14}" y1="44" y2="44" stroke="${C.axis}"/>
       <line x1="${f1(x(Math.min(o.c, o.az)))}" x2="${f1(x(Math.max(o.c, o.az)))}" y1="44" y2="44" stroke="${low(o) ? C.acc : C.ctx}" stroke-width="5" stroke-linecap="round"/>
-      <line x1="${f1(x(o.az))}" x2="${f1(x(o.az))}" y1="30" y2="58" stroke="${C.bench}" stroke-width="1.5" stroke-dasharray="4 4"/>${lab(o.az, 22, 'bench', `Aziz Value ${money(o, o.az)}`, 3.5)}
+      <line x1="${f1(x(o.az))}" x2="${f1(x(o.az))}" y1="30" y2="58" stroke="${C.bench}" stroke-width="1.5" stroke-dasharray="4 4"/>${lab(o.az, 22, 'bench', `${name} ${money(o, o.az)}`, 3.5)}
       <circle cx="${f1(x(o.c))}" cy="44" r="6" fill="${low(o) ? C.acc : C.mut}"/>${lab(o.c, 78, `focus${g}`, `Price ${money(o, o.c)}`, 4.2)}`
   }
   function select(o, pin) {
@@ -854,12 +860,10 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       $('pageCss').textContent = `@media print{@page{${box('top-left', `"AzizValue  ·  " ${q(`$${o.s}  ${o.n}`)}`, 'color:#23211D;font-weight:800;font-size:10.5pt')}${box('top-right', q(o.at ? `Prices as of ${day(o.at)}, ${o.at.slice(0, 4)}` : ''))}${box('bottom-left', '"azizvalue.web.app  ·  figures from the company\'s filings and TradingView prices  ·  not advice"')}${box('bottom-right', '"@AzizzUnited  ·  " counter(page)')}}}` }
     $('pcLogo').innerHTML = logoHtml(o).replace(' loading="lazy"', ''); $('pcTitle').textContent = `$${o.s}`; $('pcName').textContent = o.n; $('pcDate').textContent = `A report from AzizValue${o.at ? `, prices as of ${day(o.at)}, ${o.at.slice(0, 4)}` : ''}. Every figure names its source on its page.`
     $('back').href = view.fav ? '#favourites' : '#all'
-    $('sfv').innerHTML = cardHtml(o, true)
-    $('sfvNote').hidden = o.pr !== 'S'
+    drawCard(o)
     // a company that no longer trades: the line saying what happened, and only the card under it
     $('stockView').classList.toggle('gone', !!o.dl); $('dlLine').hidden = !o.dl
     if (o.dl) { const nx = o.dl.successor && BY.get(o.dl.successor); $('dlLine').innerHTML = `${esc(o.dl.line)}${o.dl.src?.url ? ` <a href="${esc(o.dl.src.url)}" target="_blank" rel="noopener">Read the filing</a>.` : ''}${nx ? ` <a href="#s-${slug(nx)}">Open $${esc(nx.s)} →</a>` : ''}` }
-    drawGauge($('sfv'), o)
     $('shot').hidden = o.g == null
     $('shot').disabled = true // until its models are loaded, which the image lists
     for (const id of ['modelsCap', 'modelsTiles', 'models', 'modelsSrc', 'sigTitle', 'sigTiles', 'sigList', 'shTitle', 'shSub', 'shWhy', 'shRows', 'shCalc', 'shSrc', 'shNotes', 'debtTitle', 'debtSub', 'debtTiles', 'debtSrc', 'tgTitle', 'tgSub', 'tgTiles', 'tgTable', 'tgSrc', 'ctTitle', 'ctSub', 'ctTiles', 'ctPeers', 'ctSrc', 'trTitle', 'trSub', 'trTiles', 'trSrc', 'lyTitle', 'lySub', 'lyDisc', 'lyTiles', 'lyPeers', 'lySrc', 'paceBox', 'valTitle', 'valSub', 'valTiles', 'zbar', 'valCap', 'valTable', 'bbTitle', 'bbSub', 'bbTiles', 'bbCap', 'keysTitle', 'keys', 'yearsTitle', 'yearsSub', 'yearsTiles', 'yearsCap']) $(id).innerHTML = ''
@@ -871,8 +875,46 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     if (openSym !== o.sym) return // another stock was opened meanwhile
     if (!d) { $('modelsTitle').textContent = 'No detailed numbers are saved for this stock yet.'; return }
     openDetail = d
+    drawCard(o)
     $('shot').disabled = false
     drawDetail(o, d)
+  }
+  // ---- the switch beside the card (plan D4; scripts/site/views.js, the snapshot's `vw`): Aziz Value (the default), the
+  // sector analysts' view (`vw.t`, the talk's method for the stock's sector) and, where the backtest found one, a second
+  // option (`vw.x`). Only the card and the lines under it change; ranks, lists and signals stay on Aziz Value. The choice
+  // is this viewer's own, kept in the browser (a private window or blocked storage just starts on Aziz Value).
+  const VW = { az: 'Aziz Value', t: "Sector analysts' view", x: 'Second option' }
+  let vwSel = 'az'
+  try { const v = localStorage.getItem('azv.view'); if (v in VW) vwSel = v } catch {}
+  const vwOf = (d) => (vwSel !== 'az' && d?.vw?.[vwSel] ? vwSel : 'az')
+  function drawCard(o) {
+    const d = openDetail && openSym === o.sym ? openDetail : null, vw = d?.vw ?? null, k = vwOf(d), w = vw?.[k]
+    if (k === 'az') { $('sfv').innerHTML = cardHtml(o, true); drawGauge($('sfv'), o) }
+    else { $('sfv').innerHTML = viewCardHtml(o, w, k); if (w.v > 0 && o.c > 0) drawGauge($('sfv'), o, w.v, k === 't' ? "Analysts' view" : 'Second option') }
+    $('vwBar').hidden = !vw
+    $('sfvNote').hidden = o.pr !== 'S' || k !== 'az' // the line about rule S is about Aziz Value
+    $('vwSeg').innerHTML = vw ? Object.entries(VW).filter(([x]) => x === 'az' || vw[x]).map(([x, n]) => `<button type="button" data-v="${x}" aria-pressed="${x === k}">${n}</button>`).join('') : ''
+    $('vwDet').hidden = k === 'az'; $('vwDet').innerHTML = k === 'az' ? '' : viewDetHtml(o, w, k)
+  }
+  $('vwSeg').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; vwSel = b.dataset.v; try { localStorage.setItem('azv.view', vwSel) } catch {}; const o = BY.get(openSym); if (o) drawCard(o) }
+  function viewCardHtml(o, w, k) {
+    const of = k === 't' ? "the sector analysts' view" : "the second option's value", from = o.at ? `Price from ${day(o.at)}` : 'No price is saved', has = w.v > 0, dd = has && o.c > 0 ? o.c / w.v - 1 : null
+    const claim = !has ? `$${o.s} has no value in ${k === 't' ? "the sector analysts' view" : 'the second option'}` : dd == null ? `${k === 't' ? "The sector analysts' view" : 'The second option'} values $${o.s} at ${money(o, w.v)}`
+      : Math.abs(dd) < 0.005 ? `$${o.s} is priced at ${of} of ${money(o, w.v)}` : `$${o.s} is priced ${pc0(dd)} ${dd < 0 ? 'below' : 'above'} ${of} of ${money(o, w.v)}`
+    const n = k === 't' ? (w.m ?? []).filter((m) => m.used).length : 1
+    const sub = w.none ? `${w.none}.` : k === 't' ? `The talk's method for ${w.who}: ${w.said}. ${has ? (n === 1 ? 'Here one method has a value.' : `Here the mean of the ${n} methods with a value.`) : `${w.why}.`}` : `${w.n}: ${has ? 'the method the backtest found about as accurate as Aziz Value for this group.' : `${w.why}.`}`
+    return `<div class="eyebrow">${VW[k]}</div><h2 class="claim">${esc(claim)}</h2><div class="nm nmrow">${logoHtml(o)}<span>${esc(o.n)}</span></div>
+      <p class="sub">${esc(sub)}</p>${has && o.c > 0 ? '<svg class="gauge" role="img" aria-label="Price against this view\'s value"></svg>' : ''}
+      <div class="tiles">${tilesHtml([o.c > 0 ? [money(o, o.c), from] : [null, 'No price is saved'], has ? [money(o, w.v), k === 't' ? "this view's value a share" : `${w.n}, a share`] : [null, w.none ?? w.why ?? 'No value'], o.az > 0 ? [money(o, o.az), `Aziz Value, the default, for comparison${o.g == null ? ' (not ranked)' : ''}`] : [null, `No Aziz Value: ${o.note ?? 'see the models below'}`]])}</div>
+      ${w.test ? `<div class="src">${esc(w.test)}</div>` : ''}`
+  }
+  function viewDetHtml(o, w, k) {
+    if (w.none) return ''
+    const row = (m) => `<div class="model${m.used ? '' : ' off'}"><b>${esc(m.n)}</b>${m.v == null ? '<span></span><span></span>' : `<span class="mv">${money(o, m.v)}</span><span class="st">${m.used ? 'counted' : 'not counted'}</span>`}${m.why ? `<div class="mwhy">${esc(m.why)}</div>` : ''}${(m.in ?? []).length ? `<div class="vwin">${m.in.map(([a, b, c]) => `<div class="vi"><span>${esc(a)}</span><b>${esc(b)}</b>${c ? `<small>${esc(c)}</small>` : ''}</div>`).join('')}</div>` : ''}</div>`
+    const ms = k === 't' ? w.m ?? [] : [{ n: w.n, v: w.v, used: w.v > 0, why: w.why, in: w.in }]
+    const na = k === 't' ? (w.na ?? []).map(([a, b]) => `<div class="model off"><b>${esc(a)}</b><span></span><span class="st">not available</span><div class="mwhy">${esc(b.replace(/^not available/, 'Not available'))}</div></div>`).join('') : ''
+    return `<div class="fam"><b>${k === 't' ? 'The methods the talk names for its sector' : 'Its method'}</b></div>${ms.map(row).join('')}${na}
+      <p class="src">Typical miss: how far the value was from the share price a year later, for the middle stock-date of the test. ${k === 't' ? 'The talk and how each method is built: PROTOCOL-VALUATION-BACKTEST-ADDENDUM-1.md; its results: RESULTS-VALUATION-BACKTEST-ADDENDUM-1.md.' : 'The search and its results: PROTOCOL-VALUATION-BACKTEST-ADDENDUM-2.md and RESULTS-VALUATION-BACKTEST-ADDENDUM-2.md.'} Figures from the company's SEC filings as named; prices as of ${o.at ? day(o.at) : 'the last save'}. Not advice.</p>`
   }
   const paceSrc = (o) => `The scale is in equal steps of growth, so a doubling is the same height everywhere. The latest months use the last consumer-price level published. Consumer prices: ${SNAP.cpiSrc ?? 'no source saved'}${SNAP.marketAt ? `, fetched ${SNAP.marketAt}` : ''}. ${o.at ? `Price from ${day(o.at)}.` : ''}`
   function drawDetail(o, d) { drawCt(o, d); drawTr(o, d); drawSc(o, d); drawLy(o, d); drawModels(o, d); drawSig(o, d); drawDebt(o, d); drawTg(o, d); drawSh(o, d); paceBlock($('paceBox'), d.pace, `$${o.s}`, paceSrc(o)); drawVal(o, d); drawBb(o, d); drawKeys(o, d); drawYears(o, d) }
@@ -1699,7 +1741,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   addEventListener('hashchange', route)
   // every chart is drawn at the width it has, so a new width draws it again
   let rz = 0, lastW = 0
-  new ResizeObserver(([e]) => { const w = Math.round(e.contentRect.width); if (w === lastW) { if (!view.stock && !view.wasIdx) { layout(); frame() } return } lastW = w; clearTimeout(rz); rz = setTimeout(() => { if (view.stock) { const o = view.stock; drawGauge($('sfv'), o); if (openDetail && openSym === o.sym) drawDetail(o, openDetail) } else if (view.wasIdx) { if (!$('idxView').hidden) drawIdx() } else { layout(); frame(); drawHist(); if (sel) drawGauge($('fv'), sel) } }, 150) }).observe(document.querySelector('.wrap'))
+  new ResizeObserver(([e]) => { const w = Math.round(e.contentRect.width); if (w === lastW) { if (!view.stock && !view.wasIdx) { layout(); frame() } return } lastW = w; clearTimeout(rz); rz = setTimeout(() => { if (view.stock) { const o = view.stock; drawCard(o); if (openDetail && openSym === o.sym) drawDetail(o, openDetail) } else if (view.wasIdx) { if (!$('idxView').hidden) drawIdx() } else { layout(); frame(); drawHist(); if (sel) drawGauge($('fv'), sel) } }, 150) }).observe(document.querySelector('.wrap'))
 
   const start = () => { route(); if (!still) requestAnimationFrame(loop) }
   ;(document.fonts?.ready ?? Promise.resolve()).then(start, start)

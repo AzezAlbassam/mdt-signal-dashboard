@@ -565,3 +565,35 @@ Liu, Nissim and Thomas 2002; the filings; the peer lists) is in the scratchpad `
   $ANT was added to lists/us for this (document lists/us, version 11), and the prices of $SPCX, $ANT, $FOXA and $SUPN
   were saved as azq/2026-12-01-01 (one TradingView call; price columns only).
 
+
+## Other ways of valuing a stock: the switch beside the card (2026-12-01, plan D4)
+
+The owner: «نخلي فيه تك مارك نغير للتحليل هذا … اقدر افعله واقدر اطفيه» (for the talk on sector methods he sent). On each
+stock's page, above the card, a switch: "Aziz Value" (the default), "Sector analysts' view" and, where the backtest found
+one, "Second option". It changes the card's value, its claim ("priced X% below/above"), the gauge's benchmark and gap, and
+lists the view's methods under the card, each with its value or its reason and its inputs with their filings, and a
+one-line result of the test for the stock's group. Ranks, lists, signals and the image card stay on Aziz Value (the page
+says so beside the switch). The choice is the viewer's own, in localStorage (`azv.view`), read and written in try/catch.
+- Rules: the header of `scripts/site/views.js`. The formulas are the backtest's own functions, imported from
+  `scripts/backtest/valuation-bt.js` (talkKind, talkIn, talkValue, a2Values, ownEV, cfInstant, cfAnnual, factsFor) and
+  `sector.js` (throughCycle, reserveValue); nothing of them is written a second time. Two additive changes there:
+  `factsFor` is exported, and `cfInstant` also returns the tag and filing of the figure it read (for the page).
+- The talk's methods by SIC (PROTOCOL-VALUATION-BACKTEST-ADDENDUM-1.md §3): banks 6021-6036 the mean of P/E and the
+  justified price to tangible book (TBV × min(4, (ROTE − 2.5%) ÷ 6.5%)); property trusts 6798 P/FFO against its own
+  history; oil and gas producers 1311 rule E's reserve value where the 10-K tags it, else P/E; utilities 4900-4999 the mean
+  of P/E and the dividend level against its own history; technology the mean of P/E and EV/EBITDA, the DCF without
+  earnings; consumer, materials, other energy and other financials P/E; everything else the mean of P/E and EV/EBITDA.
+  Shown as "not available" with the reason: forward P/E (no history of forecasts; the consensus saved is the fiscal year
+  in progress), AFFO (maintenance capex not tagged), oil at a conservative, consistent price (only the standardized
+  measure is tagged), the drug pipeline (not priced by filings). Before profits (rules B, D, N, M): no value, with the
+  rule's reason. Not offered for AI-infrastructure and crypto-treasury companies, or Saudi stocks (no SEC SIC), each
+  with its reason; a delisted company has no switch.
+- Second options (RESULTS-VALUATION-BACKTEST-ADDENDUM-2.md): semiconductors (SIC 3670-3679) `nm`, the 10-year average
+  net margin on today's sales; instruments and medical (3800-3899, 8000-8099) `evgp`, EV ÷ gross profit against its own
+  history. No other group has one.
+- Data: `compute.cjs --statements <out>` attaches `s.vf` (views.js `viewFacts`) from the same SEC statements and, for
+  banks and property trusts, the SEC company facts in `<out>/../cache` (the loader's own cache; the log says which folder
+  it read, or that banks get no price to tangible book without it). `snapshot.js` puts `vw` in each stock's details.
+- Checks: `test/site-views.test.js` (hand-worked values for each kind; the list rows are the same with and without the
+  views) and `test/pages/azizvalue-check.cjs` (the switch at 1280 and 390px: default, each view's claim and gap, inputs,
+  "not available", the test line, persistence across stocks and a reload, a missing value's reason, no sideways scroll).

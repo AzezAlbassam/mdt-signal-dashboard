@@ -281,7 +281,7 @@ export function cfInstant(cf, tags, day) {
   if (days(end, day) > 548) return null
   const at = f.filter((x) => x.end === end).sort((a, b) => tags.indexOf(a.tag) - tags.indexOf(b.tag) || (a.filed < b.filed ? -1 : 1))
   const t = at[0].tag, v = at.filter((x) => x.tag === t).at(-1) // the latest version of that figure public before the day
-  return { v: v.val, end }
+  return { v: v.val, end, tag: t, form: v.form, filed: v.filed, accn: v.accn } // tag..accn: for the site's view (scripts/site/views.js)
 }
 /** A year's flow (350-380 days) of the first tag that has it, by period end, as public strictly before `day`. */
 export function cfAnnual(cf, tags, day) {
@@ -916,7 +916,7 @@ export function dividends(stmt, m) {
 }
 
 /** Addendum 1: the company facts (only the tags it reads) of a bank, REIT or oil and gas producer, from the SEC cache. */
-function factsFor(stmt, dir) {
+export function factsFor(stmt, dir) {
   if (!dir || !['bank', 'reit', 'oil'].includes(talkKind(stmt.sic)) || !stmt.cik) return null
   const p = join(dir, `data.sec.gov_api_xbrl_companyfacts_CIK${String(stmt.cik).padStart(10, '0')}.json`)
   if (!existsSync(p)) return null
