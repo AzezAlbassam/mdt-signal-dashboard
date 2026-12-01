@@ -4,15 +4,19 @@
 //     counts only: stocks and stock-dates usable per sector group (no valuation is scored).
 //   node scripts/backtest/valuation-bt.js run --stmt <dir> [...] --out <dir>
 //     the study (phase 2, after the protocol is committed): <out>/valuation-bt.json and report.txt.
+//     Also PROTOCOL-VALUATION-BACKTEST-ADDENDUM-1.md (the talk's sector consensus, scored beside the original) and
+//     PROTOCOL-VALUATION-BACKTEST-ADDENDUM-2.md (analyse2: ten new candidates, ALL and SECT, development / gap / held-out).
 // Pure functions first (tested in test/valuation-bt.test.js), the file reading at the end. Every rule here is the
 // protocol's; the section numbers (§) point to it.
-import { readFileSync, readdirSync, existsSync, writeFileSync, mkdirSync } from 'node:fs'
+import { readFileSync, readdirSync, existsSync, writeFileSync, mkdirSync, statSync } from 'node:fs'
+import { execSync } from 'node:child_process'
 import { gunzipSync } from 'node:zlib'
 import { join } from 'node:path'
 import { parseFundamentals, ttmFromQuarters, liveContext, fairValuesAt, multiplesAt, quoteShares, financialSic, spearman, holm, PARAMS, MULT_MAX } from '../../engine/fairvalue.js'
 import { azizValue } from '../site/aziz.js'
 import { peerMedians, ownMedian } from '../site/models.js'
-import { ruleOf, throughCycle, PIPELINE } from '../site/sector.js'
+import { ruleOf, throughCycle, PIPELINE, semiOf } from '../site/sector.js'
+import { changeSentence } from '../site/change.js'
 
 const pos = (x) => Number.isFinite(x) && x > 0
 const mean = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : null)
@@ -100,7 +104,7 @@ export function valueAt(p, day, L, restatedYear = false) {
   return a && a < day ? p.value : null
 }
 
-export const FIELDS = ['revenue', 'net_income', 'net_income_common', 'eps', 'diluted_shares', 'fcf', 'ebitda', 'total_debt', 'gross_profit', 'operating_income', 'cfo', 'dps', 'total_equity', 'cash_sti', 'shares_outstanding', 'da'] // da: addendum 1 (FFO)
+export const FIELDS = ['revenue', 'net_income', 'net_income_common', 'eps', 'diluted_shares', 'fcf', 'ebitda', 'total_debt', 'gross_profit', 'operating_income', 'cfo', 'dps', 'total_equity', 'cash_sti', 'shares_outstanding', 'da', 'total_assets'] // da: addendum 1 (FFO); total_assets: addendum 2
 
 /** One part of the statements ('fin' or 'fq') as public before `day`, in the { labels, ends, series } shape the engine reads. */
 export function pitPart(stmt, part, day, L = ledger(stmt)) {
@@ -213,7 +217,8 @@ export function stockAt(rec, m) {
   if (fv.profile !== 'Financial' && Number.isFinite(q.net_debt_fq) && qShares) { const x = -q.net_debt_fq / qShares; v.cash = x > 0 ? x : null }
   const f0 = live.f0 ?? lastF, eps5 = funds.map((k) => k.eps).filter((x) => x != null).slice(-5)
   const byY = new Map(fin.labels.map((l, i) => [+l, i])), at = (f, y) => fin.series[f][byY.get(y)]?.value ?? null
-  const hist = funds.map((k) => ({ y: k.year, fcf: k.fcf, gp: k.gp, shares: k.shares, eps: k.eps, rev: k.rev, ni: k.ni, dps: at('dps', k.year), da: at('da', k.year), end: fin.ends[byY.get(k.year)] }))
+  const hist = funds.map((k) => ({ y: k.year, fcf: k.fcf, gp: k.gp, shares: k.shares, eps: k.eps, rev: k.rev, ni: k.ni, dps: at('dps', k.year), da: at('da', k.year), end: fin.ends[byY.get(k.year)],
+    ebit: at('operating_income', k.year), cfo: at('cfo', k.year), ta: at('total_assets', k.year), debt: k.debt, eq: at('total_equity', k.year) })) // ebit..eq: addendum 2
   const px = { t: months.map((k) => Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1, 1) / 1000), c: months.map((k) => rec.closes.get(k)) }
   const s = {
     sym: rec.sym, market: 'us', q, hasFin: true, noFin: false, months: months.length, quoteAt: Date.parse(day), hist, px,
@@ -225,6 +230,11 @@ export function stockAt(rec, m) {
   const sec = ruleOf({ T: rec.sym, sic: rec.sic, hist, cfo12, preRevenue: fv.profile === 'Pre-revenue', hand: {}, smTagged: false })
   if (sec && sec.rule !== 'G') s.sector = { rule: sec.rule, how: sec.how }
   s.talk = talkIn(rec, s, { day, eps, nic: ttm('net_income_common') ?? fy('net_income_common') ?? ni, dps, sh: qShares, eq, nd: q.net_debt_fq })
+  // addendum 2 §4: the 12-month figures (last four quarters, else the latest year), the latest balances, last year's equity
+  const t12 = (f) => ttm(f) ?? fy(f), hy = hist.filter((r) => pos(r.rev)), h0 = hy.at(-1), h3 = h0 && hy.find((r) => r.y === h0.y - 3)
+  s.a2 = { sic: +rec.sic, fin: fv.profile === 'Financial', close, sh: qShares, debt, ta: bal('total_assets'), eq, eqPrev: fin.series.total_equity.at(-2)?.value ?? null,
+    ebit: t12('operating_income'), gp: t12('gross_profit'), cfo: cfo12, rev, ni, nic: ttm('net_income_common') ?? fy('net_income_common') ?? ni,
+    g3: h3 ? Math.min(1, Math.max(-0.5, (h0.rev / h3.rev) ** (1 / 3) - 1)) : null }
   return s
 }
 
@@ -237,7 +247,12 @@ export function valuesOf(s, peers) {
   v.nm = pos(tc.nm?.v) ? tc.nm.v : null
   for (const f of FAMS) v[`fam_${f}`] = azg.families.find((x) => x.k === f)?.v ?? null
   v.talk = talkValue(s.talk && { ...s.talk, pipe: PIPELINE.includes(s.sector?.rule) }, v) // addendum 1
-  return { v, pipe: !v.AZ && PIPELINE.includes(s.sector?.rule) }
+  Object.assign(v, a2Values(s)) // addendum 2: the single-stock candidates (the cross-sectional ones are set in panel())
+  // addendum 2 §3: REF = today's method as live, i.e. AZ plus rule S (pgp where ruleOf gives no rule and the stock is not
+  // Financial, as aziz.js's semiValue; AZ where pgp has no value). v.pgp is the same model value semiValue reads.
+  const semiS = !!s.a2 && !s.sector && !!semiOf(s.a2.sic) && s.fair.profile !== 'Financial'
+  v.REF = semiS && pos(v.pgp) ? v.pgp : v.AZ
+  return { v, pipe: !v.AZ && PIPELINE.includes(s.sector?.rule), semiS }
 }
 
 // ---------------------------------------------------------------------------------------------------- addendum 1: the talk's sector consensus
@@ -489,10 +504,9 @@ function learn(st, T, o) {
 }
 
 /** The walk-forward picks from the training dates T: highest mean IC (ties: lower error) and lowest mean error (ties: higher IC). */
-function select(st, T, o) {
+function select(st, T, o, pool = [...Object.keys(FIXED), ...LEARNED]) {
   const ok = T.filter((d) => st[d])
   if (ok.length < o.minTrain) return null
-  const pool = [...Object.keys(FIXED), ...LEARNED]
   const m = Object.fromEntries(pool.map((k) => [k, { ic: mean(ok.map((d) => st[d].eff[k].ic).filter(Number.isFinite)), err: mean(ok.map((d) => st[d].eff[k].err).filter(Number.isFinite)) }]))
   const byIc = pool.filter((k) => m[k].ic != null).sort((a, b) => m[b].ic - m[a].ic || m[a].err - m[b].err)
   const byErr = pool.filter((k) => m[k].err != null).sort((a, b) => m[a].err - m[b].err || (m[b].ic ?? -1) - (m[a].ic ?? -1))
@@ -507,6 +521,371 @@ export function decide(r, o = DEFAULTS) {
   const errOk = (r.holm.WF_ERR ?? 1) < o.alpha && b.dErr?.mean <= -o.minErrGain && (b.ic?.mean ?? -Infinity) >= (ref.ic?.mean ?? -Infinity)
   if (errOk) return { adopt: 'WF_ERR', use: r.final.err, top: r.final.top, why: 'its test-period error is lower by the minimum effect (Holm) and its IC is at least today\'s' }
   return { adopt: null, use: r.ref, why: 'no selector passed the rule: today\'s method stays' }
+}
+
+// ---------------------------------------------------------------------------------------------------- addendum 2
+// PROTOCOL-VALUATION-BACKTEST-ADDENDUM-2.md: ten new candidates, two selectors over the larger pool, the all-stocks group
+// and SECT, scored on a development period (dates 0-52), a gap (53-55) and a held-out period (56-62) whose every choice
+// is frozen with the development dates. The original analyse() above is untouched: its numbers cannot move.
+export const A2 = { r: 0.09, omega: 0.62 } // §5.1: the cost of equity and the Fama-French persistence (1 - 0.38), fixed
+const qtile = (a, p) => { const s = [...a].sort((x, y) => x - y), h = (s.length - 1) * p, i = Math.floor(h); return s[i] + (h - i) * ((s[i + 1] ?? s[i]) - s[i]) }
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x))
+
+/** ownMedian's rule (scripts/site/models.js) on EV ÷ a yearly figure, EV = close × shares + debt of the same fiscal row. */
+export function ownEV(s, f, now) {
+  const px = s.px, out = []
+  if (!px?.t?.length || !s.hist?.length) return null
+  const from = now / 1000 - 60 * 30.44 * 86400
+  px.t.forEach((t, i) => {
+    const c = px.c[i]
+    if (t < from || !pos(c)) return
+    const y = new Date(t * 1000).getUTCFullYear(), row = [...s.hist].reverse().find((r) => r.y <= y - 1)
+    if (!row || !pos(row.shares) || !pos(f(row))) return
+    const x = (c * row.shares + (Number.isFinite(row.debt) ? row.debt : 0)) / f(row)
+    if (pos(x) && x <= MULT_MAX) out.push(x)
+  })
+  return out.length >= 12 ? median(out) : null
+}
+
+/** Residual income (§5.1 `ri`): (B + ω·(NI - r·B₋₁) ÷ (1 + r - ω)) ÷ shares; B > 0 and a positive result. */
+export function riValue({ B, B1, nic, sh }) {
+  if (!pos(B) || !Number.isFinite(nic) || !pos(sh)) return null
+  const ae = nic - A2.r * (Number.isFinite(B1) ? B1 : B), x = (B + (A2.omega * ae) / (1 + A2.r - A2.omega)) / sh
+  return pos(x) ? x : null
+}
+/** Margin reversion (§5.1 `mrm`): sales a share × (m̄ + ω·(m₁₂ - m̄)) × the own-history P/E; m̄ the median of ≥ 3 of the last 5 years. */
+export function mrmValue({ rev, ni, sh, margins, medPE }) {
+  if (!pos(rev) || !Number.isFinite(ni) || !pos(sh) || !pos(medPE) || margins.length < 3) return null
+  const mb = median(margins), mh = mb + A2.omega * (ni / rev - mb), x = (rev / sh) * mh * medPE
+  return pos(x) ? x : null
+}
+
+/** The single-stock candidates of §5.1 for one rebuilt stock-date. EV, cash-flow and gross-profit ones: none for a
+ *  Financial profile (rule F). Own-history ones: none under rule H3's cut, as aziz.js does for its own-history models. */
+export function a2Values(s) {
+  const out = { evebit: null, evgp: null, pcfo: null, mrm: null, ri: null }, a = s.a2, now = s.quoteAt
+  if (!a || !pos(a.sh)) return out
+  const cut = changeSentence(s.change, '', now), debt = Number.isFinite(a.debt) ? a.debt : 0, per = (x) => (pos(x) ? x : null)
+  if (!cut && !a.fin) {
+    const mE = ownEV(s, (r) => r.ebit, now), mG = ownEV(s, (r) => r.gp, now), mC = ownMedian(s, (r) => r.cfo, now)
+    if (pos(a.ebit) && mE) out.evebit = per((mE * a.ebit - debt) / a.sh)
+    if (pos(a.gp) && mG) out.evgp = per((mG * a.gp - debt) / a.sh)
+    if (pos(a.cfo) && mC) out.pcfo = per((mC * a.cfo) / a.sh)
+  }
+  if (!cut) out.mrm = mrmValue({ rev: a.rev, ni: a.ni, sh: a.sh, medPE: ownMedian(s, (r) => r.ni, now), margins: s.hist.slice(-5).filter((r) => pos(r.rev) && Number.isFinite(r.ni)).map((r) => r.ni / r.rev) })
+  out.ri = riValue({ B: a.eq, B1: a.eqPrev, nic: a.nic, sh: a.sh })
+  return out
+}
+
+/** Least squares by the normal equations (Gaussian elimination, partial pivoting); null when singular. */
+export function ols(X, y) {
+  const k = X[0]?.length ?? 0, A = Array.from({ length: k }, () => new Array(k + 1).fill(0))
+  if (!k || X.length < k) return null
+  X.forEach((r, n) => { for (let i = 0; i < k; i += 1) { for (let j = 0; j < k; j += 1) A[i][j] += r[i] * r[j]; A[i][k] += r[i] * y[n] } })
+  const scale = Math.max(...A.map((r, i) => Math.abs(r[i])), 1e-300)
+  for (let c = 0; c < k; c += 1) {
+    let p = c
+    for (let r = c + 1; r < k; r += 1) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r
+    if (Math.abs(A[p][c]) < 1e-10 * scale) return null
+    ;[A[c], A[p]] = [A[p], A[c]]
+    for (let r = 0; r < k; r += 1) if (r !== c) { const f = A[r][c] / A[c][c]; for (let j = c; j <= k; j += 1) A[r][j] -= f * A[c][j] }
+  }
+  return A.map((r, i) => r[k] / r[i])
+}
+
+/**
+ * §5.1's cross-sectional candidates at one date, from that date's figures and closes only.
+ * items: [{ g, fin, close, sh, debt, ta, eq, ebit, gp, rev, nic, g3 }]; returns [{ wEVS, wPB, peerEVEBIT }].
+ */
+export function crossFits(items, { minWEVS = 60, minWPB = 10, minPeer = 5 } = {}) {
+  const out = items.map(() => ({ wEVS: null, wPB: null, peerEVEBIT: null }))
+  const d0 = (it) => (Number.isFinite(it.debt) ? it.debt : 0), ev = (it) => it.close * it.sh + d0(it), per = (x) => (pos(x) ? x : null)
+  // wEVS: one OLS across the universe of ln(EV/S) on group dummies, GP/TA, EBIT margin, 3-year sales CAGR, debt/TA
+  const R = items.map((it) => (!it.fin && pos(it.rev) && pos(it.sh) && pos(it.close) && pos(it.ta) && Number.isFinite(it.gp) && Number.isFinite(it.ebit) && Number.isFinite(it.g3) && Number.isFinite(it.debt)
+    ? [it.gp / it.ta, it.ebit / it.rev, clamp(it.g3, -0.5, 1), it.debt / it.ta] : null))
+  const fit = items.map((it, i) => (R[i] && pos(ev(it)) && ev(it) / it.rev <= MULT_MAX ? i : -1)).filter((i) => i >= 0)
+  if (fit.length >= minWEVS) {
+    const lo = [0, 1, 2, 3].map((j) => qtile(fit.map((i) => R[i][j]), 0.01)), hi = [0, 1, 2, 3].map((j) => qtile(fit.map((i) => R[i][j]), 0.99))
+    const gs = [...new Set(fit.map((i) => items[i].g))].sort()
+    const row = (i) => [1, ...gs.slice(1).map((g) => (items[i].g === g ? 1 : 0)), ...R[i].map((x, j) => clamp(x, lo[j], hi[j]))]
+    const b = ols(fit.map(row), fit.map((i) => Math.log(ev(items[i]) / items[i].rev)))
+    if (b) items.forEach((it, i) => { if (R[i] && gs.includes(it.g)) out[i].wEVS = per((Math.exp(row(i).reduce((a, x, j) => a + x * b[j], 0)) * it.rev - d0(it)) / it.sh) })
+  }
+  for (const g of new Set(items.map((it) => it.g))) {
+    const I = items.map((it, i) => (it.g === g ? i : -1)).filter((i) => i >= 0)
+    // wPB: within the group, ln(P/B) on ROE (winsorised to [-0.5, 0.6])
+    const pb = I.filter((i) => pos(items[i].eq) && pos(items[i].sh) && pos(items[i].close) && Number.isFinite(items[i].nic))
+    if (pb.length >= minWPB) {
+      const x = pb.map((i) => clamp(items[i].nic / items[i].eq, -0.5, 0.6)), b = ols(x.map((v) => [1, v]), pb.map((i) => Math.log((items[i].close * items[i].sh) / items[i].eq)))
+      if (b) pb.forEach((i, k) => { out[i].wPB = per((Math.exp(b[0] + b[1] * x[k]) * items[i].eq) / items[i].sh) })
+    }
+    // peerEVEBIT: the harmonic mean of the group's EV/EBIT (EBIT > 0, at most 100, at least 5)
+    const pe = I.filter((i) => !items[i].fin && pos(items[i].ebit) && pos(items[i].sh) && pos(items[i].close))
+    const m = pe.map((i) => ev(items[i]) / items[i].ebit).filter((x) => pos(x) && x <= MULT_MAX)
+    if (m.length >= minPeer) { const H = m.length / m.reduce((a, x) => a + 1 / x, 0); for (const i of pe) out[i].peerEVEBIT = per((H * items[i].ebit - d0(items[i])) / items[i].sh) }
+  }
+  return out
+}
+
+/**
+ * The shrinkage fit (§5.1): dates = [[ [ln(base/P), ln(P12/P)], ... ] per training date]. For w on {0, 0.05, ..., 1},
+ * a(w) = the median of ln(P12/P) - w·ln(base/P); kept: the lowest mean per-date median |a + w·lb - lr| (ties: larger w).
+ */
+export function shrinkFit(dates) {
+  const all = dates.flat(), lb = Float64Array.from(all, (p) => p[0]), lr = Float64Array.from(all, (p) => p[1])
+  const med = (a) => { a.sort(); const n = a.length; return (a[(n - 1) >> 1] + a[n >> 1]) / 2 }
+  let best = null
+  for (let k = 0; k <= 20; k += 1) {
+    const w = k / 20, a = med(lr.map((y, i) => y - w * lb[i]))
+    let s = 0
+    for (const dd of dates) s += med(Float64Array.from(dd, (p) => Math.abs(a + w * p[0] - p[1])))
+    const sc = s / dates.length
+    if (!best || sc <= best.score + 1e-12) best = { a, w, score: sc }
+  }
+  return best
+}
+
+export const NEW8 = ['evebit', 'evgp', 'pcfo', 'mrm', 'ri', 'wEVS', 'wPB', 'peerEVEBIT']
+export const SHR = ['SHR_AZ', 'SHR_IC']
+export const SEL2 = ['WF2_ERR', 'WF2_IC']
+export const POOL2 = [...Object.keys(FIXED), ...LEARNED, ...NEW8] // the 46 + the first 8 new (§5.1): 54
+export const NAMES2 = [...CANDIDATES, ...NEW8, ...SHR, ...SEL2, 'REF'] // + SECT in ALL: the 62 scored names (§9)
+export const F_ERR = [...NEW8, ...SHR, 'WF2_ERR'], F_IC = [...NEW8, 'WF2_IC'] // §7 the tested family, per decided group
+export const A2DEF = { devEnd: 52, heldFrom: 56, BF: 100000, BS: 10000, heldDrop: 0.015, heldIC: 0.05, secondIC: 0.025, near: 0.03 }
+
+/** Ranks with ties averaged, of rows weighted by integer counts c (a resample of stocks), from a precomputed order. */
+function wranks(v, ord, c, out) {
+  let p = 0
+  for (let i = 0; i < ord.length;) {
+    let j = i, cg = c[ord[i]]
+    while (j + 1 < ord.length && v[ord[j + 1]] === v[ord[i]]) { j += 1; cg += c[ord[j]] }
+    const r = p + (cg + 1) / 2
+    for (let k = i; k <= j; k += 1) out[ord[k]] = r
+    p += cg; i = j + 1
+  }
+  return out
+}
+function wmedian(v, ord, c, n) {
+  const p1 = (n - 1) >> 1, p2 = n >> 1
+  let acc = 0, a = null
+  for (const i of ord) { if (!c[i]) continue; const nx = acc + c[i]; if (a == null && p1 < nx) a = v[i]; if (p2 < nx) return (a + v[i]) / 2; acc = nx }
+  return null
+}
+const orderOf = (v) => Int32Array.from(v.keys()).sort((i, j) => v[i] - v[j])
+
+/**
+ * §7 the held-out (and gap) intervals: a bootstrap over stocks, each stock with all its dates in `dates`. They measure
+ * cross-sectional noise only, not the luck of those years. Returns { name: { dErr: {lo, hi}, ic: {lo, hi} } }.
+ */
+export function stockBoot(st, dates, names, refOf, { B = 10000, seed = 20261201, minN = 8 } = {}) {
+  if (!dates.length) return {}
+  const syms = [...new Set(dates.flatMap((d) => st[d].R.map((x) => x.sym)))], sid = new Map(syms.map((s, i) => [s, i]))
+  const pre = dates.map((d) => {
+    const { R, vals } = st[d], y = Float64Array.from(R, (x) => Math.log(x.TR))
+    const per = names.map((k) => { const val = R.map((x) => vals.get(x)[k] ?? refOf(x)), e = Float64Array.from(R, (x, i) => Math.abs(Math.log(val[i] / x.P12))), lx = Float64Array.from(R, (x, i) => Math.log(val[i] / x.P)); return { e, eo: orderOf(e), x: lx, xo: orderOf(lx), noIC: BENCH.includes(k) } })
+    return { n: R.length, id: Int32Array.from(R, (x) => sid.get(x.sym)), y, yo: orderOf(y), per, c: new Int32Array(R.length), ry: new Float64Array(R.length), rx: new Float64Array(R.length) }
+  })
+  const ri = names.indexOf('REF'), dr = names.map(() => new Float64Array(B)), ir = names.map(() => new Float64Array(B)), icN = names.map(() => 0)
+  const cnt = new Int32Array(syms.length), Rn = rng(seed), err = new Float64Array(names.length)
+  for (let b = 0; b < B; b += 1) {
+    cnt.fill(0)
+    for (let i = 0; i < syms.length; i += 1) cnt[Math.floor(Rn() * syms.length)] += 1
+    const sD = new Float64Array(names.length), sI = new Float64Array(names.length), nI = new Int32Array(names.length)
+    let nd = 0
+    for (const P of pre) {
+      let n = 0
+      for (let i = 0; i < P.n; i += 1) { P.c[i] = cnt[P.id[i]]; n += P.c[i] }
+      if (!n) continue
+      nd += 1
+      wranks(P.y, P.yo, P.c, P.ry)
+      const m = (n + 1) / 2
+      P.per.forEach((q, k) => {
+        err[k] = wmedian(q.e, q.eo, P.c, n)
+        if (q.noIC || n < minN) return
+        wranks(q.x, q.xo, P.c, P.rx)
+        let sxy = 0, sxx = 0, syy = 0
+        for (let i = 0; i < P.n; i += 1) { const w = P.c[i]; if (!w) continue; const a = P.rx[i] - m, z = P.ry[i] - m; sxy += w * a * z; sxx += w * a * a; syy += w * z * z }
+        if (sxx > 0 && syy > 0) { sI[k] += sxy / Math.sqrt(sxx * syy); nI[k] += 1 }
+      })
+      for (let k = 0; k < names.length; k += 1) sD[k] += err[k] - err[ri]
+    }
+    for (let k = 0; k < names.length; k += 1) { dr[k][b] = sD[k] / nd; if (nI[k]) ir[k][icN[k]++] = sI[k] / nI[k] }
+  }
+  const ci = (a, n = a.length) => { if (!n) return null; const s = a.subarray(0, n).sort(); return { lo: s[Math.floor(0.025 * n)], hi: s[Math.ceil(0.975 * n) - 1] } }
+  return Object.fromEntries(names.map((k, i) => [k, { dErr: ci(dr[i]), ic: ci(ir[i], icN[i]) }]))
+}
+
+/** Point scores over a period: pooled error, mean per-date error, its difference from the reference, IC, hit, coverage. */
+function periodSum(st, dates, names, refOf) {
+  const out = {}
+  for (const k of names) {
+    const ds = dates.filter((d) => st[d])
+    const errs = ds.flatMap((d) => st[d].R.map((x) => Math.abs(Math.log((st[d].vals.get(x)[k] ?? refOf(x)) / x.P12))))
+    const ic = ds.map((d) => st[d].eff[k].ic).filter(Number.isFinite), hit = ds.map((d) => st[d].eff[k].hit).filter(Number.isFinite)
+    out[k] = { err: median(errs), errDate: mean(ds.map((d) => st[d].eff[k].err)), dErr: mean(ds.map((d) => st[d].eff[k].err - st[d].eff.REF.err)), ic: ic.length ? mean(ic) : null, hit: hit.length ? mean(hit) : null, cov: mean(ds.map((d) => st[d].eff[k].cov)) }
+  }
+  return out
+}
+
+/** The shrinkage fit on the training dates T of a group, base = candidate k's effective values. */
+function shrinkOn(st, T, k, refOf, o) {
+  const ok = T.filter((d) => st[d])
+  if (ok.length < o.minTrain) return null
+  const f = shrinkFit(ok.map((d) => st[d].R.map((x) => [Math.log((st[d].vals.get(x)[k] ?? refOf(x)) / x.P), Math.log(x.P12 / x.P)])))
+  return { a: f.a, w: f.w, base: k }
+}
+
+/** One group's addendum-2 scores (or ALL's: `sectOf(x, d)` gives SECT's value). Learned objects: walk-forward in the
+ *  development and gap dates (training dates <= d - H), frozen with every development date for the held-out ones. */
+function group2(rows, g, o, sectOf = null) {
+  const refK = g === 'PIPE' ? 'AZG' : 'REF', baseK = g === 'PIPE' ? 'AZG' : 'AZ', refOf = (x) => x.v[refK]
+  const byD = new Map()
+  for (const x of rows) if (pos(x.v[baseK]) && pos(x.v[refK]) && pos(x.P) && pos(x.P12) && pos(x.TR)) (byD.get(x.d) ?? byD.set(x.d, []).get(x.d)).push(x)
+  const D = [...byD.keys()].filter((d) => byD.get(d).length >= o.minN).sort((a, b) => a - b)
+  const devAll = D.filter((d) => d <= o.devEnd)
+  const names = [...NAMES2, ...(sectOf ? ['SECT'] : []), ...BENCH, ...ADD]
+  const st = {}, picks = {}, picks2 = {}, shr = {}, comp = {}
+  for (const d of D) {
+    const R = byD.get(d), T = d >= o.heldFrom ? devAll : D.filter((j) => j <= d - o.H)
+    const vals = new Map(R.map((x) => [x, { ...Object.fromEntries(Object.entries(FIXED).map(([k, f]) => [k, f(x.v)])), ...Object.fromEntries(NEW8.map((k) => [k, pos(x.v[k]) ? x.v[k] : null])), REF: refOf(x) }]))
+    const raw = Object.fromEntries(SINGLES.map((k) => [k, { ic: icOf(R, (x) => x.v[k], o.minN), err: errOf(R, (x) => x.v[k]) }]))
+    const L = learn(st, T, o)
+    comp[d] = L.top
+    for (const x of R) {
+      const v = vals.get(x)
+      for (const k of [2, 3, 5]) { const a = avail(x.v, L.top[k] ?? []); v[`TOP${k}`] = a.length ? mean(a) : null }
+      if (L.w) { let s = 0, w = 0; for (const [k, wk] of Object.entries(L.w)) if (pos(x.v[k])) { s += wk * x.v[k]; w += wk } v.IEW = w ? s / w : null } else v.IEW = null
+      v.N = x.P
+      v.ND = L.drift != null ? x.P * Math.exp(L.drift) : null
+      v.TALK = pos(x.v.talk) ? x.v.talk : null
+      v.TALK50 = pos(x.v.talk) && pos(x.v[baseK]) ? 0.5 * x.v.talk + 0.5 * x.v[baseK] : null
+    }
+    const sel = select(st, T, o), sel2 = select(st, T, o, POOL2)
+    picks[d] = sel; picks2[d] = sel2
+    for (const x of R) {
+      const v = vals.get(x)
+      v.WF_IC = sel ? v[sel.ic] : null; v.WF_ERR = sel ? v[sel.err] : null
+      v.WF2_IC = sel2 ? v[sel2.ic] : null; v.WF2_ERR = sel2 ? v[sel2.err] : null
+      if (sectOf) v.SECT = sectOf(x, d)
+    }
+    const eff = (k) => (x) => vals.get(x)[k] ?? refOf(x)
+    shr[d] = { AZ: shrinkOn(st, T, 'REF', refOf, o), IC: sel2 ? shrinkOn(st, T, sel2.ic, refOf, o) : null }
+    for (const [k, f] of [['SHR_AZ', shr[d].AZ], ['SHR_IC', shr[d].IC]]) for (const x of R) vals.get(x)[k] = f ? x.P * Math.exp(f.a + f.w * Math.log(eff(f.base)(x) / x.P)) : null
+    const e = {}
+    for (const k of names) e[k] = { ic: BENCH.includes(k) ? null : icOf(R, eff(k), o.minN), err: errOf(R, eff(k)), hit: BENCH.includes(k) ? null : hitOf(R, eff(k)), cov: R.filter((x) => pos(vals.get(x)[k])).length / R.length }
+    st[d] = { raw, eff: e, n: R.length, lret: median(R.map((x) => Math.log(x.P12 / x.P))), vals, R }
+  }
+  const dev = D.filter((d) => d <= o.devEnd && picks2[d]), gap = D.filter((d) => d > o.devEnd && d < o.heldFrom), held = D.filter((d) => d >= o.heldFrom)
+  const syms = (ds) => new Set(ds.flatMap((d) => byD.get(d).map((x) => x.sym))), nsd = (ds) => ds.reduce((a, d) => a + st[d].n, 0)
+  const semi = D.flatMap((d) => byD.get(d)).filter((x) => x.semiS)
+  const res = { group: g, ref: refK, dates: D.length, devDates: dev.length, gapDates: gap.length, heldDates: held.length, stocks: syms(dev).size, stockDates: nsd(dev),
+    gapStockDates: nsd(gap), heldStocks: syms(held).size, heldStockDates: nsd(held),
+    refFallback: semi.length ? { n: semi.length, onAZ: semi.filter((x) => !pos(x.v.pgp)).length } : null }
+  const tail = { picks2: Object.fromEntries(D.filter((d) => picks2[d]).map((d) => [d, picks2[d]])), picks: Object.fromEntries(D.filter((d) => picks[d]).map((d) => [d, picks[d]])), shr: Object.fromEntries(D.filter((d) => shr[d].AZ).map((d) => [d, shr[d]])) }
+  if (syms(dev).size < o.minStocks || dev.filter((d) => st[d].eff[refK].ic != null).length < o.minTest) return { res: { ...res, status: 'insufficient', ...tail }, st }
+  // development: the block bootstrap over dates (§7); F's series at BF draws, the rest at BS
+  const inF = new Set([...F_ERR, ...F_IC, ...(sectOf ? ['SECT'] : [])])
+  const ser = (ks) => {
+    const s = {}
+    for (const k of ks) {
+      s[`${k}|ic`] = dev.map((d) => st[d].eff[k].ic); s[`${k}|hit`] = dev.map((d) => st[d].eff[k].hit)
+      s[`${k}|dErr`] = dev.map((d) => st[d].eff[k].err - st[d].eff[refK].err)
+      s[`${k}|dIC`] = dev.map((d) => (st[d].eff[k].ic == null || st[d].eff[refK].ic == null ? null : st[d].eff[k].ic - st[d].eff[refK].ic))
+    }
+    return s
+  }
+  const sF = ser(names.filter((k) => inF.has(k)))
+  if (sectOf) { sF['SECTvWF2|dErr'] = dev.map((d) => st[d].eff.SECT.err - st[d].eff.WF2_ERR.err); sF['SECTvWF2|dIC'] = dev.map((d) => (st[d].eff.SECT.ic == null || st[d].eff.WF2_ERR.ic == null ? null : st[d].eff.SECT.ic - st[d].eff.WF2_ERR.ic)) }
+  const bs = { ...bootstrap(ser(names.filter((k) => !inF.has(k))), dev, { ...o, B: o.BS }), ...bootstrap(sF, dev, { ...o, B: o.BF }) }
+  const sumDev = {}
+  for (const k of names) {
+    const errs = dev.flatMap((d) => st[d].R.map((x) => Math.abs(Math.log((st[d].vals.get(x)[k] ?? refOf(x)) / x.P12))))
+    sumDev[k] = { err: median(errs), errDate: mean(dev.map((d) => st[d].eff[k].err)), cov: mean(dev.map((d) => st[d].eff[k].cov)), ic: bs[`${k}|ic`], hit: bs[`${k}|hit`], dErr: bs[`${k}|dErr`], dIC: bs[`${k}|dIC`] }
+  }
+  if (sectOf) sumDev.SECTvWF2 = { dErr: bs['SECTvWF2|dErr'], dIC: bs['SECTvWF2|dIC'] }
+  // gap and held-out: point scores and the bootstrap over stocks
+  const per = (ds) => { const p = periodSum(st, ds, names, refOf), b = stockBoot(st, ds, names, refOf, { B: o.BS, seed: o.seed, minN: o.minN }); for (const k of names) Object.assign(p[k], { dErrCI: b[k]?.dErr ?? null, icCI: b[k]?.ic ?? null }); return p }
+  // the frozen choices: the ranking WF2_ERR uses on every development date, REF counted as one of the entries (§8.2)
+  const okD = devAll.filter((d) => st[d]), m = {}
+  for (const k of [...POOL2, 'REF']) m[k] = { ic: mean(okD.map((d) => st[d].eff[k].ic).filter(Number.isFinite)), err: mean(okD.map((d) => st[d].eff[k].err).filter(Number.isFinite)) }
+  const byErr = [...POOL2, 'REF'].filter((k) => m[k].err != null).sort((a, b) => m[a].err - m[b].err || (m[b].ic ?? -1) - (m[a].ic ?? -1))
+  const final2 = select(st, devAll, o, POOL2)
+  return { res: { ...res, status: 'ok', dev: sumDev, gap: per(gap), held: per(held), final2: final2 && { ...final2, top: learn(st, devAll, o).top, rank: byErr.map((k) => [k, m[k].err, m[k].ic]) },
+    shrFrozen: { AZ: shrinkOn(st, devAll, 'REF', refOf, o), IC: final2 ? shrinkOn(st, devAll, final2.ic, refOf, o) : null }, holmF: {}, ...tail }, st }
+}
+
+/** §7 Holm over F, then the §8 rule, for every decided group and ALL. */
+export function analyse2(obs, opt = {}) {
+  const o = { ...DEFAULTS, ...A2DEF, ...opt }, groups = {}, sts = {}
+  for (const g of [...new Set(obs.map((x) => x.g))].sort()) { const r = group2(obs.filter((x) => x.g === g), g, o); groups[g] = r.res; sts[g] = r.st }
+  // SECT: each stock-date valued by its own group's WF2_ERR pick at that date (frozen in the held-out); REF otherwise
+  const sectOf = (x, d) => { const G = groups[x.g], k = G?.status === 'ok' ? G.picks2[d]?.err : null; return k ? sts[x.g][d]?.vals.get(x)?.[k] ?? null : null }
+  groups.ALL = group2(obs.filter((x) => x.g !== 'PIPE'), 'ALL', o, sectOf).res
+  const tests = []
+  for (const [g, r] of Object.entries(groups)) if (r.status === 'ok') {
+    for (const k of [...F_ERR, ...(g === 'ALL' ? ['SECT'] : [])]) tests.push([g, `${k}|err`, r.dev[k].dErr?.pGE0 ?? 1])
+    for (const k of F_IC) tests.push([g, `${k}|ic`, r.dev[k].ic?.pLE0 ?? 1])
+  }
+  holm(tests.map((t) => t[2])).forEach((p, i) => { groups[tests[i][0]].holmF[tests[i][1]] = p })
+  for (const [g, r] of Object.entries(groups)) if (r.status === 'ok') r.decision = decide2(r, o)
+  return { opt: o, nTests: tests.length, groups }
+}
+
+/** The forms of a method (§8.2.2): itself, its 50/50, a TOP mix holding it; REF's are AZ (pgp in semiconductors). */
+function formsOf(k, r) {
+  const base = k === 'REF' ? ['REF', r.group === 'SEMI' ? 'pgp' : 'AZ'] : [k]
+  const top = r.final2?.top ?? {}
+  return new Set([...base, ...base.map((b) => `B50_${b}`), ...[2, 3, 5].filter((n) => base.some((b) => (top[n] ?? []).includes(b))).map((n) => `TOP${n}`)])
+}
+
+/** §8 the default (accuracy first, confirmed on the held-out dates), the second option, and §8.3's list. */
+export function decide2(r, o = { ...DEFAULTS, ...A2DEF }) {
+  const s = r.dev, h = r.held, f = r.final2, H = r.holmF, ge = (a, b) => (a ?? -Infinity) >= (b ?? -Infinity)
+  const step1 = (H['WF2_ERR|err'] ?? 1) < o.alpha && s.WF2_ERR.dErr?.mean <= -o.minErrGain && ge(s.WF2_ERR.ic?.mean, s.REF.ic?.mean)
+  const step2 = step1 && h.WF2_ERR.errDate <= h.REF.errDate - o.heldDrop && ge(h.WF2_ERR.ic, (h.REF.ic ?? -Infinity) - o.heldIC)
+  const def = step1 && step2 ? f.err : 'REF'
+  const status = step1 && step2 ? 'adopted' : step1 ? 'passed in development, not confirmed' : 'REF stays'
+  const defHeld = def === 'REF' ? h.REF : h.WF2_ERR
+  let second = null
+  const icPass = (H['WF2_IC|ic'] ?? 1) < o.alpha && s.WF2_IC.ic?.mean >= o.minIC && ge(s.WF2_IC.ic?.mean, s.REF.ic?.mean) && s.WF2_IC.dErr?.mean <= 0
+  const same = def === 'REF' ? ['REF', r.group === 'SEMI' ? 'pgp' : 'AZ'] : [def] // REF is AZ outside semiconductors, mostly pgp in them
+  if (icPass && h.WF2_IC.ic >= o.secondIC && ge(h.WF2_IC.ic, defHeld.ic) && !same.includes(f.ic)) second = { use: f.ic, kind: 'best at ranking stocks against each other' }
+  const forms = formsOf(def, r), rank = f.rank, ru = rank.find(([k]) => !forms.has(k))
+  const defDev = rank.find(([k]) => k === (def === 'REF' ? 'REF' : f.err))?.[1]
+  const runner = ru && { use: ru[0], devErr: ru[1], defDevErr: defDev, heldErr: h[ru[0]]?.errDate ?? null, defHeldErr: defHeld.errDate }
+  if (runner) runner.ok = Math.abs(runner.devErr - runner.defDevErr) < o.near && Number.isFinite(runner.heldErr) && Math.abs(runner.heldErr - runner.defHeldErr) < o.near
+  if (!second && runner?.ok) second = { use: runner.use, kind: 'about as accurate' }
+  // §8.3: new candidates passing an arm on their own
+  const own = []
+  for (const k of [...F_ERR, ...(r.group === 'ALL' ? ['SECT'] : [])]) if ((H[`${k}|err`] ?? 1) < o.alpha && s[k].dErr?.mean <= -o.minErrGain) own.push({ k, arm: 'accuracy', dErr: s[k].dErr.mean, holm: H[`${k}|err`], icAtLeastRef: ge(s[k].ic?.mean, s.REF.ic?.mean) })
+  for (const k of F_IC) if ((H[`${k}|ic`] ?? 1) < o.alpha && s[k].ic?.mean >= o.minIC) own.push({ k, arm: 'ranking', ic: s[k].ic.mean, holm: H[`${k}|ic`] })
+  const shrNote = Object.fromEntries(['AZ', 'IC'].map((k) => [`SHR_${k}`, r.shrFrozen[k] && { ...r.shrFrozen[k], priceDoesTheWork: r.shrFrozen[k].w < 0.25 }]))
+  return { default: def, status, step1, step2, second, runner, icPass, own, shr: shrNote }
+}
+
+export function report2(r2, meta = {}) {
+  const f = (x, d = 3) => (Number.isFinite(x) ? x.toFixed(d) : '-'), ci = (c) => (c ? `[${f(c.lo)}, ${f(c.hi)}]` : '[-]')
+  const L = [`Valuation backtest, addendum 2 (PROTOCOL-VALUATION-BACKTEST-ADDENDUM-2.md), run ${new Date().toISOString().slice(0, 16)}Z`, ...Object.entries(meta).map(([k, v]) => `${k}: ${v}`), `tests in F: ${r2.nTests}`, '']
+  for (const [g, x] of Object.entries(r2.groups)) {
+    L.push(`== ${g}: development ${x.stocks} stocks, ${x.stockDates} stock-dates, ${x.devDates} test dates; gap ${x.gapDates} dates (${x.gapStockDates}); held-out ${x.heldDates} dates, ${x.heldStocks} stocks (${x.heldStockDates}); reference ${x.ref} — ${x.status}`)
+    if (x.refFallback) L.push(`   rule S applies to ${x.refFallback.n} stock-dates; REF falls back to AZ on ${x.refFallback.onAZ} (${f((100 * x.refFallback.onAZ) / x.refFallback.n, 1)}%)`)
+    if (x.status !== 'ok') { L.push(`   WF2 picks by date: ${Object.entries(x.picks2).map(([d, p]) => `${d}:${p.err}/${p.ic}`).join(' ')}`, ''); continue }
+    const c = x.decision
+    L.push(`   default: ${c.default} (${c.status}; step 1 ${c.step1}, step 2 ${c.step2}); frozen WF2_ERR -> ${x.final2.err}, WF2_IC -> ${x.final2.ic}${/^TOP/.test(x.final2.err + x.final2.ic) ? ` [TOP: ${JSON.stringify(x.final2.top)}]` : ''}`)
+    L.push(`   second option: ${c.second ? `${c.second.use} (${c.second.kind})` : 'none'}; ranking arm passes in development: ${c.icPass}; runner-up ${c.runner ? `${c.runner.use}: dev err ${f(c.runner.devErr)} vs ${f(c.runner.defDevErr)}, held-out ${f(c.runner.heldErr)} vs ${f(c.runner.defHeldErr)} -> ${c.runner.ok ? 'within 0.03' : 'not within 0.03'}` : '-'}`)
+    L.push(`   SHR frozen: ${Object.entries(c.shr).map(([k, v]) => (v ? `${k} base ${v.base} a ${f(v.a)} w ${f(v.w, 2)}` : `${k} -`)).join('; ')}`)
+    L.push(`   pass on their own (§8.3): ${c.own.length ? c.own.map((y) => `${y.k} ${y.arm} ${f(y.dErr ?? y.ic)} Holm ${f(y.holm, 4)}`).join('; ') : 'none'}`)
+    if (x.dev.SECTvWF2) L.push(`   SECT - WF2_ERR (development): error ${f(x.dev.SECTvWF2.dErr?.mean)} ${ci(x.dev.SECTvWF2.dErr)}, IC ${f(x.dev.SECTvWF2.dIC?.mean)} ${ci(x.dev.SECTvWF2.dIC)}; held-out error ${f(x.held.SECT.errDate - x.held.WF2_ERR.errDate)}`)
+    L.push('   name           | DEVELOPMENT err  err/date dErr [95%]               IC [95%]                 p raw    Holm     hit  cov  | GAP err/date dErr  IC     | HELD-OUT err/date dErr [stocks 95%]        IC [stocks 95%]')
+    for (const k of Object.keys(x.dev).filter((k) => k !== 'SECTvWF2')) {
+      const s = x.dev[k], gp = x.gap[k], hd = x.held[k], te = F_ERR.includes(k) || k === 'SECT' ? `${k}|err` : null, ti = F_IC.includes(k) ? `${k}|ic` : null
+      const p = [te && `e ${f(s.dErr?.pGE0, 5)}`, ti && `i ${f(s.ic?.pLE0, 5)}`].filter(Boolean).join(' ') || '-', hp = [te && `e ${f(x.holmF[te], 4)}`, ti && `i ${f(x.holmF[ti], 4)}`].filter(Boolean).join(' ') || '-'
+      L.push(`   ${k.padEnd(14)} | ${f(s.err)} ${f(s.errDate)} ${f(s.dErr?.mean)} ${ci(s.dErr)}  ${f(s.ic?.mean)} ${ci(s.ic)}  ${p.padEnd(8)} ${hp.padEnd(8)} ${f(s.hit?.mean, 2)} ${f(s.cov, 2)} | ${f(gp?.errDate)} ${f(gp?.dErr)} ${f(gp?.ic)} | ${f(hd?.errDate)} ${f(hd?.dErr)} ${ci(hd?.dErrCI)}  ${f(hd?.ic)} ${ci(hd?.icCI)} hit ${f(hd?.hit, 2)} cov ${f(hd?.cov, 2)}`)
+    }
+    L.push(`   WF2 picks by date (err/ic): ${Object.entries(x.picks2).map(([d, p]) => `${d}:${p.err}/${p.ic}`).join(' ')}`)
+    L.push(`   SHR (a, w) by date: ${Object.entries(x.shr).map(([d, p]) => `${d}:${f(p.AZ?.w, 2)}/${f(p.IC?.w, 2)}`).join(' ')}`, '')
+  }
+  return L.join('\n')
 }
 
 // ---------------------------------------------------------------------------------------------------- data (I/O)
@@ -569,14 +948,16 @@ export function panel(recs, dates = DATES, onlyCount = false) {
       if (s) ss.push([r, s])
     }
     const peers = peerMedians(ss.map(([, s]) => s))
-    for (const [r, s] of ss) {
-      const { v, pipe } = valuesOf(s, peers)
+    const fits = crossFits(ss.map(([r, s]) => ({ g: r.group, ...s.a2 }))) // addendum 2: same-date fits, no later price
+    ss.forEach(([r, s], i) => {
+      const { v, pipe, semiS } = valuesOf(s, peers)
+      Object.assign(v, fits[i])
       const P12 = r.closes.get(addM(m, 12))
-      const x = { sym: r.sym, g: pipe ? 'PIPE' : r.group, d, m, P: s.q.close, v }
+      const x = { sym: r.sym, g: pipe ? 'PIPE' : r.group, d, m, P: s.q.close, v, semiS }
       if (!onlyCount) Object.assign(x, { P12: P12 ?? null, TR: pos(P12) ? (P12 + dividends(r.stmt, m)) / s.q.close : null })
       else x.has12 = pos(P12)
       obs.push(x)
-    }
+    })
   })
   return obs
 }
@@ -610,23 +991,29 @@ async function main() {
   if (cmd === 'coverage') { // §3: counts only
     const obs = panel(recs, DATES, true), c = {}
     for (const x of obs) {
-      const g = (c[x.g] ??= { stocks: new Set(), valued: 0, withOutcome: 0, perDate: {}, talk: 0 })
+      const g = (c[x.g] ??= { stocks: new Set(), valued: 0, withOutcome: 0, perDate: {}, talk: 0, a2: {} })
       if (!(x.g === 'PIPE' ? x.v.AZG : x.v.AZ)) continue
       g.valued += 1
       if (x.v.talk > 0) g.talk += 1
+      for (const k of NEW8) if (x.v[k] > 0) g.a2[k] = (g.a2[k] ?? 0) + 1 // addendum 2: own-value counts only
       if (x.has12) { g.withOutcome += 1; g.stocks.add(x.sym); g.perDate[x.m] = (g.perDate[x.m] ?? 0) + 1 }
     }
     console.log('group   stocks  stock-dates valued  with 12-month outcome  (= stock-years)  dates with >=8 stocks  first..last such date')
-    for (const [g, x] of Object.entries(c).sort()) { const ok = Object.entries(x.perDate).filter(([, n]) => n >= 8).map(([m]) => m).sort(); console.log(`${g.padEnd(7)} ${String(x.stocks.size).padStart(6)}  ${String(x.valued).padStart(18)}  ${String(x.withOutcome).padStart(21)}  ${(x.withOutcome / 4).toFixed(0).padStart(15)}  ${String(ok.length).padStart(21)}  ${ok[0] ?? '-'}..${ok.at(-1) ?? '-'}  talk's own value ${((100 * x.talk) / Math.max(1, x.valued)).toFixed(0)}%`) }
+    for (const [g, x] of Object.entries(c).sort()) { const ok = Object.entries(x.perDate).filter(([, n]) => n >= 8).map(([m]) => m).sort(); console.log(`${g.padEnd(7)} ${String(x.stocks.size).padStart(6)}  ${String(x.valued).padStart(18)}  ${String(x.withOutcome).padStart(21)}  ${(x.withOutcome / 4).toFixed(0).padStart(15)}  ${String(ok.length).padStart(21)}  ${ok[0] ?? '-'}..${ok.at(-1) ?? '-'}  talk's own value ${((100 * x.talk) / Math.max(1, x.valued)).toFixed(0)}%; ${NEW8.map((k) => `${k} ${((100 * (x.a2[k] ?? 0)) / Math.max(1, x.valued)).toFixed(0)}%`).join(' ')}`) }
     console.log(`universe: ${recs.length} stocks with filed annual statements and a SIC code; outside the study (rules P/T): ${recs.filter((r) => r.out != null).length}`)
     return
   }
   if (!a.out) throw new Error('--out <dir> is required')
   mkdirSync(a.out, { recursive: true })
-  const r = analyse(panel(recs).filter((x) => pos(x.P12) && pos(x.TR)))
-  writeFileSync(join(a.out, 'valuation-bt.json'), JSON.stringify(r, null, 1))
-  writeFileSync(join(a.out, 'report.txt'), report(r))
-  console.log(report(r))
+  const t0 = Date.now(), obs = panel(recs).filter((x) => pos(x.P12) && pos(x.TR)), t1 = Date.now()
+  const r = analyse(obs), r2 = analyse2(obs), t2 = Date.now()
+  const span = (dir) => { if (!dir || !existsSync(dir)) return '-'; const t = readdirSync(dir).map((f) => statSync(join(dir, f)).mtime.toISOString()).sort(); return `${t[0]} .. ${t.at(-1)}` }
+  const meta = { commit: (() => { try { return execSync('git rev-parse HEAD', { encoding: 'utf8' }).trim() + (execSync('git status --porcelain scripts engine', { encoding: 'utf8' }).trim() ? ' (with local changes)' : '') } catch { return '?' } })(),
+    statements: `${a.stmt} written ${span(a.stmt)}`, closes: `${a.px ?? '-'} written ${span(a.px)}`, change: a.change ? `${a.change} written ${statSync(a.change).mtime.toISOString()}` : '-',
+    seconds: `panel ${((t1 - t0) / 1000).toFixed(0)}, analyses ${((t2 - t1) / 1000).toFixed(0)}` }
+  writeFileSync(join(a.out, 'valuation-bt.json'), JSON.stringify({ ...r, a2: r2, meta }, null, 1))
+  writeFileSync(join(a.out, 'report.txt'), `${report(r)}\n\n${report2(r2, meta)}`)
+  console.log(report2(r2, meta))
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) main().catch((e) => { console.error(e); process.exit(1) })

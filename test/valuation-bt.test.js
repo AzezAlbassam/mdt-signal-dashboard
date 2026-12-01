@@ -202,3 +202,113 @@ test('addendum 1: a REIT on P/FFO against its own history, FFO = net income + D&
   const none = talkIn({ sic: 6798, cf: null }, { quoteAt: Date.parse('2018-12-31'), hist: hist.map((h) => ({ ...h })), px: { t, c } }, { day: '2019-03-31' })
   assert.ok(Math.abs(none.pffo - 100) < 1e-9) // no gains tagged: FFO 90, usual P/FFO 11.1, the same value
 })
+
+// ---- addendum 2 (PROTOCOL-VALUATION-BACKTEST-ADDENDUM-2.md)
+import { ols, riValue, mrmValue, shrinkFit, crossFits, analyse2, report2, NEW8 } from '../scripts/backtest/valuation-bt.js'
+
+test('addendum 2: least squares recovers a known fit; a singular design gives none', () => {
+  const X = [], y = []
+  for (let i = 0; i < 20; i += 1) { const a = i % 7, b = (i * 3) % 5; X.push([1, a, b]); y.push(1 + 2 * a - 3 * b) }
+  ols(X, y).forEach((b, i) => assert.ok(Math.abs(b - [1, 2, -3][i]) < 1e-9))
+  assert.equal(ols(X.map((r) => [1, r[1], 2 * r[1]]), y), null)
+})
+
+test('addendum 2: residual income and margin reversion against hand values', () => {
+  // B 100, last year's 90, net income 15, r 9%, omega 0.62: 100 + 0.62 x (15 - 8.1) / 0.47 = 109.1021, over 10 shares
+  assert.ok(Math.abs(riValue({ B: 100, B1: 90, nic: 15, sh: 10 }) - 10.910213) < 1e-6)
+  assert.ok(Math.abs(riValue({ B: 100, B1: null, nic: 15, sh: 10 }) - (100 + (0.62 * 6) / 0.47) / 10) < 1e-12) // no last year: B
+  assert.equal(riValue({ B: -5, nic: 15, sh: 10 }), null)
+  assert.equal(riValue({ B: 100, B1: 100, nic: -100, sh: 10 }), null) // a negative result
+  // sales 1000, 12-month margin 5%, usual margin 10%: 10% + 0.62 x (5% - 10%) = 6.9%; x P/E 20 on 10 shares = 138
+  assert.ok(Math.abs(mrmValue({ rev: 1000, ni: 50, sh: 10, margins: [0.1, 0.08, 0.12], medPE: 20 }) - 138) < 1e-9)
+  assert.equal(mrmValue({ rev: 1000, ni: 50, sh: 10, margins: [0.1, 0.08], medPE: 20 }), null) // fewer than 3 years
+})
+
+test('addendum 2: the shrinkage fit recovers a known w', () => {
+  const z = normal(rng(3)), dates = []
+  for (let d = 0; d < 12; d += 1) { const a = []; for (let i = 0; i < 80; i += 1) { const lb = 0.5 * z(); a.push([lb, 0.02 + 0.4 * lb + 0.05 * z()]) } dates.push(a) }
+  const f = shrinkFit(dates)
+  assert.equal(f.w, 0.4)
+  assert.ok(Math.abs(f.a - 0.02) < 0.02)
+  assert.equal(shrinkFit(dates.map((a) => a.map(([lb]) => [lb, 0]))).w, 0) // outcomes unrelated to the base: the price
+})
+
+test('addendum 2: the cross-sectional fits (warranted EV/S, P/B on ROE, harmonic EV/EBIT)', () => {
+  const lev = [0.1, 0.3, 0.5], items = []
+  for (let i = 0; i < 90; i += 1) { // ln(EV/S) planted exactly: no regressor beyond the 1st-99th percentiles, so the fit is exact
+    const g = i % 2 ? 'A' : 'B', gpta = [0.2, 0.4, 0.6][i % 3], mg = [0.05, 0.1, 0.2][(i >> 1) % 3], g3 = [0, 0.1, 0.3][(i >> 2) % 3], dta = lev[(i >> 3) % 3]
+    const rev = 100 + i, ta = 200, debt = dta * ta, evs = Math.exp(0.2 + (g === 'B' ? 0.3 : 0) + 1.5 * gpta + 2 * mg + 0.8 * g3 - 0.7 * dta), sh = 10
+    items.push({ g, fin: false, close: (evs * rev - debt) / sh, sh, debt, ta, rev, gp: gpta * ta, ebit: mg * rev, g3, eq: 50, nic: 1 + (i % 7) })
+  }
+  items.push({ ...items[0], fin: true }) // a Financial profile: no EV value
+  const out = crossFits(items)
+  items.slice(0, 90).forEach((it, i) => assert.ok(Math.abs(out[i].wEVS / it.close - 1) < 1e-9, `stock ${i}`))
+  assert.equal(out[90].wEVS, null); assert.equal(out[90].peerEVEBIT, null)
+  assert.ok(out[90].wPB > 0) // P/B on ROE covers financials
+  assert.ok(crossFits(items.slice(0, 59)).every((x) => x.wEVS == null)) // under 60 stocks: no fit
+  // peers: EV/EBIT of 5, 10, 10, 20, 20 -> harmonic mean 10
+  const p = [5, 10, 10, 20, 20].map((m) => ({ g: 'C', fin: false, close: m, sh: 1, debt: 0, ebit: 1, eq: 1, nic: 0.1 }))
+  crossFits(p).forEach((x) => assert.ok(Math.abs(x.peerEVEBIT - 10) < 1e-12))
+  assert.ok(crossFits(p.slice(0, 4)).every((x) => x.peerEVEBIT == null))
+  // P/B on ROE: ln(P/B) = 0.1 + 2 ROE within the group, exactly
+  const b = Array.from({ length: 12 }, (_, i) => { const roe = -0.1 + 0.05 * i; return { g: 'D', close: Math.exp(0.1 + 2 * roe) * 4, sh: 10, eq: 40, nic: roe * 40 } })
+  crossFits(b).forEach((x, i) => assert.ok(Math.abs(x.wPB / b[i].close - 1) < 1e-9))
+})
+
+// 63 quarterly dates (development 0-52, gap 53-55, held-out 56-62), as the protocol's. Group X: `evebit` is planted near
+// the later price; group Y: nothing new is better than today's method.
+function synth2(seed = 9, n = 20) {
+  const z = normal(rng(seed)), obs = []
+  for (const g of ['X', 'Y']) for (let d = 0; d < 63; d += 1) for (let i = 0; i < n; i += 1) {
+    const TR = Math.exp(0.05 + 0.3 * z()), P = 100, P12 = P * TR, AZ = P * Math.exp(0.3 * z())
+    const v = { AZ, AZG: AZ, REF: AZ, pe: P * Math.exp(0.3 * z()), ps: P * Math.exp(0.35 * z()), ri: P * Math.exp(0.4 * z()), wPB: P * Math.exp(0.3 * z()),
+      evebit: g === 'X' ? P12 * Math.exp(0.08 * z()) : P * Math.exp(0.3 * z()) }
+    obs.push({ sym: `${g}${i}`, g, d, P, P12, TR, v })
+  }
+  return obs
+}
+const fast2 = { BF: 2000, BS: 300 }
+
+test('addendum 2: a planted accurate model becomes the default, confirmed on the held-out dates; with none, REF stays', () => {
+  const r = analyse2(synth2(), fast2), X = r.groups.X, Y = r.groups.Y, A = r.groups.ALL
+  assert.equal(X.status, 'ok'); assert.equal(X.heldDates, 7); assert.equal(X.gapDates, 3)
+  assert.equal(X.final2.err, 'evebit')
+  assert.equal(X.decision.default, 'evebit'); assert.equal(X.decision.status, 'adopted')
+  assert.ok(X.holmF['evebit|err'] < 0.05 && X.dev.evebit.dErr.mean < -0.1)
+  assert.ok(X.held.evebit.dErrCI.hi < 0, 'the held-out interval over stocks')
+  assert.ok(X.decision.own.some((o) => o.k === 'evebit' && o.arm === 'accuracy'))
+  assert.equal(Y.decision.default, 'REF')
+  assert.ok(A.status === 'ok' && A.dev.SECT && A.dev.SECTvWF2)
+  assert.ok(A.dev.SECT.dErr.mean < -0.05, 'SECT carries group X\'s pick')
+  assert.equal(r.nTests, 3 * 20 + 1)
+  assert.match(report2(r), /== X: .*\n {3}default: evebit \(adopted/)
+  // SHR_AZ shrinks a noisy today's method toward the price: w small
+  assert.ok(X.shrFrozen.AZ.w < 0.25 && X.decision.shr.SHR_AZ.priceDoesTheWork)
+})
+
+test('addendum 2: no look-ahead — changing every gap and held-out outcome leaves development, choices and p-values unchanged', () => {
+  const a = synth2(4), z = normal(rng(99))
+  const b = a.map((o) => { if (o.d < 53) return o; const TR = o.TR * Math.exp(z()); return { ...o, TR, P12: o.P * TR } })
+  const ra = analyse2(a, fast2), rb = analyse2(b, fast2)
+  for (const g of ['X', 'Y', 'ALL']) {
+    const A = ra.groups[g], B = rb.groups[g], dev = (p) => Object.fromEntries(Object.entries(p).filter(([d]) => +d <= 52))
+    assert.deepEqual(B.dev, A.dev, g); assert.deepEqual(B.final2, A.final2); assert.deepEqual(B.shrFrozen, A.shrFrozen)
+    assert.deepEqual(dev(B.picks2), dev(A.picks2)); assert.deepEqual(dev(B.shr), dev(A.shr)); assert.deepEqual(B.holmF, A.holmF)
+    assert.equal(B.decision.step1, A.decision.step1); assert.equal(B.decision.icPass, A.decision.icPass)
+    assert.deepEqual(B.picks2[60], A.picks2[60]) // the held-out choice is the frozen one
+    assert.notDeepEqual(B.held, A.held) // ...while the held-out scores do move
+  }
+})
+
+test('addendum 2: the original study and addendum 1 are unchanged by the new candidates', () => {
+  const base = synth(5), withNew = base.map((o) => ({ ...o, v: { ...o.v, REF: o.v.AZ, ...Object.fromEntries(NEW8.map((k) => [k, o.v.pe * 1.1])) } }))
+  assert.deepEqual(analyse(withNew, fast), analyse(base, fast))
+})
+
+test('addendum 2: REF in semiconductors is gross profit against its own history (rule S), the old method elsewhere', () => {
+  const at = (sic) => { const c = company(); c.sic = String(sic); c.fin.series.gross_profit = c.fin.series.revenue.map((p) => ({ ...p, value: p.value * 0.5 })); const s = stockAt({ sym: 'TEST:CO', sic, group: groupOf(sic), stmt: c, closes: closes() }, '2018-12'); return valuesOf(s, {}) }
+  const semi = at(3674), other = at(3570)
+  assert.ok(semi.semiS && semi.v.pgp > 0 && semi.v.REF === semi.v.pgp && semi.v.REF !== semi.v.AZ)
+  assert.ok(!other.semiS && other.v.REF === other.v.AZ)
+  assert.ok(semi.v.ri > 0 && semi.v.mrm > 0, 'the new single-stock models value the synthetic company')
+})
