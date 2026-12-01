@@ -38,6 +38,24 @@ and 50 KB (Tadawul). It names the owner's stocks: never in the repository.
    `node scripts/site/market.js --gold <scratchpad>/gold/gold.json` (AZIZVALUE-SITE.md step 2c). Commit
    `scripts/site/data/market.json` with the site's update. Saturdays also the 12 sector-fund calls (step 2d there).
 8. To show them on the site: `compute.cjs` and the rest of AZIZVALUE-SITE.md step 3, then seal and push (step 4).
+9. Month bars (POST-HOC 2026-12-01), on the first run after a month's LAST session is saved (US: its last NYSE trading
+   day, pring.js `tradingDays`; Tadawul: its last Sunday to Thursday): `compute.cjs` already adds that month's bar from
+   the session's close to every stock whose `cache/<sym>.px` ends the month before (quotes.js `fillMonths`; it prints
+   how many, and how many saved bars of that month differ by over 0.5%: those are kept and only reported). To write the
+   bars into the database too, so the stocks page and later exports have them:
+   a. ArtifactData `query` on `cache`, `where [["sym","in",[...]]]` (at most 30 symbols a query), `out_dir`
+      <scratchpad>/pxfill/live, noting each document's version; the symbols are the keys of `added` in step b's report.
+   b. `node scripts/site/quotes.js months E <scratchpad>/pxfill/wb <scratchpad>/pxfill/live/cache` writes one
+      `{ px: { t, c } }` file per stock that gains a month (built on the fresh read, so older months another job
+      prepended stay) and `report.json` (`added`, `differ`, `gap`).
+   c. One ArtifactData `batch` of `update` writes per query (`collection` cache, the file as `file_path`, `if_version`
+      the version from a). A refused pin means the document changed: read it again and redo b for it. Never in the
+      A8 rounds' window (progress/A8-RESUME.md): they write `px` too.
+   The current month is never written: until its last session, today's quote stands for it.
+   First run 2026-12-01: November 2026 for 620 US stocks (617 written, 3 refreshed by the stocks page that day and
+   already holding November). Checked first: the 30 Nov closes against TradingView's final November 1M bars (3 in the
+   A8 answers, 3 in the page's 1 Dec refresh): 6 of 6 exact. 77 stocks hold a November bar saved while November was
+   still forming (pages opened 3-14 Nov), 0.55% to 91% off the 30 Nov close: reported, not changed.
 
 A quote of a newer `qsnap` save (the stocks page opened by the owner) wins over an older `azq` row; an `azq` row
 newer than the stock's saved quote is laid over it, so the saved fundamentals stay and the ratios are moved to the new

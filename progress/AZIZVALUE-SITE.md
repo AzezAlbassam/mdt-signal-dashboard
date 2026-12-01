@@ -358,6 +358,10 @@ threshold or reason is written a second time in `scripts/site/` or in the templa
 2b. Fresh quotes (plan A6, 2026-12-01): for `us` after the US close and `sa` after the Tadawul close, the steps 2-6 of
    `progress/DAILY-QUOTES.md` (one reference call, then 15 or 6 batch calls; 0 calls when that session is already saved);
    the new `azq/<session>-<us|sa>` file goes into <scratchpad>/sdb/azq/ before compute.cjs.
+   Month bars (POST-HOC 2026-12-01): compute.cjs (quotes.js `fillMonths`) gives each stock's monthly closes the month
+   that a saved `azq` session ENDED (the month's last NYSE or Tadawul session), so the growth and risk lines, the
+   dividend panel and momentum stop refusing stocks whose page was not opened; after the first `azq` of a new month,
+   write those bars back to the database: DAILY-QUOTES.md step 9.
 2c. Gold, DAILY (plan A4, 2026-12-01): ONE TradingView call a day, after 22:00 UTC (17:00 New York, when the day's gold
    bar is finished; the 02:23 Riyadh daily update is after it): `mcp-tv-get-ohlcv` symbol `TVC:GOLD`, interval `1D`,
    `date_from` the 20th of December of last year, format `columns`. Save the answer verbatim as

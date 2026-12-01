@@ -22,13 +22,28 @@
 //   session's close (US 21:00 UTC, Tadawul 12:00 UTC), so the site dates the quote by its session. compute.cjs lays
 //   each row over the stock's newest saved quote (qsnap) when it is newer: the batch serves prices only, so the
 //   fundamentals stay those of the saved quote and freshQuote (engine/fairvalue.js) puts the ratios at the new close.
+// POST-HOC (2026-12-01, after seeing the site): the month bars. A stock's monthly closes (cache/<sym>.px, TradingView 1M
+// bars) were refreshed only when the stocks page was opened, so 620 of 704 US stocks ended in October while their quote
+// was of 1 December, and pace.js ownSeries (growth and risk lines, dividend panel) and signals.js momentum refused them
+// as more than a month behind. fillMonths, in compute.cjs's reader (the database is not changed by it):
+// - an azq document that is the LAST session of its calendar month (NYSE calendar for US, pring.js tradingDays;
+//   Tadawul Sunday to Thursday) and whose session has closed gives that month's bar to each of its stocks whose saved
+//   series ends in the month before: t = the month's first session open (as TradingView's bars), c = that close;
+// - the current month is never stored as a bar: today's quote stays its forming value (ownSeries, momentum);
+// - a saved bar is never changed: when the month already has one that differs from the close by over 0.5%, it is
+//   reported; a series that ends earlier than the month before is left as it is and reported (no month is skipped).
+// Checked before use: the 30 Nov closes against TradingView's final November 1M bars saved by the A8 rounds (scratchpad
+// a6x/raw), every stock with both, within 0.1% (2026-12-01: 3 of 3 exact; 3 more in the page's own 1 Dec refresh, exact).
+// `node scripts/site/quotes.js months <export dir> <out dir> [cache dir]` writes the same bars as `px` updates for the
+// database (progress/DAILY-QUOTES.md step 9).
 import fs from 'node:fs'
 import path from 'node:path'
+import { tradingDays } from './pring.js'
 
 const BATCH = 50
 export const MARKETS = {
-  us: { list: 'us', ref: 'AMEX:SPY', tz: 'America/New_York', cut: '16:15', close: 'T21:00:00Z' },
-  sa: { list: 'sa', ref: 'TADAWUL:TASI', tz: 'Asia/Riyadh', cut: '15:20', close: 'T12:00:00Z' },
+  us: { list: 'us', ref: 'AMEX:SPY', tz: 'America/New_York', cut: '16:15', close: 'T21:00:00Z', open: '09:30' },
+  sa: { list: 'sa', ref: 'TADAWUL:TASI', tz: 'Asia/Riyadh', cut: '15:20', close: 'T12:00:00Z', open: '10:00' },
 }
 export const COLUMNS = ['description', 'currency', 'close', 'change', 'change_abs', 'volume', 'price_52_week_high', 'price_52_week_low']
 const body = (f) => { const d = JSON.parse(fs.readFileSync(f, 'utf8')); return d.data ?? d }
@@ -79,6 +94,46 @@ export function layQuotes(store) {
   return store
 }
 
+// ---- month bars from the month's last session (POST-HOC 2026-12-01, header)
+const ymOf = (sec) => new Date(sec * 1000).toISOString().slice(0, 7)
+const prevMonth = (ym) => new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7) - 2, 1)).toISOString().slice(0, 7)
+function sessions(ym, market) { // ponytail: Tadawul holidays not listed; a holiday on the last Sunday-Thursday only delays the bar
+  const first = `${ym}-01`, last = new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7), 0)).toISOString().slice(0, 10)
+  if (market === 'us') return tradingDays(first, last)
+  const out = []
+  for (let t = Date.parse(first); t <= Date.parse(last); t += 864e5) if (new Date(t).getUTCDay() <= 4) out.push(new Date(t).toISOString().slice(0, 10))
+  return out
+}
+export const lastSession = (ym, market) => sessions(ym, market).at(-1)
+/** The month's bar time as TradingView gives it: its first session's open, unix seconds. */
+export function barOpen(ym, market) {
+  const m = MARKETS[market], guess = Date.parse(`${sessions(ym, market)[0]}T${m.open}:00Z`)
+  return (2 * guess - Date.parse(local(guess, m.tz).replace(' ', 'T') + 'Z')) / 1000
+}
+
+/** compute.cjs's reader, before layQuotes: month bars from month-end sessions (header). Changes `store` in place. */
+export function fillMonths(store, now = Date.now()) {
+  const added = {}, differ = [], gap = new Set()
+  const ends = Object.entries(store).filter(([k, d]) => /^azq\/\d{4}-\d\d-\d\d-(us|sa)$/.test(k) && k.endsWith(`-${d.market}`) && d.at <= now && d.date === lastSession(d.date.slice(0, 7), d.market))
+    .map(([, d]) => d).sort((a, b) => a.at - b.at)
+  for (const d of ends) {
+    const month = d.date.slice(0, 7)
+    for (const [sym, row] of Object.entries(d.rows ?? {})) {
+      const doc = store[`cache/${sym}`], px = doc?.px
+      if (!(row?.close > 0) || !px?.t?.length) continue
+      const k = px.t.findIndex((t) => ymOf(t) === month)
+      if (k >= 0) {
+        const pct = +((row.close / px.c[k] - 1) * 100).toFixed(3)
+        if (!(Math.abs(pct) <= 0.5)) differ.push({ sym, month, saved: px.c[k], close: row.close, pct })
+      } else if (ymOf(px.t.at(-1)) === prevMonth(month)) {
+        doc.px = { ...px, t: [...px.t, barOpen(month, d.market)], c: [...px.c, row.close] }
+        ;(added[sym] ??= []).push(month)
+      } else if (ymOf(px.t.at(-1)) < month) gap.add(sym)
+    }
+  }
+  return { added, differ, gap: [...gap].sort() }
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   const [cmd, a, b, c] = process.argv.slice(2)
   if (cmd === 'plan' && MARKETS[b]) {
@@ -109,5 +164,18 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     fs.mkdirSync(path.dirname(out), { recursive: true })
     fs.writeFileSync(out, JSON.stringify({ at: Date.parse(date + MARKETS[market].close), date, market, rows }))
     console.log(`saved ${out}: set it as the document azq/${date}-${market}`)
-  } else { console.error('usage: quotes.js plan <export dir> <us|sa> <work dir> | ingest <work dir>'); process.exit(1) }
+  } else if (cmd === 'months') {
+    // the month bars fillMonths adds, as `px` updates for the database: <out dir>/<sym>.json = { px: { t, c } }, built on
+    // the cache documents in [cache dir] (default <export dir>/cache: give a fresh read of the documents to be written)
+    const store = {}, cdir = c ?? path.join(a, 'cache')
+    for (const f of fs.readdirSync(path.join(a, 'azq'))) if (f.endsWith('.json')) store[`azq/${f.slice(0, -5)}`] = body(path.join(a, 'azq', f))
+    for (const f of fs.readdirSync(cdir)) if (f.endsWith('.json')) store[`cache/${f.slice(0, -5)}`] = body(path.join(cdir, f))
+    const r = fillMonths(store)
+    fs.mkdirSync(b, { recursive: true })
+    for (const sym of Object.keys(r.added)) fs.writeFileSync(path.join(b, `${sym}.json`), JSON.stringify({ px: store[`cache/${sym}`].px }))
+    fs.writeFileSync(path.join(b, 'report.json'), JSON.stringify(r, null, 1))
+    const by = {}
+    for (const ms of Object.values(r.added)) by[ms.join(',')] = (by[ms.join(',')] ?? 0) + 1
+    console.log(`month bars added: ${Object.keys(r.added).length} stocks ${JSON.stringify(by)}; a saved bar differing over 0.5%: ${r.differ.length}; series ending before the month before: ${r.gap.length}; files in ${b}`)
+  } else { console.error('usage: quotes.js plan <export dir> <us|sa> <work dir> | ingest <work dir> | months <export dir> <out dir> [cache dir]'); process.exit(1) }
 }
