@@ -164,6 +164,15 @@ const mk = (i) => {
     chart: { quarters: [qt('Q1 FY25', 2e9, 1e9), qt('Q2 FY25', 2e9, 1.5e9), qt('Q3 FY25', 2e9, 1.9e9), qt('Q4 FY25', 2e9, 2.5e9), qt('Q1 FY26', 2e9, 3e9), qt('Q2 FY26', 2.5e9, 4e9, 1e9)], src: ['a'] },
     tiles: [{ v: 5e9, f: 'usd', head: 'Borrowings', text: 'test borrowings', src: 'a', at: '2026-09-30' }, { v: 4.25, f: 'x', head: 'Interest cover', text: 'test cover', src: 'a', at: '2026-09-30', also: 'b' }, { v: 250, f: 'bp', head: 'Bond spread', text: 'test spread', src: 'b', at: '2026-11-27' }],
     cds: 'Test: no CDS source is reachable; the bond spread is a related but different measure.' }
+  // plan B3: SPY's members as scripts/site/data/spx-members.json holds them (five of the fixture's stocks and one not on the
+  // lists, 15% of the weight) and the newest US session as compute.cjs passes it. By hand: +8, -2, +1.5, 0 and +2 points,
+  // 9.5 in all against SPY's +10%, so Test Co 1 alone makes half of the rise; 85% of the weight is covered
+  { const dec = (x) => x.px?.c?.[x.px.t.findIndex((t) => new Date(t * 1000).toISOString().startsWith('2025-12'))], tk = (x) => x.sym.split(':')[1]
+    const pick = computed.stocks.filter((x, _, a) => x.market === 'us' && dec(x) > 0 && a.filter((y) => tk(y) === tk(x)).length === 1).slice(0, 5)
+    const spec = [[1, 0.4, 0.2], [2, 0.2, -0.1], [3, 0.15, 0.1], [4, 0.05, 0], [5, 0.05, 0.4]].map(([k, w, r]) => [k, w, r, pick[k - 1]])
+    market.spx = { nport: { fund: 'Test S&P 500 fund (SPY)', form: 'NPORT-P', accession: '0000000000-26-000001', filed: '2026-02-26', asOf: '2025-12-31', url: 'https://www.sec.gov/test' }, spySrc: 'test SPY closes', spy: { c: { '2025-12-31': 100, '2026-11-30': 110 } },
+      members: [...spec.map(([i, w, , x]) => ({ n: `Test Co ${i}`, t: tk(x), w, p: +dec(x).toFixed(4) })), { n: 'Not Listed Inc', t: 'ZZZZ', w: 0.15, p: 10 }] }
+    computed.usClose = { date: '2026-11-30', rows: Object.fromEntries(spec.map(([, , r, x]) => [x.sym, dec(x) * (1 + r)])) } }
   const snap = buildSnapshot(computed, Date.UTC(2026, 10, 28), market)
   const docs = Object.fromEntries(documentsOf(snap))
   // the phone visit gets StockCharts' own $RHCOMPQ as compute.cjs passes it from the azrhcompq documents (scripts/site/pring.js
@@ -254,6 +263,16 @@ const mk = (i) => {
         await page.click('#rrgBox details summary'); await page.waitForTimeout(100)
         check(`${tag}: every sector's reading is in the table under the graph`, (await page.locator('#rrgBox .ptable > div').count()) === 5 * 12 && /Technology \(XLK\)/.test(await page.textContent('#rrgBox .ptable')), await page.locator('#rrgBox .ptable > div').count())
         await page.click('#rrgBox details summary') }
+      { // plan B3: each stock's share of the S&P 500's rise, worked by hand in the fixture
+        const t = await page.textContent('#gnBox'), sub = await page.locator('#gnBox p.sub').allTextContents()
+        check(`${tag}: the share-of-the-gain panel's title is its claim, an upper bound while members are missing`, (await page.isVisible('#gnPanel')) && (await page.textContent('#gnBox .claim')) === "At most 1 stock made half of the S&P 500's 10.0% rise this year", await page.textContent('#gnBox .claim'))
+        check(`${tag}: it names the largest contributor and the largest drag with their points, and says it shows the covered part only`, /^Test Co 1 alone added 8\.00 points of SPY's \+10\.0%; Test Co 2, 20\.0% of the index, took 2\.00 off\./.test(sub[0]) && /The covered part only: 5 of the 6 members, 85% of the index's weight, have saved prices; the others are left out, not estimated, so the count of stocks is an upper bound/.test(sub[1] ?? ''), sub)
+        check(`${tag}: one bar per gain and drag, only the stock that makes half the rise in the accent, with its points and share`, (await page.locator('#gnBox svg rect').count()) === 4 && (await page.locator(`#gnBox svg rect[fill="${await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--acc').trim())}"]`).count()) === 1 && /\+8\.00 · 80%/.test(await page.textContent('#gnBox svg')), await page.textContent('#gnBox svg'))
+        check(`${tag}: three tiles: coverage, the sum against SPY with its gap, the top ten's share`, (await page.locator('#gnBox .tile').count()) === 3 && (await page.locator('#gnBox .tile b').allTextContents()).join('|') === '85%|+9.50 pts|95%' && /the 0\.5-point gap is mostly the stocks without prices/.test(t), await page.locator('#gnBox .tile').allTextContents())
+        check(`${tag}: the source line names the N-PORT accession, the price dates and what was left out`, /Form NPORT-P for Dec 31, 2025, accession 0000000000-26-000001, filed Feb 26, 2026/.test(t) && /its close on Nov 30, 2026/.test(t) && /SPY: test SPY closes, Dec 31, 2025 100 and Nov 30, 2026 110/.test(t) && /1 not on the site's lists \(15\.0% of the weight\)/.test(t) && !/undefined|NaN|null/.test(t), t.slice(-500))
+        await page.click('#gnBox details summary'); await page.waitForTimeout(100)
+        check(`${tag}: every priced stock is in the table under the chart`, (await page.locator('#gnBox .ptable > div').count()) === 5 * 6 && /Test Co 5/.test(await page.textContent('#gnBox .ptable')), await page.locator('#gnBox .ptable > div').count())
+        await page.click('#gnBox details summary') }
       { // plan B1: the index zones, one panel switchable between the three indexes
         const ZN = { acc: 'accumulation', deep: 'deep accumulation', risk: 'risk', high: 'high risk' }, pc0 = (x) => `${Math.abs(100 * x).toFixed(0)}%`, MON = (m) => `${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+m.slice(5) - 1]} ${m.slice(0, 4)}`
         const want = (g) => { const L = g.c.length, toAcc = g.now.c / g.b.acc[L] - 1, toRisk = g.b.risk[L] / g.now.c - 1; return g.now.zone ? `The ${g.name} closed ${MON(g.now.m)} in its ${ZN[g.now.zone]} zone, ${/acc|deep/.test(g.now.zone) ? `${pc0(1 - g.now.c / g.now.pkM)} under its inflation-adjusted peak` : `${pc0(g.now.c / g.now.gpM - 1)} over its 10-year growth path`}` : `The ${g.name} closed ${MON(g.now.m)} between its zones, ${pc0(toAcc)} above accumulation and ${pc0(toRisk)} under risk` }
@@ -296,7 +315,7 @@ const mk = (i) => {
         check(`${tag}: the Pring panel switches to its whole history and names each day's source on hover`, (await page.getAttribute('#prSeg button[data-v="all"]', 'aria-pressed')) === 'true' && /2026/.test(await page.textContent('#prBox svg')) && /, 2025: .*\((digitized from the ten-year chart|digitized from the one-year chart)\)/.test(await page.textContent('#prBox .vtip')), await page.textContent('#prBox .vtip'))
         await page.mouse.move(0, 0); await page.click('#prSeg button[data-v="y1"]'); await page.waitForTimeout(100) }
       check(`${tag}: no sideways scroll on the indexes page`, await noScroll())
-      check(`${tag}: nothing unformatted on the Market page`, (await seen('idxView')).leak === null && (await seen('idxView')).claims.length === 8, await seen('idxView')) // 8 with the index zones (plan B1)
+      check(`${tag}: nothing unformatted on the Market page`, (await seen('idxView')).leak === null && (await seen('idxView')).claims.length === 9, await seen('idxView')) // 9 with the index zones (plan B1) and the share of the gain (B3)
       // the signals
       await page.click('#tabAll'); await page.waitForTimeout(300); await page.click('#segMarket button[data-v="us"]'); await page.click('#segKind button[data-v="all"]'); await page.fill('#search', ''); await page.waitForTimeout(400)
       const before = await page.locator('#rows .row').count()

@@ -51,7 +51,7 @@ test('contribPanel: contributions, the SPY check, half of the gain, top and bott
   assert.equal(p.sum, 0.1); assert.ok(Math.abs(p.spy.r - 0.1) < 1e-12); assert.equal(p.gap, 0)
   assert.equal(p.half, 1)                                    // AAA's 10 points reach half of SPY's 10% move
   assert.equal(p.top10, 1)                                   // 10 - 2 + 2 = 10 of 10
-  assert.deepEqual(p.best.map((m) => [m.t, m.c]), [['AAA', 0.1], ['CCC', 0.02], ['BBB', -0.02]])
+  assert.deepEqual(p.best.map((m) => [m.t, m.c]), [['AAA', 0.1], ['CCC', 0.02]])
   assert.deepEqual(p.worst.map((m) => m.t), ['BBB'])
   assert.deepEqual(p.left.map((l) => [l.why, l.n, l.w]), [["not on the site's lists", 1, 0.05], ['not matched to a ticker', 1, 0.05]])
 })

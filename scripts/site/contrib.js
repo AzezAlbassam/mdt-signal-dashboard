@@ -35,6 +35,8 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
+import { secGet } from '../sec/fetch.js'
+import { buildMaps, mapHolding } from '../../engine/funds.js'
 
 export const START = '2025-12-31', TOL = 0.02, FULL = 0.9, TOP = 10
 const FILE = new URL('./data/spx-members.json', import.meta.url)
@@ -107,9 +109,9 @@ export function contribPanel(data, stocks, close) {
   const top = [...out].sort((x, y) => y.c - x.c)
   return {
     from: START, to: close.date, nport: data.nport, members: data.members.length, n: out.length, covered: +covered.toFixed(6), full: +covered.toFixed(6) >= FULL,
-    complete: out.length === data.members.length, sum: +sum.toFixed(6), spy, spySrc: data.spySrc, gap: move == null ? null : +(move - sum).toFixed(6),
+    wmax: Math.max(...data.members.map((m) => m.w)), complete: out.length === data.members.length, sum: +sum.toFixed(6), spy, spySrc: data.spySrc, gap: move == null ? null : +(move - sum).toFixed(6),
     half, top10: move ? +(ranked.slice(0, TOP).reduce((x, m) => x + m.c, 0) / move).toFixed(4) : null,
-    best: top.slice(0, TOP), worst: top.slice(-TOP).reverse().filter((m) => m.c < 0),
+    best: top.slice(0, TOP).filter((m) => m.c > 0), worst: top.slice(-TOP).reverse().filter((m) => m.c < 0),
     left: Object.entries(why).filter(([, v]) => v).map(([k, v]) => ({ why: k, n: v, w: +wOut[k].toFixed(6) })),
     all: top.map((m) => [m.t, m.n, +m.w.toFixed(6), m.r, m.c]),
   }
@@ -126,8 +128,6 @@ function closesOf(file) {
 
 const main = process.argv[1] === fileURLToPath(import.meta.url)
 if (main && process.argv[2] === 'fetch') {
-  const { secGet } = await import('../sec/fetch.js')
-  const { buildMaps, mapHolding } = await import('../../engine/funds.js')
   const get = secGet(process.argv[3])
   const subs = get('https://data.sec.gov/submissions/CIK0000884394.json'), r = subs.filings.recent
   const i = r.form.map((f, j) => (f === 'NPORT-P' && r.reportDate[j] <= START ? j : -1)).filter((j) => j >= 0).sort((a, b) => (r.reportDate[b] > r.reportDate[a] ? 1 : -1))[0] // C1

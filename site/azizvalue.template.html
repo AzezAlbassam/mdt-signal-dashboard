@@ -193,7 +193,7 @@ footer{font:400 12px/1.7 var(--f);color:var(--axt)}
 .calc{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 16px;margin-top:14px}
 .calc .field input{width:190px}
 .calc output{font:700 17px/1.5 var(--f);font-variant-numeric:tabular-nums}
-details.more{margin-top:12px}
+details.more{margin-top:12px;text-decoration:none} /* .more underlines a button; on a details it ran under every cell of its table */
 details.more>summary{cursor:pointer;font:600 13.5px var(--f);text-decoration:underline;text-decoration-color:var(--acc);text-decoration-thickness:2px;text-underline-offset:4px}
 /* the funds: one row a fund, opened for its holdings */
 .flist{display:flex;flex-direction:column;margin-top:14px}
@@ -391,6 +391,10 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     <section class="panel s12">
       <div class="eyebrow">This year so far</div>
       <div id="raceBox"></div>
+    </section>
+    <section class="panel s12" id="gnPanel" hidden>
+      <div class="eyebrow">Who made the S&amp;P 500's move this year</div>
+      <div id="gnBox"></div>
     </section>
     <section class="panel s12">
       <div class="eyebrow">Sector rotation against the S&amp;P 500</div>
@@ -1668,6 +1672,43 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     }
     svg.onpointerleave = () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden') }
   }
+  // ---- each stock's share of the S&P 500's move this year (plan B3; scripts/site/contrib.js, rules C1-C7). The stocks that
+  // make half of the move take the accent; the rest are grey. Nothing is estimated for members without saved prices.
+  function drawContrib() {
+    const el = $('gnBox'), g = SNAP.contrib
+    $('gnPanel').hidden = !g
+    if (!g) return
+    if (g.none) { el.innerHTML = `<h2 class="claim">No share of the S&amp;P 500's move can be shown yet</h2><p class="sub">${esc(g.none)}.</p>`; return }
+    const longDay = (iso) => `${day(iso)}, ${iso.slice(0, 4)}`, pts = (x) => `${x >= 0 ? '+' : '−'}${Math.abs(100 * x).toFixed(2)}`, cov = `${(100 * g.covered).toFixed(0)}%`
+    const mv = g.spy?.r, word = mv >= 0 ? 'rise' : 'fall', share = (c) => (mv ? `${(100 * c / mv).toFixed(0)}%` : '')
+    const title = mv == null ? `${g.best[0]?.n ?? 'No stock'} added the most to the S&P 500 this year`
+      : g.half ? `${g.complete ? '' : 'At most '}${g.half} ${plural(g.half, 'stock')} made half of the S&P 500's ${yr(mv)} ${word} this year`
+        : `The ${g.n} stocks with saved prices make less than half of the S&P 500's ${yr(mv)} ${word} this year` // C6, C7
+    const lead = g.best[0], drag = g.worst[0]
+    const cause = `${lead ? `${esc(lead.n)} alone added ${pts(lead.c).slice(1)} points${mv ? ` of SPY's ${rate(mv).replace('-', '−')}` : ''}` : ''}${drag ? `; ${esc(drag.n)}, ${drag.w >= g.wmax ? "the largest weight in the index" : `${(100 * drag.w).toFixed(1)}% of the index`}, took ${pts(drag.c).slice(1)} off` : ''}.`
+    el.innerHTML = `<h2 class="claim">${esc(title)}</h2>
+      <p class="sub">${cause} A stock's contribution is its weight in the index on ${esc(longDay(g.from))} times its price change since, in points of the index; its share is that over SPY's change.</p>
+      ${g.full ? '' : `<p class="sub"><b>The covered part only:</b> ${g.n} of the ${g.members} members, ${cov} of the index's weight, have saved prices; the others are left out, not estimated${g.complete ? '' : ', so the count of stocks is an upper bound'}.</p>`}
+      <svg class="chart" role="img" aria-label="The ${g.best.length} largest contributions to the S&P 500's change this year and the largest drags, in points of the index"></svg>
+      <div class="tiles">${tilesHtml([
+        [cov, `of the index's weight has saved prices (${g.n} of ${g.members} stocks)${g.full ? '' : '; the rest is not guessed'}`],
+        g.spy ? [`${pts(g.sum)} pts`, `summed over those stocks, against SPY's ${rate(mv).replace('-', '−')}: the ${Math.abs(100 * g.gap).toFixed(1)}-point gap is ${g.complete ? 'the check\'s own error' : 'mostly the stocks without prices'}`] : [null, `SPY has no saved close on ${longDay(g.to)}, so the sum cannot be checked`],
+        g.top10 != null ? [`${(100 * g.top10).toFixed(0)}%`, `of SPY's ${word} came from the 10 largest ${mv >= 0 ? 'contributors' : 'drags'}`, true] : null])}</div>
+      <details class="more"><summary>All ${g.n} stocks with saved prices</summary><div class="ptable"><div class="th">Stock</div><div class="th">Weight, ${esc(day(g.from))}</div><div class="th">Price change</div><div class="th">Points of the index</div><div class="th">Share of SPY's ${word}</div>
+        ${g.all.map(([t, n, w, r, c], i) => { const me = g.half && i < g.half && mv >= 0 ? ' class="me"' : ''; return `<div${me}>${esc(t)} <span class="izr">${esc(n)}</span></div><div>${(100 * w).toFixed(2)}%</div><div>${rate(r).replace('-', '−')}</div><div${me}>${pts(c)}</div><div>${share(c)}</div>` }).join('')}</div></details>
+      <div class="src">Members and their start weights: ${esc(g.nport.fund)}, Form ${esc(g.nport.form)} for ${esc(longDay(g.nport.asOf))}, accession ${esc(g.nport.accession)}, filed ${esc(longDay(g.nport.filed))} (SEC). Prices: each stock's saved monthly close for December 2025 (TradingView, split-adjusted), checked against the fund's own price that day, and its close on ${esc(longDay(g.to))} (TradingView daily quotes). SPY: ${esc(g.spySrc)}, ${esc(longDay(g.from))} ${g.spy ? `${g.spy.a} and ${esc(longDay(g.to))} ${g.spy.b}` : ''}. Price changes only, no dividends; weights are those of ${esc(longDay(g.from))}, so a company that joined or left the index during the year is not followed. Left out: ${g.left.map((l) => `${l.n} ${l.why} (${(100 * l.w).toFixed(1)}% of the weight)`).join('; ')}.</div>`
+    const rows = [...g.best, ...g.worst.slice(0, 5)], svg = el.querySelector('svg'), RH = 24, W = box(svg, rows.length * RH + 16), small = W < 560
+    const L = small ? 56 : 70, R = small ? 104 : 140, cs = rows.map((m) => m.c), lo = Math.min(0, ...cs), hi = Math.max(0, ...cs), X = (v) => L + (W - L - R) * (v - lo) / (hi - lo)
+    let s = ''
+    rows.forEach((m, i) => {
+      const on = g.half && mv >= 0 ? g.best.indexOf(m) > -1 && g.best.indexOf(m) < g.half && m.c > 0 : false, y = 8 + i * RH, x0 = X(0), x1 = X(m.c)
+      s += `<rect x="${f1(Math.min(x0, x1))}" y="${f1(y + 4)}" width="${f1(Math.max(1, Math.abs(x1 - x0)))}" height="${RH - 9}" fill="${on ? C.acc : C.ctx}"/>`
+      s += T(L - 8, y + RH / 2 + 3, on ? 'focus' : 'ctxl', m.t, 'end')
+      s += T(Math.max(x0, x1) + 6, y + RH / 2 + 3, on ? 'focus' : 'ctxl', on ? `${pts(m.c)} · ${share(m.c)}` : pts(m.c))
+    })
+    s += `<line x1="${f1(X(0))}" x2="${f1(X(0))}" y1="4" y2="${rows.length * RH + 12}" stroke="${C.axis}"/>`
+    svg.innerHTML = s
+  }
   // ---- the sector rotation graph (plan B2; scripts/site/rrg.js, its rules G1-G6): our own computation, not StockCharts' RRG
   const QN = { leading: 'Leading', weakening: 'Weakening', lagging: 'Lagging', improving: 'Improving' }
   function drawRrg() {
@@ -1772,7 +1813,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   }
   function izClick(e) { const v = e.target.closest('button')?.dataset.v; if (v && v !== izKey) { izKey = v; drawIz() } }
   function drawIdx() {
-    drawRace(); drawRrg(); drawIz(); drawBreadth(); drawPring(); drawFp()
+    drawRace(); drawContrib(); drawRrg(); drawIz(); drawBreadth(); drawPring(); drawFp()
     const box = $('idxList')
     if (!SNAP.idx) { box.innerHTML = '<section class="panel"><h2 class="claim">No index series has been uploaded yet</h2></section>'; return }
     box.innerHTML = Object.keys(SNAP.idx).map((k) => `<section class="panel"><div class="eyebrow">${esc(SNAP.idx[k].name)}: growth and risk</div><div data-k="${k}"></div></section>`).join('')

@@ -112,6 +112,21 @@ then deploy and check the live page.
   outside the list from the fund's own later N-PORT (value over shares, with a split check).
   Done when: the shares add up to 100% of the index's change within 2 points, and the top five are checked against one
   published source of that week.
+  2026-12-01: BUILT ON THE COVERED PART, not done. `scripts/site/contrib.js` (rules C1-C7 committed in 9dc80c2 before the
+  first run on saved prices); members and 31 Dec 2025 weights from SPY's NPORT-P 0001410368-26-020131 (503 members,
+  `scripts/site/data/spx-members.json`, public); prices only from saved data (December 2025 monthly close, checked against
+  the N-PORT price; the close of the newest US session in azq), no TradingView call. First run, 31 Dec 2025 to 30 Nov 2026:
+  215 of 503 members priced, 82.1% of the index's weight (269 not on the site's lists, 16.1%; 12 not matched to a ticker,
+  0.6%, companies since bought or renamed; 5 failed the price check, 1.1%, spin-off adjusted closes and one 25-for-1
+  split beyond the rule's 20; 2 more without a usable close). Their contributions add to +6.21 points against SPY's
+  +7.48% (681.92 to 732.92): a 1.27-point gap, mostly the members without prices. At most 4 stocks made half of the rise
+  (which ones, only on the site: the members priced follow the owner's list, which stays private). The page says it
+  shows the covered part only.
+  To finish: ONE TradingView batch round after the allowance resets (2026-12-02 00:30 UTC): about 6 mcp-tv-get-symbol-data-batch
+  calls of 50 for the 288 members without prices (the round's own session close; about 10 calls with the reference call
+  and retries). Their 31 Dec 2025 price would then be the N-PORT's own (value over shares; one daily-bar call per stock
+  is out of reach), a POST-HOC change to C3 to be written down before that run, with a split check; then
+  the 2-point test above and the top five against a published source of that week (not done: no source read yet).
 - [ ] B4. Dividend-yield valuation (his #9): today's yield against its own history, as a signal and a line.
 - [ ] B5. Announced buyback programmes (his #4, second half): SEC full-text search of 8-K filings (efts.sec.gov is
   allowed) for each company that is buying back; the amount, the date and the filing link on its page.

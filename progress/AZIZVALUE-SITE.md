@@ -668,3 +668,23 @@ says so beside the switch). The choice is the viewer's own, in localStorage (`az
   `carryMoves`), `test/pages/azizvalue-check.cjs` (gold, the graph's title, tails, tiles, formula and table, the moved
   stock's line, at 1280 and 390px).
 
+
+## Each stock's share of the S&P 500's move this year (2026-12-01, plan B3)
+
+- `scripts/site/contrib.js`, rules C1-C7 in its header, committed (9dc80c2) before the first run on saved prices. The
+  Market page's panel "Who made the S&P 500's move this year", under "This year so far".
+- Members and their 31 Dec 2025 weights: SPY's NPORT-P for 2025-12-31 (accession 0001410368-26-020131, filed 26 Feb 2026),
+  read once with `SEC_USER_AGENT=… node scripts/site/contrib.js fetch <scratchpad>/b3/cache data/us/bars/AMEX_SPY.json.gz
+  <daily-quotes work dir>/ref.json` into `scripts/site/data/spx-members.json` (public: membership and weights, and SPY's
+  daily closes; a bar dated today is never kept). 503 members; 12 (0.6% of the weight) are not matched to a ticker
+  (bought or renamed since, so SEC's company list no longer names them): left out, not guessed.
+- Prices: each member's saved December 2025 monthly close (px), checked against the N-PORT's own price that day, and its
+  close in the newest US session of the daily quotes (azq; `compute.cjs` passes it on as `usClose` before folding it
+  into the quotes). Members not on the site's lists have no saved price and are left out; the page says what share of the
+  index's weight is covered and, under 90%, that it shows the covered part only.
+- To keep it current: after each daily US quote run (step 2b), re-run the `fetch` line above with that run's `ref.json`
+  (no SEC call once cached), so SPY has a close on the quotes' day; without it the panel says the sum cannot be checked.
+- Check: `test/site-contrib.test.js` (synthetic, worked by hand), `test/pages/azizvalue-check.cjs` (the panel at 1280 and
+  390px: title, covered-part line, accent bars, tiles, source line, table).
+- First reading (31 Dec 2025 to 30 Nov 2026): 82.1% of the weight covered; at most 4 stocks made half of SPY's +7.5%.
+  To complete it, one TradingView batch round after the allowance resets (plan B3's note).
