@@ -51,21 +51,18 @@ test('Q4 EPS: a release that differs beyond rounding wins by its net-income colu
   assert.equal(t.fq.series.eps[0].value, -0.0677); assert.equal(t.fq.series.eps[0].release.restated, true);
 });
 
-test('Q4 EPS: a derived share count that is not one is refused; a missing Q4 is the year less the three quarters', () => {
+test('Q4 EPS: a derived share count that is not one is refused, and nothing is put in its place', () => {
   const fq = { ends: ['2025-09-27', '2025-12-27', '2026-03-28', '2026-06-27'], series: {
     eps: [{ value: 0.05, start: '2025-06-29', end: '2025-09-27', tag: 'EarningsPerShareDiluted' }, { value: 0.89, start: '2025-09-28', end: '2025-12-27', tag: 'EarningsPerShareDiluted' },
       { value: 1.5, start: '2025-12-28', end: '2026-03-28', tag: 'EarningsPerShareDiluted' }, { value: -198.39, unrounded: -198.39, start: '2026-03-29', end: '2026-06-27', derived: 'net_income_common / diluted_shares' }],
+    net_income_common: [{ value: 4e6, start: '2025-06-29', end: '2025-09-27' }, { value: 66e6, start: '2025-09-28', end: '2025-12-27' }, { value: 115e6, start: '2025-12-28', end: '2026-03-28' },
+      { value: -7162e6, start: '2026-03-29', end: '2026-06-27', derived: 'FY - 9M' }],
     diluted_shares: [{ value: 72.3e6 }, { value: 74.8e6 }, { value: 76.2e6 }, { value: 36.1e6, derived: '4 x FY - Q1 - Q2 - Q3' }] } };
-  const fin = { ends: ['2026-06-27'], series: { eps: [{ value: -92.96, start: '2025-06-29', end: '2026-06-27', tag: 'EarningsPerShareDiluted' }], diluted_shares: [{ value: 74.6e6 }] } };
+  const fin = { ends: ['2026-06-27'], series: { eps: [{ value: -92.96, start: '2025-06-29', end: '2026-06-27', tag: 'EarningsPerShareDiluted' }], diluted_shares: [{ value: 74.6e6 }],
+    net_income_common: [{ value: -6977e6, start: '2025-06-29', end: '2026-06-27' }] } };
   q4Eps(fq, fin);
   const e = fq.series.eps[3];
-  assert.match(e.refusedDerived, /not a share count/);
-  assert.equal(e.derived, 'FY EPS - Q1 - Q2 - Q3 EPS'); assert.ok(Math.abs(e.value - (-92.96 - 0.05 - 0.89 - 1.5)) < 1e-9);
-  assert.equal(e.start, '2026-03-29');
-  // a share count that moved more than 25% within the year (a listing year): no subtraction, the reason kept
-  fq.series.eps[3] = { value: null, start: '2026-03-29', end: '2026-06-27' }; fq.series.diluted_shares[2] = { value: 96.2e6 };
-  q4Eps(fq, fin);
-  assert.equal(fq.series.eps[3].value, null); assert.match(fq.series.eps[3].refused, /moved more than 25%/);
+  assert.equal(e.value, null); assert.match(e.refused, /not a share count/); assert.equal(e.was, -198.39);
 });
 
 test('Q4 EPS: a release figure must be plausible against the year\'s shares, and come from the net income row\'s own table', () => {

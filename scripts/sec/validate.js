@@ -47,17 +47,11 @@
 //             TradingView's is the gross figure (interest income + noninterest income).
 import { readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { splitRatio, addDays } from './statements.js';
+import { splitRatio, addDays, unitOf } from './statements.js';
 
 const val = (x) => (x && Number.isFinite(x.value) ? x.value : null);
 const filing = (x) => (x ? (x.accn ? `${x.form ?? ''} ${x.accn} filed ${x.filed}` : x.derived ? `derived: ${x.derived}${x.from?.[0]?.accn ? ` (${x.from.map((p) => (typeof p === 'string' ? p : `${p.accn}`)).join(', ')})` : ''}` : x.from ? x.from.map((p) => p.accn).join(' + ') : '') : '');
-/** the rounding unit of a figure: the largest power of ten (up to a million) that divides it */
-export function unitOf(v) {
-  if (!Number.isFinite(v) || !Number.isInteger(v) || v === 0) return 1;
-  let u = 1;
-  while (u < 1e6 && v % (u * 10) === 0) u *= 10;
-  return u;
-}
+export { unitOf }; // the rounding unit of a filed figure (statements.js: the Q4 EPS check shares it)
 const tolOf = (vals, k) => k * Math.min(...vals.map(unitOf));
 const fail = (o) => ({ ok: false, ...o });
 const pass = (o) => ({ ok: true, ...o });

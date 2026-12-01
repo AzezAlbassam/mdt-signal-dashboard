@@ -33,6 +33,22 @@
 //                 diluted; basic only when the filing files no diluted EPS for any class, Berkshire) and diluted weighted
 //                 shares are read. A ticker with no class of its own is not mapped (no class is guessed).
 //   only gaps     a mapped value is added only for a period the loader has nothing for in that line (inject below).
+// POST-HOC (2026-12-01, second round, the coordinator's decisions after the second comparison: 124 of 596 filers still
+// moved Aziz Value more than 10%). Two readings of the latest 10-K's calculation linkbase, for every 10-K filer:
+//   capex lines   (capexLines, capexSums) every purchase-of-property-and-equipment line of the cash-flow statement's
+//                 investing section (subtracted, weight -1, under the investing total): a us-gaap PP&E purchase element
+//                 (the loader's list plus PaymentsForConstructionInProcess) or the company's own element labelled as one
+//                 (CAPEX / NOT_CAPEX above), summed per period, each component kept with its element. Evidence: a
+//                 satellite operator files its main capex (payments for its satellites under construction and its own
+//                 elements) beside a small PaymentsToAcquireOtherPropertyPlantAndEquipment; the first standard tag read
+//                 gave it $5.5M of capex for 2025 where its cash-flow statement shows over $100M, and a free cash flow
+//                 13 times TradingView's. load-statements.js reads the window's filings when the sum differs.
+//   gains in OI   (gainPlacement) where a gain-on-disposal element sits in the income statement: the product of the
+//                 calculation weights up to us-gaap:OperatingIncomeLoss (+1: it adds to operating income), 0 when the
+//                 income statement holds it outside operating income, absent when the calculation does not hold it.
+//                 Boeing's 2025 operating income holds a $9.67B gain on the sale of its digital-aviation businesses
+//                 (GainLossOnDispositionOfAssets): EBITDA (statements.js) takes such gains out only where this says they
+//                 are inside operating income.
 
 const NUM = /^-?\d+(\.\d+)?([eE][-+]?\d+)?$/;
 const local = (q) => q.slice(q.indexOf(':') + 1);
@@ -275,4 +291,60 @@ export function inject(cf, extracts, has) {
     added.push({ tag: f.tag, element: f.element, accn: x.accn, start: f.start, end: f.end, val: f.val });
   }
   return { cf: { ...cf, facts: { ...cf.facts, 'us-gaap': g } }, added };
+}
+
+// ---- the latest 10-K's capex lines and gains on disposals (POST-HOC, second round: see the header)
+const PPE_ELEMENTS = new Set(['PaymentsToAcquirePropertyPlantAndEquipment', 'PaymentsToAcquireProductiveAssets', 'PaymentsToAcquireOilAndGasPropertyAndEquipment',
+  'PaymentsToExploreAndDevelopOilAndGasProperties', 'PaymentsForCapitalImprovements', 'PaymentsToAcquireOtherPropertyPlantAndEquipment', 'PaymentsForConstructionInProcess'].map((t) => `us-gaap:${t}`));
+const isCashflow = (a) => (a.kind ?? roleKind(a.role)) === 'cashflow';
+/** The purchase-of-property-and-equipment lines of a filing's investing section (its candidates, as cached):
+ *  [{ element, label }] (see the header) */
+export function capexLines(c) {
+  const labels = new Map(Object.entries(c.labels ?? {})), lab = (x) => [].concat(labels.get(x) ?? []).join(' | '), out = new Map();
+  for (const a of c.arcs ?? []) {
+    if (!isCashflow(a) || a.weight !== -1 || !/investing/i.test(`${a.from} ${lab(a.from)}`) || out.has(a.to)) continue;
+    const el = a.to, texts = [].concat(labels.get(el) ?? []).map((x) => x.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim());
+    const words = local(el).replace(/([a-z])([A-Z])/g, '$1 $2');
+    const own = !el.startsWith('us-gaap:') && !NOT_CAPEX.test(words) && !texts.some((x) => /\bof [A-Z]{2,}\b/.test(x)) && texts.find((t) => CAPEX.test(t) && !NOT_CAPEX.test(t));
+    if (PPE_ELEMENTS.has(el) || own) out.set(el, { element: el, label: own || texts[0] || local(el) });
+  }
+  return [...out.values()];
+}
+/** The capex lines' sum per period of a filing: [{ start, end, val, parts: [{ element, val }] }] */
+export function capexSums(c) {
+  const els = new Set(capexLines(c).map((l) => l.element)), by = new Map();
+  for (const f of c.facts ?? []) {
+    if (!els.has(f.el) || !f.start || f.unit !== 'USD') continue;
+    const k = `${f.start}|${f.end}`, p = by.get(k) ?? by.set(k, { start: f.start, end: f.end, parts: new Map() }).get(k);
+    p.parts.set(f.el, f.val); // a fact repeated in an inline document counts once
+  }
+  return [...by.values()].map((p) => ({ start: p.start, end: p.end, val: [...p.parts.values()].reduce((a, v) => a + v, 0), parts: [...p.parts].map(([element, val]) => ({ element, val })) }));
+}
+
+export const GAIN_TAGS = ['GainLossOnDispositionOfAssets', 'GainLossOnDispositionOfAssets1', 'GainLossOnSaleOfBusiness', 'DisposalGroupNotDiscontinuedOperationGainLossOnDisposal',
+  'GainLossOnSaleOfPropertyPlantEquipment', 'GainLossOnDispositionOfIntangibleAssets', 'GainsLossesOnSalesOfAssets'];
+const OI = 'us-gaap:OperatingIncomeLoss';
+/** Where each gain-on-disposal element sits in a filing's income statement: { accn, w: { Tag: weight } } (see the
+ *  header). A gain counted inside another gain element on its way up is given 0 (its parent stands for it). */
+export function gainPlacement(c) {
+  const arcs = (c.arcs ?? []).filter((a) => (a.kind ?? roleKind(a.role)) === 'income'), gains = new Set(GAIN_TAGS.map((t) => `us-gaap:${t}`)), w = {};
+  const up = (role, x, seen) => {
+    if (x === OI) return 1;
+    for (const a of arcs) if (a.role === role && a.to === x && !seen.has(a.from)) { const r = up(role, a.from, new Set([...seen, a.from])); if (r) return gains.has(a.from) ? 0 : a.weight * r; }
+    return 0;
+  };
+  for (const t of GAIN_TAGS) {
+    const el = `us-gaap:${t}`, roles = [...new Set(arcs.filter((a) => a.to === el).map((a) => a.role))];
+    if (!roles.length) continue;
+    w[t] = roles.map((r) => up(r, el, new Set([el]))).find((x) => x !== 0) ?? 0;
+  }
+  return { accn: c.accn ?? null, w };
+}
+
+/** The first tag of `chain` (us-gaap revenue tags, in the loader's order) that the filing's income statement
+ *  calculation holds, or null (POST-HOC, second round: an asset manager's 10-K totals its revenue, $2.87B, under
+ *  RevenueFromContractWithCustomerExcludingAssessedTax; the Revenues tag the loader read first, $0.57B, is a note's) */
+export function statementRevenueTag(c, chain) {
+  const inc = new Set((c.arcs ?? []).filter((a) => (a.kind ?? roleKind(a.role)) === 'income').flatMap((a) => [a.from, a.to]));
+  return chain.find((t) => inc.has(`us-gaap:${t}`)) ?? null;
 }

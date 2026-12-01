@@ -153,7 +153,54 @@
 //                 revenue tags (BlackRock, Nasdaq). Any other company that files revenue net of interest expense
 //                 (RevenuesNetOfInterestExpense) has that as its revenue: card issuers and lenders filed under SIC 6199
 //                 (American Express) were read on their fee revenue alone, a third to a tenth of the total.
+//
+// POST-HOC, 2026-12-01, second round: after the first round 124 of 596 filers still moved Aziz Value more than 10%
+// (scratchpad secswitch2/). The coordinator decided these definitions from the evidence (the owner asked for that):
+//   1 revenue     a broker (SIC 6200-6299) whose revenue is the gross sales of the assets it trades has its NET revenue:
+//                 the filed net revenue when tagged (RevenuesNetOfInterestExpense, as before), else revenue less the
+//                 cost of the assets sold (its cost of revenue, or the SellingExpense under which a digital-asset trader
+//                 files its "transaction expenses"), when that cost is 90-110% of the revenue of the same period
+//                 (assetsSold). Evidence: that trader's 2025 revenue of $60.4B was the coins it sold; less their cost it
+//                 is $0.6B, the figure its P/S means the same as other companies' on. revenue_gross keeps the gross;
+//                 a period of such a company with no cost tagged is left empty with the reason (never the gross).
+//                 Card issuers and lenders under SIC 6199 stay on revenue net of interest expense.
+//   2 EBITDA      operating income + D&A + tagged impairment charges, a combined restructuring-and-impairment line
+//                 (RestructuringSettlementAndImpairmentProvisions, RestructuringCostsAndAssetImpairmentCharges) counting
+//                 for them when larger (Air Products' fiscal 2025 "business and asset actions", $3.75B of mostly project
+//                 write-downs, against $0.43B tagged as impairment), - gains (+ losses) on sales of businesses or assets
+//                 (GAIN_TAGS) where the latest 10-K's calculation linkbase puts them inside operating income (Boeing's
+//                 2025 operating income holds a $9.67B gain on the sale of its digital-aviation businesses). Where the
+//                 10-K's calculation does not place a tagged gain, it is left in and the value flagged. EBITDA_DEF is
+//                 the definition in one line, kept on every EBITDA value and in meta.ebitda.definition.
+//   3 EPS         `discontinued` (IncomeLossFromDiscontinuedOperationsNetOfTax...) marks a period with discontinued
+//                 operations; eps_continuing is then the filed continuing-operations EPS, else (net income to common -
+//                 discontinued operations) / diluted shares, derived. eps stays the headline total. The models value on
+//                 the continuing figure (scripts/site/shadow.js; Occidental's Q1 2026: 3.13 total with the OxyChem sale,
+//                 0.05 from continuing operations).
+//   4 capex       loader:CapexAllLines, first in the capex_ppe list: every purchase-of-PP&E line of the investing section
+//                 of each filing's cash-flow statement, by element and label (scripts/sec/xbrl.js capexLines), summed,
+//                 each component with its element; read (load-statements.js) when the latest 10-K's lines add up to more
+//                 than the loader's tags gave for that year. Evidence: a satellite operator's main capex line is
+//                 PaymentsForConstructionInProcess ($97.1M of $102.6M in 2025), which no tag list here read; the first
+//                 standard tag found was its $5.5M of "other" equipment. Software and equipment bought for leases are
+//                 added to it as to the plain PP&E tag.
+//   5 Q4 EPS      without a filed or released figure, the derived Q4 EPS (net income to common / Q4 diluted shares) is
+//                 kept only when the year's four quarters of net income to common add up to the year and the derived
+//                 share count is a share count (half to four times the year's, and not below 90% of the shares
+//                 outstanding at the quarter's start or end); else it is empty with the reason (q4Eps, q4Why). The
+//                 year-less-three-quarters fallback is dropped: it disagreed with net income / shares.
+//   6 the 60% rule a quarter worth over 60% of its year is still refused unless the year's four quarters add up to it,
+//                 but the quarters are now taken across the line's tags (refuseQuarters after merging): per tag, years
+//                 whose quarters were filed under another tag never added up, and real lumpy quarters were refused (an
+//                 energy-storage maker's Q4 2024, $33.5M of $46.2M; a solar maker's first revenue, all in Q4 2024).
+//   also, from this round's run (the (d) list): the revenue tag the latest 10-K's income statement uses comes first
+//                 (an asset manager's Revenues tag, $0.57B, was a note's figure; its statement's total is $2.87B under
+//                 RevenueFromContractWithCustomerExcludingAssessedTax); a revenue year tagged 0 beside quarters with revenue is refused (a
+//                 bitcoin miner's fiscal 2026 10-K), and a filed EPS of the opposite sign to, or over 10 times away from,
+//                 its period's net income to common / diluted shares is refused (epsAgrees: loss years tagged as positive
+//                 EPS; a SPAC's own net income beside its target's restated EPS). Each keeps its reason; nothing replaces it.
 import { balanceAt } from '../site/debt.js';
+import { GAIN_TAGS } from './xbrl.js';
 
 export const FORMS = /^(10-K|10-Q|10-KT|10-QT)(\/A)?$/;
 export const FROM = '2009-01-01';
@@ -186,7 +233,7 @@ export const TAGS = {
   cfo_total: ['NetCashProvidedByUsedInOperatingActivities'],
   cfo_continuing: ['NetCashProvidedByUsedInOperatingActivitiesContinuingOperations'],
   cfo_discontinued: ['CashProvidedByUsedInOperatingActivitiesDiscontinuedOperations'],
-  capex_ppe: ['PaymentsToAcquirePropertyPlantAndEquipment', 'PaymentsToAcquireProductiveAssets', 'PaymentsToAcquireOilAndGasPropertyAndEquipment',
+  capex_ppe: ['loader:CapexAllLines', 'PaymentsToAcquirePropertyPlantAndEquipment', 'PaymentsToAcquireProductiveAssets', 'PaymentsToAcquireOilAndGasPropertyAndEquipment',
     'PaymentsToExploreAndDevelopOilAndGasProperties', 'PaymentsForCapitalImprovements', 'PaymentsToAcquireOtherPropertyPlantAndEquipment'],
   capex_other_ppe: ['PaymentsToAcquireOtherPropertyPlantAndEquipment'],
   capex_software: ['PaymentsToDevelopSoftware', 'PaymentsForSoftware', 'PaymentsToAcquireSoftware'],
@@ -206,6 +253,12 @@ export const TAGS = {
   other_opex: ['OtherCostAndExpenseOperating'],
   claims: ['PolicyholderBenefitsAndClaimsIncurredNet', 'BenefitsLossesAndExpenses'],
   restructuring: ['RestructuringSettlementAndImpairmentProvisions', 'RestructuringCostsAndAssetImpairmentCharges', 'RestructuringCharges'],
+  // POST-HOC, second round (2026-12-01): combined restructuring-and-impairment lines (EBITDA), a broker's cost of the
+  // assets it sold (revenue), discontinued operations (EPS for valuation)
+  imp_combined: ['RestructuringSettlementAndImpairmentProvisions', 'RestructuringCostsAndAssetImpairmentCharges'],
+  selling: ['SellingExpense'],
+  disc_ops: ['IncomeLossFromDiscontinuedOperationsNetOfTaxAttributableToReportingEntity', 'IncomeLossFromDiscontinuedOperationsNetOfTax'],
+  ...Object.fromEntries(GAIN_TAGS.map((t) => [`gain:${t}`, [t]])),
   total_equity: ['StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest', 'StockholdersEquity'],
   total_assets: ['Assets'],
   total_liabilities: ['Liabilities'],
@@ -224,11 +277,11 @@ const PER_SHARE = new Set(['eps', 'eps_continuing']); // filed only, never de-cu
 export const FIELDS = ['revenue', 'revenue_gross', 'cost_of_revenue', 'gross_profit', 'operating_income', 'net_income', 'net_income_common', 'income_continuing',
   'eps', 'eps_continuing', 'diluted_shares', 'shares_outstanding', 'cfo', 'cfo_continuing', 'capex', 'capex_ppe', 'capex_software', 'equipment_on_lease', 'fcf',
   'fcf_continuing', 'da', 'ebitda', 'dps', 'total_debt', 'leases', 'cash_sti', 'total_equity', 'total_assets', 'total_liabilities', 'liabilities_and_equity',
-  'mezzanine', 'preferred_dividends', 'impairment'];
+  'mezzanine', 'preferred_dividends', 'impairment', 'disposal_gains', 'discontinued'];
 const FLOWS = ['revenue', 'revenue_fin', 'net_interest_income', 'noninterest_income', 'interest_income', 'cost_of_revenue', 'gross_profit', 'operating_income',
   'net_income', 'profit_loss', 'nci', 'net_income_common', 'income_continuing', 'eps', 'eps_continuing', 'diluted_shares', 'cfo_total', 'cfo_continuing', 'cfo_discontinued',
   'capex_ppe', 'capex_other_ppe', 'capex_software', 'equipment_on_lease', 'da', 'dps', 'preferred_dividends', 'impairment', 'imp_goodwill', 'imp_intangible',
-  'imp_longlived', 'imp_other', 'opex', 'sga', 'rnd', 'other_opex', 'restructuring', 'claims'];
+  'imp_longlived', 'imp_other', 'opex', 'sga', 'rnd', 'other_opex', 'restructuring', 'claims', 'imp_combined', 'selling', 'disc_ops', ...GAIN_TAGS.map((t) => `gain:${t}`)];
 // lines a quarter of which cannot be most of the year, nor negative when derived (POST-HOC 2026-12-01)
 const SANE_QUARTER = new Set(['revenue', 'revenue_fin', 'cost_of_revenue']);
 const OIL_GAS = new Set(['PaymentsToAcquireOilAndGasPropertyAndEquipment', 'PaymentsToExploreAndDevelopOilAndGasProperties']);
@@ -253,6 +306,8 @@ export function yLabel(end) {
 
 /** a company's facts for one tag and unit, as filed in the forms read, newest periods included */
 export function rowsOf(cf, tag, unit = 'USD', ns = 'us-gaap') {
+  const i = tag.indexOf(':'); // 'loader:CapexAllLines': a namespace of the loader's own (load-statements.js)
+  if (i > 0) { ns = tag.slice(0, i); tag = tag.slice(i + 1); }
   return (cf?.facts?.[ns]?.[tag]?.units?.[unit] ?? []).filter((x) => FORMS.test(x.form) && typeof x.val === 'number' && x.end >= FROM);
 }
 
@@ -450,13 +505,22 @@ export function refuseQuarters(p, tag, refused = []) {
     const why = x.derived && x.value < 0 ? `a negative quarter derived as ${x.derived} (the year or the nine months is mis-tagged)`
       : yr && !adds && x.value > 0.6 * yr.value ? `${Math.round((100 * x.value) / yr.value)}% of its fiscal year (${yr.value}, ${yr.accn}): a quarter cannot be most of the year` : null;
     if (!why) continue;
-    p.q.set(e, { value: null, tag, start: x.start, end: x.end, refused: why, was: x.value, accn: x.accn ?? null, ...(x.derived ? { derived: x.derived } : {}) });
-    refused.push({ tag, period: `${x.start}..${x.end}`, value: x.value, accn: x.accn ?? null, reason: why });
+    p.q.set(e, { value: null, tag: x.tag ?? tag, start: x.start, end: x.end, refused: why, was: x.value, accn: x.accn ?? null, ...(x.derived ? { derived: x.derived } : {}) });
+    refused.push({ tag: x.tag ?? tag, period: `${x.start}..${x.end}`, value: x.value, accn: x.accn ?? null, reason: why });
     bad.add(`${x.start}|${x.end}`);
   }
+  // a filed year of 0 whose own filed quarters had revenue is a filer's tag error (POST-HOC, second round: a bitcoin
+  // miner's fiscal 2026 10-K tags Revenues 0 beside three quarters of $136-181M each)
+  for (const [e, Y] of p.y) {
+    const qs = Y.derived || Y.value !== 0 ? [] : [...p.q.values()].filter((q) => !q.derived && q.value > 0 && q.start >= Y.start && q.end <= Y.end);
+    if (!qs.length) continue;
+    const why = `the year is tagged 0 where its quarters had ${qs.map((q) => q.value).join(', ')}: a tag error in the filing`;
+    p.y.set(e, { value: null, tag: Y.tag ?? tag, start: Y.start, end: Y.end, refused: why, was: 0, accn: Y.accn ?? null });
+    refused.push({ tag: Y.tag ?? tag, period: `${Y.start}..${Y.end}`, value: 0, accn: Y.accn ?? null, reason: why });
+  }
   for (const [e, Y] of p.y) if (Y.derived && (Y.from ?? []).some((f) => bad.has(`${f.start}|${f.end}`))) {
-    p.y.set(e, { value: null, tag, start: Y.start, end: Y.end, refused: 'added up from a refused quarter', was: Y.value, derived: Y.derived });
-    refused.push({ tag, period: `${Y.start}..${Y.end}`, value: Y.value, accn: null, reason: 'added up from a refused quarter' });
+    p.y.set(e, { value: null, tag: Y.tag ?? tag, start: Y.start, end: Y.end, refused: 'added up from a refused quarter', was: Y.value, derived: Y.derived });
+    refused.push({ tag: Y.tag ?? tag, period: `${Y.start}..${Y.end}`, value: Y.value, accn: null, reason: 'added up from a refused quarter' });
   }
   return p;
 }
@@ -470,10 +534,13 @@ export function flowField(cf, tags, unit, splits, starts, avg = false, { sane = 
     const p = splitPeriods(periodsOfTag(avg || unit !== 'USD' ? rows : redate(rows), tag, starts, avg));
     dropOverlapping(p.y);
     if (avg) q4FromQuarters(p.q, p.y);
-    if (sane) refuseQuarters(p, tag, refused);
     for (const [e, x] of p.q) if (!q.has(e)) q.set(e, x);
     for (const [e, x] of p.y) if (!y.has(e)) y.set(e, x);
   }
+  // on the line's quarters of every tag (POST-HOC, second round: per tag, a year whose quarters were filed under another
+  // tag never "added up", and lumpy years were refused: an energy-storage maker's 2024, Q4 $33.5M of $46.2M, its four
+  // quarters adding up to the year across two revenue tags; a solar maker's first revenue, all in Q4 2024)
+  if (sane) refuseQuarters({ q, y }, tags[0], refused);
   return { q, y };
 }
 
@@ -543,7 +610,7 @@ const ok = (x) => x != null && Number.isFinite(x.value);
 const both = (a, b) => ok(a) && ok(b);
 const sumOf = (xs, derived) => ({ value: xs.reduce((a, x) => a + x.value, 0), start: xs[0].start, end: xs[0].end, derived, from: xs.map(cut) });
 /** the row of one period from its raw fields: the output fields, derived where the header says */
-export function derive(r, kind) {
+export function derive(r, kind, { gains = null } = {}) {
   const out = {};
   for (const f of ['cost_of_revenue', 'gross_profit', 'operating_income', 'net_income', 'net_income_common', 'income_continuing', 'eps_continuing', 'diluted_shares',
     'shares_outstanding', 'cfo_continuing', 'capex_ppe', 'capex_software', 'equipment_on_lease', 'da', 'dps', 'total_debt', 'leases', 'cash_sti', 'total_equity',
@@ -561,6 +628,12 @@ export function derive(r, kind) {
   if (kind === 'bank' || kind === 'broker') {
     out.revenue = r.revenue_fin ?? (both(r.net_interest_income, r.noninterest_income) ? sumOf([r.net_interest_income, r.noninterest_income], 'net interest income + noninterest income') : r.revenue);
     if (both(r.interest_income, r.noninterest_income)) out.revenue_gross = sumOf([r.interest_income, r.noninterest_income], 'interest and dividend income + noninterest income');
+    // a broker or trader that books the gross sales of the assets it trades: its net revenue (POST-HOC, second round)
+    const rev = out.revenue, cost = kind === 'broker' && rev && TAGS.revenue.includes(rev.tag) && rev.tag !== 'RevenuesNetOfInterestExpense' ? assetsSold(rev, r) : null;
+    if (cost) {
+      out.revenue_gross = rev;
+      out.revenue = { value: rev.value - cost.value, start: rev.start, end: rev.end, derived: `revenue - ${cost.tag} (the cost of the assets sold)`, from: [cut(rev), cut(cost)], net: true };
+    }
   } else if (r.revenue_fin?.tag === 'RevenuesNetOfInterestExpense' && r.revenue_fin.value != null) out.revenue = r.revenue_fin; // POST-HOC: a lender filed under SIC 6199
   else if (r.revenue) out.revenue = r.revenue;
   if (!out.revenue) delete out.revenue;
@@ -574,6 +647,15 @@ export function derive(r, kind) {
   const unrounded = both(nic, r.diluted_shares) && r.diluted_shares.value > 0 ? nic.value / r.diluted_shares.value : null;
   if (r.eps) out.eps = { ...r.eps, ...(unrounded != null ? { unrounded } : {}) };
   else if (unrounded != null) out.eps = { value: unrounded, unrounded, start: nic.start, end: nic.end, derived: 'net_income_common / diluted_shares', from: ['net_income_common', 'diluted_shares'] };
+  // discontinued operations: continuing-operations EPS beside the total (POST-HOC, second round; scripts/site/shadow.js
+  // values on it): the filed figure, else (net income to common - discontinued operations) / diluted shares, derived
+  const disc = ok(r.disc_ops) && r.disc_ops.value !== 0 ? r.disc_ops : null;
+  if (disc) {
+    out.discontinued = disc;
+    const u = both(nic, r.diluted_shares) && r.diluted_shares.value > 0 ? (nic.value - disc.value) / r.diluted_shares.value : null;
+    if (out.eps_continuing) { if (u != null) out.eps_continuing = { ...out.eps_continuing, unrounded: u }; }
+    else if (u != null) out.eps_continuing = { value: u, unrounded: u, start: nic.start, end: nic.end, derived: '(net_income_common - discontinued operations) / diluted_shares', from: ['net_income_common', 'discontinued', 'diluted_shares'] };
+  }
   // CFO: the total only (no hybrid with the continuing figure)
   if (r.cfo_total) out.cfo = r.cfo_total;
   else if (both(r.cfo_continuing, r.cfo_discontinued)) out.cfo = sumOf([r.cfo_continuing, r.cfo_discontinued], 'continuing + discontinued operations');
@@ -581,7 +663,9 @@ export function derive(r, kind) {
   // capex: PP&E (+ software when the PP&E tag is the plain one) + equipment bought for operating leases
   const ppe = r.capex_ppe;
   if (ppe) {
-    const add = [r.capex_software && ppe.tag === 'PaymentsToAcquirePropertyPlantAndEquipment' && r.capex_software.end === ppe.end ? r.capex_software : null,
+    // software beside the plain PP&E tag, or beside the investing section's PP&E lines read from the filings (POST-HOC,
+    // second round: those lines are PP&E only)
+    const add = [r.capex_software && (ppe.tag === 'PaymentsToAcquirePropertyPlantAndEquipment' || ppe.tag === 'loader:CapexAllLines') && r.capex_software.end === ppe.end ? r.capex_software : null,
       OIL_GAS.has(ppe.tag) && r.capex_other_ppe?.end === ppe.end ? r.capex_other_ppe : null,
       r.equipment_on_lease?.end === ppe.end ? r.equipment_on_lease : null].filter(Boolean);
     out.capex = add.length ? sumOf([ppe, ...add], [ppe, ...add].map((x) => x.tag).join(' + ')) : ppe;
@@ -590,20 +674,50 @@ export function derive(r, kind) {
     if (both(out.cfo, out.capex)) out.fcf = { value: out.cfo.value - out.capex.value, start: out.cfo.start, end: out.cfo.end, derived: 'cfo - capex', from: ['cfo', 'capex'] };
     if (both(out.cfo_continuing, out.capex)) out.fcf_continuing = { value: out.cfo_continuing.value - out.capex.value, start: out.cfo_continuing.start, end: out.cfo_continuing.end, derived: 'cfo_continuing - capex', from: ['cfo_continuing', 'capex'] };
   }
-  const imp = impairmentOf(r);
+  const imp = impairmentOf(r, true), g = disposalGains(r, gains);
   if (imp) out.impairment = imp;
-  if (both(out.operating_income, out.da)) out.ebitda = { value: out.operating_income.value + out.da.value + (imp?.value ?? 0), start: out.operating_income.start, end: out.operating_income.end,
-    derived: imp ? 'operating_income + da + impairment' : 'operating_income + da', from: imp ? ['operating_income', 'da', 'impairment'] : ['operating_income', 'da'] };
+  if (g.inside) out.disposal_gains = g.inside;
+  if (both(out.operating_income, out.da)) {
+    out.ebitda = { value: out.operating_income.value + out.da.value + (imp?.value ?? 0) - (g.inside?.value ?? 0), start: out.operating_income.start, end: out.operating_income.end,
+      derived: ['operating_income + da', imp && ' + impairment', g.inside && ' - disposal_gains'].filter(Boolean).join(''), from: ['operating_income', 'da', ...(imp ? ['impairment'] : []), ...(g.inside ? ['disposal_gains'] : [])], definition: EBITDA_DEF,
+      ...(g.unplaced.length ? { flag: `gains on disposals tagged (${g.unplaced.map((x) => `${x.tag} ${x.value}`).join(', ')}) whose place in operating income the latest 10-K's calculation does not show: left in` } : {}) };
+  }
   return out;
+}
+
+/** The definition of EBITDA here, in one line (the page's source line for it) */
+export const EBITDA_DEF = 'EBITDA = operating income + depreciation and amortisation + impairment charges (combined restructuring-and-impairment lines included) - gains (+ losses) on sales of businesses or assets that sit inside operating income, from the SEC filings';
+
+/** A broker's cost of the assets it sold in the period (POST-HOC, second round): its cost of revenue, else the
+ *  SellingExpense a digital-asset trader files its "transaction expenses" under, when it is at least 90% of the gross
+ *  revenue of the same period (the revenue is the gross sales of assets, not fees); else null */
+export function assetsSold(rev, r) {
+  if (!ok(rev) || !(rev.value > 0)) return null;
+  return [r.cost_of_revenue, r.selling].find((c) => ok(c) && c.start === rev.start && c.end === rev.end && c.value >= 0.9 * rev.value && c.value <= rev.value * 1.1) ?? null;
+}
+
+/** The gains (net of losses) on sales of businesses or assets inside operating income (POST-HOC, second round):
+ *  { inside: { value: sum of weight x value, ... } | null, unplaced: [the tagged gains the latest 10-K's calculation
+ *  does not place] }. `gains`: xbrl.js gainPlacement of the latest 10-K ({ w: { Tag: weight } }), or null (not read). */
+export function disposalGains(r, gains) {
+  const tagged = GAIN_TAGS.map((t) => r[`gain:${t}`]).filter((x) => ok(x) && x.value !== 0);
+  const inside = tagged.filter((x) => gains?.w?.[x.tag]), unplaced = tagged.filter((x) => !(gains?.w && x.tag in gains.w));
+  if (!inside.length) return { inside: null, unplaced };
+  const value = inside.reduce((a, x) => a + gains.w[x.tag] * x.value, 0);
+  return { inside: { value, start: inside[0].start, end: inside[0].end, tag: inside.map((x) => x.tag).join(' + '), derived: `inside operating income in the calculation of 10-K ${gains.accn}`, from: inside.map(cut) }, unplaced };
 }
 
 /** the impairment charges of a period (EBITDA adds them back, POST-HOC): AssetImpairmentCharges (the aggregate), else
  *  the sum of goodwill (with intangibles when one tag holds both), other intangibles, long-lived assets and the rest.
  *  Only positive charges; none tagged: null. */
-export function impairmentOf(r) {
-  if (ok(r.impairment) && r.impairment.value > 0) return r.impairment;
+export function impairmentOf(r, combined = false) {
   const parts = [r.imp_goodwill, r.imp_goodwill?.tag === 'GoodwillAndIntangibleAssetImpairment' ? null : r.imp_intangible, r.imp_longlived, r.imp_other].filter((x) => ok(x) && x.value > 0);
-  return parts.length ? (parts.length === 1 ? parts[0] : sumOf(parts, parts.map((x) => x.tag).join(' + '))) : null;
+  const base = ok(r.impairment) && r.impairment.value > 0 ? r.impairment : parts.length ? (parts.length === 1 ? parts[0] : sumOf(parts, parts.map((x) => x.tag).join(' + '))) : null;
+  // `combined` (EBITDA, POST-HOC second round): a combined restructuring-and-impairment line (Air Products' "business and
+  // asset actions", $3.75B in fiscal 2025, RestructuringSettlementAndImpairmentProvisions) holds the impairments: the
+  // larger of it and the impairments alone, never both
+  const c = combined && ok(r.imp_combined) && r.imp_combined.value > 0 ? r.imp_combined : null;
+  return c && !(base?.value >= c.value) ? c : base;
 }
 
 /** Why revenue - cost of revenue is not the gross profit (POST-HOC: CVS's CostOfGoodsAndServicesSold leaves out its
@@ -663,7 +777,7 @@ export function fiscalQuarterOf(cf, end) {
 
 /** The statements of one company: { cik, name, kind, splits, fq, fin, meta, notes }. sic: from its submissions; ipo: the
  *  period end of its first 10-Q/10-K as a public company (earlier periods are flagged preIpo). */
-export function buildStatements(cf0, { sic = null, ipo = null, listed = null } = {}) {
+export function buildStatements(cf0, { sic = null, ipo = null, listed = null, gains = null, revenueTag = null } = {}) {
   const kind = kindOf(sic), notes = [], refused = [];
   const { cf, fixed: scaled } = fixShareScale(cf0);
   if (scaled.length) notes.push(`share counts tagged in thousands or millions, multiplied back: ${scaled.length} facts (${[...new Set(scaled.map((x) => x.factor))].join(', ')})`);
@@ -671,7 +785,14 @@ export function buildStatements(cf0, { sic = null, ipo = null, listed = null } =
   if (unplaced.length) notes.push(`split ratio tagged but not dated by any pair of filings: ${unplaced.join(', ')} (not applied)`);
   if (unconfirmed.length) notes.push(`share-count jumps no split confirms: ${unconfirmed.map((u) => `${u.ratio} (${u.window.join('..')})`).join(', ')} (not applied)`);
   const starts = yearStarts(cf);
-  const flows = Object.fromEntries(FLOWS.map((f) => [f, PER_SHARE.has(f) ? epsField(cf, splits, TAGS[f]) : flowField(cf, TAGS[f], UNIT[f] ?? 'USD', splits, starts, AVG.has(f), { sane: SANE_QUARTER.has(f), refused })]));
+  // the revenue tag of the latest 10-K's income statement first (POST-HOC, second round; not for banks): a tag the
+  // statement does not use is a note's figure; a broker's net-revenue chain takes it in place of Revenues
+  const tags = { ...TAGS };
+  if (revenueTag && kind !== 'bank') {
+    tags.revenue = [revenueTag, ...TAGS.revenue.filter((t) => t !== revenueTag)];
+    if (revenueTag !== 'Revenues' && revenueTag !== 'RevenuesNetOfInterestExpense') tags.revenue_fin = ['RevenuesNetOfInterestExpense', revenueTag];
+  }
+  const flows = Object.fromEntries(FLOWS.map((f) => [f, PER_SHARE.has(f) ? epsField(cf, splits, tags[f]) : flowField(cf, tags[f], UNIT[f] ?? 'USD', splits, starts, AVG.has(f), { sane: SANE_QUARTER.has(f), refused })]));
   const build = (key) => canonicalEnds(Object.values(flows).map((x) => x[key])).map(({ end, all }) => {
     const r = {};
     for (const [f, x] of Object.entries(flows)) { const v = all.map((e) => x[key].get(e)).find(Boolean); if (v) r[f] = v; }
@@ -680,7 +801,7 @@ export function buildStatements(cf0, { sic = null, ipo = null, listed = null } =
     if (b.debt) r.total_debt = { value: b.debt.v, end, tag: b.debt.parts.map((p) => p.tag).join(' + '), how: b.debt.how, from: fromParts(b.debt.parts) };
     if (b.opl || b.finl) r.leases = { value: (b.opl?.v ?? 0) + (b.finl?.v ?? 0), end, tag: [b.opl && 'operating', b.finl && 'finance'].filter(Boolean).join(' + '), from: fromParts([...(b.opl?.parts ?? []), ...(b.finl?.parts ?? [])]) };
     if (b.cash) r.cash_sti = { value: b.cash.v, end, tag: b.cash.parts.map((p) => p.tag).join(' + '), from: fromParts(b.cash.parts) };
-    const row = derive(r, kind);
+    const row = derive(r, kind, { gains });
     if (ipo && end < ipo) for (const v of Object.values(row)) v.preIpo = true;
     return { end, row };
   });
@@ -693,6 +814,11 @@ export function buildStatements(cf0, { sic = null, ipo = null, listed = null } =
   const qRows = build('q'), yAll = build('y'), yRows = listed ? yAll.filter((x) => x.end >= addDays(listed, -7)) : yAll;
   if (yRows.length < yAll.length) notes.push(`${yAll.length - yRows.length} fiscal year(s) ending before its first 10-K (for the year ended ${listed}) left out`);
   const fq = shape(qRows, qLabel), fin = shape(yRows, yLabel);
+  // a broker whose revenue is the gross sales of assets in some periods: a period without the cost of those assets is
+  // not on the same basis, and is left empty with the reason (POST-HOC, second round), never the gross figure
+  if ([...fq.series.revenue, ...fin.series.revenue].some((x) => x.net)) for (const p of [fq, fin]) p.series.revenue = p.series.revenue.map((x, i) => (x.value == null || x.net || !TAGS.revenue.includes(x.tag) || x.tag === 'RevenuesNetOfInterestExpense' ? x
+    : { value: null, start: x.start, end: x.end, tag: x.tag, refused: 'gross sales of assets: the cost of the assets sold is not tagged for this period, so no net revenue', was: x.value, accn: x.accn ?? null }));
+  for (const p of [fq, fin]) epsAgrees(p);
   q4Eps(fq, fin);
   fq.fiscal = qRows.map((x) => fiscalQuarterOf(cf, x.end));
   fin.fiscalYear = yRows.map((x) => fiscalYearOf(cf, x.end));
@@ -702,6 +828,7 @@ export function buildStatements(cf0, { sic = null, ipo = null, listed = null } =
     for (const v of [...fq.series[f], ...fin.series[f]]) if (v.value != null) { const t = v.derived && !v.tag ? `derived: ${v.derived}` : v.tag; tags[t] = (tags[t] ?? 0) + 1; }
     meta[f] = { tags, ...(Object.keys(tags).filter((t) => !t.startsWith('derived')).length > 1 ? { mixed: true } : {}) };
   }
+  meta.ebitda.definition = EBITDA_DEF;
   if (FINANCIAL.has(kind)) {
     meta.gross_profit.notMeaningful = `a ${kind} has no gross profit`;
     for (const f of ['fcf', 'fcf_continuing']) meta[f].notMeaningful = `a ${kind}'s cash flow from operations is not a business's: no free cash flow`;
@@ -714,37 +841,76 @@ export function buildStatements(cf0, { sic = null, ipo = null, listed = null } =
     ...(ipo ? { ipo } : {}), ...(listed ? { listed } : {}), ...(cf.predecessor ? { predecessor: cf.predecessor } : {}), fq, fin, meta };
 }
 
-/** Fiscal Q4 EPS (POST-HOC 2026-12-01). The derived Q4 (net income to common / Q4 diluted shares) is refused when the Q4
- *  share count it used is not a share count: not positive, below half the year's diluted shares, or above four times
- *  them (a quarter's average cannot exceed four times the year's; a listing year's Q4 can be twice it) (an optical-parts maker's
- *  fiscal 2026: 4 x 74.6M - 78.3M - 87.8M - 96.2M = 36.1M, the year being a loss year on basic shares and the quarters
- *  profitable ones on diluted shares). A Q4 with no EPS is then the year's filed EPS less the three quarters' filed EPS,
- *  flagged `derived: 'FY EPS - Q1 - Q2 - Q3 EPS'`, only when every quarter's diluted share count is within 25% of the
- *  year's (else the subtraction means nothing; the reason is kept); the earnings release (applyReleases) replaces it. */
+/** Fiscal Q4 EPS with no filed figure (POST-HOC 2026-12-01; second round, the coordinator's decision 5): the derived
+ *  figure, net income to common / Q4 diluted shares (derive), is kept only when both pass their checks; otherwise Q4 EPS
+ *  is left empty with the reason (the earnings release, applyReleases, can still give the company's own cents). Never a
+ *  figure that disagrees with net income / shares: the earlier fallback (the year's EPS less the three quarters') is
+ *  dropped, as it disagreed with net income / shares wherever the share count moved.
+ *    net income   the year's four quarters of net income to common add up to the year's figure, within 2.5 units of the
+ *                 coarsest rounding of the five or 1% of the quarters' sizes, checked where the year's figures are under
+ *                 more than one tag (a tag mixed within the year: a 2025 listing's Q4 came out
+ *                 +$21.2M from a nine-month figure of another basis, the year being a $0.9M loss);
+ *    shares       a derived Q4 count is a share count: positive, between half and four times the year's diluted shares,
+ *                 and not below 90% of the shares outstanding at both the quarter's start and end, where both are
+ *                 filed and not over 1.5 times the year's diluted count (a quarter's weighted count
+ *                 cannot fall below both; a bitcoin miner's Q4 2025 came out at 247.5M as 4 x 340.7M less three quarters
+ *                 of which two were profitable, on diluted counts, against 371M outstanding at both ends: -2.80 a share
+ *                 for a real -1.87). */
 export function q4Eps(fq, fin) {
   fin.ends.forEach((end, j) => {
     const i = fq.ends.indexOf(end), e = fq.series.eps[i];
-    if (i < 0 || (e?.value != null && !e.derived)) return;
-    const sh = fq.series.diluted_shares[i], fy = fin.series.diluted_shares[j]?.value;
-    if (e?.value != null && e.derived === 'net_income_common / diluted_shares' && sh?.derived && !(sh.value > 0 && fy > 0 && sh.value >= 0.5 * fy && sh.value <= 4 * fy))
-      fq.series.eps[i] = { value: null, start: e.start, end, refused: `Q4 diluted shares derived as ${Math.round(sh.value)} (${sh.derived}) against ${fy} for the year: not a share count`, was: e.value };
-    if (fq.series.eps[i]?.value != null) return;
-    const Y = fin.series.eps[j];
-    if (Y?.value == null || Y.derived || !Y.start) return;
-    const ks = fq.ends.map((_, k) => k).filter((k) => k < i && fq.series.eps[k]?.value != null && !fq.series.eps[k].derived && fq.series.eps[k].start >= Y.start && fq.ends[k] < end);
-    const three = ks.map((k) => fq.series.eps[k]);
-    if (three.length !== 3) return;
-    // only on a steady share count: each quarter's diluted shares within 25% of the year's (a listing year's EPS is on a
-    // fraction of the year's shares, and the subtraction then means nothing: 34.00 for a company losing 0.30 a quarter)
-    if (!(fy > 0) || ks.some((k) => !(Math.abs(fq.series.diluted_shares[k]?.value / fy - 1) <= 0.25))) {
-      if (!fq.series.eps[i]?.refused) fq.series.eps[i] = { value: null, start: e?.start ?? null, end, refused: 'no Q4 EPS: the share count moved more than 25% within the year, so the year less three quarters is not one' };
-      return;
-    }
-    const last = three.reduce((a, x) => (x.end > a.end ? x : a));
-    fq.series.eps[i] = { ...(fq.series.eps[i]?.refused ? { refusedDerived: fq.series.eps[i].refused } : {}), value: Y.value - three.reduce((a, x) => a + x.value, 0), start: addDays(last.end, 1), end,
-      derived: 'FY EPS - Q1 - Q2 - Q3 EPS', from: [Y, ...three].map((x) => ({ value: x.value, tag: x.tag, accn: x.accn ?? null, start: x.start, end: x.end })) };
+    if (i < 0 || (e?.value != null && !e.derived) || e?.refused) return;
+    const why = q4Why(fq, fin, i, j);
+    // nothing derived: the reason kept as `missing` (not `refused`: the loader still reads the filings for it, gapsOf)
+    if (e?.value == null) { if (why && fq.series.net_income_common?.[i]?.value != null) fq.series.eps[i] = { ...e, value: null, end, missing: why }; return; }
+    if (why) fq.series.eps[i] = { value: null, start: e.start ?? null, end, refused: why, was: e.value };
   });
   return fq;
+}
+/** A filed EPS that its own period's net income to common / diluted shares contradicts is refused, with the reason
+ *  (POST-HOC, second round): the opposite sign (a deep-sea miner tags its yearly loss per share as positive, 0.83 for a
+ *  $320M loss on 385M shares), or more than 10 times away (a share count tagged in thousands; a SPAC's own 2020 net loss
+ *  of $2.4M beside its merged target's restated EPS of -0.82 on 99M shares). Within 10 times is left alone: per-class
+ *  EPS of multi-class companies sits 2-3.5 times from net income / one class's shares. The filed EPS at least 0.05 (and,
+ *  for a sign, net income / shares too). */
+export function epsAgrees(p) {
+  p.series.eps = p.series.eps.map((e, i) => {
+    const nic = p.series.net_income_common?.[i]?.value, sh = p.series.diluted_shares?.[i]?.value;
+    if (e?.value == null || e.derived || !Number.isFinite(nic) || !(sh > 0)) return e;
+    const u = nic / sh, r = u / e.value;
+    if (Math.abs(e.value) < 0.05 || (r > 0 ? r >= 0.1 && r <= 10 : Math.abs(u) < 0.05)) return e;
+    return { value: null, start: e.start, end: e.end, tag: e.tag, accn: e.accn ?? null, was: e.value, refused: `the filed EPS ${e.value} disagrees with the period's net income to common / diluted shares (${nic} / ${Math.round(sh)} = ${u.toFixed(2)}): ${r < 0 ? 'opposite sign' : 'over 10 times apart'}, a tag error in the filings` };
+  });
+  return p;
+}
+/** the rounding unit of a filed figure: the largest power of ten (up to a million) that divides it */
+export function unitOf(v) {
+  if (!Number.isFinite(v) || !Number.isInteger(v) || v === 0) return 1;
+  let u = 1;
+  while (u < 1e6 && v % (u * 10) === 0) u *= 10;
+  return u;
+}
+/** why the derived Q4 EPS at fq index i (fiscal year at fin index j) is not kept, or null */
+export function q4Why(fq, fin, i, j) {
+  const nic = fq.series.net_income_common?.[i], Y = fin.series.net_income_common?.[j], sh = fq.series.diluted_shares?.[i], fy = fin.series.diluted_shares?.[j]?.value;
+  if (!ok(nic)) return 'no Q4 EPS: no net income to common for the quarter';
+  if (!ok(Y) || !Y.start) return 'no Q4 EPS: no net income to common for the year to check the quarter against';
+  const qs = fq.series.net_income_common.filter((x) => ok(x) && x.start >= Y.start && x.end <= Y.end);
+  // checked only when the year's figures are under more than one tag: within one tag, Q4 = FY - 9M is the tag's own,
+  // and the diluted numerator is not additive (convertible interest is added back only in the quarters where it dilutes)
+  // within 2.5 units of the coarsest rounding, or 1% of the quarters' absolute sizes (a quarter restated by a few
+  // thousand dollars in a later 10-Q is not a mixed tag)
+  const sum = qs.reduce((a, x) => a + x.value, 0), tol = Math.max(2.5 * Math.min(...[Y, ...qs].map((x) => unitOf(x.value))), 0.01 * qs.reduce((a, x) => a + Math.abs(x.value), 0));
+  if (new Set([Y, ...qs].map((x) => x.tag)).size > 1 && (qs.length !== 4 || Math.abs(sum - Y.value) > tol)) return `no Q4 EPS: the year's quarters of net income to common (${qs.length}, adding up to ${sum}) are not its ${Y.value}`;
+  if (!ok(sh) || !(sh.value > 0)) return 'no Q4 EPS: no diluted share count for the quarter';
+  if (!sh.derived) return null;
+  if (!(fy > 0 && sh.value >= 0.5 * fy && sh.value <= 4 * fy)) return `Q4 diluted shares derived as ${Math.round(sh.value)} (${sh.derived}) against ${fy ?? null} for the year: not a share count`;
+  const so = [i > 0 && span(fq.ends[i - 1], fq.ends[i]) <= 100 ? fq.series.shares_outstanding?.[i - 1] : null, fq.series.shares_outstanding?.[i]].filter((x) => ok(x) && x.value > 0).map((x) => x.value);
+  // both ends needed (shares issued late in a quarter leave its average below the end's count); a count of outstanding
+  // shares over 1.5 times the year's diluted shares holds classes outside the EPS (an Up-C's class B), and is not used.
+  // ponytail: no upper bound on outstanding shares: a balance sheet's count can be one class of several (diluted counts all)
+  if (so.length === 2 && Math.min(...so) <= 1.5 * fy && sh.value < 0.9 * Math.min(...so)) return `Q4 diluted shares derived as ${Math.round(sh.value)} (${sh.derived}): below the ${Math.round(Math.min(...so))} shares outstanding at the quarter's start or end`;
+  return null;
 }
 
 /** the company's own name for the fiscal year ending at `end`: the fiscal-year focus of the 10-K that first reported it */

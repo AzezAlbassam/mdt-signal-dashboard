@@ -17,12 +17,19 @@
 // values are added under the standard tag for those periods only, each with its element and accession, and the
 // statements are built again. The instances are not cached (megabytes each); their extract is, as
 // xbrlx_<cik>_<accession>.json in the cache. What stays empty is counted per line in the stock's `ext.remaining`.
+// POST-HOC (2026-12-01, second round; statements.js header, decisions 2 and 4): the latest 10-K's own XBRL is read for
+// every 10-K filer (latestTenK, filingCandidates): where its gains on disposals sit in its income statement (xbrl.js
+// gainPlacement, for EBITDA), and the purchase-of-PP&E lines of its investing section (capexLines). When those lines add
+// up, for the 10-K's year, to more than 1% away from the loader's PP&E capex (capexAllLines), the filings covering the
+// site's window are read too and their lines' sums go in as loader:CapexAllLines (s.capexLines says what was read).
+// Banks, brokers and insurers are not read for capex (no free cash flow for them). The revenue tag its income statement
+// uses goes first in the revenue chain (statements.js `revenueTag`).
 import { readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { secGet } from './fetch.js';
 import { join } from 'node:path';
 import { buildStatements, filerType, mergePredecessor, rowsOf, firstReport, releaseEps, releaseRows, applyReleases, TAGS, span } from './statements.js';
-import { parseInstance, parseCalc, parseLabels, candidates, mapCandidates, inject } from './xbrl.js';
+import { parseInstance, parseCalc, parseLabels, candidates, mapCandidates, inject, capexLines, capexSums, gainPlacement, statementRevenueTag } from './xbrl.js';
 import { balanceAt } from '../site/debt.js';
 
 const symbolsOf = (dir) => [...new Set(readdirSync(`${dir}/lists`).filter((f) => f.endsWith('.json'))
@@ -148,11 +155,11 @@ const DEBT_TAGS = ['LongTermDebtNoncurrent', 'LongTermDebtAndCapitalLeaseObligat
   'NotesPayableCurrent', 'ShortTermBorrowings', 'CommercialPaper', 'OtherShortTermBorrowings', 'LongTermDebt', 'LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities', 'DebtLongtermAndShorttermCombinedAmount'];
 const OWN = new Set([...TAGS.revenue, ...TAGS.revenue_fin, ...TAGS.capex_ppe, ...TAGS.eps, ...DEBT_TAGS].map((t) => `us-gaap:${t}`));
 
-/** One filing's values for the standard lines (xbrl.js mapCandidates), its candidates from the cache or read from its
- *  instance and linkbases (those not cached) */
-export function filingExtract(cik, f, ticker, get, cacheDir) {
+/** One filing's candidates (xbrl.js candidates: its statements' facts, labels and calculation arcs), from the cache or
+ *  read from its instance and linkbases (then cached) */
+export function filingCandidates(cik, f, get, cacheDir) {
   const acc = f.accn.replace(/-/g, ''), file = cacheDir ? join(cacheDir, `xbrlx_${+cik}_${acc}.json`) : null;
-  if (file && existsSync(file)) { const c = JSON.parse(readFileSync(file, 'utf8')); if (c.v === 3 || (c.v === 2 && !c.class)) return c.none ? c : mapCandidates(c, READ, ticker, OWN); } // v2 without a class: no class rows kept
+  if (file && existsSync(file)) { const c = JSON.parse(readFileSync(file, 'utf8')); if (c.v === 3 || (c.v === 2 && !c.class)) return c; } // v2 with a class: no class rows kept, read again
   const base = `https://www.sec.gov/Archives/edgar/data/${+cik}/${acc}/`, idx = get(`${base}index.json`);
   const names = (idx?.directory?.item ?? []).map((x) => x.name);
   const inst = names.find((n) => /_htm\.xml$/i.test(n)) ?? names.find((n) => /\.xml$/i.test(n) && !/(_cal|_def|_lab|_pre)\.xml$|FilingSummary|MetaLinks/i.test(n));
@@ -167,7 +174,12 @@ export function filingExtract(cik, f, ticker, get, cacheDir) {
     out = candidates(parseInstance(xml ?? ''), arcs, labels, { accn: f.accn, form: f.form, filed: f.filed, report: f.report, instance: inst });
   }
   if (file) writeFileSync(file, JSON.stringify(out));
-  return out.none ? out : mapCandidates(out, READ, ticker, OWN);
+  return out;
+}
+/** One filing's values for the standard lines (xbrl.js mapCandidates) */
+export function filingExtract(cik, f, ticker, get, cacheDir) {
+  const c = filingCandidates(cik, f, get, cacheDir);
+  return c.none ? c : mapCandidates(c, READ, ticker, OWN);
 }
 
 /** whether the loader already holds a value for (tag's line, period): the line's whole tag list, or a balance sheet's debt */
@@ -180,6 +192,31 @@ export function holdsFor(cf) {
   };
 }
 
+/** the company's latest 10-K with XBRL in its submissions: { accn, form, report, filed } or null */
+export function latestTenK(sub) {
+  const r = sub?.filings?.recent, j = r?.form?.findIndex((f, i) => f === '10-K' && +(r.isXBRL?.[i] ?? 1) && r.reportDate[i]) ?? -1;
+  return j < 0 ? null : { accn: r.accessionNumber[j], form: '10-K', report: r.reportDate[j], filed: r.filingDate[j], primary: r.primaryDocument[j] };
+}
+
+/** The loader's capex of the year without software and equipment for leases (the PP&E part, as derive() adds it) */
+const ppePart = (x) => (!x || x.value == null ? null : x.from ? x.from.filter((p) => TAGS.capex_ppe.includes(p.tag)).reduce((a, p) => a + p.value, 0) : TAGS.capex_ppe.includes(x.tag) ? x.value : null);
+/** The capex lines of the investing section (xbrl.js capexSums) of every filing covering the site's window, when the
+ *  latest 10-K's lines for its year differ from the loader's PP&E figure by more than 1%: { rows (facts of the tag
+ *  loader:CapexAllLines, one per filing and period, each with its elements), info } or null */
+export function capexAllLines(s, c10, k10, candidatesOf, sub) {
+  const year = capexSums(c10).find((x) => x.end === k10.report && span(x.start, x.end) >= 350 && span(x.start, x.end) <= 380);
+  const k = s.fin.ends.findIndex((e) => Math.abs(span(e, k10.report)) <= 7), have = k < 0 ? null : ppePart(s.fin.series.capex[k]);
+  if (!(year?.val > 0) || (have != null && Math.abs(year.val - have) <= 0.01 * year.val)) return null;
+  const want = [...s.fq.ends.slice(-WINDOW).map((end) => ({ field: 'capex', kind: 'q', end })), ...s.fin.ends.slice(-YEARS).map((end) => ({ field: 'capex', kind: 'y', end }))];
+  const files = [k10, ...filingsFor(want, s, sub).filter((f) => f.accn !== k10.accn)], rows = [];
+  for (const f of files) {
+    const c = f === k10 ? c10 : candidatesOf(f);
+    if (c.none) continue;
+    for (const x of capexSums(c)) rows.push({ start: x.start, end: x.end, val: x.val, accn: f.accn, form: f.form, filed: f.filed, element: x.parts.map((p) => p.element).join(' + '), parts: x.parts });
+  }
+  return { rows, info: { year: k10.report, accn: k10.accn, lines: capexLines(c10), sum: year.val, loader: have, filings: files.length } };
+}
+
 export function loadOne(t, cik, get, years = 4, cacheDir = null) {
   const sub = get(`https://data.sec.gov/submissions/CIK${cik}.json`);
   const type = filerType(sub);
@@ -189,7 +226,10 @@ export function loadOne(t, cik, get, years = 4, cacheDir = null) {
   const old = predecessorOf(cf, get);
   if (old) cf = mergePredecessor(cf, old);
   const listed = firstTenK(sub, get)?.period ?? null, opts = { sic: sub?.sic ?? null, ipo: firstReport(sub), listed };
-  let s = buildStatements(cf, opts);
+  // the latest 10-K's own XBRL (POST-HOC, second round): where its gains on disposals sit, and its capex lines
+  const k10 = process.env.XBRL !== '0' ? latestTenK(sub) : null, c10 = k10 ? filingCandidates(cik, k10, get, cacheDir) : null;
+  if (c10 && !c10.none) { opts.gains = gainPlacement(c10); opts.revenueTag = statementRevenueTag(c10, TAGS.revenue); }
+  let s = buildStatements(cf, opts), cfNow = cf;
   // the gaps, from the filings' own XBRL
   // (a second round when the first one changes what is a gap: borrowings found in a 10-K make its 10-Qs' missing ones gaps)
   const gaps = gapsOf(s);
@@ -202,13 +242,17 @@ export function loadOne(t, cik, get, years = 4, cacheDir = null) {
       for (const f of fresh) read.set(f.accn, filingExtract(cik, f, t, get, cacheDir));
       const r = inject(cf, [...read.values()], holds);
       added = r.added;
-      if (added.length) s = buildStatements(r.cf, opts);
+      if (added.length) { cfNow = r.cf; s = buildStatements(r.cf, opts); }
       left = gapsOf(s);
     }
     const count = (gs) => gs.reduce((c, g) => ({ ...c, [g.field]: (c[g.field] ?? 0) + 1 }), {}), extracts = [...read.values()];
     s.ext = { gaps: count(gaps), filings: extracts.length, unread: extracts.filter((x) => x.none).length, added: added.length, maps: [...new Map(extracts.flatMap((x) => x.maps ?? []).map((m) => [`${m.line}|${m.element}`, m])).values()],
       classes: [...new Set(extracts.map((x) => x.class).filter(Boolean))], remaining: count(left) };
   }
+  // capex: every purchase-of-PP&E line of the investing section, when the latest 10-K's lines add up to more than the
+  // loader's tags give for that year (POST-HOC, second round)
+  const all = c10 && !c10.none && !['bank', 'broker', 'insurer'].includes(s.kind) ? capexAllLines(s, c10, k10, (f) => filingCandidates(cik, f, get, cacheDir), sub) : null;
+  if (all) { const ext = s.ext; s = buildStatements({ ...cfNow, facts: { ...cfNow.facts, loader: { CapexAllLines: { units: { USD: all.rows } } } } }, opts); s.capexLines = all.info; if (ext) s.ext = ext; }
   if (years) applyReleases(s, (s.releases = releasesFor(s, sub, get, years)));
   return { row: { cik, type, name: s.name, sic: s.sic, kind: s.kind, quarters: s.fq.labels.length, years: s.fin.labels.length, ...(old ? { predecessor: s.predecessor.cik } : {}) }, s };
 }
