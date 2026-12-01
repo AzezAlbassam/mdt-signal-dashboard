@@ -84,18 +84,16 @@ run's SEC filing documents; create it if missing). D = date and hour in Asia/Riy
     publish: the page reads secx at load.)
 11. The site, when step 7 found a change: progress/AZIZVALUE-SITE.md "First data, and every update", steps 2 to 4,
     as one heavy job (no other running): export the whole database to <scratchpad>/sdb (a subagent; the collections
-    listed there and in progress/AZIZVALUE-HANDOFF.md, `secx` and `sh` included), `node scripts/build-stocks-page.js`,
-    `NODE_PATH=$(npm root -g) node scripts/site/compute.cjs <scratchpad>/sdb <scratchpad>/computed.json`,
-    `node scripts/site/snapshot.js <scratchpad>/computed.json > <scratchpad>/snapshot.json`, the Shariah parity check
-    `NODE_PATH=$(npm root -g) node scripts/site/compute.cjs --shariah-check <scratchpad>/sdb <scratchpad>/snapshot.json`
+    listed there and in progress/AZIZVALUE-HANDOFF.md), then step 3 of AZIZVALUE-SITE.md exactly as written there
+    (since 2026-12-01 the SEC statements are the site's default: load-statements.js from its cache re-reads the
+    companies that filed, validate.js, build-stocks-page.js, `compute.cjs --statements <scratchpad>/secstmt/out`,
+    sector.js, snapshot.js with the azsector rows), the Shariah parity check with the same `--statements` flag
     (must end with "No difference"), `npm test` and `NODE_PATH=$(npm root -g) node test/pages/azizvalue-check.cjs`
     (all pass), then `node scripts/site/seal.js site/data/public-key.pem <scratchpad>/snapshot.json >
     site/data/snapshot.enc.json`, commit it alone ("Earnings watch D: site snapshot"), push (a refused push as in step 9),
     and wait for the "azizvalue" workflow on that commit to succeed (`gh api repos/{owner}/{repo}/commits/<sha>/check-runs`).
     Any failure: `git checkout -- site/data`, do not push; report it (the stocks page from steps 9-10 stays published).
-    The plain files (computed.json, snapshot.json, sdb) stay in the scratchpad. The SEC statements source
-    (scripts/sec/statements.js, load-statements.js) is not what the site reads yet (compute.cjs --statements is a shadow
-    run); once it is switched, its reload for the changed companies is added here, calling those scripts as they are.
+    The plain files (computed.json, snapshot.json, sdb) stay in the scratchpad.
 12. Settle the state, only after every step above passed: `node scripts/watch/new-filings.js settle W/state.json
     W/refresh.json` (no refresh this run, or step 10's second failure: `node scripts/watch/new-filings.js settle
     W/state.json`). It prints what settled, what is still pending, and "GAVE UP" for a 10-Q or 10-K that SEC's company
