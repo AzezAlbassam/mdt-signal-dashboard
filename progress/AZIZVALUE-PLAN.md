@@ -190,6 +190,11 @@ then deploy and check the live page.
   pre-registered addendum (protocol committed before results), and where two methods are close, both offered as a
   choice. The goal is the closest to the price a year later; the result is kept even when no method wins.
 
+- [x] D6 (2026-12-01, the owner's decisions after the look-ahead correction): financials stay on today's method
+  («البنوك مانغير نخليها»; corrected Holm p 0.097), and utilities stay too («المرافق بعد…»; the original study's corrected
+  p 0.042 passed, but addendum 2's held-out years 2024-25 did not confirm it). Rule S (semiconductors) holds; both second
+  options are withdrawn by their own rule; rules E and Mp hold on the corrected year rule (progress note in sector.js r6).
+
 ## Part C: checking, before anything is called finished
 
 - [ ] C1. An outside comparison for each number family, on five favourites the owner picks: P/E and P/S history against
