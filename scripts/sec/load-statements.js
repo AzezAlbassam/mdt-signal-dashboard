@@ -1,5 +1,5 @@
 // Load the SEC statements (scripts/sec/statements.js) of every US stock of the owner's lists.
-//   node scripts/sec/load-statements.js <export dir> <out dir> [cache dir]
+//   node scripts/sec/load-statements.js <export dir> <out dir> [cache dir] [hand list.json]
 // <export dir>: an export of the stocks page's database (lists/<id>.json hold the symbols). Writes, in <out dir>:
 //   stocks/<EXCHANGE>_<TICKER>.json  one company's { fq, fin, meta, splits, ... } (buildStatements)
 //   golden/<TICKER>.json             the same for the companies of test/fixtures/sec-golden.json
@@ -24,6 +24,13 @@
 // site's window are read too and their lines' sums go in as loader:CapexAllLines (s.capexLines says what was read).
 // Banks, brokers and insurers are not read for capex (no free cash flow for them). The revenue tag its income statement
 // uses goes first in the revenue chain (statements.js `revenueTag`).
+// POST-HOC (2026-12-01, third round; xbrl.js header): [hand list.json] is the per-company hand list of the company's own
+// elements that ARE capex (the private stocks database, collection azsec, document hand: it names the owner's stocks, so
+// it is never a file of this repository). Shape: { companies: { "<CIK, 10 digits>": { elements: [{ element: "<local
+// name, no prefix>", quote, source }] } } }. Only the elements and their CIK are read here; the quote and source are the
+// evidence, for the reader. A listed element counts in that company's capex lines (capexLines), nowhere else.
+// POST-HOC (2026-12-01, third round, after the final run): a window year whose filings link their cash-flow statement in
+// no calculation role gets its capex lines from company facts (olderYears).
 import { readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { secGet } from './fetch.js';
@@ -203,8 +210,8 @@ const ppePart = (x) => (!x || x.value == null ? null : x.from ? x.from.filter((p
 /** The capex lines of the investing section (xbrl.js capexSums) of every filing covering the site's window, when the
  *  latest 10-K's lines for its year differ from the loader's PP&E figure by more than 1%: { rows (facts of the tag
  *  loader:CapexAllLines, one per filing and period, each with its elements), info } or null */
-export function capexAllLines(s, c10, k10, candidatesOf, sub) {
-  const year = capexSums(c10).find((x) => x.end === k10.report && span(x.start, x.end) >= 350 && span(x.start, x.end) <= 380);
+export function capexAllLines(s, c10, k10, candidatesOf, sub, hand = new Set(), cf = null) {
+  const year = capexSums(c10, hand).find((x) => x.end === k10.report && span(x.start, x.end) >= 350 && span(x.start, x.end) <= 380);
   const k = s.fin.ends.findIndex((e) => Math.abs(span(e, k10.report)) <= 7), have = k < 0 ? null : ppePart(s.fin.series.capex[k]);
   if (!(year?.val > 0) || (have != null && Math.abs(year.val - have) <= 0.01 * year.val)) return null;
   const want = [...s.fq.ends.slice(-WINDOW).map((end) => ({ field: 'capex', kind: 'q', end })), ...s.fin.ends.slice(-YEARS).map((end) => ({ field: 'capex', kind: 'y', end }))];
@@ -212,12 +219,48 @@ export function capexAllLines(s, c10, k10, candidatesOf, sub) {
   for (const f of files) {
     const c = f === k10 ? c10 : candidatesOf(f);
     if (c.none) continue;
-    for (const x of capexSums(c)) rows.push({ start: x.start, end: x.end, val: x.val, accn: f.accn, form: f.form, filed: f.filed, element: x.parts.map((p) => p.element).join(' + '), parts: x.parts });
+    for (const x of capexSums(c, hand)) rows.push({ start: x.start, end: x.end, val: x.val, accn: f.accn, form: f.form, filed: f.filed, element: x.parts.map((p) => p.element).join(' + '), parts: x.parts });
   }
-  return { rows, info: { year: k10.report, accn: k10.accn, lines: capexLines(c10), sum: year.val, loader: have, filings: files.length } };
+  const older = cf ? olderYears(s, rows, cf) : []
+  return { rows: [...rows, ...older], info: { year: k10.report, accn: k10.accn, lines: capexLines(c10, hand), sum: year.val, loader: have, filings: files.length, ...(hand.size ? { hand: [...hand] } : {}), ...(older.length ? { fromFacts: older.map((r) => r.end) } : {}) } };
+}
+/** POST-HOC (2026-12-01, third round, after the final run showed it on the satellite operator): a fiscal year of the
+ *  window that no filing's statement calculation covers (its older 10-Ks link their cash-flow statement in no
+ *  calculation role, only in a consolidating note, so their lines are not read) gets, from company facts, the year's
+ *  own capex tag plus the us-gaap PP&E elements (xbrl.js PPE_ELEMENTS) the company's later statements list as capex
+ *  lines, as filed for exactly that year in ONE 10-K (the latest that reports the year under any of them: a later 10-K
+ *  may re-tag a line, and the two tags must not be added). Only when that gives at least two lines, none of them
+ *  the total PaymentsToAcquireProductiveAssets, adding up to no more than the year's net cash used in investing in
+ *  that 10-K. Evidence: a satellite operator's 2018 10-K prints its network construction costs
+ *  (us-gaap:PaymentsForConstructionInProcess, a capex line of its later statements) beside its property additions; the
+ *  year had only the second. */
+export function olderYears(s, rows, cf) {
+  const seen = new Set(rows.flatMap((r) => (r.parts ?? []).map((p) => p.element)).filter((e) => e.startsWith('us-gaap:')).map((e) => e.slice(8))), out = [];
+  const n = s.fin.ends.length;
+  for (let i = Math.max(0, n - YEARS); i < n; i++) {
+    const x = s.fin.series.capex[i];
+    if (!x?.start || !x.end || rows.some((r) => Math.abs(span(r.start, x.start)) <= 7 && Math.abs(span(r.end, x.end)) <= 7)) continue;
+    const own = [x, ...(Array.isArray(x.from) ? x.from : [])].map((p) => p?.tag).filter((t) => TAGS.capex_ppe.includes(t) && !t.includes(':'));
+    // one filing's figures only (the latest 10-K reporting the year under any of these elements): a later 10-K may
+    // re-tag the same line under another element, and the two must not be added
+    const found = [...new Set([...own, ...seen])].flatMap((t) => rowsOf(cf, t).filter((y) => y.start === x.start && y.end === x.end && /^10-K/.test(y.form)).map((y) => ({ element: `us-gaap:${t}`, val: y.val, accn: y.accn, filed: y.filed })));
+    const last = found.sort((a, b) => b.filed.localeCompare(a.filed))[0];
+    const parts = last ? [...new Map(found.filter((p) => p.accn === last.accn).map((p) => [p.element, p])).values()] : [];
+    // a total element (PaymentsToAcquireProductiveAssets) beside its own parts, or lines that add up to more than the
+    // year's net cash used in investing, are not one statement's siblings: the year keeps its own figure (an oil and
+    // gas producer's 2018: its total and two of its parts, 1.5 times its capex)
+    const inv = rowsOf(cf, 'NetCashProvidedByUsedInInvestingActivities').find((y) => y.accn === last?.accn && y.start === x.start && y.end === x.end)?.val;
+    const sum = parts.reduce((a, p) => a + p.val, 0);
+    if (parts.length < 2 || parts.some((p) => p.element === 'us-gaap:PaymentsToAcquireProductiveAssets') || !(inv < 0) || sum > -inv * 1.001) continue;
+    out.push({ start: x.start, end: x.end, val: sum, accn: last.accn, form: '10-K', filed: last.filed, element: parts.map((p) => p.element).join(' + '), parts: parts.map(({ element, val }) => ({ element, val })), how: 'company facts: the year has no statement-linked filing' });
+  }
+  return out;
 }
 
-export function loadOne(t, cik, get, years = 4, cacheDir = null) {
+/** The hand-listed capex elements of one company (see the header): a Set of local element names */
+export const handFor = (doc, cik) => new Set((doc?.companies?.[String(cik).padStart(10, '0')]?.elements ?? []).map((e) => String(e.element).replace(/^[^:]*:/, '')));
+
+export function loadOne(t, cik, get, years = 4, cacheDir = null, hand = new Set()) {
   const sub = get(`https://data.sec.gov/submissions/CIK${cik}.json`);
   const type = filerType(sub);
   if (type !== 'domestic') return { row: { cik, type, name: sub?.name ?? null } };
@@ -251,15 +294,16 @@ export function loadOne(t, cik, get, years = 4, cacheDir = null) {
   }
   // capex: every purchase-of-PP&E line of the investing section, when the latest 10-K's lines add up to more than the
   // loader's tags give for that year (POST-HOC, second round)
-  const all = c10 && !c10.none && !['bank', 'broker', 'insurer'].includes(s.kind) ? capexAllLines(s, c10, k10, (f) => filingCandidates(cik, f, get, cacheDir), sub) : null;
+  const all = c10 && !c10.none && !['bank', 'broker', 'insurer'].includes(s.kind) ? capexAllLines(s, c10, k10, (f) => filingCandidates(cik, f, get, cacheDir), sub, hand, cfNow) : null;
   if (all) { const ext = s.ext; s = buildStatements({ ...cfNow, facts: { ...cfNow.facts, loader: { CapexAllLines: { units: { USD: all.rows } } } } }, opts); s.capexLines = all.info; if (ext) s.ext = ext; }
   if (years) applyReleases(s, (s.releases = releasesFor(s, sub, get, years)));
   return { row: { cik, type, name: s.name, sic: s.sic, kind: s.kind, quarters: s.fq.labels.length, years: s.fin.labels.length, ...(old ? { predecessor: s.predecessor.cik } : {}) }, s };
 }
 
 function main() {
-  const [dir, out, cache] = process.argv.slice(2);
-  if (!dir || !out) { console.error('usage: node scripts/sec/load-statements.js <export dir> <out dir> [cache dir]'); process.exit(1); }
+  const [dir, out, cache, handFile] = process.argv.slice(2);
+  if (!dir || !out) { console.error('usage: node scripts/sec/load-statements.js <export dir> <out dir> [cache dir] [hand list.json]'); process.exit(1); }
+  const handDoc = handFile ? JSON.parse(readFileSync(handFile, 'utf8')) : null, handData = handDoc?.data ?? handDoc;
   const cacheDir = cache ?? `${out}/../cache`, others = [`${cacheDir}/../../secforeign/cache`].filter(existsSync);
   const get = secGet(cacheDir, others);
   const cikOf = Object.fromEntries(Object.values(get('https://www.sec.gov/files/company_tickers.json') ?? {}).map((r) => [r.ticker, String(r.cik_str).padStart(10, '0')]));
@@ -270,13 +314,13 @@ function main() {
   for (const [i, sym] of symbols.entries()) {
     const t = sym.split(':')[1], cik = cikOf[t] ?? cikOf[t.replace('.', '-')] ?? cikOf[t.replace('/', '-')];
     if (!cik) { index[sym] = { type: 'no CIK' }; continue; }
-    const { row, s } = loadOne(t, cik, get, years, cacheDir);
+    const { row, s } = loadOne(t, cik, get, years, cacheDir, handFor(handData, cik));
     index[sym] = row;
     if (s) writeFileSync(`${out}/stocks/${sym.replace(/[^A-Za-z0-9._-]/g, '_')}.json`, JSON.stringify({ sym, at, ...s }));
     process.stderr.write(`\r${i + 1}/${symbols.length} ${sym}        `);
   }
   const golden = existsSync('test/fixtures/sec-golden.json') ? Object.keys(JSON.parse(readFileSync('test/fixtures/sec-golden.json', 'utf8')).companies ?? {}) : [];
-  for (const t of golden) { const { s } = loadOne(t, cikOf[t], get, years, cacheDir); if (s) writeFileSync(`${out}/golden/${t}.json`, JSON.stringify({ sym: t, at, ...s })); }
+  for (const t of golden) { const { s } = loadOne(t, cikOf[t], get, years, cacheDir, handFor(handData, cikOf[t])); if (s) writeFileSync(`${out}/golden/${t}.json`, JSON.stringify({ sym: t, at, ...s })); }
   writeFileSync(`${out}/index.json`, JSON.stringify(index, null, 1));
   const by = (k) => Object.entries(index).filter(([, r]) => r.type === k).map(([s]) => s);
   writeFileSync(`${out}/foreign.txt`, by('foreign').join('\n') + '\n');

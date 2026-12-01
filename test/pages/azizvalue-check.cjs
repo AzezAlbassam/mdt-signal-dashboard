@@ -94,6 +94,12 @@ const mk = (i) => {
       cfo12: f10q(-6e8, { how: 'its fiscal year to 2025-12-31 plus 9 months to 2026-09-30 less the same months a year earlier' }), rd12: f10q(5e8, { how: 'its fiscal year to 2025-12-31 plus 9 months to 2026-09-30 less the same months a year earlier' }) } })
   extra.push({ ...mk(6), sym: 'NYSE:OILZ', fav: false, q: { ...mk(6).q, description: 'Oilz Energy Corp' },
     sector: { rule: 'E', sic: 1311, sicd: 'Crude Petroleum & Natural Gas', how: 'SIC 1311', sm: { v: 1e10, nd: 2e9, sh: 1e8, rep: '2025-12-31', filed: '2026-02-20', how: 'no dimension' } } })
+  // the switch to SEC statements (compute.cjs --statements; shadow.js secInfo is `sec`): a stock whose fiscal Q4 EPS was
+  // refused, so it has no twelve-month EPS and its earnings models say the SEC's reason; the source line names its filings
+  const SEC_EPS = 'In its SEC filings, diluted EPS for Q4 2025 is left empty: Q4 diluted shares derived as 41,200,000 (4 x FY - Q1 - Q2 - Q3): below the 52,900,000 shares outstanding at the quarter\'s start or end'
+  extra.push({ ...mk(11), sym: 'NASDAQ:SECZ', fav: false, statements: 'sec', peNow: null, q: { ...mk(11).q, description: 'Secz Mining Inc', earnings_per_share_diluted_ttm: null, price_earnings_ttm: null },
+    fair: { ...mk(11).fair, values: { ...mk(11).fair.values, pe: null, peg: null, graham: null } },
+    sec: { at: '2026-12-01T10:13:25.280Z', latest: { form: '10-Q', end: '2026-09-30', filed: '2026-11-05', accn: 'x' }, ebitda: 'EBITDA = operating income + depreciation and amortisation + impairment charges, from the SEC filings', why: { eps: SEC_EPS } } })
   market.coins = { btc: { name: 'Bitcoin', src: 'test', d: [['2026-09-30', 95000], ['2026-11-26', 90000]] } }
   // StockCharts' Pring Bottom Fisher as compute.cjs passes it from the azpring documents: a made-up wave with a dip to -24
   // on 1 Apr 2026 and a strong bottom (-33) on 1 Oct 2025, the older days from the ten-year chart, the last day read from
@@ -296,6 +302,12 @@ const mk = (i) => {
       const eurS = snap.stocks.find((o) => o.m === 'us' && /EUR/.test(detailOf(o.sym).tg?.none ?? '')), tgE = await tgOf(eurS)
       check(`${tag}: a company that reports in another currency says so, draws nothing, and its key numbers give the same reason`, tgE.title === `$${eurS.s}'s balance sheet is not read for this panel` && tgE.sub === 'It reports in EUR, not US dollars; this panel does not convert currencies.' && tgE.tiles.length === 0 && /Tangible book a share It reports in EUR/.test(tgE.keys), [tgE.title, tgE.sub])
       check(`${tag}: nothing unformatted in the wind-up panel, and no sideways scroll`, [tg0, tgS, tgB, tgE].every((x) => !/undefined|NaN|\bnull\b|\[object/.test(x.text)) && (await noScroll()), [tg0, tgS, tgB, tgE].map((x) => x.text.match(/undefined|NaN|\bnull\b|\[object/)?.[0]))
+      // a stock on SEC statements: the models list names its filings, and a model with no value says the SEC's reason
+      await open(snap.stocks.find((o) => o.sym === 'NASDAQ:SECZ'))
+      const sz = await page.evaluate(() => ({ src: document.getElementById('modelsSrc').textContent, pe: [...document.querySelectorAll('#models .model')].find((m) => /P\/E against its own history/.test(m.textContent))?.querySelector('.mwhy')?.textContent ?? '', keys: document.getElementById('keys').textContent }))
+      check(`${tag}: a stock on SEC statements: its models list names the source as SEC filings with the latest filing and the EBITDA definition`, /Statements: SEC filings \(10-K and 10-Q\), read through the SEC's XBRL on 1 Dec 2026\. The latest: Form 10-Q for the quarter ended 30 Sep 2026, filed 5 Nov 2026\. EBITDA = operating income \+ depreciation and amortisation \+ impairment charges\.$/.test(sz.src), sz.src)
+      check(`${tag}: a model with no value because of the SEC data says the SEC's reason, and so does its key number`, sz.pe === SEC_EPS && sz.keys.includes(SEC_EPS), [sz.pe, sz.keys.slice(0, 200)])
+      check(`${tag}: a stock computed before the switch names no statements source`, !/Statements:/.test((await (async () => { await open(first); return page.textContent('#modelsSrc') })())))
       for (const o of whys) {
         await open(o)
         const why = detailOf(o.sym).debt.none, got = await page.evaluate(() => ({ title: document.getElementById('debtTitle').textContent, sub: document.getElementById('debtSub').textContent, tiles: document.querySelectorAll('#debtTiles .tile').length, bars: document.querySelectorAll('#debtSvg rect').length, text: document.getElementById('debtPanel').innerText }))

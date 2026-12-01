@@ -6,7 +6,7 @@ import zlib from 'node:zlib'
 import { seal, open, publicFromPrivate } from '../scripts/site/crypto.js'
 import { azizValue, whyMissing, MODELS, FAMILIES } from '../scripts/site/aziz.js'
 import { extraModels, ownMedian, peerMedians, R } from '../scripts/site/models.js'
-import { buildSnapshot, bucketOf, keyNumbers, suspect } from '../scripts/site/snapshot.js'
+import { buildSnapshot, bucketOf, keyNumbers, suspect, statementsSource } from '../scripts/site/snapshot.js'
 import { hostedPage } from '../scripts/site/build.js'
 import { documentsOf } from '../scripts/site/upload.js'
 import { planFor, rowsOf } from '../scripts/site/quotes.js'
@@ -552,4 +552,42 @@ test('logos: the file name is the company name, with legal suffixes off or whole
   assert.deepEqual(candidates('Oracle Corporation'), ['oracle', 'oracle-corporation'])
   assert.deepEqual(candidates('Hims & Hers Health, Inc.'), ['hims-and-hers-health', 'hims-and-hers-health-inc'])
   assert.deepEqual(candidates('Alphabet Inc. Class A'), ['alphabet', 'alphabet-inc-class-a'])
+})
+
+test('SEC statements (the switch): a model or key number whose input is missing in the SEC data says the SEC reason; the source is named', () => {
+  const EPS = 'In its SEC filings, diluted EPS for Q4 2025 is left empty: Q4 diluted shares derived as 7 (4 x FY - Q1 - Q2 - Q3): below the 9 shares outstanding'
+  const sec = { at: '2026-12-01T10:00:00Z', latest: { form: '10-Q', end: '2026-09-30', filed: '2026-11-05', accn: 'x' }, ebitda: 'EBITDA = operating income + D&A, from the SEC filings', why: { eps: EPS } }
+  const base = stock(), s = stock({ statements: 'sec', sec, peNow: null, q: { ...base.q, earnings_per_share_diluted_ttm: null }, fair: { ...base.fair, values: { ...base.fair.values, pe: null, peg: null, graham: null } } })
+  const by = Object.fromEntries(azizValue(s).models.map((m) => [m.k, m]))
+  assert.equal(by.pe.why, EPS); assert.equal(by.peg.why, EPS); assert.equal(by.graham.why, EPS)
+  assert.match(by.pbj.why, /P\/B is above 4/) // its input is there: the engine's own reason stays
+  // a model that does not apply to a bank keeps that reason
+  const bank = stock({ statements: 'sec', sec: { ...sec, why: { fcf: 'In its SEC filings, free cash flow ...' } }, q: { ...base.q, free_cash_flow_ttm: null }, in: { ...base.in, fcf: null }, fair: { ...base.fair, profile: 'Financial', values: { ...base.fair.values, dcf: null } } })
+  assert.match(azizValue(bank).models.find((m) => m.k === 'pfcf').why, /^Not used for a bank or insurer/)
+  // "usual for banks" in a data-missing reason is not a bank rule: the SEC reason is said
+  const noE = stock({ statements: 'sec', sec: { ...sec, why: { ebitda: 'In its SEC filings, EBITDA ...' } }, in: { ...base.in, ebitda: null }, fair: { ...base.fair, values: { ...base.fair.values, ev: null } } })
+  assert.equal(azizValue(noE).models.find((m) => m.k === 'ev').why, 'In its SEC filings, EBITDA ...')
+  assert.equal(Object.fromEntries(keyNumbers(s).map((r) => [r.k, r])).pe.why, EPS)
+  // the same stock on TradingView's statements: the generic reasons
+  const tv = { ...s, statements: 'tradingview' }
+  assert.notEqual(azizValue(tv).models.find((m) => m.k === 'pe').why, EPS); assert.equal(keyNumbers(tv).find((r) => r.k === 'pe').why, 'Not reported by the data source')
+  // no twelve months in the SEC data: its sales say so instead of "It has no sales yet"
+  const nt = stock({ statements: 'sec', sec: { ...sec, why: { ttm: 'the last twelve months cannot be added up: no four consecutive quarters with results up to Q3 2026' } }, q: { ...base.q, total_revenue_ttm: null, price_sales_current: null } })
+  assert.equal(keyNumbers(nt).find((r) => r.k === 'ps').why, 'In its SEC filings, the last twelve months cannot be added up: no four consecutive quarters with results up to Q3 2026')
+  // no 10-K yet
+  assert.equal(azizValue(stock({ statements: 'sec', sec: { ...sec, why: { fin: 'its SEC filings hold no annual report (10-K) yet, so there is no fiscal year to value' } }, hasFin: false, noFin: true })).note, 'Its SEC filings hold no annual report (10-K) yet, so there is no fiscal year to value')
+  // the inputs are there, but too little history: the empty fiscal year is said beside the engine's reason
+  const H = 'In its SEC filings, sales for fiscal 2023 is left empty: no revenue is tagged that the loader reads'
+  const hs = stock({ statements: 'sec', sec: { ...sec, why: {}, hist: { revenue: H } }, fair: { ...base.fair, values: { ...base.fair.values, ps: null } } })
+  assert.equal(azizValue(hs).models.find((m) => m.k === 'ps').why, 'Too few months with a usable P/S in the last 5 years: in its SEC filings, sales for fiscal 2023 is left empty: no revenue is tagged that the loader reads')
+  // short SEC statements (from its first annual report): said beside the engine's reason
+  const sh = stock({ statements: 'sec', sec: { ...sec, why: {} }, hist: [{ y: 2025 }, { y: 2026 }], fair: { ...base.fair, values: { ...base.fair.values, ps: null } } })
+  assert.equal(azizValue(sh).models.find((m) => m.k === 'ps').why, 'Too few months with a usable P/S in the last 5 years: its SEC statements give only 2 fiscal years (2025 to 2026)')
+  // no sales in the SEC data: the note says the SEC's reason, not "It has no sales yet"
+  const R = 'In its SEC filings, sales for Q3 2026 is left empty: no revenue is tagged that the loader reads'
+  const pre = stock({ statements: 'sec', sec: { ...sec, why: { revenue: R } }, q: { ...base.q, total_revenue_ttm: null }, fair: { profile: 'Pre-revenue', blend: 2, capped: [], values: { cash: 2 } } })
+  assert.equal(azizValue(pre).note, `${R}; so it is read as having no sales, and nothing is valued`)
+  assert.equal(azizValue({ ...pre, statements: 'tradingview' }).note, 'It has no sales yet, so there is nothing to value')
+  assert.deepEqual(statementsSource(s), { kind: 'sec', form: '10-Q', end: '2026-09-30', filed: '2026-11-05', at: '2026-12-01', ebitda: sec.ebitda })
+  assert.deepEqual(statementsSource(tv), { kind: 'tradingview' }); assert.equal(statementsSource(base), null)
 })

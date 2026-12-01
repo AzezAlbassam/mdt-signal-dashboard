@@ -9,14 +9,16 @@ in order. Report to him in Saudi dialect, short, tickers as `$TICKER`.
 ## How to work here without breaking anything
 
 1. A push that touches `site/**` or `scripts/site/**` DEPLOYS to https://azizvalue.web.app. Never commit half-done
-   site work. Commit only after `npm test` (655) and `NODE_PATH=$(npm root -g) node test/pages/azizvalue-check.cjs`
-   (154 checks, 1280px and 390px) pass, you have looked at real-data screenshots, and the snapshot is sealed. After the
+   site work. Commit only after `npm test` (866) and `NODE_PATH=$(npm root -g) node test/pages/azizvalue-check.cjs`
+   (216 checks, 1280px and 390px) pass, you have looked at real-data screenshots, and the snapshot is sealed. After the
    push, wait for the "azizvalue" workflow to succeed and check the live page; Firestore must still answer 403 to a
    visitor who is not signed in.
 2. Update steps (all in AZIZVALUE-SITE.md): export the stocks artifact database to a scratchpad folder (a subagent;
-   collections cache, q, qsnap, lists, meta, fvlog, azq, azfwd, azdeep, azdebt, sh, azlogo, secx, azchange), `node scripts/site/market.js`,
-   `node scripts/site/debt.js …` when statements changed, `compute.cjs`, `snapshot.js`, `fwdlog.js`,
-   `compute.cjs --shariah-check` (must report no difference), `seal.js`, commit, push.
+   collections cache, q, qsnap, lists, meta, fvlog, azq, azfwd, azdeep, azdebt, sh, azlogo, secx, azchange, azsec), `node scripts/site/market.js`,
+   `node scripts/site/debt.js …` when statements changed, the SEC statements (`node scripts/sec/load-statements.js
+   <export> <out> <cache> <export>/azsec/hand.json`, then `validate.js`), `compute.cjs --statements <out>` (the DEFAULT
+   since 2026-12-01; `--statements none` is the way back to TradingView's saved statements), `snapshot.js`, `fwdlog.js`,
+   `compute.cjs --statements <out> --shariah-check` (must report no difference), `seal.js`, commit, push.
 3. The repository is PUBLIC. His stock list and anything that names his stocks stay in the scratchpad, in private
    artifact documents and in the sealed snapshot. Public market series (FRED, index and sector-fund prices) may be
    committed. His email is never written anywhere; SEC_USER_AGENT is never printed and goes to sec.gov hosts only.
@@ -103,8 +105,8 @@ stale, say so on the page. The debt panel hides net debt when the filed total di
 their test on past years (B1), the sector rotation graph (B2; needs 12 TradingView price calls, A5), each stock's
 share of the S&P 500's gain (B3), dividend-yield valuation (B4), announced buybacks from SEC 8-Ks (B5), a choice of
 starting date for the two lines (B7), gold for "This year so far" (A4), the staged quote refresh (A6), deeper prices
-(A8). Blocked until he chooses a statements source: A1, A7, B6, B8 (SEC company facts are the recommendation; debt.js
-already reads them).
+(A8). A1, A7, B6, B8 waited for a statements source: since 2026-12-01 the site's statements are the SEC's
+(AZIZVALUE-SITE.md "Statements from the SEC"), so they can be built on `<out>/stocks` now.
 
 ## Done outside the orders, 2026-11-30 (his requests)
 
@@ -122,7 +124,10 @@ already reads them).
   logo id per symbol, when its connection's allowance permits (it was spent on 2026-11-30).
 - Colours (his request): page #ECE0C2, cards #F4EAD2 (a darker cream); the PDF prints on the card colour.
 
-- SEC statements source (2026-11-30, his go-ahead «أبدا إلان»), BUILT AND MEASURED, NOT SWITCHED: `scripts/sec/statements.js`,
+- SEC statements source (2026-11-30, his go-ahead «أبدا إلان»), BUILT AND MEASURED; SWITCHED ON 2026-12-01 for the site
+  (AZIZVALUE-SITE.md "Statements from the SEC": US 10-K/10-Q filers on SEC filings, foreign filers and Saudi stocks on
+  TradingView's saves; reasons shown where the SEC data has no value; capex hand list `azsec/hand`; the stocks page is not
+  switched). The history: `scripts/sec/statements.js`,
   `load-statements.js <export> <out> [cache]`, `validate.js <out> <export> [golden]`, `fetch.js` (cached, 4/s, contact on
   stdin). Output (names his stocks) only in the scratchpad (secstmt/out). Golden: 15 companies' cash-flow lines read
   from the filings, 180/180 to the dollar. FCF = CFO − (PP&E + software + equipment for operating leases); banks none.
@@ -145,7 +150,8 @@ already reads them).
 
 ## Waiting for his answer (ask once, do not decide for him)
 
-- A statements source to replace TradingView (recommended: SEC company facts, US filers from 2009).
+- (Answered: the SEC is the site's statements source since 2026-12-01.) Whether his own stocks page should switch too
+  (what it takes: AZIZVALUE-SITE.md "Statements from the SEC").
 - (Answered 2026-11-30, «وسع قائمة SEC ويكون مواكب اي شي نضيفه»: the weekly run now also loads the US stocks of his
   list outside data/fq into the stocks page's database, `secx`; progress/SHARIAH-REFRESH.md step 3b.)
 - Add "not a fatwa" wording to the Shariah panel (the original plan asks for it; neither page has it).

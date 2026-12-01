@@ -30,6 +30,14 @@
 //                  carries its reason (`why`: the loader's refusal, or why no continuing EPS) for the page to show
 //                  instead of a number. `sources.ebitda` is the definition of EBITDA in one line (statements.js
 //                  EBITDA_DEF), the page's source line for it.
+//                  POST-HOC (2026-12-01, the switch: SEC statements become the site's default, and every value missing
+//                  in the SEC data must show its reason): (d) an empty cell the loader gave no reason for gets one from
+//                  what the same period holds (emptyWhy: no revenue tagged, no cost of revenue, no cash from operations,
+//                  no capex line, no operating income or D&A ...). (e) secInfo(sec) is what the site says about the
+//                  stock's SEC statements: the newest filing read, the EBITDA definition, and per line the sentence for
+//                  its first empty cell in the twelve months' quarters or the latest fiscal year (compute.cjs: `s.sec`).
+//                  The site's models and key numbers say that sentence where their input is missing (aziz.js secWhy,
+//                  snapshot.js keyNumbers).
 //   window         the same years and quarters the TradingView save covered (from its first label on; with no save,
 //                  the last 16, the page's own length), so a longer SEC history does not move a median by itself.
 //   period ends    cache.fyEnd and q.fqEnd are the SEC's last fiscal-year and quarter ends; fetchedAt is when the SEC
@@ -69,7 +77,57 @@ export function cell(k, series, i, free) {
     return { value, basis: 'continuing operations', total: num(k, x), ...(value == null ? { why: 'discontinued operations in the period, and no continuing-operations EPS filed or derivable' } : {}) }
   }
   const value = num(k, x)
-  return value == null && (x?.refused || x?.missing) ? { value, why: x.refused ?? x.missing } : { value }
+  return value == null ? { value, why: x?.refused ?? x?.missing ?? emptyWhy(k, series, i) } : { value }
+}
+/** POST-HOC (2026-12-01, the switch: every value missing in the SEC data shows its reason): why a cell the loader left
+ *  empty without a reason of its own is empty, from what the same period holds; null when nothing is known to say. */
+export function emptyWhy(k, series, i) {
+  const has = (f) => val(series[f]?.[i]) != null, own = (f) => series[f]?.[i]?.refused ?? series[f]?.[i]?.missing
+  const why = {
+    revenue: () => 'no revenue is tagged that the loader reads (none under the standard revenue elements, none mapped from the filing\'s own)',
+    gross_profit: () => own('revenue') ?? (!has('revenue') ? 'no revenue is tagged, so no gross profit' : own('cost_of_revenue') ?? 'no cost of revenue is tagged, so no gross profit'),
+    net_income: () => 'no net income is tagged',
+    eps: () => (!has('net_income') ? 'no net income is tagged, so no EPS' : !has('diluted_shares') ? 'no diluted EPS and no diluted share count are tagged' : 'no diluted EPS is tagged'),
+    fcf: () => (!has('cfo') ? own('cfo') ?? 'no cash from operations is tagged, so no free cash flow' : own('capex') ?? 'no capital expenditure line is read, so no free cash flow'),
+    ebitda: () => (!has('operating_income') ? own('operating_income') ?? 'no operating income is tagged, so no EBITDA' : own('da') ?? 'no depreciation and amortisation is tagged, so no EBITDA'),
+    operating_income: () => 'no operating income is tagged',
+  }[k]
+  return why ? why() : null
+}
+
+// the names the page's sentences use for the lines (secInfo)
+const LINE = { revenue: 'sales', gross_profit: 'gross profit', net_income: 'net income', eps: 'diluted EPS', fcf: 'free cash flow', ebitda: 'EBITDA', operating_income: 'operating income', total_debt: 'debt', cash_sti: 'cash and short-term investments' }
+/** What the site says about a stock's SEC statements (POST-HOC 2026-12-01, the switch; compute.cjs attaches it as
+ *  `s.sec`, snapshot.js and aziz.js read it): { at, latest: { form, end, filed, accn }, ebitda (the definition),
+ *  why: { <line>: the sentence for the first empty cell, newest first, among the four quarters of the twelve months
+ *  (secTtm) and the latest fiscal year; `fin`: no fiscal year; `ttm`: no four consecutive quarters }, hist: { <line>:
+ *  the sentence for the newest empty cell among the last 6 fiscal years, the history the models' usual multiples read } }. */
+export function secInfo(sec, free = debtFree(sec)) {
+  const q = sec.fq ?? { labels: [], ends: [], series: {} }, y = sec.fin ?? { labels: [], ends: [], series: {} }, why = {}, hist = {}
+  const t = secTtm(q, free), M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  // a period by its end date (the labels are calendar quarters; a fiscal quarter can end in another month)
+  const on = (d, l) => (d ? `${+d.slice(8, 10)} ${M[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}` : l)
+  if (!t.secTtm) why.ttm = q.labels.length ? `the last twelve months cannot be added up: no four consecutive quarters with results up to the quarter ended ${on(q.ends?.at(-1), q.labels.at(-1))}` : 'the last twelve months cannot be added up: no quarter is filed'
+  if (!y.labels.length) why.fin = 'its SEC filings hold no annual report (10-K) yet, so there is no fiscal year to value'
+  const qi = t.secTtm ? [3, 2, 1, 0].map((d) => q.labels.indexOf(t.secTtm.to) - d).reverse() : []
+  for (const k of Object.keys(LINE)) {
+    const spots = [...qi.map((i) => [q, i, `the quarter ended ${on(q.ends?.[i], q.labels[i])}`]), ...(y.labels.length ? [[y, y.labels.length - 1, `the fiscal year ended ${on(y.ends?.at(-1), y.labels.at(-1))}`]] : [])]
+    for (const [h, i, label] of spots) {
+      const c = cell(k, h.series, i, free)
+      if (c.value == null) { why[k] = `In its SEC filings, ${LINE[k]} for ${label} is left empty: ${c.why ?? (k === 'total_debt' ? 'no borrowings are tagged for that date' : 'not tagged')}`; break }
+    }
+    for (let i = y.labels.length - 1; i >= Math.max(0, y.labels.length - 6); i--) {
+      const c = cell(k, y.series, i, free)
+      if (c.value == null) { hist[k] = `In its SEC filings, ${LINE[k]} for the fiscal year ended ${on(y.ends?.[i], y.labels[i])} is left empty: ${c.why ?? (k === 'total_debt' ? 'no borrowings are tagged for that date' : 'not tagged')}`; break }
+    }
+  }
+  // a bank, broker or insurer has no free cash flow by the loader's rule: said so, not as a missing line
+  if (['bank', 'broker', 'insurer'].includes(sec.kind)) for (const o of [why, hist]) if (o.fcf) o.fcf = 'No free cash flow is worked out for a bank, broker or insurer: its cash moves with deposits, loans and policies, so capital expenditure is not read from its SEC filings'
+  // the newest filing the statements were read from: the latest quarter's cells (a derived quarter: the filings it came from)
+  const i = q.labels.length - 1, rows = i < 0 ? [] : ['net_income', 'revenue', 'eps', 'cfo'].flatMap((k) => { const x = q.series[k]?.[i]; return x ? [x, ...(Array.isArray(x.from) ? x.from.filter((f) => typeof f === 'object') : [])] : [] }).filter((x) => x.filed && x.accn)
+  const top = rows.sort((a, b) => b.filed.localeCompare(a.filed))[0]
+  const end = q.ends?.[i] ?? null, latest = top ? { form: top.form ?? (end && end === y.ends?.at(-1) ? '10-K' : '10-Q'), end, filed: top.filed, accn: top.accn } : null
+  return { at: sec.at ?? null, latest, ebitda: sec.meta?.ebitda?.definition ?? null, why, hist }
 }
 const toUnix = (d) => (d ? Date.parse(d + 'T00:00:00Z') / 1000 : null)
 const qn = (l) => { const m = /^Q([1-4]) (\d{4})$/.exec(l ?? ''); return m ? +m[2] * 4 + +m[1] : null }
@@ -137,16 +195,18 @@ export function overlayQuote(q, o) {
     price_free_cash_flow_ttm: pos(cap) && pos(o.free_cash_flow_ttm) ? cap / o.free_cash_flow_ttm : null }
 }
 
-/** Puts the SEC statements of <dir>/stocks into the export `store` (compute.cjs); returns { syms, ttm: { sym: o } }. */
+/** Puts the SEC statements of <dir>/stocks into the export `store` (compute.cjs); returns { syms, ttm: { sym: o },
+ *  info: { sym: secInfo } }. */
 export function applyStatements(store, dir) {
-  const syms = [], ttm = {}
+  const syms = [], ttm = {}, info = {}
   for (const f of fs.readdirSync(path.join(dir, 'stocks')).filter((x) => x.endsWith('.json'))) {
     const sec = JSON.parse(fs.readFileSync(path.join(dir, 'stocks', f), 'utf8')), sym = sec.sym
     if (!sym || !sec.fin || !sec.fq) continue
     const { q, cache } = secDocs(sym, store[`q/${sym}`], store[`cache/${sym}`], sec)
     store[`q/${sym}`] = q; store[`cache/${sym}`] = cache
     ttm[sym] = secTtm(sec.fq, debtFree(sec))
+    info[sym] = secInfo(sec)
     syms.push(sym)
   }
-  return { syms, ttm }
+  return { syms, ttm, info }
 }

@@ -869,7 +869,14 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       [`${nOff} of ${d.models.length}`, `${plural(nOff, 'model is', 'models are')} not counted; each says why in the table`]])
     $('models').innerHTML = FAM.map(([k, name]) => { const f = d.fams.find((x) => x.k === k); return `<div class="fam"><b>${name}</b><span>${f ? `${money(o, f.v)} from ${f.n} model${f.n === 1 ? '' : 's'}` : 'no model of this family counts for it'}</span></div>` +
       d.models.map((m) => (m.fam !== k ? '' : `<div class="model${m.used ? '' : ' off'}"><b>${esc(m.name)}</b>${m.v == null ? '<span></span><span></span>' : `<span class="mv${m.used && priced && m.v >= o.c ? ' hi' : ''}">${money(o, m.v)}</span><span class="st">${m.used ? 'counted' : 'not counted'}</span>`}${m.why ? `<div class="mwhy">${esc(m.why)}</div>` : ''}</div>`)).join('') }).join('')
-    $('modelsSrc').textContent = `${priced ? `Orange: the model's value is at or above today's price${o.at ? ` (${day(o.at)})` : ''}; grey: below it. ` : ''}${d.blend ? `The stocks page's weighted method gets ${money(o, d.blend)}.` : ''}`
+    $('modelsSrc').textContent = `${priced ? `Orange: the model's value is at or above today's price${o.at ? ` (${day(o.at)})` : ''}; grey: below it. ` : ''}${d.blend ? `The stocks page's weighted method gets ${money(o, d.blend)}.` : ''}${stmtSrc(d.src)}`
+  }
+  // the statements the models were computed on (the snapshot's `src`, scripts/site/snapshot.js statementsSource)
+  function stmtSrc(p) {
+    if (p?.kind === 'tradingview') return ' Statements: the data source (TradingView), as saved.'
+    if (p?.kind !== 'sec') return ''
+    const last = p.form && p.end ? ` The latest: Form ${p.form} for ${p.form === '10-K' ? 'the year' : 'the quarter'} ended ${dmy(p.end)}${p.filed ? `, filed ${dmy(p.filed)}` : ''}.` : ''
+    return ` Statements: SEC filings (10-K and 10-Q), read through the SEC's XBRL${p.at ? ` on ${dmy(p.at)}` : ''}.${last}${p.ebitda ? ` ${p.ebitda.replace(/, from the SEC filings$/, '')}.` : ''}`
   }
 
   // ---- cheap or expensive against its own history (the snapshot's `val`; the rules are in scripts/site/zones.js)

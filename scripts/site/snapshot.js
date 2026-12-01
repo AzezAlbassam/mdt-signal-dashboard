@@ -13,6 +13,10 @@
 // of them also in the key numbers, and `ptb` (price ÷ tangible book) on the list row for its sort. US stocks only.
 // 2026-12-01: rules B, D, N, E and M (scripts/site/sector.js; its rows are `s.sector`, from the private document
 // azsector/rows given as the second argument): `pr` is the rule, and a stock valued on cash and runway carries `sc`.
+// 2026-12-01: the switch to SEC statements (compute.cjs --statements; scripts/site/shadow.js secInfo is `s.sec`): a key
+// number with no value because its input is missing in the stock's SEC data says the SEC's reason instead of "Not
+// reported by the data source"; each stock's details carry `src`, the statements it was computed on (the SEC: the newest
+// filing read and the EBITDA definition), for the source line of the models list.
 // The plain snapshot holds TradingView's numbers for the owner's own use: it stays out of the repository
 // (scripts/site/seal.js seals it for the deploy workflow).
 import fs from 'node:fs'
@@ -42,23 +46,25 @@ export const bucketOf = (sym) => `b${String([...sym].reduce((h, c) => (h * 31 + 
 /** The key numbers of a stock, each with its value or the reason it has none. */
 export function keyNumbers(s, tg = null) {
   const q = s.q ?? {}, lost = Number.isFinite(q.earnings_per_share_diluted_ttm) && q.earnings_per_share_diluted_ttm <= 0
-  const N = 'Not reported by the data source'
+  const N = 'Not reported by the data source', w = s.statements === 'sec' ? s.sec?.why ?? {} : {}
+  // the SEC's reason, when the number's input `x` is missing in the stock's SEC data (else null)
+  const sec = (line, ...x) => (x.every(Number.isFinite) ? null : w[line] ?? (w.ttm ? `In its SEC filings, ${w.ttm}` : null))
   const row = (k, label, v, unit, why) => ({ k, label, v: fin(v), unit, why: Number.isFinite(v) ? null : why })
   const runway = q.free_cash_flow_ttm < 0 && q.cash_n_short_term_invest_fq > 0 ? q.cash_n_short_term_invest_fq / -q.free_cash_flow_ttm : null
   const tgWhy = !tg ? (s.market === 'sa' ? 'Saudi companies do not file with the SEC; their balance sheets are not read here' : 'Its SEC balance sheet has not been read for this panel yet') : tg.none ?? (tg.fin ? 'Does not fit a bank or an insurer: its assets are loans and securities, and its balance sheet has no current assets' : tg.why)
   const margin = Number.isFinite(q.net_income_ttm) && q.total_revenue_ttm > 0 ? (100 * q.net_income_ttm) / q.total_revenue_ttm : null
   return [
     row('cap', 'Market value', q.market_cap_basic, 'money', N),
-    row('pe', 'P/E', s.peNow, 'x', lost ? 'It lost money over the last 12 months, so there is no P/E' : N),
+    row('pe', 'P/E', s.peNow, 'x', lost ? 'It lost money over the last 12 months, so there is no P/E' : sec('eps', q.earnings_per_share_diluted_ttm) ?? N),
     row('fpe', 'Forward P/E', q.non_gaap_price_to_earnings_per_share_forecast_next_fy > 0 ? q.non_gaap_price_to_earnings_per_share_forecast_next_fy : null, 'x', 'No analyst forecast of positive earnings for next year'),
-    row('ps', 'P/S', q.price_sales_current, 'x', q.total_revenue_ttm > 0 ? N : 'It has no sales yet'),
+    row('ps', 'P/S', q.price_sales_current, 'x', sec('revenue', q.total_revenue_ttm) ?? (q.total_revenue_ttm > 0 ? N : 'It has no sales yet')),
     row('pb', 'P/B', q.price_book_fq > 0 ? q.price_book_fq : null, 'x', 'Book value is negative or not reported'),
     row('ev', 'EV/EBITDA', q.enterprise_value_ebitda_ttm > 0 ? q.enterprise_value_ebitda_ttm : null, 'x', 'EBITDA is negative or not reported'),
-    row('rev', 'Sales, last 12 months', q.total_revenue_ttm, 'money', N),
-    row('ni', 'Profit, last 12 months', q.net_income_ttm, 'money', N),
-    row('margin', 'Net margin', margin, '%', q.total_revenue_ttm > 0 ? N : 'It has no sales yet'),
-    row('gm', 'Gross margin', q.gross_margin, '%', N),
-    row('fcf', 'Free cash flow, last 12 months', q.free_cash_flow_ttm, 'money', N),
+    row('rev', 'Sales, last 12 months', q.total_revenue_ttm, 'money', sec('revenue', q.total_revenue_ttm) ?? N),
+    row('ni', 'Profit, last 12 months', q.net_income_ttm, 'money', sec('net_income', q.net_income_ttm) ?? N),
+    row('margin', 'Net margin', margin, '%', sec('revenue', q.total_revenue_ttm) ?? sec('net_income', q.net_income_ttm) ?? (q.total_revenue_ttm > 0 ? N : 'It has no sales yet')),
+    row('gm', 'Gross margin', q.gross_margin, '%', sec('gross_profit', q.gross_margin) ?? sec('revenue', q.total_revenue_ttm) ?? N),
+    row('fcf', 'Free cash flow, last 12 months', q.free_cash_flow_ttm, 'money', sec('fcf', q.free_cash_flow_ttm) ?? N),
     row('roe', 'Return on equity', q.return_on_equity, '%', N),
     row('de', 'Debt to equity', q.debt_to_equity, 'x', N),
     row('div', 'Dividend yield', q.dividends_yield > 0 ? q.dividends_yield : null, '%', 'It pays no dividend'),
@@ -68,8 +74,15 @@ export function keyNumbers(s, tg = null) {
     row('lo', '52-week low', q.price_52_week_low, 'price', N),
     row('tbps', 'Tangible book a share', tg?.tb, 'price', tgWhy),
     row('ncav', 'Net current assets a share', tg?.ncav, 'price', tgWhy),
-    row('runway', 'Cash runway at the current burn', runway, 'years', q.free_cash_flow_ttm >= 0 ? 'It is not burning cash: free cash flow is positive' : 'Cash or free cash flow is not reported'),
+    row('runway', 'Cash runway at the current burn', runway, 'years', Number.isFinite(q.free_cash_flow_ttm) && q.free_cash_flow_ttm >= 0 ? 'It is not burning cash: free cash flow is positive' : sec('fcf', q.free_cash_flow_ttm) ?? sec('cash_sti', q.cash_n_short_term_invest_fq) ?? 'Cash or free cash flow is not reported'),
   ]
+}
+
+/** The statements a stock was computed on, for the models list's source line: { kind: 'sec', form, end, filed, ebitda }
+ *  (the newest filing read; shadow.js secInfo), { kind: 'tradingview' }, or null (computed before the switch) */
+export function statementsSource(s) {
+  if (s.statements === 'sec') { const l = s.sec?.latest ?? {}; return { kind: 'sec', form: l.form ?? null, end: l.end ?? null, filed: l.filed ?? null, at: s.sec?.at ? s.sec.at.slice(0, 10) : null, ebitda: s.sec?.ebitda ?? null } }
+  return s.statements === 'tradingview' ? { kind: 'tradingview' } : null
 }
 
 // what the page draws for a crypto-treasury company (rule T): the NAV and its parts, or the reason there is none
@@ -102,7 +115,7 @@ export function buildSnapshot(computed, now = Date.now(), market = null) {
     stocks.push({ sym: s.sym, s: t, x, m: s.market, fav: !!s.fav, n: q.description ?? '', sec: q.sector ?? '', cur: q.currency ?? (s.market === 'sa' ? 'SAR' : 'USD'), c: fin(q.close), ch: Number.isFinite(q.change) ? +q.change.toFixed(2) : null,
       lg: /^[a-z0-9-]{1,80}$/.test(s.logo ?? '') ? s.logo : null, az: r4(a.az), u: a.used, nf: a.families.length, note: a.note ?? suspect(a.az, q.close), sus: !a.note && !!suspect(a.az, q.close), ...(a.profile ? { pr: a.profile } : {}), p: Number.isFinite(q.net_income_ttm) ? q.net_income_ttm > 0 : null, b: bb.year ?? null, sg: applying(sig), sh: shCode(s.shariah), ...forward(q), ...(ptb != null ? { ptb } : {}), at: s.quoteAt ? day(s.quoteAt) : null })
     ;(details[bucketOf(s.sym)] ??= {})[s.sym] = { models: a.models.map((m) => ({ k: m.k, name: m.name, fam: m.fam, v: r4(m.v), used: m.used, why: m.why })), fams: a.families.map((x) => ({ k: x.k, name: x.name, v: r4(x.v), n: x.n })), profile: s.fair?.profile ?? null, blend: r4(s.fair?.blend), ind: q.industry ?? '',
-      val, bb, sig, shariah: s.shariah ?? null, pace: pc, ...(sig.debt.on === true ? { debt: debtPanel(s) } : {}), key: keyNumbers(s, tg), ...(tg ? { tg } : {}), years: s.years ?? [],
+      src: statementsSource(s), val, bb, sig, shariah: s.shariah ?? null, pace: pc, ...(sig.debt.on === true ? { debt: debtPanel(s) } : {}), key: keyNumbers(s, tg), ...(tg ? { tg } : {}), years: s.years ?? [],
       ...(s.change ? { ch: { kind: s.change.kind, from: s.change.from, was: s.change.was ?? null, src: s.change.src ?? null, months: monthsSince(s.change.from, s.quoteAt ?? now), cut: changeSentence(s.change, q.description, s.quoteAt ?? now), note: changeNote(s.change) } } : s.checked ? { checked: s.checked } : {}),
       ...(s.ai ? { ct: contractsPanel(s, members, s.quoteAt ?? now) } : {}), ...(s.treasury ? { tr: treasuryPanel(s) } : {}), ...(PIPELINE.includes(a.profile) ? { sc: cashPanel(s) } : {}), score: Number.isFinite(s.score) ? +s.score.toFixed(1) : null, earn: fin(q.earnings_release_next_date) }
   }

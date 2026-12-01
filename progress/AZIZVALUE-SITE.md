@@ -346,14 +346,22 @@ threshold or reason is written a second time in `scripts/site/` or in the templa
    query {limit: 1000} and every `next_cursor`, `out_dir` <scratchpad>/sdb, for the collections `cache`, `q`, `qsnap`,
    `lists`, `meta` (it holds `azlisted`, the listing months), `fvlog`, `azq`, `azdebt`, `sh` (the Shariah screen's saved quarter
    averages; empty so far), `secx` (the SEC inputs of his US stocks outside data/fq; without it those stocks get no
-   Shariah verdict), `azpring` (the Pring Bottom Fisher, below), `azsector` (the sector rules' hand file and rows, below), `aztang` (each US stock's latest SEC balance sheet, below). Give this to a subagent: the listings are long.
-3. `node scripts/build-stocks-page.js`, then `NODE_PATH=$(npm root -g) node scripts/site/compute.cjs <scratchpad>/sdb
-   <scratchpad>/computed.json`, then `node scripts/site/sector.js <scratchpad>/computed.json <scratchpad>/sdb
+   Shariah verdict), `azpring` (the Pring Bottom Fisher, below), `azsector` (the sector rules' hand file and rows, below), `aztang` (each US stock's latest SEC balance sheet, below), `azsec` (the capex hand list of the SEC statements, below). Give this to a subagent: the listings are long.
+3. The statements, from the SEC (the DEFAULT since 2026-12-01; section "Statements from the SEC" below):
+   `node scripts/sec/load-statements.js <scratchpad>/sdb <scratchpad>/secstmt/out <scratchpad>/secstmt/cache
+   <scratchpad>/sdb/azsec/hand.json` (SEC_USER_AGENT in the environment, never printed; at most 3 requests a second;
+   about 600 US stocks: from the cache in a few minutes, after new 10-Qs and 10-Ks an hour or more of SEC reading), then
+   `node scripts/sec/validate.js <scratchpad>/secstmt/out <scratchpad>/sdb` (read its summary: the golden companies
+   must still match to the dollar).
+   Then `node scripts/build-stocks-page.js`, then `NODE_PATH=$(npm root -g) node scripts/site/compute.cjs --statements
+   <scratchpad>/secstmt/out <scratchpad>/sdb <scratchpad>/computed.json` (it prints how many stocks are on the SEC; the
+   way back to TradingView's saved statements for every stock is `--statements none`; without the flag it stops), then `node scripts/site/sector.js <scratchpad>/computed.json <scratchpad>/sdb
    <scratchpad>/sdb/azsector/hand.json` (SEC_USER_AGENT; set the document azsector/rows from <scratchpad>/sdb/azsector/rows.json),
    then `node scripts/site/snapshot.js <scratchpad>/computed.json <scratchpad>/sdb/azsector/rows.json > <scratchpad>/snapshot.json`.
    The plain files stay in the scratchpad: never commit them.
-   Then the Shariah acceptance test: `NODE_PATH=$(npm root -g) node scripts/site/compute.cjs --shariah-check <scratchpad>/sdb
-   <scratchpad>/snapshot.json` must end with "No difference".
+   Then the Shariah acceptance test, on the same statements: `NODE_PATH=$(npm root -g) node scripts/site/compute.cjs
+   --statements <scratchpad>/secstmt/out --shariah-check <scratchpad>/sdb <scratchpad>/snapshot.json` must end with
+   "No difference".
 4. `node scripts/site/seal.js site/data/public-key.pem <scratchpad>/snapshot.json > site/data/snapshot.enc.json`,
    commit, push. The workflow uploads it; the site shows it on the next visit.
 
@@ -464,3 +472,45 @@ list's sort "Lowest price to tangible book" (`ptb` on the list row).
   requests a second; company facts and submissions from the cache, a filing's instance only for a multi-class cover)
   writes `<export>/aztang/b00 … b31`, saved as the artifact documents `aztang/bNN` (private: they name his stocks).
   `compute.cjs` attaches them as `s.tangFacts`; re-run after new 10-Qs/10-Ks, before `compute.cjs`.
+
+## Statements from the SEC: the site's default (2026-12-01)
+
+The site's statements (revenue, gross profit, net income, diluted EPS, free cash flow, EBITDA, debt) and the twelve-month
+figures of each quote come from the companies' own 10-K and 10-Q filings at the SEC for every US 10-K/10-Q filer, instead
+of TradingView's saved statements, which no longer refresh. Built by `scripts/sec/statements.js`, `load-statements.js`,
+`xbrl.js` (rules and every POST-HOC change in their headers), put in place of TradingView's by `scripts/site/shadow.js`
+(rules in its header) inside `compute.cjs --statements <dir>`. Measured before the switch on the comparison of the owner's
+list (scratchpad secswitch3/, then the final run in secswitch6/): every stock whose Aziz Value moved over 10% is a newer
+filing, a decided definition, or a value missing in the SEC data that the page now explains; none is a wrong SEC value.
+- Who is on it: every symbol with a file in `<out>/stocks` (domestic 10-K/10-Q filers). Foreign filers (20-F/40-F/6-K,
+  `<out>/foreign.txt`; their 6-K reader `scripts/sec/foreign.js` is not finished) and Saudi stocks keep TradingView's
+  saved statements for now. Prices, market value, P/B, ROE, dividends, forecasts and the EV/EBITDA key number stay the
+  quote's (TradingView's saved quote).
+- What the page says: the models list names its source ("Statements: SEC filings (10-K and 10-Q), read through the SEC's
+  XBRL on …. The latest: Form 10-Q for the quarter ended …, filed …" and the EBITDA definition) or "the data source
+  (TradingView), as saved". A model or key number that has no value because its input is missing in the SEC data says
+  the SEC's reason instead of the generic one ("In its SEC filings, diluted EPS for the quarter ended 31 Dec 2025 is left
+  empty: Q4 diluted shares derived as … below the … shares outstanding"; aziz.js `secWhy`, snapshot.js `keyNumbers`,
+  shadow.js `secInfo`); a model whose usual multiple has too little history says the empty fiscal year, or that its SEC
+  statements give only N fiscal years (they start at its first annual report as a listed company); a stock read as
+  having no sales because its revenue is missing says so in its note. A bank, broker or insurer has no free cash flow by
+  rule and its models that do not apply keep that reason. Measured on the final run (secswitch6/lostwhy.json): every
+  one of the 39 stocks that lost a value to the SEC data shows the SEC's reason, or a fact of the SEC numbers
+  ("free cash flow is negative"), where the value was.
+- The capex hand list (document `azsec/hand` in the stocks database, private: it names his stocks; a copy in the export):
+  per company (by CIK) the company's own XBRL elements that ARE capital expenditure where no label rule can read them,
+  each with the quote from the company's own filing that says so. First entry 2026-12-01: a satellite operator's payments
+  under its service and procurement agreements (five elements over the years, quotes from its 10-Ks); its free cash flow
+  now adds up as its own cash-flow statements do. Add an entry
+  only with such a quote; no generic rule. Older years whose 10-Ks link their cash-flow statement in no calculation
+  role take the same company's PP&E lines from company facts, from one 10-K each (load-statements.js `olderYears`).
+- The way back: `compute.cjs --statements none` (every stock on TradingView's saved statements, as before the switch).
+  Use it if the SEC cannot be read (403s, an outage) or the loader breaks; say so in the commit.
+- The stocks page (pages/stocks.app.js, the owner's own page) is NOT switched: it still reads its own database
+  (documents `cache/` and `q/`, saved from TradingView). The switch covers the site only. To switch the stocks page too:
+  write the SEC series into those documents in the page's shape (shadow.js `secDocs` already makes exactly that shape;
+  a script would set `cache/<sym>` and `q/<sym>` from `<out>/stocks` through ArtifactData, about 1,200 documents, with the
+  TradingView ones kept under another name as the way back), teach the page not to overwrite them with a TradingView
+  save, and show the SEC reasons on the page; the Shariah screen reads its own SEC inputs and is not affected. Not done:
+  it changes his own tool and needs his yes.
+

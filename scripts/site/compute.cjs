@@ -1,5 +1,5 @@
 // Runs the stocks page's own engine over an export of its database and dumps what it computed for every stock:
-//   NODE_PATH=$(npm root -g) node scripts/site/compute.cjs <export dir> <out.json>
+//   NODE_PATH=$(npm root -g) node scripts/site/compute.cjs --statements <SEC out dir | none> <export dir> <out.json>
 // The real page (pages/stocks.html) is loaded in headless Chromium with a read-only copy of the export as its
 // database and with TradingView answering "quota spent", so it works from its saved quotes exactly as it does on a
 // day the quota is gone. Nothing is re-implemented here: every number is the page's.
@@ -7,10 +7,13 @@
 // The acceptance test of the Shariah screen on the site: the stocks page is used by hand (every stock's row clicked open,
 // its verdict read off the screen, a number of shares typed into its calculator; every fund's card the same way), then
 // the site's page is opened on the snapshot and used the same way, and the two must agree for every stock and fund.
-//   NODE_PATH=$(npm root -g) node scripts/site/compute.cjs --statements <SEC out dir> <export dir> <out.json>
-// Shadow mode, for the comparison before a switch of statements source (scripts/site/shadow.js has its rules): the
-// 10-K/10-Q filers' statements and the quote's twelve-month figures come from the SEC files of scripts/sec/load-statements.js
-// instead of TradingView's saves; everything else is the same. Never used to build the site.
+// Statements (2026-12-01, the switch; it was a shadow mode for the comparison before it): `--statements <SEC out dir>` is
+// the site's DEFAULT: the 10-K/10-Q filers' statements and the quote's twelve-month figures come from the SEC files of
+// scripts/sec/load-statements.js instead of TradingView's saves (scripts/site/shadow.js has the rules); foreign filers
+// (20-F/40-F/6-K) and Saudi stocks keep TradingView's saved statements; everything else is the same. Each stock says
+// which source it was computed on (`statements`) and, on the SEC, what the site says about it (`sec`: shadow.js secInfo).
+// `--statements none` is the way back to TradingView's saved statements for every stock. A build without the flag
+// stops: the source is always said, never assumed.
 const { chromium } = require('playwright')
 const fs = require('fs')
 const path = require('path')
@@ -20,7 +23,7 @@ const STATEMENTS = si >= 0 ? argv.splice(si, 2)[1] : null
 const CHECK = argv[0] === '--shariah-check'
 const [dir, outFile] = argv.slice(CHECK ? 1 : 0) // in the check, the second path is the snapshot to compare
 const COLUMNS = dir === '--columns' // print the quote columns the page asks TradingView for, and stop
-if (!COLUMNS && (!dir || !outFile)) { console.error('usage: node scripts/site/compute.cjs <export dir> <out.json>\n       node scripts/site/compute.cjs --shariah-check <export dir> <snapshot.json>'); process.exit(1) }
+if (!COLUMNS && (!dir || !outFile || (!CHECK && !STATEMENTS))) { console.error('usage: node scripts/site/compute.cjs --statements <SEC out dir | none> <export dir> <out.json>\n       node scripts/site/compute.cjs [--statements <SEC out dir | none>] --shariah-check <export dir> <snapshot.json>'); process.exit(1) }
 
 const store = {}
 for (const coll of COLUMNS ? [] : fs.readdirSync(dir)) {
@@ -37,9 +40,10 @@ for (const coll of COLUMNS ? [] : fs.readdirSync(dir)) {
   for (const k of Object.keys(store)) if (k.startsWith('azq/')) delete store[k]
   if (Object.keys(best).length) store['qsnap/azq'] = { rows: Object.fromEntries(Object.values(best).map((v) => [v.sym.replace(/[^A-Za-z0-9_-]/g, '_'), v])) }
 }
-// shadow mode: the SEC statements in place of TradingView's (scripts/site/shadow.js)
-const SHADOW = STATEMENTS ? require('./shadow.js').applyStatements(store, STATEMENTS) : null
-if (SHADOW) console.error(`statements: SEC for ${SHADOW.syms.length} stocks (${STATEMENTS}), TradingView for the rest`)
+// the SEC statements in place of TradingView's (scripts/site/shadow.js); `none`: TradingView's saved statements throughout
+const SHADOW = STATEMENTS && STATEMENTS !== 'none' ? require('./shadow.js').applyStatements(store, STATEMENTS) : null
+if (SHADOW) console.error(`statements: SEC for ${SHADOW.syms.length} stocks (${STATEMENTS}), TradingView's saves for the rest`)
+else if (STATEMENTS === 'none') console.error("statements: TradingView's saves for every stock (--statements none)")
 const OVERLAY = SHADOW ? require('./shadow.js').overlayQuote.toString() : null
 let html = fs.readFileSync(root + 'pages/stocks.html', 'utf8')
 const HOOK = '  async function boot() {'
@@ -188,7 +192,7 @@ html = html.replace(HOOK, () => '  window.__az = { state, compute, putQuote, wea
   for (const s of out.stocks) { const r = CHANGE[s.sym]; s.change = r?.change ?? null; s.ai = r?.ai ?? null; s.treasury = r?.treasury ?? null; s.checked = r?.checked ?? null }
   // the month each former blank-cheque company began trading as itself (scripts/site/listing.js; document meta/azlisted)
   for (const s of out.stocks) s.listed = store['meta/azlisted']?.map?.[s.sym] ?? null
-  if (SHADOW) { const sec = new Set(SHADOW.syms); for (const s of out.stocks) s.statements = sec.has(s.sym) ? 'sec' : 'tradingview' }
+  { const sec = new Set(SHADOW?.syms ?? []); for (const s of out.stocks) { s.statements = sec.has(s.sym) ? 'sec' : 'tradingview'; s.sec = SHADOW?.info?.[s.sym] ?? null } }
   // fiscal years older than the 16 the page keeps (documents azdeep/<date>; scripts/site/zones.js fullHist), newest document last
   const deep = {}
   for (const k of Object.keys(store).filter((x) => x.startsWith('azdeep/')).sort()) Object.assign(deep, store[k].rows ?? {})

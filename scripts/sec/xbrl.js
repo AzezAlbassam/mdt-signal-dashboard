@@ -49,6 +49,13 @@
 //                 Boeing's 2025 operating income holds a $9.67B gain on the sale of its digital-aviation businesses
 //                 (GainLossOnDispositionOfAssets): EBITDA (statements.js) takes such gains out only where this says they
 //                 are inside operating income.
+// POST-HOC (2026-12-01, third round, the coordinator's decision after the third comparison: one stock's capex still
+// wrong): a satellite operator files its main capex under its own elements whose labels name no property (payments
+// under its service and procurement agreements, network upgrades), so no label rule can read them. No generic rule: a per-company HAND LIST of the company's own elements that ARE capex,
+// each with the quote from the company's own filing that says so, kept outside this public repository (the private
+// stocks database, collection azsec, document hand; load-statements.js reads it from an optional argument). capexLines
+// counts a listed element as a capex line under the same condition as the others: subtracted (weight -1) under the
+// investing total of the cash-flow statement's calculation. Its label says it came from the hand list.
 
 const NUM = /^-?\d+(\.\d+)?([eE][-+]?\d+)?$/;
 const local = (q) => q.slice(q.indexOf(':') + 1);
@@ -299,20 +306,22 @@ const PPE_ELEMENTS = new Set(['PaymentsToAcquirePropertyPlantAndEquipment', 'Pay
 const isCashflow = (a) => (a.kind ?? roleKind(a.role)) === 'cashflow';
 /** The purchase-of-property-and-equipment lines of a filing's investing section (its candidates, as cached):
  *  [{ element, label }] (see the header) */
-export function capexLines(c) {
+export function capexLines(c, hand = new Set()) {
   const labels = new Map(Object.entries(c.labels ?? {})), lab = (x) => [].concat(labels.get(x) ?? []).join(' | '), out = new Map();
   for (const a of c.arcs ?? []) {
     if (!isCashflow(a) || a.weight !== -1 || !/investing/i.test(`${a.from} ${lab(a.from)}`) || out.has(a.to)) continue;
     const el = a.to, texts = [].concat(labels.get(el) ?? []).map((x) => x.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim());
     const words = local(el).replace(/([a-z])([A-Z])/g, '$1 $2');
     const own = !el.startsWith('us-gaap:') && !NOT_CAPEX.test(words) && !texts.some((x) => /\bof [A-Z]{2,}\b/.test(x)) && texts.find((t) => CAPEX.test(t) && !NOT_CAPEX.test(t));
-    if (PPE_ELEMENTS.has(el) || own) out.set(el, { element: el, label: own || texts[0] || local(el) });
+    const listed = !el.startsWith('us-gaap:') && hand.has(local(el));
+    if (PPE_ELEMENTS.has(el) || own || listed) out.set(el, { element: el, label: listed && !own ? `hand list: ${texts[0] || local(el)}` : own || texts[0] || local(el) });
   }
   return [...out.values()];
 }
-/** The capex lines' sum per period of a filing: [{ start, end, val, parts: [{ element, val }] }] */
-export function capexSums(c) {
-  const els = new Set(capexLines(c).map((l) => l.element)), by = new Map();
+/** The capex lines' sum per period of a filing: [{ start, end, val, parts: [{ element, val }] }]; `hand`: the company's
+ *  hand-listed elements (local names) */
+export function capexSums(c, hand = new Set()) {
+  const els = new Set(capexLines(c, hand).map((l) => l.element)), by = new Map();
   for (const f of c.facts ?? []) {
     if (!els.has(f.el) || !f.start || f.unit !== 'USD') continue;
     const k = `${f.start}|${f.end}`, p = by.get(k) ?? by.set(k, { start: f.start, end: f.end, parts: new Map() }).get(k);

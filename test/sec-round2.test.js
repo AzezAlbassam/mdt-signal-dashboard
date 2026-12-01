@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { addDays, buildStatements, rowsOf, refuseQuarters, epsAgrees, impairmentOf, disposalGains, q4Eps, q4Why, assetsSold, EBITDA_DEF } from '../scripts/sec/statements.js';
 import { capexLines, capexSums, gainPlacement } from '../scripts/sec/xbrl.js';
-import { capexAllLines, latestTenK } from '../scripts/sec/load-statements.js';
+import { capexAllLines, latestTenK, handFor, olderYears } from '../scripts/sec/load-statements.js';
 import { cell, secTtm } from '../scripts/site/shadow.js';
 
 let n = 0;
@@ -108,6 +108,45 @@ test('4. capex: every PP&E line of the investing section, by element and label, 
   // the loader's figure already the lines' sum: nothing read
   assert.equal(capexAllLines(buildStatements(cfOf({ PaymentsToAcquirePropertyPlantAndEquipment: [d(...Y, 112.5, undefined, K)], ...NI(1) })), c, { accn: 'k', report: '2025-12-31' }, null, {}), null);
   assert.equal(latestTenK({ filings: { recent: { form: ['10-Q', '10-K', '10-K'], accessionNumber: ['a', 'b', 'c'], reportDate: ['2026-06-30', '2025-12-31', '2024-12-31'], filingDate: ['x', 'y', 'z'], primaryDocument: ['', '', ''] } } }).accn, 'b');
+});
+
+test('capex hand list: a company\'s own element whose label names no property counts only when listed for its CIK, only in the investing section', () => {
+  const role = 'http://x/role/ConsolidatedStatementsOfCashFlows', inv = 'us-gaap:NetCashProvidedByUsedInInvestingActivities', Y1 = { start: '2025-01-01', end: '2025-12-31', unit: 'USD' };
+  const c = { accn: 'k', arcs: [{ role, from: inv, to: 'us-gaap:PaymentsForConstructionInProcess', weight: -1 }, { role, from: inv, to: 'ext:PaymentsUnderSupplyContracts', weight: -1 },
+    { role, from: inv, to: 'ext:PaymentOfInterest', weight: -1 }, { role: 'http://x/role/ConsolidatedBalanceSheets', from: 'us-gaap:Assets', to: 'ext:PaymentsUnderSupplyContracts', weight: 1 }],
+  labels: { 'ext:PaymentsUnderSupplyContracts': ['Payments under Supply Contracts'], 'ext:PaymentOfInterest': ['Payment Of Interest'] },
+  facts: [{ el: 'us-gaap:PaymentsForConstructionInProcess', ...Y1, val: 97 }, { el: 'ext:PaymentsUnderSupplyContracts', ...Y1, val: 442 }, { el: 'ext:PaymentOfInterest', ...Y1, val: 10 }] };
+  assert.deepEqual(capexLines(c).map((l) => l.element), ['us-gaap:PaymentsForConstructionInProcess']); // no label rule reads it
+  const doc = { companies: { '0000000042': { elements: [{ element: 'PaymentsUnderSupplyContracts', quote: 'used to fund capital expenditures' }] } } };
+  const hand = handFor(doc, 42);
+  assert.deepEqual([...hand], ['PaymentsUnderSupplyContracts']); assert.equal(handFor(doc, 43).size, 0); assert.equal(handFor(null, 42).size, 0);
+  const lines = capexLines(c, hand);
+  assert.deepEqual(lines.map((l) => l.element), ['us-gaap:PaymentsForConstructionInProcess', 'ext:PaymentsUnderSupplyContracts']);
+  assert.equal(lines[1].label, 'hand list: Payments under Supply Contracts');
+  assert.equal(capexSums(c, hand)[0].val, 539); // not the capitalized interest beside it: it is not listed
+  // a us-gaap element is never read through the hand list
+  assert.equal(capexLines({ ...c, arcs: [{ role, from: inv, to: 'us-gaap:PaymentsToAcquireIntangibleAssets', weight: -1 }] }, new Set(['PaymentsToAcquireIntangibleAssets'])).length, 0);
+});
+
+test('capex, an older year no filing links in a statement calculation: its own tag plus the PP&E elements later statements list, from ONE 10-K', () => {
+  const Y8 = ['2018-01-01', '2018-12-31'], Y9 = ['2019-01-01', '2019-12-31']
+  const k = (accn, filed) => ({ form: '10-K', fp: 'FY', accn, filed })
+  const cf = cfOf({ PaymentsToAcquirePropertyPlantAndEquipment: [d(...Y8, 7.3, '2019-02-28', k('a18', '2019-02-28')), d(...Y9, 6, '2020-02-28', k('a19', '2020-02-28'))],
+    PaymentsForConstructionInProcess: [d(...Y8, 7.0, '2019-02-28', k('a18', '2019-02-28')), d(...Y8, 7.0, '2020-02-28', k('a19', '2020-02-28'))],
+    // the 2019 10-K re-tags 2018's property additions: not added to the 2018 10-K's own tag
+    PaymentsToAcquireOtherPropertyPlantAndEquipment: [d(...Y8, 7.3, '2020-02-28', k('a19', '2020-02-28'))], NetCashProvidedByUsedInOperatingActivities: [d(...Y8, 20, '2019-02-28', k('a18', '2019-02-28'))],
+    NetCashProvidedByUsedInInvestingActivities: [d(...Y8, -17, '2020-02-28', k('a19', '2020-02-28'))] })
+  const s = buildStatements(cf)
+  const later = [{ start: '2025-01-01', end: '2025-12-31', val: 1, parts: [{ element: 'us-gaap:PaymentsForConstructionInProcess', val: 1 }, { element: 'us-gaap:PaymentsToAcquireOtherPropertyPlantAndEquipment', val: 0 }, { element: 'ext:Own', val: 0 }] }]
+  const [r] = olderYears(s, later, cf)
+  assert.equal(r.end, '2018-12-31'); assert.equal(r.accn, 'a19'); assert.ok(Math.abs(r.val - 14.3) < 1e-9)
+  assert.deepEqual(r.parts.map((p) => p.element).sort(), ['us-gaap:PaymentsForConstructionInProcess', 'us-gaap:PaymentsToAcquireOtherPropertyPlantAndEquipment'])
+  // a year a filing's statement already covers, or with no second line: nothing
+  assert.equal(olderYears(s, [...later, { start: Y8[0], end: Y8[1], val: 9, parts: [] }], cf).length, 0)
+  assert.equal(olderYears(s, [], cf).length, 0)
+  // more than the year's net cash used in investing: not one statement's lines, nothing added
+  const big = cfOf({ ...cf.facts['us-gaap'] && Object.fromEntries(Object.entries(cf.facts['us-gaap']).map(([t, v]) => [t, v.units.USD])), NetCashProvidedByUsedInInvestingActivities: [d(...Y8, -10, '2020-02-28', k('a19', '2020-02-28'))] })
+  assert.equal(olderYears(buildStatements(big), later, big).length, 0)
 });
 
 test('5. Q4 EPS without a release: kept only when Q4 net income to common and the derived share count pass; else empty with the reason', () => {

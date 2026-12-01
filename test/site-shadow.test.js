@@ -77,15 +77,42 @@ test('overlayQuote: the ratios on the SEC twelve months at the quote close; the 
   assert.deepEqual(again(q, { earnings_per_share_diluted_ttm: 4 }), overlayQuote(q, { earnings_per_share_diluted_ttm: 4 }))
 })
 
-test('applyStatements: only the stocks with an SEC file change; compute.cjs loads it only with --statements', () => {
+test('applyStatements: only the stocks with an SEC file change; compute.cjs loads it with --statements <dir>, never with --statements none', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shadow-'))
   fs.mkdirSync(path.join(dir, 'stocks')); fs.writeFileSync(path.join(dir, 'stocks', 'NASDAQ_AAPL.json'), JSON.stringify(SEC))
   const other = { sym: 'NYSE:KO', fin: { labels: ['2025'], series: { eps: [{ value: 3 }] } } }
   const store = { 'q/NASDAQ:AAPL': TVQ, 'cache/NASDAQ:AAPL': TVC, 'cache/NYSE:KO': other, 'lists/us': { symbols: ['NASDAQ:AAPL', 'NYSE:KO'] } }
   const r = applyStatements(store, dir)
   fs.rmSync(dir, { recursive: true })
-  assert.deepEqual(r.syms, ['NASDAQ:AAPL']); assert.equal(r.ttm['NASDAQ:AAPL'].total_revenue_ttm, 54)
+  assert.deepEqual(r.syms, ['NASDAQ:AAPL']); assert.equal(r.ttm['NASDAQ:AAPL'].total_revenue_ttm, 54); assert.deepEqual(Object.keys(r.info), ['NASDAQ:AAPL'])
   assert.equal(store['cache/NASDAQ:AAPL'].statements, 'sec'); assert.equal(store['cache/NYSE:KO'], other); assert.deepEqual(store['lists/us'].symbols, ['NASDAQ:AAPL', 'NYSE:KO'])
   const src = fs.readFileSync(new URL('../scripts/site/compute.cjs', import.meta.url), 'utf8')
-  assert.deepEqual(src.split('\n').filter((l) => l.includes("require('./shadow.js')")).map((l) => /STATEMENTS \?|SHADOW \?/.test(l)), [true, true])
+  assert.deepEqual(src.split('\n').filter((l) => l.includes("require('./shadow.js')")).map((l) => /STATEMENTS && STATEMENTS !== 'none' \?|SHADOW \?/.test(l)), [true, true])
+  // a build says its statements: without --statements it stops
+  assert.match(src, /!CHECK && !STATEMENTS/)
+})
+
+test('secInfo: the newest filing read, the EBITDA definition, and per line the SEC reason of its first empty cell (newest first)', async () => {
+  const { secInfo, emptyWhy, cell } = await import('../scripts/site/shadow.js')
+  const fq = { ...SEC.fq, series: { ...SEC.fq.series,
+    net_income: SEC.fq.series.net_income.map((x, i) => (i === 5 ? v(3, { form: '10-Q', filed: '2026-08-01', accn: 'A2' }) : x)),
+    eps: SEC.fq.series.eps.map((x, i) => (i === 3 ? { value: null, refused: 'Q4 diluted shares derived as 7 (4 x FY - Q1 - Q2 - Q3): below the 9 shares outstanding' } : x)),
+    cfo: SEC.fq.series.revenue, capex: SEC.fq.series.revenue.map(() => null) } }
+  const o = secInfo({ ...SEC, fq, meta: { ebitda: { definition: 'EBITDA = operating income + D&A, from the SEC filings' } } })
+  assert.deepEqual(o.latest, { form: '10-Q', end: '2026-06-30', filed: '2026-08-01', accn: 'A2' })
+  assert.equal(o.ebitda, 'EBITDA = operating income + D&A, from the SEC filings'); assert.equal(o.at, SEC.at)
+  assert.equal(o.why.eps, 'In its SEC filings, diluted EPS for the quarter ended 31 Dec 2025 is left empty: Q4 diluted shares derived as 7 (4 x FY - Q1 - Q2 - Q3): below the 9 shares outstanding')
+  // the loader gave no reason: it is worked out from the period (cash from operations is there, no capex line)
+  assert.equal(o.why.fcf, 'In its SEC filings, free cash flow for the quarter ended 31 Dec 2025 is left empty: no capital expenditure line is read, so no free cash flow')
+  assert.equal(o.why.revenue, undefined); assert.equal(o.why.ttm, undefined); assert.equal(o.why.fin, undefined)
+  // the history the usual multiples read: the newest empty fiscal year (2024's EPS)
+  assert.equal(o.hist.eps, 'In its SEC filings, diluted EPS for the fiscal year ended 31 Dec 2024 is left empty: no diluted EPS and no diluted share count are tagged'); assert.equal(o.hist.revenue, undefined)
+  assert.equal(emptyWhy('gross_profit', { revenue: [v(5)], cost_of_revenue: [null] }, 0), 'no cost of revenue is tagged, so no gross profit')
+  assert.equal(emptyWhy('ebitda', { operating_income: [v(5)], da: [null] }, 0), 'no depreciation and amortisation is tagged, so no EBITDA')
+  assert.equal(cell('revenue', { revenue: [null] }, 0).why, "no revenue is tagged that the loader reads (none under the standard revenue elements, none mapped from the filing's own)")
+  // no 10-K, no four quarters
+  const bare = secInfo({ ...SEC, fin: { labels: [], ends: [], series: {} }, fq: { ...SEC.fq, labels: ['Q1 2025', 'Q3 2025'], ends: ['2025-03-31', '2025-09-30'] } })
+  // a bank: no free cash flow by the loader's rule, said as such
+  assert.match(secInfo({ ...SEC, kind: 'bank', fq }).why.fcf, /^No free cash flow is worked out for a bank/)
+  assert.match(bare.why.fin, /no annual report \(10-K\) yet/); assert.equal(bare.why.ttm, 'the last twelve months cannot be added up: no four consecutive quarters with results up to the quarter ended 30 Sep 2025')
 })

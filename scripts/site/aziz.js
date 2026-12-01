@@ -21,6 +21,9 @@
 // an oil and gas producer or refiner, or a base-metal, battery-metal or uranium producer, is valued on the mean of three
 // through-cycle models (10-year average earnings, 10-year average margin on today's sales, P/S against its own history),
 // the rest shown with the reason they are not counted.
+// 2026-12-01 (the switch to SEC statements; scripts/site/shadow.js secInfo): a stock computed on its SEC filings whose
+// model has no value because an input it needs is missing in the SEC data says the SEC's reason (secWhy) instead of the
+// generic one; a stock with no 10-K yet says so instead of "No annual financial statements are saved".
 import { extraModels } from './models.js'
 import { changeSentence, OWN_HISTORY } from './change.js'
 import { PIPELINE, NOTE as SECTOR_NOTE, WHO, throughCycle, reserveValue } from './sector.js'
@@ -59,6 +62,35 @@ export function whyMissing(k, s) {
   return 'The engine could not compute this model from the saved data'
 }
 
+// the input each model needs, the test that it is missing, and the SEC line it comes from
+const fin_ = (x) => Number.isFinite(x)
+const NEEDS = {
+  pe: [(s) => [s.q?.earnings_per_share_diluted_ttm, s.in?.eps], 'eps'], peg: [(s) => [s.q?.earnings_per_share_diluted_ttm, s.in?.eps], 'eps'], graham: [(s) => [s.q?.earnings_per_share_diluted_ttm, s.in?.eps], 'eps'],
+  peerPE: [(s) => [s.q?.earnings_per_share_diluted_ttm], 'eps'], pen: [(s) => [s.in?.epsNorm], 'eps'], epv: [(s) => [s.q?.oper_income_ttm], 'operating_income'],
+  dcf: [(s) => [s.in?.fcf], 'fcf'], pfcf: [(s) => [s.q?.free_cash_flow_ttm, s.in?.fcf], 'fcf'], ev: [(s) => [s.in?.ebitda], 'ebitda'],
+  ps: [(s) => [s.q?.total_revenue_ttm, s.in?.rev], 'revenue'], fps: [(s) => [s.q?.total_revenue_ttm], 'revenue'], fpsShares: [(s) => [s.in?.shares], 'eps'], peerPS: [(s) => [s.q?.total_revenue_ttm], 'revenue'], rdcf: [(s) => [s.q?.total_revenue_ttm, s.in?.rev], 'revenue'],
+  pgp: [(s) => [s.q?.gross_margin], 'gross_profit'], cash: [(s) => [s.q?.net_debt_fq], 'total_debt'],
+}
+// the models whose usual multiple is read from the fiscal-year history, and the line it is read on
+const HIST = { pe: 'eps', pen: 'eps', fpe: 'eps', ev: 'ebitda', ps: 'revenue', fps: 'revenue', pgp: 'gross_profit', pfcf: 'fcf' }
+const lower = (x) => x[0].toLowerCase() + x.slice(1)
+/** The SEC's reason model (or key number) `k` has no value, when the stock is computed on its SEC filings and the input it
+ *  needs is missing there: the line's sentence (shadow.js secInfo), else why there are no twelve months; else null. */
+export function secWhy(k, s, generic = null) {
+  const n = NEEDS[k], w = s.statements === 'sec' ? s.sec?.why : null
+  if (!w) return null
+  if (n && !n[0](s).every(fin_)) return w[n[1]] ?? (w.ttm ? `In its SEC filings, ${w.ttm}` : null)
+  // the engine's share count is net income / EPS: a forward P/S without it says the EPS reason
+  if (k === 'fps' && !NEEDS.fpsShares[0](s).every(fin_) && w.eps) return `The share count is worked out from EPS: ${lower(w.eps)}`
+  // its inputs are there, but too little history: a fiscal year the SEC data left empty is said beside the engine's
+  // reason (the history's share counts are net income / EPS, so an empty EPS year stops every per-share multiple)
+  const h = HIST[k] && (s.sec?.hist?.[HIST[k]] ?? s.sec?.hist?.eps)
+  if (h && /^Too few months|no usual P\/[ES] to apply/.test(generic ?? '')) return `${generic.replace(/: see .*$/, '').replace(/\.$/, '')}: ${lower(h)}`
+  // or its SEC statements are short (they start at the company's first annual report as a listed company)
+  const ys = (s.hist ?? []).map((r) => r.y)
+  return HIST[k] && /^Too few months/.test(generic ?? '') && ys.length && ys.length < 5 ? `${generic.replace(/\.$/, '')}: its SEC statements give ${ys.length === 1 ? `one fiscal year (${ys[0]})` : `only ${ys.length} fiscal years (${ys[0]} to ${ys.at(-1)})`}` : null
+}
+
 /** Why model `k` reads far from the other models for the computed stock `s`, from the inputs it was built on. */
 export function whyFar(k, s) {
   const q = s.q ?? {}, i = s.in ?? {}, $ = (x) => `$${x.toFixed(2)}`, pc = (x) => `${(+x).toFixed(1)}%`
@@ -82,16 +114,22 @@ export function whyFar(k, s) {
 export function azizValue(s, peers = {}, now = Date.now()) {
   const blank = (note) => ({ az: null, used: 0, families: [], note, models: MODELS.map(([k, name, fam]) => ({ k, name, fam, v: null, used: false, why: note })) })
   if (!s.q || !pos(s.q.close)) return blank('No saved price for this stock yet')
-  if (s.noFin || !s.hasFin) return blank('No annual financial statements are saved for this stock')
+  if (s.noFin || !s.hasFin) return blank(s.statements === 'sec' && s.sec?.why?.fin ? s.sec.why.fin[0].toUpperCase() + s.sec.why.fin.slice(1) : 'No annual financial statements are saved for this stock')
   if (!s.fair && !(s.ai || s.treasury || s.change || s.sector)) return blank('The engine could not value it from the saved statements')
   const f = s.fair ?? { values: {}, profile: null }, pre = f.profile === 'Pre-revenue', extra = extraModels(s, peers, now)
   const models = MODELS.map(([k, name, fam]) => {
     const e = extra[k], v = e ? e.v ?? null : pos(f.values?.[k]) ? f.values[k] : null
-    if (v == null) return { k, name, fam, v: null, used: false, why: e ? e.why : whyMissing(k, s) }
+    // a model that does not apply to the company (a bank, an insurer, a property trust) keeps that reason
+    if (v == null) { const g = e ? e.why : whyMissing(k, s); return { k, name, fam, v: null, used: false, why: /^Not used for|^A bank's or insurer's/.test(g) ? g : secWhy(k, s, g) ?? g } }
     if (k === 'cash') return { k, name, fam, v, used: false, why: pre ? 'With no sales yet this is all there is to count: a floor, not a valuation' : 'A floor, not a valuation: it is not averaged in' }
     if (k === 'dcf' && f.profile === 'Financial') return { k, name, fam, v, used: false, why: 'Not counted for a bank or insurer: its cash flow moves with deposits and loans, not with profit' }
     return { k, name, fam, v, used: true, why: null }
   })
+  // a forward multiple with no usual multiple to apply because its own-history model has the SEC's reason: that reason
+  for (const [k, base, word] of [['fpe', 'pe', 'P/E'], ['fps', 'ps', 'P/S']]) {
+    const m = models.find((x) => x.k === k), b = models.find((x) => x.k === base)
+    if (m.v == null && /no usual P\/[ES] to apply/.test(m.why ?? '') && /SEC filings/.test(b.why ?? '')) m.why = `It has no usual ${word} to apply: ${lower(b.why.replace(/^.*?: (?=in its SEC filings)/i, ''))}`
+  }
   const cut = changeSentence(s.change, s.q.description, s.quoteAt ?? now)
   if (cut) for (const m of models) if (OWN_HISTORY.includes(m.k)) Object.assign(m, { v: null, used: false, why: cut })
   if (s.ai) {
@@ -113,7 +151,8 @@ export function azizValue(s, peers = {}, now = Date.now()) {
     return { az: null, used: 0, families: [], note: SECTOR_NOTE[sec.rule], models, profile: sec.rule }
   }
   if (sec && (sec.rule === 'E' || sec.rule === 'Mp')) return cycleValue(s, models, cut, sec)
-  if (pre) return { az: null, used: 0, families: [], note: 'It has no sales yet, so there is nothing to value', models }
+  const w = s.statements === 'sec' ? s.sec?.why ?? {} : {}, secRev = w.revenue ?? (w.ttm ? `In its SEC filings, ${w.ttm}` : null)
+  if (pre) return { az: null, used: 0, families: [], note: secRev && !(s.q?.total_revenue_ttm > 0) ? `${secRev}; so it is read as having no sales, and nothing is valued` : 'It has no sales yet, so there is nothing to value', models }
   const live = models.filter((m) => m.used)
   if (live.length >= 3) {
     const med = median(live.map((m) => m.v))
@@ -125,7 +164,7 @@ export function azizValue(s, peers = {}, now = Date.now()) {
     }
   }
   const used = models.filter((m) => m.used)
-  if (!used.length) return { az: null, used: 0, families: [], note: 'No valuation model gives a value for it', models }
+  if (!used.length) return { az: null, used: 0, families: [], note: `No valuation model gives a value for it${w.ttm ? `: in its SEC filings, ${w.ttm}` : ''}`, models }
   const families = famsOf(used)
   return { az: mean(families.map((x) => x.v)), used: used.length, families, note: null, models }
 }
