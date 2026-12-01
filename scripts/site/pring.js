@@ -36,8 +36,22 @@ export const SRC = {
   h: "read from the header of StockCharts' chart",
   d1: "digitized from StockCharts' one-year chart image, ±0.3",
   d10: "digitized from StockCharts' ten-year chart image (the owner's screenshot of 30 Nov 2026); its error is measured against the one-year image (azpring/meta)",
+  hv: "read for that day from StockCharts' chart in the owner's browser (the value shown when pointing at the day)",
 }
-const RANK = { d10: 1, d1: 2, h: 3 }
+const RANK = { d10: 1, d1: 2, hv: 3, h: 3 }
+
+/** A missed day read later from the chart (2026-12-01, the owner: «ولا يتاخر يوم واحد»). Exact like 'h', but only for a
+ *  past NYSE trading day that has no exact reading yet; refused when it is more than 1 point from the day's 'd1' dash. */
+export function checkBackfill(date, close, saved) {
+  const bad = []
+  if (!Number.isFinite(close)) bad.push('close is missing or not a number')
+  if (!/^\d{4}-\d\d-\d\d$/.test(date ?? '') || tradingDays(date, date).length !== 1) bad.push(`${date} is not an NYSE trading day`)
+  const lastH = Object.keys(saved).filter((d) => saved[d].s === 'h').sort().at(-1)
+  if (!lastH || !(date < lastH)) bad.push(`${date} is not before the last header reading (${lastH ?? 'none'}): use add`)
+  if (['h', 'hv'].includes(saved[date]?.s)) bad.push(`${date} already has an exact reading (${saved[date].v})`)
+  if (saved[date]?.s === 'd1' && Math.abs(saved[date].v - close) > 1) bad.push(`${date}: the one-year image reads ${saved[date].v}, more than 1 point from ${close}`)
+  return bad
+}
 export const ZONE = -10, STRONG = -30 // the owner's cards of 20 Nov 2026: a bottom zone, a strong bottom
 
 // ---- PNG (8-bit palette, grey, RGB or RGBA, not interlaced: what StockCharts serves) -> { w, h, px: RGB bytes }
@@ -308,5 +322,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.log(`${r.date}: close ${r.close}, image's last dash ${dated.days.at(-1)[1]}; ${dated.days.length} dashes dated (pitch ${dated.pitch.toFixed(3)} px/day, gridlines within ${dated.gridOff.toFixed(2)} px)`)
     if (!p.none) console.log(`MA50 from the series ${p.p.at(-1)[2]} (header ${r.ma50}), MA200 ${p.p.at(-1)[3]} (header ${r.ma200}); ${Object.keys(next).length} days ${p.from}..${p.to}`)
     console.log(`write with ArtifactData to collection azpring: ${changed.map((k) => `${out}/${k}.json -> ${k}`).join(', ') || 'nothing changed'}`)
-  } else { console.error('usage: node scripts/site/pring.js fetch <dir> | add <png> <export> <out> date=… close=… ma50=… ma200=… macd=… signal=… hist=… rsi=…'); process.exit(1) }
+  } else if (cmd === 'backfill') {
+    const saved = readDir(pos[0]), bad = checkBackfill(kv.date, kv.close, saved)
+    if (bad.length) { console.error(`REFUSED, nothing written:\n- ${bad.join('\n- ')}`); process.exit(1) }
+    const changed = write(pos[1], mergeSeries(saved, { [kv.date]: { v: kv.close, s: 'hv' } }), saved)
+    console.log(`${kv.date}: ${kv.close} (hv); write with ArtifactData to collection azpring: ${changed.map((k) => `${pos[1]}/${k}.json -> ${k}`).join(', ')}`)
+  } else { console.error('usage: node scripts/site/pring.js fetch <dir> | add <png> <export> <out> date=… close=… ma50=… ma200=… macd=… signal=… hist=… rsi=… | backfill <export> <out> date=… close=…'); process.exit(1) }
 }

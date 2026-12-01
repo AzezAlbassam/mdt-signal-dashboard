@@ -131,3 +131,17 @@ test('the panel: today against its averages, the owner\'s lines (-10 a bottom zo
   assert.equal(snap.pring.last, -11.5); assert.equal(snap.pring.err.median, 0.8)
   assert.equal(JSON.parse(Object.fromEntries(documentsOf(snap))['site/snapshot'].json).pring.to, '2026-11-30')
 })
+
+test('backfill: a missed past day takes an exact reading, guarded', async () => {
+  const { checkBackfill } = await import('../scripts/site/pring.js')
+  const saved = { '2026-11-25': { v: -8.4, s: 'd1' }, '2026-11-27': { v: -9.1, s: 'hv' }, '2026-11-30': { v: -11.5, s: 'h' } }
+  assert.deepEqual(checkBackfill('2026-11-25', -8.2, saved), [])
+  assert.match(checkBackfill('2026-11-25', -10, saved).join(), /more than 1 point/)
+  assert.match(checkBackfill('2026-11-27', -9.1, saved).join(), /already has an exact reading/)
+  assert.match(checkBackfill('2026-11-26', -9, saved).join(), /not an NYSE trading day/) // Thanksgiving
+  assert.match(checkBackfill('2026-12-01', -9, saved).join(), /use add/)
+  // a later one-year image never overwrites the exact reading; a header reading does
+  const m = mergeSeries(saved, { '2026-11-27': { v: -7, s: 'd1' } })
+  assert.equal(m['2026-11-27'].s, 'hv')
+  assert.equal(mergeSeries(saved, { '2026-11-27': { v: -9.0, s: 'h' } })['2026-11-27'].s, 'h')
+})
