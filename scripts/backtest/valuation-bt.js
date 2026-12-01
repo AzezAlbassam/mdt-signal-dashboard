@@ -8,13 +8,19 @@
 //     PROTOCOL-VALUATION-BACKTEST-ADDENDUM-2.md (analyse2: ten new candidates, ALL and SECT, development / gap / held-out).
 // Pure functions first (tested in test/valuation-bt.test.js), the file reading at the end. Every rule here is the
 // protocol's; the section numbers (§) point to it.
+// POST-HOC 2026-12-01 (the independent code review of that day, finding 6; fixed in models.js ownMedian in adb1795): the
+// own-history medians read a fiscal year only from 3 months after its own `end`. Before, ownMedian and this file's ownEV
+// read the year labelled `calendar year - 1`, so some months used a year that had not ended or been filed yet (a year
+// ending in May read from the January before; a December year in January and February). ownEV now uses ownMedian's rule
+// (models.js yearAt). The three studies were rerun on the same inputs: each RESULTS file's "POST-HOC correction,
+// 2026-12-01" section. The protocols are unchanged.
 import { readFileSync, readdirSync, existsSync, writeFileSync, mkdirSync, statSync } from 'node:fs'
 import { execSync } from 'node:child_process'
 import { gunzipSync } from 'node:zlib'
 import { join } from 'node:path'
 import { parseFundamentals, ttmFromQuarters, liveContext, fairValuesAt, multiplesAt, quoteShares, financialSic, spearman, holm, PARAMS, MULT_MAX } from '../../engine/fairvalue.js'
 import { azizValue } from '../site/aziz.js'
-import { peerMedians, ownMedian } from '../site/models.js'
+import { peerMedians, ownMedian, yearAt } from '../site/models.js'
 import { ruleOf, throughCycle, PIPELINE, semiOf } from '../site/sector.js'
 import { changeSentence } from '../site/change.js'
 
@@ -535,11 +541,11 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x))
 export function ownEV(s, f, now) {
   const px = s.px, out = []
   if (!px?.t?.length || !s.hist?.length) return null
-  const from = now / 1000 - 60 * 30.44 * 86400
+  const from = now / 1000 - 60 * 30.44 * 86400, yearOf = yearAt(s, now)
   px.t.forEach((t, i) => {
     const c = px.c[i]
     if (t < from || !pos(c)) return
-    const y = new Date(t * 1000).getUTCFullYear(), row = [...s.hist].reverse().find((r) => r.y <= y - 1)
+    const row = yearOf(t) // POST-HOC 2026-12-01: a year from its end + 3 months, as ownMedian (was: its label <= calendar year - 1)
     if (!row || !pos(row.shares) || !pos(f(row))) return
     const x = (c * row.shares + (Number.isFinite(row.debt) ? row.debt : 0)) / f(row)
     if (pos(x) && x <= MULT_MAX) out.push(x)

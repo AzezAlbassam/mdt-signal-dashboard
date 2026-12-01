@@ -29,15 +29,22 @@ function usableFrom(s) {
   return (r) => (r.end ? mi(Date.parse(r.end) / 1000) : endM - 12 * (last - r.y)) + 3
 }
 
+/** The saved fiscal year a month (epoch seconds) reads when valuing at `now`: the latest usable then (usableFrom); today's
+ *  month reads every year, as liveContext. Also the backtest harness's ownEV (scripts/backtest/valuation-bt.js). */
+export function yearAt(s, now) {
+  const at = usableFrom(s), today = mi(now / 1000), rows = [...s.hist].reverse()
+  return (t) => { const m = mi(t); return m === today ? rows[0] : rows.find((r) => at(r) <= m) }
+}
+
 /** Median of price ÷ a per-share figure over the last 60 monthly closes, each month on the latest fiscal year known then. */
 export function ownMedian(s, per, now = Date.now()) {
   const px = s.px, out = []
   if (!px?.t?.length || !s.hist?.length) return null
-  const from = now / 1000 - WINDOW * 30.44 * 86400, at = usableFrom(s), today = mi(now / 1000), rows = [...s.hist].reverse()
+  const from = now / 1000 - WINDOW * 30.44 * 86400, yearOf = yearAt(s, now)
   px.t.forEach((t, i) => {
     const c = px.c[i]
     if (t < from || !pos(c)) return
-    const m = mi(t), row = m === today ? rows[0] : rows.find((r) => at(r) <= m) // today's month reads every year, as liveContext
+    const row = yearOf(t)
     const x = row && pos(row.shares) ? per(row) / row.shares : null
     if (pos(x) && c / x <= MULT_MAX) out.push(c / x)
   })

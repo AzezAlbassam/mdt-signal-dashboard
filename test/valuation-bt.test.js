@@ -312,3 +312,32 @@ test('addendum 2: REF in semiconductors is gross profit against its own history 
   assert.ok(!other.semiS && other.v.REF === other.v.AZ)
   assert.ok(semi.v.ri > 0 && semi.v.mrm > 0, 'the new single-stock models value the synthetic company')
 })
+
+// POST-HOC 2026-12-01 (the independent code review of that day, finding 6): ownEV, like models.js ownMedian, read a
+// fiscal year by its label (`y <= calendar year - 1`), so a month could use a year that had not ended or been filed yet.
+import { ownEV } from '../scripts/backtest/valuation-bt.js'
+import { ownMedian } from '../scripts/site/models.js'
+
+test('POST-HOC 2026-12-01: own-history medians (ownEV, ownMedian) read no fiscal year before its end plus 3 months', () => {
+  // years labelled as ORCL's are (the "2018" year ends 31 May 2019), with a later year kept as the newest row so that
+  // today's month (which reads the newest filed year) is never the one changed. Each year's multiple is above the
+  // years' before it and the change (x 9 the figure) puts it below them, so a single month that reads it moves the median.
+  const hist = Array.from({ length: 9 }, (_, k) => { const y = 2015 + k; return { y, end: `${y + 1}-05-31`, shares: 1e9, gp: (20 - k) * 1e9, ebit: (12 - k) * 1e9, cfo: (12 - k) * 1e9, debt: 1e9 } })
+  const px = { t: [], c: [] }
+  for (let i = 0; i < 132; i += 1) { px.t.push(Date.UTC(2015, i, 1) / 1000); px.c.push(40 + ((i * 7) % 23)) }
+  const month = (ms) => { const d = new Date(ms); return d.getUTCFullYear() * 12 + d.getUTCMonth() }
+  const nows = Array.from({ length: 84 }, (_, i) => Date.UTC(2018, i + 1, 0)) // month ends, 2018-01 to 2024-12
+  const upTo = (now) => { const n = px.t.filter((t) => t * 1000 <= now).length; return { t: px.t.slice(0, n), c: px.c.slice(0, n) } } // stockAt's closes to the date
+  const all = (h) => nows.map((now) => { const s = { px: upTo(now), hist: h }; return [ownEV(s, (r) => r.gp, now), ownEV(s, (r) => r.ebit, now), ownMedian(s, (r) => r.cfo, now)] })
+  const base = all(hist)
+  let later = 0
+  for (let k = 0; k < hist.length - 1; k += 1) {
+    const h = hist.map((r, j) => (j === k ? { ...r, gp: r.gp * 9, ebit: r.ebit * 9, cfo: r.cfo * 9 } : r)), got = all(h)
+    const from = month(Date.parse(hist[k].end)) + 3
+    nows.forEach((now, i) => {
+      if (month(now) < from) assert.deepEqual(got[i], base[i], `year ${hist[k].y} changed ${new Date(now).toISOString().slice(0, 7)}`)
+      else if (JSON.stringify(got[i]) !== JSON.stringify(base[i])) later += 1
+    })
+  }
+  assert.ok(later > 50, 'a changed year does move the later months')
+})
