@@ -54,3 +54,9 @@ fresh agent with this file, and let it stop and write its progress here.
   0 skipped, 0 SAME, every overlap exact (0.000%); two listed later than 2005-12 got their whole history. 46 written in
   all, 592 left (432 US, 160 Saudi). Stopped at the round's size, not by a refusal: the next run starts at the first
   line of A8-remaining.txt.
+- 2026-12-01 (third run): 19 more written (the next US stocks of the list by market value; 20 TradingView calls), 1
+  skipped (its three shared months differ by about 1.05%, all in the same direction: likely an adjustment TradingView
+  made after the series was saved; listed in skipped.txt), 0 SAME; every written overlap exact (0.000%), two listed later
+  than 2005-12 got their whole history. 65 written in all, 1 skipped, 572 left (412 US, 160 Saudi). Stopped after 20 of
+  the planned 25 calls because the agent's context was growing large, not by a refusal: the next run starts at the
+  first line of A8-remaining.txt.
