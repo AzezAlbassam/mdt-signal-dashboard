@@ -688,3 +688,18 @@ says so beside the switch). The choice is the viewer's own, in localStorage (`az
   390px: title, covered-part line, accent bars, tiles, source line, table).
 - First reading (31 Dec 2025 to 30 Nov 2026): 82.1% of the weight covered; at most 4 stocks made half of SPY's +7.5%.
   To complete it, one TradingView batch round after the allowance resets (plan B3's note).
+
+## Dividend yield and the starting month of the two lines (2026-12-01, plan B4 and B7)
+
+- B4: `scripts/site/dividend.js` (rules Y1-Y7 in its header, committed in d41381b before the first run). Each US stock on
+  SEC statements: its monthly yield, the last 12 months of dividends a share (the four quarters ended by that month, else
+  the fiscal year ended by then; `s.vf.dq` and `s.vf.years`, views.js viewFacts) over that month's close; a panel
+  "Dividend yield against its own history" after the valuation panel only for 5+ fiscal years in a row of dividends; the
+  price at its usual yield (the backtest's dividend level, models.js medianMultiple); the 13th checkbox "Dividend yield
+  high for it" (today's yield beats 80% of the other months in its last 60 with a yield of 1% or more). Not backtested.
+  Saudi stocks and foreign filers say why there is none. snapshot.js carries `dy` in the details (steady record only).
+- B7: a "Start both lines from" menu on each growth panel (stocks and indexes). The template carries pace.js's `pace`
+  word for word (test/site-pace-start.test.js), the snapshot each line's closes `c` and `cpi` from 2000 (upload.js passes
+  `cpi`). The list's signals still read from the first month.
+- Checks: test/site-dividend.test.js and test/site-pace-start.test.js (hand-worked), test/pages/azizvalue-check.cjs (the
+  fixture stock NYSE:DIVZ; the panel, its tiles, source and signal; the menu on a stock and an index; 1280 and 390px).

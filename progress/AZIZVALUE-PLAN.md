@@ -127,13 +127,32 @@ then deploy and check the live page.
   and retries). Their 31 Dec 2025 price would then be the N-PORT's own (value over shares; one daily-bar call per stock
   is out of reach), a POST-HOC change to C3 to be written down before that run, with a split check; then
   the 2-point test above and the top five against a published source of that week (not done: no source read yet).
-- [ ] B4. Dividend-yield valuation (his #9): today's yield against its own history, as a signal and a line.
+- [x] B4 (2026-12-01). Dividend-yield valuation (his #9): today's yield against its own history, as a signal and a line.
+  Rules Y1-Y7 in the header of `scripts/site/dividend.js`, committed and pushed (d41381b, 20:33 UTC) before the first run
+  on the real list: SEC dividends a share, point in time (each month reads only the four quarters, else the fiscal year,
+  ended by then, and that month's close); shown only with 5+ fiscal years in a row of dividends; the price at its usual
+  yield is the backtest's dividend level (addendum 1, talkIn's dyv; models.js medianMultiple, the code ownMedian runs);
+  signal `dy` when today's yield beats 80% of the window's other months. NOT backtested (the page says so). Saudi stocks
+  and foreign filers: not available, with the reason (no saved data holds their dividends over time).
+  First run (build-rev6): 12 stocks with a panel, 6 of them with a usual yield and a price at it, the signal applies to 2.
+  The count is held down by an older gap, not by the rule: 149 more stocks pass the steady record but their saved monthly
+  prices end in October while their quote is of 1 December, so pace.js ownSeries refuses them (the same gap leaves the
+  growth and risk lines drawn for only 77 stocks). Also: 21 stocks with a dividend yield on their quote have no dividend
+  a share tagged in their latest SEC fiscal year; and the backtest's 1%-yield floor makes the usual yield of a low
+  yielder the middle of its months at 1% or more only.
 - [ ] B5. Announced buyback programmes (his #4, second half): SEC full-text search of 8-K filings (efts.sec.gov is
   allowed) for each company that is buying back; the amount, the date and the filing link on its page.
 - [ ] B6. The 12-month forward P/E (needs A2): the time-weighted blend of the year in progress and the year after;
   the page shows which one each number is. The forward line is drawn from `azfwd` once it holds 20 readings.
 - [ ] B7. A choice of starting date for the growth and risk lines (the verdict changes with it: the Nasdaq from
   January 2000 is behind, from most other dates it is not), and the owner's option of Cramer's sheet to the letter.
+  2026-12-01: the starting date is BUILT: a "Start both lines from" menu on every stock's growth panel and on each index
+  (its first month, then each January leaving 13 months or more); the page redraws both lines, the claim and the tiles
+  with pace.js's own pace(), copied into the template word for word (test/site-pace-start.test.js checks the copy); the
+  snapshot carries each line's closes (`c`) and the consumer prices from 2000 (`cpi`). The signals in the list still read
+  from the first month (the page says so). On the real data the Nasdaq Composite reads "grew 7.0% a year since Jan 2000,
+  behind" and "12.9% since Jan 2003, ahead". NOT done: Cramer's sheet to the letter (added, not compounded; the risk line
+  on the gain since day one) as the owner's option.
 - [ ] B8. Recession buy price and growth beside the zones (his #2 and #3; needs A1 and A7 for the 2008 to 2009 years).
 - [ ] B9. Saudi stocks: a consumer-price series for the kingdom, so the two lines and their signals can be read there.
 - [ ] B10. The whole-stock presentation (he will send examples): one designed page per topic, exported as a PDF.

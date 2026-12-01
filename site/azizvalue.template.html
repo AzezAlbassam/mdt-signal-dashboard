@@ -84,6 +84,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{ou
 .field{display:flex;flex-direction:column;gap:2px;font:500 11.5px var(--f);color:var(--axt);min-width:0}
 .field input,.field select{font:500 14px var(--f);color:var(--ink);background:var(--paper);border:0;padding:6px 10px;max-width:100%}
 .field input{width:210px}
+.pstart{margin:2px 0 8px;align-items:flex-start}
 .sigs{display:flex;flex-wrap:wrap;gap:6px 8px;margin-top:10px}
 .sigs label{display:inline-flex;align-items:center;gap:6px;font:500 13px var(--f);color:var(--mut);padding:4px 10px;background:var(--paper);cursor:pointer}
 .sigs label:has(input:checked){color:var(--ink);font-weight:700;box-shadow:inset 0 -2px 0 var(--acc)}
@@ -263,7 +264,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
 @media print{
   @page{size:A4 landscape;margin:18mm 14mm 14mm;background:#F4EAD2}
   html,body,#stockView{background:var(--card)!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .bar,.tape,#listView,#idxView,#fundsView,.back,.btn,#foot,dialog,.vtip,.whatif summary,.calc input,.seg{display:none!important}
+  .bar,.tape,#listView,#idxView,#fundsView,.back,.btn,#foot,dialog,.vtip,.whatif summary,.calc input,.seg,.pstart{display:none!important}
   .whatif{display:block!important}.whatif>*{display:block!important}
   #stockView{display:block!important}
   /* the cover */
@@ -570,6 +571,16 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       <h3 class="h3">Which measure fits it?</h3>
       <div class="vtable" id="valTable"></div>
     </section>
+    <section class="panel s12" id="dyPanel" hidden>
+      <div class="keep">
+      <div class="eyebrow">Dividend yield against its own history</div>
+      <h2 class="claim" id="dyTitle"></h2>
+      <p class="sub" id="dySub"></p>
+      <div class="vwrap"><svg id="dy" role="img" aria-label="Its dividend yield month by month, with its usual yield over the last 5 years"></svg><div class="vtip" id="dyTip" hidden></div></div>
+      </div>
+      <div class="tiles" id="dyTiles"></div>
+      <div class="src" id="dySrc"></div>
+    </section>
     <section class="panel s12" id="bbPanel">
       <div class="keep">
       <div class="eyebrow">Its own shares</div>
@@ -635,6 +646,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   const pct = (x) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(100 * x).toFixed(0)}%`
   const pc0 = (x) => `${Math.abs(100 * x).toFixed(0)}%` // a size without its sign: the sentence says the direction
   const yr = (x) => `${Math.abs(100 * x).toFixed(1)}%`
+  const yp = (x) => `${(100 * x).toFixed(x < 0.1 ? 2 : 1)}%` // a yield: two decimals under 10%
   const plural = (n, one, many = `${one}s`) => (n === 1 ? one : many)
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -896,9 +908,9 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     if (o.mv) $('mvLine').innerHTML = `${esc(o.mv.line)}${o.mv.src?.url ? ` <a href="${esc(o.mv.src.url)}" target="_blank" rel="noopener">Read the filing</a>.` : ''}`
     $('shot').hidden = o.g == null
     $('shot').disabled = true // until its models are loaded, which the image lists
-    for (const id of ['modelsCap', 'modelsTiles', 'models', 'modelsSrc', 'sigTitle', 'sigTiles', 'sigList', 'shTitle', 'shSub', 'shWhy', 'shRows', 'shCalc', 'shSrc', 'shNotes', 'debtTitle', 'debtSub', 'debtTiles', 'debtSrc', 'stEye', 'stTitle', 'stSub', 'stTiles', 'stCds', 'stSrc', 'tgTitle', 'tgSub', 'tgTiles', 'tgTable', 'tgSrc', 'ctTitle', 'ctSub', 'ctTiles', 'ctPeers', 'ctSrc', 'trTitle', 'trSub', 'trTiles', 'trSrc', 'lyTitle', 'lySub', 'lyDisc', 'lyTiles', 'lyPeers', 'lySrc', 'paceBox', 'valTitle', 'valSub', 'valTiles', 'zbar', 'valCap', 'valTable', 'bbTitle', 'bbSub', 'bbTiles', 'bbCap', 'keysTitle', 'keys', 'yearsTitle', 'yearsSub', 'yearsTiles', 'yearsCap']) $(id).innerHTML = ''
-    for (const id of ['modelsSvg', 'debtSvg', 'stSvg', 'ctSvg', 'trSvg', 'val', 'bb', 'years']) off($(id))
-    $('debtPanel').hidden = true; $('stPanel').hidden = true; $('tgPanel').hidden = true; $('ctPanel').hidden = true; $('trPanel').hidden = true; $('lyPanel').hidden = true
+    for (const id of ['modelsCap', 'modelsTiles', 'models', 'modelsSrc', 'sigTitle', 'sigTiles', 'sigList', 'shTitle', 'shSub', 'shWhy', 'shRows', 'shCalc', 'shSrc', 'shNotes', 'debtTitle', 'debtSub', 'debtTiles', 'debtSrc', 'stEye', 'stTitle', 'stSub', 'stTiles', 'stCds', 'stSrc', 'tgTitle', 'tgSub', 'tgTiles', 'tgTable', 'tgSrc', 'ctTitle', 'ctSub', 'ctTiles', 'ctPeers', 'ctSrc', 'trTitle', 'trSub', 'trTiles', 'trSrc', 'lyTitle', 'lySub', 'lyDisc', 'lyTiles', 'lyPeers', 'lySrc', 'paceBox', 'valTitle', 'valSub', 'valTiles', 'zbar', 'valCap', 'valTable', 'dyTitle', 'dySub', 'dyTiles', 'dySrc', 'bbTitle', 'bbSub', 'bbTiles', 'bbCap', 'keysTitle', 'keys', 'yearsTitle', 'yearsSub', 'yearsTiles', 'yearsCap']) $(id).innerHTML = ''
+    for (const id of ['modelsSvg', 'debtSvg', 'stSvg', 'ctSvg', 'trSvg', 'val', 'dy', 'bb', 'years']) off($(id))
+    $('debtPanel').hidden = true; $('dyPanel').hidden = true; $('stPanel').hidden = true; $('tgPanel').hidden = true; $('ctPanel').hidden = true; $('trPanel').hidden = true; $('lyPanel').hidden = true
     $('modelsTitle').textContent = 'Opening its numbers…'
     let d = null
     try { d = await getDetail(o.sym) } catch (e) { if (openSym === o.sym) $('modelsTitle').textContent = `Could not load its numbers: ${e.message}` ; return }
@@ -947,7 +959,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       <p class="src">Typical miss: how far the value was from the share price a year later, for the middle stock-date of the test. ${k === 't' ? 'The talk and how each method is built: PROTOCOL-VALUATION-BACKTEST-ADDENDUM-1.md; its results: RESULTS-VALUATION-BACKTEST-ADDENDUM-1.md.' : 'The search and its results: PROTOCOL-VALUATION-BACKTEST-ADDENDUM-2.md and RESULTS-VALUATION-BACKTEST-ADDENDUM-2.md.'} Figures from the company's SEC filings as named; prices as of ${o.at ? day(o.at) : 'the last save'}. Not advice.</p>`
   }
   const paceSrc = (o) => `The scale is in equal steps of growth, so a doubling is the same height everywhere. The latest months use the last consumer-price level published. Consumer prices: ${SNAP.cpiSrc ?? 'no source saved'}${SNAP.marketAt ? `, fetched ${SNAP.marketAt}` : ''}. ${o.at ? `Price from ${day(o.at)}.` : ''}`
-  function drawDetail(o, d) { drawCt(o, d); drawTr(o, d); drawSc(o, d); drawLy(o, d); drawModels(o, d); drawSig(o, d); drawDebt(o, d); drawStudy(o, d); drawTg(o, d); drawSh(o, d); paceBlock($('paceBox'), d.pace, `$${o.s}`, paceSrc(o)); drawVal(o, d); drawBb(o, d); drawKeys(o, d); drawYears(o, d) }
+  function drawDetail(o, d) { drawCt(o, d); drawTr(o, d); drawSc(o, d); drawLy(o, d); drawModels(o, d); drawSig(o, d); drawDebt(o, d); drawStudy(o, d); drawTg(o, d); drawSh(o, d); paceBlock($('paceBox'), d.pace, `$${o.s}`, paceSrc(o)); drawVal(o, d); drawDy(o, d); drawBb(o, d); drawKeys(o, d); drawYears(o, d) }
 
   // ---- every model: the counted ones as bars against today's price, then all of them in a table, each with its value or its reason
   function drawModels(o, d) {
@@ -1121,9 +1133,11 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       text: (v) => `${rate(v.n)} a year since ${mon(v.from)}, ${rate(v.c)} a year after inflation` },
     dd40: { name: 'Deep under its real peak', rule: 'Today it is 40% or more under its highest point, that point carried up with consumer prices since.', means: 'A warning. The rule this comes from allows no more than 12 quarters (36 months) under that line; the numbers say how long it has been there.',
       text: (v) => `${rate(v.d)} against its inflation-adjusted peak${v.u ? `, under the −40% line for ${v.u} month${v.u === 1 ? '' : 's'} now` : ''}; its longest stay there was ${v.l} month${v.l === 1 ? '' : 's'}${v.l > 36 ? ' (over the 36-month limit)' : ''}` },
+    dy: { name: 'Dividend yield high for it', rule: 'It has paid a dividend in each of its last 5 fiscal years or more (its SEC filings), and today its yield (the last 12 months of dividends a share over the price) is higher than in at least 80% of its other months of the last 5 years. Each month counts only the dividends of periods that had ended by then. Not backtested.', means: 'It is priced low against its own dividend. A dividend about to be cut also shows a high yield: read its earnings and debt signals before taking it as cheap.',
+      text: (v) => `yields ${yp(v.y)} today against its usual ${yp(v.m)}; higher than in ${pc0(v.r)} of its other ${v.n - 1} months of the last 5 years with a yield of 1% or more` },
     bb: { name: 'Buying back its shares', rule: 'Its share count fell by 1% a year or more over the last 5 fiscal years.', means: 'Each share left owns more of the company, which lifts profit per share without the business growing.', text: (v) => `shares ${rate(v.y)} a year over ${v.n} fiscal years` },
   }
-  const ORDER = ['int', 'sh', 'ret', 'g8', 'mom', 'steady', 'acc', 'bb', 'sell', 'cyc', 'dd40', 'debt']
+  const ORDER = ['int', 'sh', 'ret', 'g8', 'mom', 'steady', 'acc', 'dy', 'bb', 'sell', 'cyc', 'dd40', 'debt']
   const WARN = new Set(['sell', 'cyc', 'dd40', 'debt']) // the four that count against a stock when they apply
   $('sigs').innerHTML = ORDER.map((k) => `<label><input type="checkbox" data-k="${k}"> ${SIG[k].name}</label>`).join('')
   $('sigs').addEventListener('change', () => { view.sig = [...$('sigs').querySelectorAll('input:checked')].map((i) => i.dataset.k); view.shown = 50; drawSigWhy(); drawRows() })
@@ -1477,21 +1491,89 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     $('lySrc').textContent = `Why rule L: ${p.how}. Sales by quarter: ${qs.map((x) => `${x.q} ${usd(x.rev)} (${src(x)})`).join('; ')}.${p.segSrc ? ` Segments: ${p.segSrc}.` : ''}${p.cash ? ` Cash and short-term investments ${usd(p.cash.v)}, borrowings and finance leases ${usd(p.debt.v)}: ${p.cash.src ?? `${p.cash.form ?? 'its filing'} for ${p.cash.end ? dmy(p.cash.end) : 'its latest quarter'}${p.cash.tag ? ` (${p.cash.tag}; borrowings: ${p.debt.how ?? 'none tagged'})` : ''}`}.` : ''}${p.shares ? ` Shares: ${Math.round(p.shares.v).toLocaleString('en-US')}, ${p.shares.src}.` : ''}${p.cap ? ` Market value ${usd(p.cap)} at ${money(o, o.c)}${o.at ? ` (${day(o.at)})` : ''}; enterprise value ${usd(p.ev)}.` : ''} Peers: frozen by hand before the first run, each with its reason; EV = its saved market value plus borrowings and finance leases less cash from its latest SEC balance sheet; sales of the last 12 months from the site's statements; forecast sales: the data source's consensus for the fiscal year in progress, as saved; a multiple over 100 is left out; 5 peers with a value are needed.${(() => { const nd = [...new Set((p.groups ?? []).flatMap((g) => g.rows).filter((x) => x.noDebt).map((x) => `$${x.sym.split(':')[1]}`))]; return nd.length ? ` No borrowings are tagged at the latest balance sheet of ${nd.join(', ')}, so none are counted.` : '' })()} It moves to the normal method once two fiscal years are filed (its first 10-K and the year before it). Orange: the medians. Filed figures, not advice.`
   }
 
+  // ---- the dividend yield against its own history (scripts/site/dividend.js, rules Y1-Y7; plan B4). Shown only for a
+  // steady dividend record (Y3). One claim (today's yield against its usual one); the line in grey, today the one accent
+  // mark, the usual yield dashed over the months it is the middle of.
+  function drawDy(o, d) {
+    const p = d.dy, svg = $('dy'), tip = $('dyTip'), S = `$${o.s}`
+    $('dyPanel').hidden = !p?.steady; tip.hidden = true; svg.onpointermove = svg.onpointerleave = null
+    if (!p?.steady) return
+    const n = p.y.length, m0 = idxOf(p.m0), mOf = (i) => { const m = m0 + i; return `${Math.floor(m / 12)}-${String(m % 12 + 1).padStart(2, '0')}` }
+    const k = p.n - 1, side = p.med == null ? '' : p.now.y > p.med * 1.005 ? 'above' : p.now.y < p.med * 0.995 ? 'below' : 'in line with'
+    $('dyTitle').textContent = p.med == null ? `${S} yields ${yp(p.now.y)} today` : p.on ? `${S} yields ${yp(p.now.y)} today, higher than in ${pc0(p.rank)} of its months over the last 5 years` : `${S} yields ${yp(p.now.y)} today, ${side} its usual ${yp(p.med)} of the last 5 years`
+    $('dySub').textContent = `The last 12 months of dividends a share over the month-end price, ${mon(p.m0)} to today; each month counts only the dividends of periods that had ended by then.${p.why ? ` No usual yield: ${p.why.replace(/^O/, 'o')}.` : ''}`
+    $('dyTiles').innerHTML = tilesHtml([p.value != null ? [money(o, p.value), `the price at which today's ${money(o, p.now.d)} of dividends would yield its usual ${yp(p.med)}; ${pct(p.value / o.c - 1)} from today's ${money(o, o.c)}`] : [null, 'No price at its usual yield: fewer than 12 months to set it'],
+      p.rank != null ? [pc0(p.rank), `of its other ${k} months of the last 5 years with a yield of 1% or more had a lower yield than today${p.on ? ': the top fifth, so its signal applies' : ''}`] : null,
+      [`${p.run} years`, `in a row with a dividend in its SEC filings, from fiscal ${p.from}`]])
+    const s = p.src, M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], dd = (iso) => `${+iso.slice(8, 10)} ${M[+iso.slice(5, 7) - 1]} ${iso.slice(0, 4)}`
+    const win = p.now.how === 'q' ? `the four quarters to ${dd(p.now.end)}` : `the fiscal year ended ${dd(p.now.end)}`, same = s?.how?.includes(dd(p.now.end))
+    $('dySrc').textContent = `Dividends a share: SEC filings (10-K and 10-Q); today's 12 months: ${win}${same && s.form ? `, Form ${s.form}${s.filed ? ` filed ${dd(s.filed)}` : ''}${s.tag ? ` (${s.tag})` : ''}` : ''}.${p.fy ? ` ${p.fy} of the ${n} months read a whole fiscal year's dividends: the four quarters before them are not all in its filings.` : ''} Prices: saved month-end closes, split-adjusted, and today's price for this month${o.at ? ` (${day(o.at)})` : ''}. Its usual yield: 1 ÷ the middle of price ÷ dividends over its last 60 months with a yield of 1% or more (12 needed); the price at its usual yield is the dividend level of the site's valuation backtest. Not backtested: neither this price nor the signal has been tested against later prices. Filed figures, not advice.`
+    const W = box(svg, innerWidth < 700 ? 230 : 270), H = svg.clientHeight, small = W < 560, L = 44, R = small ? 104 : 150, T0 = 12, B = H - 26
+    const vals = p.y.filter((x) => x != null), hi = Math.max(...vals, p.med ?? 0) * 1.12, step = nice(hi / 2)
+    const X = (i) => L + (W - L - R) * i / Math.max(1, n - 1), Y = (x) => T0 + (B - T0) * (hi - x) / hi
+    let lines = '', seg = []
+    const flush = () => { if (seg.length > 1) lines += `<path d="${P(seg)}" fill="none" stroke="${C.ctx}" stroke-width="1.6" stroke-linejoin="round"/>`; else if (seg.length) lines += `<circle cx="${f1(seg[0][0])}" cy="${f1(seg[0][1])}" r="1.6" fill="${C.ctx}"/>`; seg = [] }
+    p.y.forEach((x, i) => { if (x == null) flush(); else seg.push([X(i), Y(x)]) }); flush() // broken where a month has no reading
+    const w0 = Math.max(0, n - Math.min(n, 60)) // the usual yield is the middle of the last 60 months: drawn over them
+    svg.innerHTML = `${[0, 1, 2, 3].filter((j) => j * step <= hi).map((j) => T(L - 8, Y(j * step) + 4, 'ax', `${+(100 * j * step).toPrecision(3)}%`, 'end')).join('')}<line x1="${L}" x2="${W - R}" y1="${Y(0)}" y2="${Y(0)}" stroke="${C.axis}"/>
+      ${p.med != null ? `<line x1="${f1(X(w0))}" x2="${W - R}" y1="${f1(Y(p.med))}" y2="${f1(Y(p.med))}" stroke="${C.bench}" stroke-dasharray="5 5"/>` : ''}${lines}
+      <line class="cross" y1="${T0}" y2="${B}" stroke="${C.bench}" visibility="hidden"/>
+      <circle cx="${f1(X(n - 1))}" cy="${f1(Y(p.now.y))}" r="5.5" fill="${C.acc}"/>
+      ${endLabels(W - R + 10, [{ y: Y(p.now.y), cls: 'focus', lines: [`Today ${yp(p.now.y)}`] }, ...(p.med != null ? [{ y: Y(p.med), cls: 'bench', lines: [`${small ? 'Usual' : 'Its usual yield'} ${yp(p.med)}`] }] : [])], T0, B)}${yearTicks(m0, m0 + n - 1, (m) => X(m - m0), W - L - R, H - 6)}`
+    const cross = svg.querySelector('.cross')
+    svg.onpointermove = (e) => {
+      const r = svg.getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, Math.round(((e.clientX - r.left) * W / r.width - L) / (W - L - R) * (n - 1)))), x = X(i)
+      cross.setAttribute('x1', x); cross.setAttribute('x2', x); cross.setAttribute('visibility', 'visible')
+      tip.textContent = `${mon(mOf(i))}: ${p.y[i] == null ? 'no reading (no dividends on record for the 12 months before it)' : `yield ${yp(p.y[i])}`}`
+      tip.hidden = false; tip.style.left = `${Math.max(0, Math.min(r.width - tip.offsetWidth, x * r.width / W - tip.offsetWidth / 2))}px`
+    }
+    svg.onpointerleave = () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden') }
+  }
+
   // ---- the growth line and the risk line (scripts/site/pace.js), for a stock and for an index. One claim (the growth
   // against 8% a year plus inflation); the drawdown is the tiles.
-  function paceBlock(el, p, what, src) {
+  // plan B7: the reader picks the month both lines start from. The page redraws them with pace.js's own pace(), copied here
+  // word for word (test/site-pace-start.test.js checks it), on the closes the snapshot carries (`c`) and its consumer prices.
+  const r3 = (x) => +x.toFixed(3)
+function pace(months, closes, cpi) {
+  const n = months.length
+  if (n < 2) return { none: 'Fewer than two monthly prices are saved' }
+  // a month with no published level (the newest ones, and October 2025, which was never published) takes the last one before it
+  const known = Object.keys(cpi).sort(), level = (m) => { if (cpi[m] != null) return cpi[m]; let last = null; for (const k of known) { if (k > m) break; last = cpi[k] } return last }
+  if (level(months[0]) == null) return { none: `No consumer-price level is saved for ${months[0]}, its first month` }
+  const ret = [], base = [], floor = [], dd = []
+  let peak = closes[0], under = 0, longest = 0
+  for (let i = 0; i < n; i += 1) {
+    const infl = level(months[i]) / level(months[0])
+    if (i) peak *= level(months[i]) / level(months[i - 1]) // yesterday's peak in today's money
+    peak = Math.max(peak, closes[i])
+    ret.push(r3(closes[i] / closes[0] - 1)); base.push(r3(1.08 ** (i / 12) * infl - 1)); floor.push(r3(0.6 * peak / closes[0] - 1)); dd.push(closes[i] / peak - 1)
+    under = dd[i] <= -0.4 ? under + 1 : 0; longest = Math.max(longest, under)
+  }
+  const years = (n - 1) / 12, infl = level(months[n - 1]) / level(months[0])
+  return { from: months[0], to: months[n - 1], years: +years.toFixed(2), ret, base, floor,
+    cagr: +((closes[n - 1] / closes[0]) ** (1 / years) - 1).toFixed(4), real: +((closes[n - 1] / closes[0] / infl) ** (1 / years) - 1).toFixed(4), beat: ret[n - 1] >= base[n - 1],
+    dd: +dd[n - 1].toFixed(4), worst: +Math.min(...dd).toFixed(4), under, longest, broke: longest > 36 }
+}
+  function paceBlock(el, p0, what, src, k = 0) {
     const name = what.replace(/^The /, '')
+    const can = p0 && !p0.none && p0.c?.length === p0.ret.length && SNAP.cpi, ym = (i) => { const m = idxOf(p0.from) + i; return `${Math.floor(m / 12)}-${String(m % 12 + 1).padStart(2, '0')}` }
+    const p = can && k ? pace(p0.c.slice(k).map((_, i) => ym(k + i)), p0.c.slice(k), SNAP.cpi) : p0
+    // the choices: its first month, then each January that leaves 13 months or more
+    const starts = can ? [0, ...p0.c.map((_, i) => i).filter((i) => i > 0 && ym(i).endsWith('-01') && p0.ret.length - i >= 13)] : []
+    const pick = starts.length > 1 ? `<label class="field pstart"><span>Start both lines from</span><select aria-label="Start both lines from">${starts.map((i) => `<option value="${i}"${i === k ? ' selected' : ''}>${i ? mon(ym(i)) : `${mon(ym(0))}, its first month`}</option>`).join('')}</select></label>` : ''
     if (!p || p.none) { el.innerHTML = `<h2 class="claim">The growth and risk lines are not drawn for ${esc(name)}</h2><p class="sub">${esc(p?.none ?? 'No monthly prices are saved yet')}.</p>`; return }
     const n = p.ret.length, m0 = idxOf(p.from), mOf = (i) => { const m = m0 + i; return `${Math.floor(m / 12)}-${String(m % 12 + 1).padStart(2, '0')}` }
     const full = (x) => `${x >= 0 ? '+' : '−'}${Math.abs(100 * x).toFixed(0)}%`
     const target = (1 + p.base[n - 1]) ** (12 / Math.max(1, n - 1)) - 1 // what 8% a year plus inflation came to, a year
     const short = n - 1 < 24, tot = p.ret[n - 1], realTot = (1 + p.real) ** p.years - 1 // under 24 months: the total change, not a yearly rate
     el.innerHTML = `<h2 class="claim">${esc(short ? `${what} ${tot >= 0 ? 'rose' : 'fell'} ${yr(tot)} since ${mon(p.from)}, ${p.beat ? 'ahead of' : 'behind'} 8% a year plus inflation over the same ${n - 1} months` : `${what} ${p.cagr >= 0 ? 'grew' : 'fell'} ${yr(p.cagr)} a year since ${mon(p.from)}, ${Math.abs(p.cagr - target) < 0.005 ? 'in line with' : p.beat ? 'ahead of' : 'behind'} 8% plus inflation`)}</h2>
-      <p class="sub">${short ? `Price change since ${mon(p.from)} (no dividends), ${n - 1} months: too short a time for a yearly rate to mean much, so the total is given. 8% a year on top of US consumer prices came to ${yr(p.base[n - 1])} over those months` : `Price growth since ${mon(p.from)} (no dividends) against 8% a year on top of US consumer prices, which came to ${yr(target)} a year`}</p>
+      <p class="sub">${short ? `Price change since ${mon(p.from)} (no dividends), ${n - 1} months: too short a time for a yearly rate to mean much, so the total is given. 8% a year on top of US consumer prices came to ${yr(p.base[n - 1])} over those months` : `Price growth since ${mon(p.from)} (no dividends) against 8% a year on top of US consumer prices, which came to ${yr(target)} a year`}</p>${pick}
       <div class="vwrap"><svg role="img" aria-label="Price, the 8% plus inflation line and the 40% under the real peak line"></svg><div class="vtip" hidden></div></div>
       <div class="tiles">${tilesHtml([short ? [rate(realTot), `after inflation, over ${n - 1} months`] : [rate(p.real), 'a year after inflation'], [p.dd >= -0.005 ? 'At its peak' : rate(p.dd), `against its inflation-adjusted peak today; its deepest was ${rate(p.worst)}`],
         [`${p.longest} ${plural(p.longest, 'month')}`, `its longest stay more than 40% under that peak${p.longest > 36 ? ', over the 36-month limit' : p.longest ? ', within the 36-month limit' : ''}${p.under ? `; it is there now, for ${p.under} ${plural(p.under, 'month')}` : ''}`]])}</div>
-      <div class="src">${esc(src)}</div>`
+      <div class="src">${k ? `Drawn from ${esc(mon(p.from))}, the month picked above; the verdict changes with the starting month. Its first month is ${esc(mon(p0.from))}${what.startsWith('$') ? ', which the signals in the list read from' : ''}. ` : ''}${esc(src)}</div>`
+    el.querySelector('.pstart select')?.addEventListener('change', (e) => paceBlock(el, p0, what, src, +e.target.value))
     const svg = el.querySelector('svg'), tip = el.querySelector('.vtip'), W = box(svg, innerWidth < 700 ? 250 : 300), H = svg.clientHeight, small = W < 560, L = 44, R = small ? 112 : 170, T0 = 12, B = H - 26
     const lg = (x) => Math.log(Math.max(0.02, 1 + x)), all = [...p.ret, ...p.base, ...p.floor].map(lg), lo = Math.min(...all) - 0.05, hi = Math.max(...all) + 0.1
     const X = (i) => L + (W - L - R) * i / Math.max(1, n - 1), Y = (x) => T0 + (B - T0) * (hi - lg(x)) / (hi - lo), line = (a) => P(a.map((x, i) => [X(i), Y(x)]))
@@ -1502,7 +1584,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     svg.innerHTML = `${ticks.map((m) => T(L - 8, Y(m - 1) + 4, 'ax', m === 1 ? 'start' : `×${m}`, 'end')).join('')}
       <path d="${line(p.floor)}" fill="none" stroke="${C.ctx}" stroke-width="1.5" stroke-linejoin="round"/><path d="${line(p.base)}" fill="none" stroke="${C.bench}" stroke-width="1" stroke-dasharray="5 5"/>
       <path d="${line(p.ret)}" fill="none" stroke="${C.acc}" stroke-width="2.6" stroke-linejoin="round"/><line class="cross" y1="${T0}" y2="${B}" stroke="${C.bench}" visibility="hidden"/>
-      ${endLabels(W - R + 10, [{ y: Y(p.ret[n - 1]), cls: 'focus', lines: [name, short ? (small ? rate(tot) : `${rate(tot)} since ${mon(p.from)}`) : `${rate(p.cagr)} a year`] }, { y: Y(p.floor[n - 1]), cls: 'ctxl', lines: [small ? '40% under peak' : '40% under its real peak'] }, { y: Y(p.base[n - 1]), cls: 'bench', lines: ['8% + inflation'] }], T0, B)}${yearTicks(m0, m0 + n - 1, (m) => X(m - m0), W - L - R, H - 6)}`
+      ${endLabels(W - R + 10, [{ y: Y(p.ret[n - 1]), cls: 'focus', lines: [...(small && name.length > 12 ? name.split(/ (?=\S+$)/) : [name]), short ? (small ? rate(tot) : `${rate(tot)} since ${mon(p.from)}`) : `${rate(p.cagr)} a year`] }, { y: Y(p.floor[n - 1]), cls: 'ctxl', lines: [small ? '40% under peak' : '40% under its real peak'] }, { y: Y(p.base[n - 1]), cls: 'bench', lines: ['8% + inflation'] }], T0, B)}${yearTicks(m0, m0 + n - 1, (m) => X(m - m0), W - L - R, H - 6)}`
     const cross = svg.querySelector('.cross')
     svg.onpointermove = (e) => {
       const r = svg.getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, Math.round(((e.clientX - r.left) * W / r.width - L) / (W - L - R) * (n - 1)))), x = X(i)
