@@ -488,13 +488,17 @@ export function foreignInputs(cik, sub, cf, { get, fx, avgYield, today = new Dat
   // the share count against net income / EPS of the same period (as engine/sec-facts.js checks a cover count): a count a
   // thousand times off is a unit the document stated elsewhere, corrected; any other gap leaves no count. No count printed:
   // net income / EPS when EPS is large enough that its rounding to the cent costs under 2.5% (as on the US path).
-  const epsShare = at('eps_diluted')?.value, niP = (at('net_income_parent') ?? at('net_income'))?.value;
-  const implied = niP && epsShare && Math.abs(epsShare) >= 0.05 ? Math.abs(niP / epsShare) : null;
+  // (POST-HOC 2026-12-01, the reader now tells the parent's net income from the group's and the common shareholders':
+  // the count is checked against each line the 6-K prints, as before against the one it read; Canadian Solar's and GFL's
+  // EPS numerators sit between them)
+  const epsShare = at('eps_diluted')?.value, nis = ['net_income_common', 'net_income_parent', 'net_income'].map((c) => at(c)?.value).filter(Boolean);
+  const implieds = epsShare && Math.abs(epsShare) >= 0.05 ? nis.map((n) => Math.abs(n / epsShare)) : [];
+  const implied = implieds[0] ?? null;
   const sh0 = at('shares_basic') ?? at('shares_diluted');
   let sh = sh0, shCheck = sh0 ? 'no net income / EPS to check it against: not used' : null;
   if (sh0 && implied) {
     const tol = 0.2 + 0.005 / Math.abs(epsShare); // (EPS rounded to the cent: 0.05 is 10% either way)
-    const fit = [1, 1e3, 1e-3].find((u) => Math.abs((sh0.value * u) / implied - 1) <= tol);
+    const fit = [1, 1e3, 1e-3].find((u) => implieds.some((im) => Math.abs((sh0.value * u) / im - 1) <= tol));
     sh = fit ? { ...sh0, value: sh0.value * fit } : null;
     shCheck = fit === 1 ? 'ok (net income / EPS)' : fit ? `rescaled x${fit} to net income / EPS` : `differs from net income / EPS (${Math.round(implied)}): not used`;
   }
