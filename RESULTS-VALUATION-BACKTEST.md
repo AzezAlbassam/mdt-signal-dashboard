@@ -86,3 +86,64 @@ few test dates.
   as written. The pipeline group was "insufficient", as §10 foresaw: its dates start in 2021, leaving 7 test dates.
 - **Applying the result** (switching semiconductors to gross profit against its own history) is a separate change, put
   to the owner first, per §8.
+
+## POST-HOC correction, 2026-12-01: look-ahead removed
+
+**What was wrong.** The independent code review of 2026-12-01 (finding 6) found a look-ahead in `ownMedian`
+(`scripts/site/models.js`), which this harness imports. In each month of its 60-month window it read the fiscal year
+*labelled* "that calendar year − 1". The statements label some fiscal years by the year they start (Oracle's "2025"
+ends 31 May 2026). So a month could read a year that had not yet ended or been filed: a year ending in May was read
+from the January before, and a December year in January and February. Each date's own figures were point in time; the
+leak was inside the 60-month history that sets the stock's "usual" multiple. It touched today's method and every
+own-history model (P/FCF, P/GP and the others). It was fixed in adb1795: a year is read only from 3 months after its own
+end. The harness's `ownEV` (addendum 2 only) was fixed the same way in faaeb15, with a test that changing a fiscal year
+changes no value at a date before its end plus 3 months. This protocol is unchanged.
+
+**The rerun.** It used the same inputs, with one exception. The statements of the first run (written 09:10 UTC) were
+overwritten later that day. So the rerun uses the copy written at 13:46 UTC, the inputs of addendum 2, on which this
+study was already rerun (`RESULTS-VALUATION-BACKTEST-ADDENDUM-2.md`, "The earlier studies, rerun"). On those inputs the
+code before the fix (f06b8cf) reproduces the last published numbers byte for byte. The "before" column below is that
+run; the "after" column is faaeb15. Command, from a clean worktree of each commit: `node
+scripts/backtest/valuation-bt.js run --stmt <scratchpad>/d5/in/stocks --px <export>/cache --change
+<export>/azchange/rows.json --facts <secstmt>/cache --out <dir>`. Each run took 2 min 41 s to 2 min 45 s, with no
+other heavy job running. All of the change here comes from `ownMedian`: the `ownEV` fix leaves this study's numbers
+byte-identical.
+
+| group | decision, before → after | Holm p (IC, error selector) | today's method: error | IC |
+|---|---|---|---|---|
+| Software | stays → stays | 1.000, 0.853 → 1.000, 1.000 | 0.485 → 0.477 | −0.010 → −0.014 |
+| Semiconductors | **gross profit against its own history → the same** | 1.000, 0.002 → 1.000, 0.002 | 0.535 → 0.536 | −0.170 → −0.169 |
+| Pharma, biotech | stays → stays | 1.000, 1.000 → same | 0.330 → 0.334 | −0.014 → −0.023 |
+| Aerospace | stays → stays | 1.000, 1.000 → same | 0.409 → 0.410 | 0.061 → 0.064 |
+| Machinery, hardware | stays → stays | 1.000, 1.000 → same | 0.416 → 0.416 | 0.025 → 0.035 |
+| Instruments, medical | stays → stays | 1.000, 1.000 → same | 0.505 → 0.509 | 0.050 → 0.058 |
+| Oil, gas, mining | stays → stays | 1.000, 1.000 → same | 0.298 → 0.298 | 0.114 → 0.118 |
+| Financials, real estate | **stays → switch: 10-year average margin on today's sales (`nm`)** | 1.000, 0.080 → 1.000, **0.044** | 0.415 → 0.414 | 0.004 → 0.005 |
+| Utilities, telecom | stays → stays | 1.000, 1.000 → 1.000, 0.882 | 0.347 → 0.359 | 0.033 → 0.033 |
+| Consumer | stays → stays | 1.000, 1.000 → same | 0.333 → 0.330 | 0.014 → 0.015 |
+| Other | stays → stays | 1.000, 0.002 → same | 0.451 → 0.449 | −0.041 → −0.038 |
+| Before profits | not decided → not decided | — | — | — |
+
+**Semiconductors: the switch holds.** The error selector's test-period error was 0.469 before and is 0.452 after
+(about 60% and 57% off the price a year later), against today's method's 0.535 and 0.536 (71%). The difference is
+−0.066 [−0.099, −0.033] before and −0.084 [−0.120, −0.049] after. Holm p is 0.002 in both, the smallest attainable.
+The selector's IC, −0.118 before and −0.084 [−0.209, 0.054] after, stays at least today's (−0.169). Gross profit against
+its own history on every date: error 0.451 → 0.438 (57% → 55%), IC −0.095 → −0.090 [−0.199, 0.022]. The look-ahead had
+made the case for it slightly weaker, not stronger. As first published (09:10 inputs), the figures were 0.451 against
+0.536, Holm p 0.002. Everything said above still holds: it is more accurate than today's method, it does not rank the
+stocks, and today's price (0.326) is closer than either.
+
+**Financials: a new switch by the pre-set rule, on the edge.** The error selector's gain barely moved: −0.040
+[−0.068, −0.011] before, −0.041 [−0.069, −0.013] after (error 0.373 against today's 0.414; IC 0.031, above today's
+0.005). Its Holm p went from 0.080 to 0.044, under 0.05, so the rule now picks its frozen choice, `nm` (error 0.350, IC
+0.029). Read it with three cautions:
+- it crosses the line by 0.006 of p, and on the first run's 09:10 inputs the same test gave 0.078;
+- `nm` is rule E's through-cycle model (`scripts/site/sector.js` `throughCycle`). That code keeps its own label
+  look-ahead (`ufy`, review finding 6, noted in `sector.js` and left for the owner). These statements label some years
+  by their start too, so `nm`'s 60-month history can still read a year not yet ended. It was not changed here;
+- §8 applies: nothing is applied to the site. The owner decides.
+
+**Every other decision holds.** "Other" still stays by the IC condition (the selector's IC −0.055 is below today's
+−0.038). No IC selector passes in any group (every Holm p 1.000). Oil, gas and mining's P/S IC is 0.171 [0.136, 0.206],
+within-group Holm p 0.005, before and after (descriptive only). In every group, today's price is still closer to the
+price a year later than any valuation, before and after.

@@ -95,3 +95,31 @@ A bank that tags its preferred stock only as `PreferredStockLiquidationPreferenc
 overstated. `TAGS.preferred` in scripts/backtest/valuation-bt.js now also reads that tag. Rerun on the same inputs:
 TALK and TALK50 moved by at most 0.001 in an IC or an interval bound; every other number is identical and no decision
 changes.
+
+## POST-HOC correction, 2026-12-01: look-ahead removed
+
+**What was wrong.** The independent code review of 2026-12-01 (finding 6) found a look-ahead in the own-history
+medians (`ownMedian`, `scripts/site/models.js`). In each month of the 60-month window they read the fiscal year
+*labelled* "that calendar year − 1", and some years are labelled by the year they start (Oracle's "2025" ends 31 May
+2026). So a month could read a year not yet ended or filed. This touched today's method and the talk's
+own-history methods (P/FFO, the dividend level), through `ownMedian`. It was fixed in adb1795 (a year is read from 3
+months after its own end), and the harness's `ownEV` in faaeb15. The addendum is unchanged.
+
+**The rerun.** Same inputs, on the statements written at 13:46 UTC; the first run's 09:10 statements were overwritten
+(see the same section in `RESULTS-VALUATION-BACKTEST.md`). The code before the fix (f06b8cf) reproduces the last
+published numbers byte for byte on these inputs. The fixed code is faaeb15. The command is the original study's with
+`--facts <secstmt>/cache`. One run gives the three studies (2 min 41 s to 2 min 45 s).
+
+**Decisions: no change.** `TALK` and `TALK50` pass the rule in no group, before and after. The numbers that came
+closest:
+- Consumer, `TALK` by error: Holm p 0.047 → 0.112, dErr −0.034 → −0.031. Its IC (−0.036 → −0.038) is below today's
+  method's (0.014 → 0.015), so it failed before and fails after.
+- Other, `TALK50` by error: Holm p 0.009 → 0.040, dErr −0.030 → −0.027. Before, its IC (−0.045) was below today's
+  (−0.041). After, the gain is also under the 0.03 minimum effect. (On the first run's 09:10 inputs this p was 0.084.)
+- Every other lowest Holm p stays 1.000, apart from machinery's `TALK` IC (1.000 → 0.951).
+
+Semiconductors' adopted switch (gross profit against its own history) stays better than both talk candidates: dErr
+−0.098 against today's method, after, where `TALK` is −0.026 and `TALK50` −0.024. Today's method itself moved by at
+most 0.012 in error (utilities) and 0.010 in IC (machinery). Every group's figures before and after are in
+`RESULTS-VALUATION-BACKTEST.md`'s correction section. Today's price is still closer to the later price than any
+method, in every group.

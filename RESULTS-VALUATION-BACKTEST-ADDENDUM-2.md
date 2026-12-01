@@ -235,3 +235,58 @@ A bank that tags its preferred stock only as `PreferredStockLiquidationPreferenc
 overstated. `TAGS.preferred` in scripts/backtest/valuation-bt.js now also reads that tag. Rerun on the same inputs:
 TALK and TALK50 moved by at most 0.001 in an IC or an interval bound; every other number is identical and no decision
 changes.
+
+## POST-HOC correction, 2026-12-01: look-ahead removed
+
+**What was wrong.** The independent code review of 2026-12-01 (finding 6) found a look-ahead in the own-history
+medians. In each month of their 60-month window, `ownMedian` (`scripts/site/models.js`) and this harness's `ownEV` read
+the fiscal year *labelled* "that calendar year − 1". Some years are labelled by the year they start (Oracle's "2025" ends
+31 May 2026), so a month could read a year not yet ended or filed.
+- `ownMedian` feeds `REF`, every own-history model, `pcfo` and `mrm`. It was fixed in adb1795: a year is read from 3
+  months after its own end.
+- `ownEV` feeds `evebit` and `evgp`. It now uses the same rule (faaeb15, test written first: changing a fiscal year
+  changes no value at a date before its end plus 3 months).
+
+The protocol is unchanged.
+
+**The rerun.** Exactly this addendum's inputs: the statements copied at 13:46 UTC, the export's closes and rule H's
+change months, and the saved company facts. Command as above, `--out` a new directory. The code before the fix
+(f06b8cf) reproduces every published number of this file byte for byte. The fixed code is faaeb15. Run time: 2 min 41
+s (23 s for the stock-dates, 135 s for the analyses), with no other heavy job running.
+
+**Decisions, before → after.**
+
+| group | default | second option | the closest numbers, before → after |
+|---|---|---|---|
+| Software | `REF` → `REF` | none → none | `WF2_ERR` (`pcfo`) dErr −0.041 → −0.043, Holm 1.000 → 0.320; held-out +0.061 → +0.025 |
+| Semiconductors | `REF` (rule S) → `REF` (rule S) | **`nm` → none** | `nm` against `REF`: development 0.372 vs 0.382 → 0.377 vs 0.378; held-out 0.699 vs 0.670 → 0.672 vs 0.630 |
+| Pharma, biotech | `REF` → `REF` | none → none | `WF2_ERR` dErr −0.046 → −0.052, Holm 1.000 |
+| Aerospace | `REF` → `REF` | none → none | `WF2_ERR` (`nm`) dErr +0.008 → +0.016; held-out −0.169 → −0.170 |
+| Machinery, hardware | `REF` → `REF` | none → none | `WF2_ERR` (`pgp`) dErr −0.026 → −0.018, Holm 1.000 |
+| Instruments, medical | `REF` → `REF` | **`evgp` → `evgp`** | `evgp` against `REF`: development 0.403 vs 0.423 → 0.398 vs 0.424; held-out 0.596 vs 0.626 → 0.613 vs 0.641 |
+| Financials | `REF` → `REF` | none → none | `WF2_ERR` (`B50_ps`) dErr −0.049 → −0.051, Holm 0.303 → 0.199 |
+| Utilities, telecom | `REF`, `TC` passed in development, not confirmed → the same | none → none | `TC` dErr −0.106 → −0.101, Holm 0.002; held-out +0.111 → +0.112 |
+| Consumer | `REF` → `REF` | none → none | `WF2_ERR` (`ps`) dErr +0.002 → +0.003 |
+| Other | `REF` → `REF` | none → none | `WF2_ERR` (`pen`) dErr −0.055 → −0.045, Holm 0.002 → 0.008; IC −0.044 → −0.030, still below `REF`'s −0.021 |
+| All stocks | `REF` → `REF` | none → none | `WF2_ERR` (`nm`) dErr −0.026 → −0.023, Holm 0.049 → 0.661 |
+| Oil, gas, mining; before profits | not decided → not decided | — | — |
+
+- **Semiconductors: rule S holds; the second option `nm` falls.** No selector beats `REF` in development, before or
+  after. `REF`'s own held-out error improved with the fix (0.670 → 0.630), so `nm` is now 0.042 behind it on 2024–25,
+  outside the 0.03 of §8.2.2. Semiconductors have no second option. `nm` also keeps rule E's own label look-ahead
+  (`throughCycle`'s `ufy` in `sector.js`, review finding 6, not changed here).
+- **Instruments and medical: `evgp` holds, thinly.** It is still first in the frozen development ranking, and 0.0288
+  closer than `REF` on 2024–25 (within 0.03). Its lead over the next entry, `pfcf`, is 0.001 (0.398 against 0.399). With
+  only `ownMedian` fixed and `ownEV` not yet (commit 9b318d2), the second option here was `pfcf`; it is `evgp` again
+  only with both fixed. It rests on 13 development dates, and now 21 stocks (was 22).
+- **Unchanged:** no ranking selector passes (every `WF2_IC` Holm p 1.000). `evebit` in utilities still passes the
+  ranking arm on its own: IC 0.167 → 0.169 [0.092, 0.248], Holm 0.002. `pcfo` still passes the accuracy arm on its own
+  in software (−0.068 → −0.063), consumer (−0.034 → −0.039) and "Other" (−0.062 → −0.069), all Holm 0.002. `SECT`:
+  −0.027 → −0.023, Holm 0.002, still under 0.03; held-out +0.014 → +0.015. `SHR_AZ` and `SHR_IC` still pass the
+  accuracy arm in 8 of 11 with weights of 0 to 0.15: today's price with drift is closer to the price a year later than
+  `REF` in every group and both periods, and no method is closer than it, before and after.
+- **Fewer stock-dates.** A year is now read up to a year later, so some early dates lose the 12 months a median needs:
+  software 56 → 54 stocks, instruments 22 → 21, all stocks 406 → 403.
+
+**Nothing is applied to the site.** Rule S stays. The second options shown on the site (`nm` for semiconductors,
+`evgp` for instruments and medical) are unchanged in code. Whether to drop semiconductors' `nm` is the owner's call.
