@@ -181,9 +181,7 @@ export function cleanCounts(counts) {
  */
 export function quoteShares(q) {
   const near = (a, b) => pos(a) && pos(b) && Math.abs(a / b - 1) <= 0.1
-  // POST-HOC (2026-10-22): Tadawul's market value is at the previous close (221 of 271 quotes), so its
-  // count divides by that close, not today's (4292 at −7.5% today showed P/E 14.5 for 13.4).
-  const px = q?.currency === 'SAR' && Number.isFinite(q.change) ? q?.close / (1 + q.change / 100) : q?.close
+  const px = ratioPrice(q)
   const m = pos(q?.market_cap_basic) && pos(px) ? q.market_cap_basic / px : null
   const t = q?.total_shares_outstanding
   const e = q?.net_income_ttm && q?.earnings_per_share_diluted_ttm ? q.net_income_ttm / q.earnings_per_share_diluted_ttm : null
@@ -198,8 +196,70 @@ export function quoteShares(q) {
  * the previous close looks the same), and only with a share class in the name (UROY's is just off).
  */
 export function allShares(q) {
-  const m = pos(q?.market_cap_basic) && pos(q?.close) ? q.market_cap_basic / q.close : null
+  const px = ratioPrice(q), m = pos(q?.market_cap_basic) && pos(px) ? q.market_cap_basic / px : null
   return q?.type !== 'dr' && q?.currency === 'USD' && /\bClass [A-Z]\b/.test(q.description ?? '') && m > 1.1 * q.total_shares_outstanding ? m : quoteShares(q)
+}
+
+/**
+ * POST-HOC (2026-12-01, data freshness): the price TradingView's market value and ratio fields were computed at.
+ * One answer can carry `close` from the last trade and every ratio from an older price: in the saves of 2026-11-27
+ * the market value was off close × shares by 5% or more for 377 of 496 stocks (ORCL: close 103.88, but market value
+ * ÷ shares = P/E × diluted EPS = forward P/E × forward EPS = 125.35). That price is P/E × diluted EPS: it equals
+ * forward P/E × forward EPS in all 410 saves that have both, market value ÷ shares within 1% in 182 of 183 saves whose
+ * share count the page trusts (not a DR or a share class; shares and net income ÷ EPS within 2%), and the close in
+ * all 109 saves of 2026-11-16 that have it. Else forward P/E × forward EPS; else, as before, Tadawul's previous close
+ * (POST-HOC 2026-10-22: 221 of 271 Tadawul market values; 4292 at −7.5% showed P/E 14.5 for 13.4) or the close.
+ * A quote that went through freshQuote (`tv` set) has them at its close.
+ */
+export function ratioPrice(q) {
+  if (q?.tv) return q.close
+  const pe = q?.price_earnings_ttm, e = q?.earnings_per_share_diluted_ttm, fpe = q?.non_gaap_price_to_earnings_per_share_forecast_next_fy, fe = q?.earnings_per_share_forecast_next_fy
+  if (pos(pe) && pos(e)) return pe * e
+  if (pos(fpe) && pos(fe)) return fpe * fe
+  return q?.currency === 'SAR' && Number.isFinite(q?.change) ? q?.close / (1 + q.change / 100) : q?.close
+}
+
+/** The fields freshQuote puts at the close; the saved values stay in `q.tv`. */
+export const PRICE_FIELDS = ['market_cap_basic', 'price_earnings_ttm', 'non_gaap_price_to_earnings_per_share_forecast_next_fy', 'price_sales_current',
+  'price_book_fq', 'price_free_cash_flow_ttm', 'enterprise_value_ebitda_ttm', 'dividends_yield']
+
+/**
+ * POST-HOC (2026-12-01, data freshness): a TradingView quote with its price-dependent fields at its own close (see
+ * ratioPrice), derived from the close and the fields that do not move with the price wherever those are given:
+ *   market value = close × allShares (the page's count, at the price the market value was computed at)
+ *   P/E = close ÷ diluted EPS (12 months); forward P/E = close ÷ forecast EPS. Against the filings (the last four
+ *     quarters' diluted EPS from SEC company facts, 314 stocks) close ÷ EPS was within 1% for 256, market value ÷ net
+ *     income for 88 (median gaps 0.14% and 2.3%), so it is EPS.
+ *   P/S, P/FCF = market value ÷ revenue, free cash flow (12 months), when positive
+ *   P/B = market value ÷ book, book = the saved market value ÷ the saved P/B (no book field is fetched)
+ *   EV/EBITDA = (market value + net debt) ÷ EBITDA, EBITDA = (saved market value + net debt) ÷ the saved EV/EBITDA
+ *   dividend yield = the saved yield × the price it was computed at ÷ the close (no per-share dividend is fetched)
+ * Without the inputs, TradingView's value moved as the price or the market value moved (×1 when that price is unknown).
+ * The saved values are kept in `tv` (with `px`, the price they were computed at) for what must read them: the Shariah
+ * split guard compares the saved market value with close × the filing's count. Returns a new object; idempotent.
+ */
+export function freshQuote(q) {
+  if (!q || q.tv || !pos(q.close)) return q
+  const tv = Object.fromEntries(PRICE_FIELDS.map((k) => [k, q[k]]))
+  const px = ratioPrice(q), k = pos(px) ? q.close / px : 1
+  const sh = allShares(q), cap0 = q.market_cap_basic, cap = pos(sh) ? q.close * sh : Number.isFinite(cap0) ? cap0 * k : cap0
+  const c = pos(cap0) && pos(cap) ? cap / cap0 : k // how far the market value moved
+  const scale = (v, f) => (Number.isFinite(v) ? v * f : v)
+  const per = (x, old) => (pos(cap) && pos(x) ? cap / x : scale(old, c))
+  const nd = Number.isFinite(q.net_debt_fq) ? q.net_debt_fq : 0
+  const ev = pos(cap0) && pos(cap) && cap0 + nd !== 0 ? (cap + nd) / (cap0 + nd) : c
+  return {
+    ...q,
+    market_cap_basic: cap,
+    price_earnings_ttm: pos(q.earnings_per_share_diluted_ttm) ? q.close / q.earnings_per_share_diluted_ttm : scale(q.price_earnings_ttm, k),
+    non_gaap_price_to_earnings_per_share_forecast_next_fy: pos(q.earnings_per_share_forecast_next_fy) ? q.close / q.earnings_per_share_forecast_next_fy : scale(q.non_gaap_price_to_earnings_per_share_forecast_next_fy, k),
+    price_sales_current: per(q.total_revenue_ttm, q.price_sales_current),
+    price_free_cash_flow_ttm: per(q.free_cash_flow_ttm, q.price_free_cash_flow_ttm),
+    price_book_fq: scale(q.price_book_fq, c),
+    enterprise_value_ebitda_ttm: scale(q.enterprise_value_ebitda_ttm, ev),
+    dividends_yield: scale(q.dividends_yield, 1 / k),
+    tv: { ...tv, px },
+  }
 }
 
 /** The state per month a calculation reads: backtest rule, live fiscal years, or a liveContext. */

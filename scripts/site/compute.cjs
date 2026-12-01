@@ -35,7 +35,7 @@ let html = fs.readFileSync(root + 'pages/stocks.html', 'utf8')
 const HOOK = '  async function boot() {'
 if (html.split(HOOK).length !== 2) throw new Error('the page changed: boot() not found exactly once')
 // (the Shariah block's own functions too: nothing of the screen is computed outside the page)
-html = html.replace(HOOK, () => '  window.__az = { state, compute, weakFair, preProfit, peNow, closesN, COLS, SHARIAH, FUNDS, shIn, shJudge, shBlock, shChip, fundCard, fundOld, wd, renderFunds }\n' + HOOK)
+html = html.replace(HOOK, () => '  window.__az = { state, compute, putQuote, weakFair, preProfit, peNow, closesN, COLS, SHARIAH, FUNDS, shIn, shJudge, shBlock, shChip, fundCard, fundOld, wd, renderFunds }\n' + HOOK)
 
 ;(async () => {
   const browser = await chromium.launch()
@@ -72,7 +72,7 @@ html = html.replace(HOOK, () => '  window.__az = { state, compute, weakFair, pre
   const CHANGE = store['azchange/rows']?.rows ?? {}
   const CUT = Object.fromEntries(Object.entries(CHANGE).filter(([, r]) => r.change).map(([k, r]) => [k, [r.change.from ?? null, !!r.change.years]]))
   const out = await page.evaluate((CUT) => {
-    const { state, compute, weakFair, preProfit, peNow, closesN, SHARIAH, FUNDS, shIn, shJudge, shBlock, shChip, fundCard, fundOld, wd, renderFunds } = window.__az
+    const { state, compute, putQuote, weakFair, preProfit, peNow, closesN, SHARIAH, FUNDS, shIn, shJudge, shBlock, shChip, fundCard, fundOld, wd, renderFunds } = window.__az
     // ---- the Shariah screen, exactly as the page shows it. Each stock's block is the page's own shBlock(sym), drawn here
     // and read back: the verdict word, the sentence of reasons, the four readings (name, limit, the page's own mark, the
     // value, the line of figures), what the calculator multiplies by (the input's data-pps and data-floor), the line of
@@ -141,7 +141,7 @@ html = html.replace(HOOK, () => '  window.__az = { state, compute, weakFair, pre
     }
     for (const sym of syms) {
       const sn = state.snap[sym]
-      if (!state.quotes[sym] && sn?.row) state.quotes[sym] = { ...sn.row, __at: sn.at }
+      if (!state.quotes[sym] && sn?.row) putQuote(sym, sn.row, sn.at) // the page's own entry point (freshQuote)
       let err = null
       try { compute(sym) } catch (e) { err = String(e?.message ?? e) }
       stocks.push({ ...core(sym, err), shariah: shOf(sym) })

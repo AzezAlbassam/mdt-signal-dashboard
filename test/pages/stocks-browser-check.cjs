@@ -157,9 +157,10 @@ fixtures.hist = JSON.parse(fs.readFileSync(path.join(__dirname, 'aapl-h.json'), 
   console.log('SVR JPM (profitable, none expected):', await page.$$eval('#rows .part.svr', (t) => t.length), 'cell', await page.$eval('#rows td[data-label="SVR"]', (t) => t.innerText))
   console.log('FORECAST JPM (bank, none expected):', await page.$$eval('#rows details.proj', (t) => t.length))
   // POST-HOC (2026-10-22): TradingView's P/E (META), none for a loss to common holders (AAPL: EPS −1.2 beside
-  // the quote's P/E of 27); no FCF yield for a bank.
+  // the quote's P/E of 27); no FCF yield for a bank. POST-HOC (2026-12-01, freshQuote): P/E at the close, 718.67 ÷ 26.5 = 27.1
+  // (the quote's 27 × 26.5 is a price of 715.5).
   const fcfJpm = await page.$$eval('#rows .ctx summary', (ss) => ss.find((x) => x.querySelector('span').textContent === 'FCF yield')?.querySelector('b').textContent)
-  const okV = pe['NASDAQ:META'] === '27.0' && pe['NASDAQ:AAPL'] === '—' && fcfJpm === '—'
+  const okV = pe['NASDAQ:META'] === '27.1' && pe['NASDAQ:AAPL'] === '—' && fcfJpm === '—'
   console.log('VALUE CHECK:', okV ? 'ok' : 'FAILED', JSON.stringify({ pe, fcfJpm }))
   if (!okV) process.exitCode = 1
   // v35: the charts' axis labels sit right of the last bar (not over it), a tap on a column writes its value, the

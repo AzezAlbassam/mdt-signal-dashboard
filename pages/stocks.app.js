@@ -230,6 +230,9 @@
     }
     for (const [b, rs] of Object.entries(by)) save(`qsnap/${b}`, { rows: rs })
   }
+  // Every quote enters the page here, its price-dependent fields put at its close (engine freshQuote, POST-HOC 2026-12-01:
+  // TradingView's ratios can be at an older price than its close). What is saved (qsnap) stays TradingView's answer.
+  const putQuote = (sym, row, at) => (state.quotes[sym] = freshQuote(at ? { ...row, __at: at } : row))
   // Saved quotes for stocks TradingView did not answer now; returns the oldest date used, or null.
   function fromSnap(syms) {
     let oldest = null
@@ -237,7 +240,7 @@
       const sn = state.snap[sym]
       if (state.quotes[sym] && !state.quotes[sym].__at) continue
       if (!sn?.row) { if (!state.quotes[sym]) { state.errors[sym] ??= 'ما وصلت أسعاره من TradingView، وما عندنا أسعار محفوظة له.'; dirty.add(sym) } continue }
-      state.quotes[sym] = { ...sn.row, __at: sn.at }
+      putQuote(sym, sn.row, sn.at)
       oldest = Math.min(oldest ?? Infinity, sn.at)
       computeSafe(sym)
     }
@@ -254,7 +257,7 @@
         const p = await call(T.batch, { symbols: chunk, columns: COLS }, fresh ? { staleTime: 0, refresh: true } : { staleTime: QUOTE_MS, gcTime: 3600000 })
         // 429/5xx come back this way (see loadHist); its text is kept so the quota message can match it
         if (p?.success === false) throw { code: 'server_unavailable', message: [p?.error, p?.message, ...(p?.warnings ?? [])].filter(Boolean).join(' ') }
-        for (const [sym, row] of Object.entries(p?.data ?? {})) { state.quotes[sym] = row; quotedAt[sym] = Date.now() }
+        for (const [sym, row] of Object.entries(p?.data ?? {})) { putQuote(sym, row); quotedAt[sym] = Date.now() }
         for (const m of p?.missing ?? []) state.errors[m.symbol] = 'TradingView ما لقى السهم'
         // POST-HOC (2026-11-10, audit 1.5): a market that did not answer (partial) leaves its stocks in neither
         // list; they count as lost, so they are reported and filled from the saved quotes.
@@ -1435,7 +1438,8 @@
     addSecx(SHARIAH, snap.docs.map((d) => d.data()))
   }
   // the filing's share count against today's market value: a split after the filing puts today's split-adjusted
-  // bars and the old count on different bases (audit round 2: a 1:10 reverse split passed at 5% instead of failing)
+  // bars and the old count on different bases (audit round 2: a 1:10 reverse split passed at 5% instead of failing).
+  // Its callers pass the market value TradingView saved (q.tv), not the one freshQuote put at the close (2026-12-01).
   const shareMismatch = (close, shares, cap) => (close > 0 && shares > 0 && cap > 0 ? close * shares / cap > 1.5 || close * shares / cap < 1 / 1.5 : false)
   // a quarter average needs bars from the quarter's start to its end, give or take a long weekend
   const fullQuarter = (t, start, end) => t.length > 0 && t[0] - Date.parse(start) / 1000 <= 5 * 86400 && Date.parse(end) / 1000 - t[t.length - 1] <= 5 * 86400
@@ -1443,7 +1447,7 @@
     const r = shIn(sym)
     if (!r?.period) return null
     const mvShares = r.sharesMV ?? r.shares // the smaller share count: a later split or issue can only lower it (G6.4)
-    const q = state.quotes[sym], split = shareMismatch(q?.close, mvShares, q?.market_cap_basic)
+    const q = state.quotes[sym], split = shareMismatch(q?.close, mvShares, (q?.tv ?? q)?.market_cap_basic)
     const marketValue = Number.isFinite(avgClose) && mvShares > 0 && !split ? avgClose * mvShares : null
     const v = screenStock(r, marketValue, SHARIAH.sic)
     // (no amount per share either, even for a fail that needs no price: the count is on another basis)
@@ -1474,7 +1478,7 @@
     const sv = savedAvg(sym, r)
     if (sv) return { ...shCompute(sym, sv.avg), days: sv.n, avgSrc: sv.src }
     const q = state.quotes[sym]
-    if (shareMismatch(q?.close, r.sharesMV ?? r.shares, q?.market_cap_basic)) return shCompute(sym, null)
+    if (shareMismatch(q?.close, r.sharesMV ?? r.shares, (q?.tv ?? q)?.market_cap_basic)) return shCompute(sym, null)
     const b = mvBounds(q, q?.__at ?? quotedAt[sym], r)
     const v = b ? screenStockRange(r, b[0], b[1], SHARIAH.sic) : screenStockRange(r, 0, null, SHARIAH.sic)
     return { ...v, period: r.period, avgClose: null, band: b ? [q.price_52_week_low, q.price_52_week_high] : null }
