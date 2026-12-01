@@ -117,6 +117,26 @@ then deploy and check the live page.
   "Shariah" panel on the stock's page, a checkbox among the signals, the funds' verdicts, and every "ما ينحكم" kept as
   it is with its reason. Do it right after the debt panel, before any other Part B step.
 
+## Part D: the owner's answers of 2026-12-01 evening (in this order; one heavy job at a time)
+
+- [ ] D1. Data source, settled by evidence: TradingView's saved statements against the hand-read golden set
+  (30 companies, read from the 10-Ks) and against the SEC loader, field by field. The SEC loader stays the source
+  where it is closer; TradingView calls go only to what SEC cannot give (prices, bars, and anything the study shows
+  TradingView reads better). Includes checking what his new TradingView plan (AI Copilot + MCP, bought 2026-12-01)
+  serves: the data server now drops every fundamentals column, so Pine `request.financial` is tried as the route.
+- [ ] D2. Delisted and acquired companies: a weekly and per-watch check of SEC's own filings (Form 25, Form 15,
+  8-K items 2.01 and 3.01) for every listed stock; the page says what happened, when, and to whom (the acquirer named
+  from the 8-K), and the list swaps in the successor when one trades. First two: an acquisition closed 2026-11-06
+  (acquirer $FOXA), a merger closed 2026-11-02 (the registrant now trades as $SUPN).
+- [ ] D3. Newly listed companies with no fiscal year on record ($SPCX, $ANT): a valuation that does not need its own
+  history (peers' multiples on the filed quarters, annualised; the prospectus figures), researched from reliable
+  sources first, written down before it is run.
+- [ ] D4. The talk's sector methods (the transcript he sent) on the site as a switch: "the sector analysts' view" on
+  or off, per stock, with every method it named that the filings allow; Aziz Value stays the default.
+- [ ] D5. The most accurate valuation per sector, searched further: more candidate methods per sector, a new
+  pre-registered addendum (protocol committed before results), and where two methods are close, both offered as a
+  choice. The goal is the closest to the price a year later; the result is kept even when no method wins.
+
 ## Part C: checking, before anything is called finished
 
 - [ ] C1. An outside comparison for each number family, on five favourites the owner picks: P/E and P/S history against
