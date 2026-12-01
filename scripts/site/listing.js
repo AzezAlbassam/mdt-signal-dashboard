@@ -3,12 +3,15 @@
 // تم الاستحواذ عليها … تعطيني تاريخها قبل الادراج»). The date is read from the company's own SEC record, never guessed
 // from the price: the day its shell name ended, and its 8-K with item 5.06 ("change in shell company status").
 //   node scripts/site/listing.js <computed.json> <export dir> [cache dir]   writes <export dir>/meta/azlisted.json
+// 2026-12-01 (rule H1a, scripts/site/change.js): a successor issuer (form 8-K12B or 8-K12G3, e.g. a re-domiciled company)
+// carries its old shell in its PREDECESSOR's SEC record; change.js finds the predecessor and runs deSpac (SHELL below) on
+// it too, and stores the result in azchange/rows (meta/azlisted is unchanged).
 // The result holds tickers from the private list: it is saved as the artifact document meta/azlisted, never committed.
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { flatRun } from './zones.js'
 
-const SHELL = /\b(acquisition|merger|blank check|spac)\b|capital corp|holdings corp|investment corp|hedosophia|technology partners|growth (corp|capital)|opportunit|sponsor/i
+export const SHELL = /\b(acquisition|merger|blank check|spac)\b|capital corp|holdings corp|investment corp|hedosophia|technology partners|growth (corp|capital)|opportunit|sponsor/i
 const day = (x) => String(x).slice(0, 10)
 
 /** { from: 'YYYY-MM', was, src } when the SEC record shows the company took over a listed shell after its saved prices

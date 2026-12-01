@@ -68,7 +68,10 @@ html = html.replace(HOOK, () => '  window.__az = { state, compute, weakFair, pre
   })
   await page.waitForTimeout(4000) // the saved lists, quotes and histories settle
   if (CHECK) { const bad = await shariahCheck(browser, page); await browser.close(); process.exit(bad ? 1 : 0) }
-  const out = await page.evaluate(() => {
+  // rule H's change months (document azchange/rows, scripts/site/change.js): { sym: 'YYYY-MM' or null (all cut) }
+  const CHANGE = store['azchange/rows']?.rows ?? {}
+  const CUT = Object.fromEntries(Object.entries(CHANGE).filter(([, r]) => r.change).map(([k, r]) => [k, [r.change.from ?? null, !!r.change.years]]))
+  const out = await page.evaluate((CUT) => {
     const { state, compute, weakFair, preProfit, peNow, closesN, SHARIAH, FUNDS, shIn, shJudge, shBlock, shChip, fundCard, fundOld, wd, renderFunds } = window.__az
     // ---- the Shariah screen, exactly as the page shows it. Each stock's block is the page's own shBlock(sym), drawn here
     // and read back: the verdict word, the sentence of reasons, the four readings (name, limit, the page's own mark, the
@@ -122,15 +125,11 @@ html = html.replace(HOOK, () => '  window.__az = { state, compute, weakFair, pre
     const fav = new Set(state.lists.fav)
     const fin = (x) => (Number.isFinite(x) ? x : null)
     const stocks = []
-    for (const sym of syms) {
-      const sn = state.snap[sym]
-      if (!state.quotes[sym] && sn?.row) state.quotes[sym] = { ...sn.row, __at: sn.at }
-      let err = null
-      try { compute(sym) } catch (e) { err = String(e?.message ?? e) }
+    function core(sym, err) {
       const q = state.quotes[sym], f = state.fair[sym], s = state.scores[sym]
       const known = s?.known ?? [], f0 = s?.f0 ?? known[known.length - 1] ?? null
       const eps5 = known.map((k) => k.eps).filter((x) => x != null).slice(-5)
-      stocks.push({ sym, fav: fav.has(sym), market: sym.startsWith('TADAWUL:') ? 'sa' : 'us', quoteAt: q?.__at ?? null, error: err ?? state.errors[sym] ?? null, hasFin: !!state.cache[sym]?.fin, fyEnd: fin(state.cache[sym]?.fyEnd), noFin: !!state.cache[sym]?.missing,
+      return { sym, fav: fav.has(sym), market: sym.startsWith('TADAWUL:') ? 'sa' : 'us', quoteAt: q?.__at ?? null, error: err ?? state.errors[sym] ?? null, hasFin: !!state.cache[sym]?.fin, fyEnd: fin(state.cache[sym]?.fyEnd), noFin: !!state.cache[sym]?.missing,
         q: q ? Object.fromEntries(['description', 'close', 'change', 'currency', 'sector', 'industry', 'market_cap_basic', 'price_earnings_ttm', 'non_gaap_price_to_earnings_per_share_forecast_next_fy', 'price_sales_current', 'price_book_fq', 'enterprise_value_ebitda_ttm', 'price_free_cash_flow_ttm', 'return_on_equity', 'return_on_invested_capital_fy', 'gross_margin', 'debt_to_equity', 'net_debt_fq', 'total_revenue_ttm', 'net_income_ttm', 'free_cash_flow_ttm', 'earnings_per_share_diluted_ttm', 'price_52_week_high', 'price_52_week_low', 'dividends_yield', 'beta_5_year', 'price_target_1y', 'earnings_release_next_date', 'earnings_release_date', 'total_shares_outstanding', 'earnings_per_share_forecast_next_fy', 'revenue_forecast_next_fy', 'oper_income_ttm', 'dividend_payout_ratio_ttm', 'cash_n_short_term_invest_fq', 'total_debt_fq', 'cash_f_operating_activities_ttm'].map((k) => [k, q[k] ?? null])) : null,
         peNow: q ? fin(peNow(sym)) : null, months: closesN(sym), preProfit: q ? preProfit(sym) : null,
         fair: f ? { values: f.values, weights: f.weights, profile: f.profile, blend: fin(f.fair), dropped: f.dropped ?? [], capped: f.capped ?? [], coverage: fin(f.coverage), reit: !!f.reit, weak: weakFair(sym) } : null,
@@ -138,12 +137,43 @@ html = html.replace(HOOK, () => '  window.__az = { state, compute, weakFair, pre
         // for the models built outside the page (scripts/site/models.js): every saved fiscal year, the monthly closes, the revenue DCF
         hist: known.map((k) => ({ y: k.year, fcf: fin(k.fcf), gp: fin(k.gp), shares: fin(k.shares), eps: fin(k.eps), rev: fin(k.rev), ni: fin(k.ni) })), px: state.cache[sym]?.px?.t ? { t: state.cache[sym].px.t, c: state.cache[sym].px.c } : null,
         rdcf: state.rdcf[sym] ? { v: fin(state.rdcf[sym].value), why: state.rdcf[sym].why ?? null, m: fin(state.rdcf[sym].m), G: fin(state.rdcf[sym].G) } : null,
-        shariah: shOf(sym),
-        score: fin(s?.total), years: known.slice(-6).map((k) => ({ y: k.year, rev: fin(k.rev), ni: fin(k.ni), eps: fin(k.eps), fcf: fin(k.fcf) })) })
+        score: fin(s?.total), years: known.slice(-6).map((k) => ({ y: k.year, rev: fin(k.rev), ni: fin(k.ni), eps: fin(k.eps), fcf: fin(k.fcf) })) }
+    }
+    for (const sym of syms) {
+      const sn = state.snap[sym]
+      if (!state.quotes[sym] && sn?.row) state.quotes[sym] = { ...sn.row, __at: sn.at }
+      let err = null
+      try { compute(sym) } catch (e) { err = String(e?.message ?? e) }
+      stocks.push({ ...core(sym, err), shariah: shOf(sym) })
+    }
+    // Rule H (scripts/site/change.js): a stock whose present business began after its first saved month is computed
+    // again by the page's own engine on its saved data from that month on (prices, fiscal years and quarters ending
+    // before it taken out); its Shariah result stays the one above (the screen reads the quarter, not the history).
+    const at = (t) => new Date(t * 1000).toISOString().slice(0, 7)
+    for (const [sym, [from, years]] of Object.entries(CUT)) { // years: a listing (rule a): its fiscal years are its own, only months are cut
+      const d = state.cache[sym], rec = stocks.find((x) => x.sym === sym)
+      if (!d || !rec || !state.quotes[sym]) continue
+      const t0 = from ? Date.UTC(+from.slice(0, 4), +from.slice(5, 7) - 1, 1) / 1000 : Infinity, qs = state.quarters[sym]
+      const fyEnd = d.fyEnd ?? state.quotes[sym].fiscal_period_end_fy, ys = (d.fin?.labels ?? []).map(Number).filter(Number.isInteger), lastY = Math.max(...ys)
+      const keepF = (d.fin?.labels ?? []).map((l, i) => (Number.isInteger(+l) && Number.isFinite(fyEnd) && fyEnd - (lastY - +l) * 365.25 * 86400 >= t0 ? i : -1)).filter((i) => i >= 0)
+      const sel = (h, keep) => ({ ...h, labels: keep.map((i) => h.labels[i]), series: Object.fromEntries(Object.entries(h.series).map(([k, a]) => [k, keep.map((i) => a[i])])) })
+      const keepQ = (qs?.fq?.labels ?? []).map((l, i) => { const [qq, yy] = l.split(' '); return Date.UTC(+yy, 3 * +qq.slice(1), 0) / 1000 >= t0 ? i : -1 }).filter((i) => i >= 0)
+      const pxI = (d.px?.t ?? []).map((t, i) => (at(t) >= (from ?? '9999') ? i : -1)).filter((i) => i >= 0)
+      state.cache[sym] = { ...d, fin: years ? d.fin : keepF.length ? sel(d.fin, keepF) : null, px: d.px ? { ...d.px, t: pxI.map((i) => d.px.t[i]), c: pxI.map((i) => d.px.c[i]) } : d.px }
+      if (qs?.fq && !years) state.quarters[sym] = { ...qs, fq: keepQ.length ? sel(qs.fq, keepQ) : null }
+      for (const k of ['fair', 'scores', 'rdcf', 'errors', 'exp', 'proj']) delete state[k][sym]
+      let err = null
+      try { compute(sym) } catch (e) { err = String(e?.message ?? e) }
+      const { hasFin, noFin, fyEnd: fe, ...cut } = core(sym, err)
+      Object.assign(rec, cut, { cutFrom: from })
+      state.cache[sym] = d; state.quarters[sym] = qs
+      try { compute(sym) } catch {}
     }
     return { stocks, funds: fundsOf(), shariahBuilt: SHARIAH?.built ?? null, lists: { us: state.lists.us.length, sa: state.lists.sa.length, fav: state.lists.fav.length } }
-  })
+  }, CUT)
   await browser.close()
+  // rule H's change of business, rule P's AI-infrastructure figures and rule T's treasury figures (azchange/rows)
+  for (const s of out.stocks) { const r = CHANGE[s.sym]; s.change = r?.change ?? null; s.ai = r?.ai ?? null; s.treasury = r?.treasury ?? null; s.checked = r?.checked ?? null }
   // the month each former blank-cheque company began trading as itself (scripts/site/listing.js; document meta/azlisted)
   for (const s of out.stocks) s.listed = store['meta/azlisted']?.map?.[s.sym] ?? null
   // fiscal years older than the 16 the page keeps (documents azdeep/<date>; scripts/site/zones.js fullHist), newest document last

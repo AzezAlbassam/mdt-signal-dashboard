@@ -19,12 +19,17 @@
 //   listing   the month the company began trading as itself comes from its SEC record (scripts/site/listing.js);
 //             every month before it is cut. Without an SEC record: a series that starts near $10 and then does not
 //             move more than 4% a month for 6 months or more is a shell, cut the same way and said to be unverified.
+//   change    (rule H, scripts/site/change.js, 2026-12-01) a stock whose present business started later than its listing
+//             (a reverse merger, the sale of most of the business, a pivot into AI infrastructure or into a crypto
+//             treasury) starts its history at that change month instead, when it is the later of the two; with under
+//             36 months since it, no verdict, and the sentence says what the listing was before.
 //   zones     the 20th, 40th, 60th and 80th percentiles of the points; each as a price = the multiple x today's
 //             per-share figure.
 //   targets   (the owner, 2026-11-30: «لو بيرجع للرينج اللي فوق كم يصير سعر السهم وكم يعطيني عائد لو يرجع لنصها»)
 //             the four zone edges and the middle value, each as a price on today's per-share figure and as the
 //             change from today's price. Arithmetic only: it assumes the 12-month figure stays as it is today, and
 //             says nothing about when, or whether, the multiple gets there.
+import { changeSentence, changeNote } from './change.js'
 const pos = (x) => Number.isFinite(x) && x > 0
 const CAP = 200, MIN = 36, FROM = Date.UTC(2000, 0, 1) / 1000, YEAR = 365.25 * 86400
 // the lengths of history the stock page asks for: a series exactly this long starts where the saved window starts,
@@ -42,6 +47,7 @@ export const flatRun = (c, max = 0.04) => { let n = 1; while (n < c.length && Ma
  *        first: the series starts at its first trade;  window: the series only starts where the saved prices do. */
 export function listing(s) {
   const px = s.px, months = px.t.map(ym)
+  if (s.change?.from && !(s.listed?.from > s.change.from)) { const i = Math.max(0, months.findIndex((m) => m >= s.change.from)); return { i, from: s.change.from, kind: 'change', was: s.change.was ?? null, src: s.change.src ?? null, note: changeNote(s.change) } }
   if (s.listed?.from) { const i = Math.max(0, months.findIndex((m) => m >= s.listed.from)); return { i, from: months[i], kind: 'sec', was: s.listed.was ?? null, src: s.listed.src ?? null } }
   const whole = WINDOWS.has(px.t.length), n = !whole && px.c[0] >= 9.5 && px.c[0] <= 10.7 ? flatRun(px.c) : 0
   if (n && n < px.t.length) return { i: n, from: months[n], kind: 'flat', was: null, src: null }
@@ -114,6 +120,7 @@ export const whatIf = (bands, median, per, close) => [['b0', bands[0]], ['b1', b
 export function valuationChart(s) {
   const q = s.q ?? {}, f = s.fair ?? {}
   if (!pos(q.close)) return { none: 'No saved price for this stock yet' }
+  if (s.hasFin && !s.hist?.length && s.change && changeSentence(s.change, q.description, s.quoteAt ?? Date.now())) return { none: changeSentence(s.change, q.description, s.quoteAt ?? Date.now()), change: true }
   if (!s.hasFin || !s.hist?.length) return { none: 'No annual financial statements are saved for this stock, so its multiples have no history' }
   const eps = q.earnings_per_share_diluted_ttm, lost = Number.isFinite(eps) && eps <= 0
   const fwdEps = q.earnings_per_share_forecast_next_fy, fwdRev = q.revenue_forecast_next_fy
@@ -126,6 +133,8 @@ export function valuationChart(s) {
     { k: 'pe', trail: now.pe, fwd: fwd.pe, whyTrail: lost ? 'It lost money over the last 12 months' : 'Earnings are not reported', whyFwd: Number.isFinite(fwdEps) && fwdEps <= 0 ? 'Analysts expect a loss this fiscal year' : "No analyst forecast of this fiscal year's earnings" },
     { k: 'pfcf', trail: now.pfcf, fwd: null, whyTrail: q.free_cash_flow_ttm < 0 ? 'Free cash flow is negative' : 'Free cash flow is not reported', whyFwd: 'No forecast of free cash flow is saved' },
   ].map((r) => ({ k: r.k, name: NAMES[r.k], trail: r2(r.trail), fwd: r2(r.fwd), whyTrail: r.trail == null ? r.whyTrail : null, whyFwd: r.fwd == null ? r.whyFwd : null }))
+  const cut = changeSentence(s.change, q.description, s.quoteAt ?? Date.now())
+  if (cut) return { none: cut, table, list: s.change.from && s.px?.t?.length ? { from: s.change.from, kind: 'change', was: s.change.was ?? null, src: s.change.src ?? null, note: changeNote(s.change), cut: 0 } : null, change: true }
   if (f.profile === 'Pre-revenue') return { none: 'It has no sales yet, so no price multiple means anything for it', table }
 
   let k = lost ? 'ps' : 'pe'
@@ -136,7 +145,7 @@ export function valuationChart(s) {
     const ha = multipleHistory(s, alt)
     if (ha.points.length >= MIN && now[alt]) { why = `It has only ${h.points.length} months with a usable ${NAMES[k]}, so it is read on its ${NAMES[alt]} instead.`; k = alt; h = ha }
   }
-  const list = h.list && { from: h.list.from, kind: h.list.kind, was: h.list.was, src: h.list.src, cut: h.list.i }
+  const list = h.list && { from: h.list.from, kind: h.list.kind, was: h.list.was, src: h.list.src, cut: h.list.i, ...(h.list.note ? { note: h.list.note } : {}) }
   if (h.points.length < MIN) return { none: `Only ${h.points.length} months with a usable ${NAMES[k]}${list && list.kind !== 'window' ? ` since it began trading as itself (${list.from})` : ''}: too few to know its usual range (36 are needed)`, table, list }
   if (!now[k]) return { none: `It has no ${NAMES[k]} today to place on its history`, table, list }
   const sorted = h.points.map((p) => p[1]).sort((a, b) => a - b), bands = [0.2, 0.4, 0.6, 0.8].map((p) => +quantile(sorted, p).toFixed(2))

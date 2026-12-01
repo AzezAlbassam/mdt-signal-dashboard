@@ -3,6 +3,9 @@
 // { v: 2, builtAt, stocks: [one short row per stock, for the lists and the wheel], funds: the funds' Shariah results,
 //   details: { <bucket>: { <symbol>: the stock's page: every model, the key numbers, the yearly history, its Shariah
 //   result; `fund:<symbol>`: a fund's holdings } } }
+// 2026-12-01: each stock is read from the month its present business started (rule H, scripts/site/change.js: cutStock);
+// an AI-infrastructure stock carries `ct` (its contracts panel) and `pr: 'ai'`, a crypto-treasury stock `tr` (its NAV panel)
+// and `pr: 'treasury'`, a stock with a change of business `ch` (the evidence and, under 36 months, the sentence).
 // The plain snapshot holds TradingView's numbers for the owner's own use: it stays out of the repository
 // (scripts/site/seal.js seals it for the deploy workflow).
 import fs from 'node:fs'
@@ -15,6 +18,7 @@ import { pace, ownSeries, race } from './pace.js'
 import { breadthPanel } from './breadth.js'
 import { listing } from './zones.js'
 import { debtPanel } from './debt.js'
+import { cutStock, contractsPanel, navOf, changeSentence, changeNote, monthsSince } from './change.js'
 
 const fin = (x) => (Number.isFinite(x) ? x : null)
 const r4 = (x) => (Number.isFinite(x) ? +x.toPrecision(6) : null)
@@ -55,23 +59,38 @@ export function keyNumbers(s) {
   ]
 }
 
+// what the page draws for a crypto-treasury company (rule T): the NAV and its parts, or the reason there is none
+function treasuryPanel(s) {
+  const t = s.treasury, n = s.nav ?? {}, src = (x) => (x ? { tag: x.tag ?? null, end: x.end ?? t.end ?? null, form: x.form ?? t.form ?? null, accn: x.accn ?? t.accn ?? null, ...(x.quote ? { quote: x.quote } : {}) } : null)
+  if (t.preferredOf) return { none: n.why, preferredOf: t.preferredOf }
+  return { coin: t.coin, coinName: t.coinName, end: t.end, form: t.form, accn: t.accn, filed: t.filed, policy: t.policy ?? null, from: s.change?.from ?? null, by: s.change?.by ?? null,
+    ...(n.per > 0 ? { per: n.per, mnav: n.mnav, nav: n.nav, coins: n.coins, other: n.other, cash: n.cash, debt: n.debt, pref: n.pref, units: n.units, shares: n.shares, price: n.price, priceB: n.priceB } : { none: n.why }),
+    src: { units: src(t.units), cash: src(t.cash), debt: src(t.debt), pref: src(t.pref), shares: src(t.shares), fair: src(t.fair) } }
+}
+
 // the forecast P/E and the profit analysts expect, for the map of the two (fiscal year in progress: see fwdlog.js)
 const forward = (q) => { const e = q.earnings_per_share_forecast_next_fy, c = q.close, cap = q.market_cap_basic; return e > 0 && c > 0 && cap > 0 ? { fp: +(c / e).toFixed(2), xp: Math.round(e * cap / c) } : {} }
 
 export function buildSnapshot(computed, now = Date.now(), market = null) {
   const stocks = [], details = {}, peers = peerMedians(computed.stocks)
-  for (const s of computed.stocks) {
+  // rule H (scripts/site/change.js): each stock from the month its present business started; rule P's members; rule T's NAV
+  const members = computed.stocks.filter((s) => s.ai && s.q?.close > 0)
+  for (const s0 of computed.stocks) {
+    const s = cutStock(s0), q0 = s0.q ?? {}
+    if (s.treasury) s.nav = navOf(s.treasury, market?.coins ? Object.fromEntries(Object.entries(market.coins).map(([k, v]) => [k, v.d])) : null, s.quoteAt ? day(s.quoteAt) : day(now), q0.close)
     const q = s.q ?? {}, a = azizValue(s, peers, now), [x, t] = s.sym.split(':')
     const bb = buybacks(s), val = valuationChart(s)
     // growth and risk lines, from the company's own first month; US consumer prices, so US stocks only
     const own = s.px?.t?.length ? ownSeries(s, listing(s).i) : null
-    const pc = s.market !== 'us' ? { none: 'No consumer-price series is saved for this market, so the inflation lines are not drawn' } : !market?.cpi ? { none: 'No consumer-price series is saved' }
+    const pc = s.change && !s.px?.t?.length ? { none: changeSentence(s.change, q.description, s.quoteAt ?? now) ?? 'No monthly prices are saved since its present business started' } : s.market !== 'us' ? { none: 'No consumer-price series is saved for this market, so the inflation lines are not drawn' } : !market?.cpi ? { none: 'No consumer-price series is saved' }
       : !own ? { none: s.px?.t?.length ? 'Its saved monthly prices are more than a month older than its quote' : 'No monthly prices are saved for this stock' } : own.months.length < 13 ? { none: `Only ${own.months.length} months of its own prices are saved` } : pace(own.months, own.closes, market.cpi)
     const sig = signals(s, val, bb, pc)
     stocks.push({ sym: s.sym, s: t, x, m: s.market, fav: !!s.fav, n: q.description ?? '', sec: q.sector ?? '', cur: q.currency ?? (s.market === 'sa' ? 'SAR' : 'USD'), c: fin(q.close), ch: Number.isFinite(q.change) ? +q.change.toFixed(2) : null,
-      lg: /^[a-z0-9-]{1,80}$/.test(s.logo ?? '') ? s.logo : null, az: r4(a.az), u: a.used, nf: a.families.length, note: a.note ?? suspect(a.az, q.close), sus: !a.note && !!suspect(a.az, q.close), p: Number.isFinite(q.net_income_ttm) ? q.net_income_ttm > 0 : null, b: bb.year ?? null, sg: applying(sig), sh: shCode(s.shariah), ...forward(q), at: s.quoteAt ? day(s.quoteAt) : null })
+      lg: /^[a-z0-9-]{1,80}$/.test(s.logo ?? '') ? s.logo : null, az: r4(a.az), u: a.used, nf: a.families.length, note: a.note ?? suspect(a.az, q.close), sus: !a.note && !!suspect(a.az, q.close), ...(a.profile ? { pr: a.profile } : {}), p: Number.isFinite(q.net_income_ttm) ? q.net_income_ttm > 0 : null, b: bb.year ?? null, sg: applying(sig), sh: shCode(s.shariah), ...forward(q), at: s.quoteAt ? day(s.quoteAt) : null })
     ;(details[bucketOf(s.sym)] ??= {})[s.sym] = { models: a.models.map((m) => ({ k: m.k, name: m.name, fam: m.fam, v: r4(m.v), used: m.used, why: m.why })), fams: a.families.map((x) => ({ k: x.k, name: x.name, v: r4(x.v), n: x.n })), profile: s.fair?.profile ?? null, blend: r4(s.fair?.blend), ind: q.industry ?? '',
-      val, bb, sig, shariah: s.shariah ?? null, pace: pc, ...(sig.debt.on === true ? { debt: debtPanel(s) } : {}), key: keyNumbers(s), years: s.years ?? [], score: Number.isFinite(s.score) ? +s.score.toFixed(1) : null, earn: fin(q.earnings_release_next_date) }
+      val, bb, sig, shariah: s.shariah ?? null, pace: pc, ...(sig.debt.on === true ? { debt: debtPanel(s) } : {}), key: keyNumbers(s), years: s.years ?? [],
+      ...(s.change ? { ch: { kind: s.change.kind, from: s.change.from, was: s.change.was ?? null, src: s.change.src ?? null, months: monthsSince(s.change.from, s.quoteAt ?? now), cut: changeSentence(s.change, q.description, s.quoteAt ?? now), note: changeNote(s.change) } } : s.checked ? { checked: s.checked } : {}),
+      ...(s.ai ? { ct: contractsPanel(s, members, s.quoteAt ?? now) } : {}), ...(s.treasury ? { tr: treasuryPanel(s) } : {}), score: Number.isFinite(s.score) ? +s.score.toFixed(1) : null, earn: fin(q.earnings_release_next_date) }
   }
   // the same two lines for the indexes, from 2000 where the series reaches that far
   const idx = market?.idx ? Object.fromEntries(Object.entries(market.idx).map(([k, x]) => { const ms = Object.keys(x.c).filter((m) => m >= '2000-01').sort(); return [k, { name: x.name, src: x.src, ...pace(ms, ms.map((m) => x.c[m]), market.cpi) }] })) : null

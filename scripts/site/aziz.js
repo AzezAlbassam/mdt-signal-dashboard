@@ -8,7 +8,16 @@
 //   - a model more than 3 times above, or under a third of, the median of the models is left out (the stocks page's
 //     own outlier rule: Graham's formula on NVDA gives $39 beside models between $165 and $387).
 // Every model without a value says why (the owner: «إذا ما في بيانات تكتب ليش، مو داش ولا صفر»).
+// 2026-12-01 (rules H, P and T, written in scripts/site/change.js before their first run on the list):
+//   - H3: a stock whose present business started under 36 months ago shows, on each model that reads its own history
+//     (P/E, P/E on average earnings, P/S, EV/EBITDA, P/FCF, gross profit, forward P/E and P/S), the sentence that says
+//     so instead of a value. The engine's models already run on the cut history (compute.cjs).
+//   - P5 option 1: an AI-infrastructure company has NO Aziz Value: "Valued on its contracts, not its past"; every model
+//     is shown with the reason it is not counted (P4).
+//   - T: a crypto-treasury company's Aziz Value is its net asset value per share (one model, "Assets" family); every
+//     other model is shown, not counted. A preferred share of one gets no value, with the reason.
 import { extraModels } from './models.js'
+import { changeSentence, OWN_HISTORY } from './change.js'
 
 export const FAMILIES = { earn: 'Earnings', cash: 'Cash flow', sales: 'Sales', assets: 'Assets', peers: 'Its industry' }
 // [key, name, family]; the first nine are the stocks page's engine, the rest scripts/site/models.js
@@ -68,8 +77,8 @@ export function azizValue(s, peers = {}, now = Date.now()) {
   const blank = (note) => ({ az: null, used: 0, families: [], note, models: MODELS.map(([k, name, fam]) => ({ k, name, fam, v: null, used: false, why: note })) })
   if (!s.q || !pos(s.q.close)) return blank('No saved price for this stock yet')
   if (s.noFin || !s.hasFin) return blank('No annual financial statements are saved for this stock')
-  if (!s.fair) return blank('The engine could not value it from the saved statements')
-  const f = s.fair, pre = f.profile === 'Pre-revenue', extra = extraModels(s, peers, now)
+  if (!s.fair && !(s.ai || s.treasury || s.change)) return blank('The engine could not value it from the saved statements')
+  const f = s.fair ?? { values: {}, profile: null }, pre = f.profile === 'Pre-revenue', extra = extraModels(s, peers, now)
   const models = MODELS.map(([k, name, fam]) => {
     const e = extra[k], v = e ? e.v ?? null : pos(f.values?.[k]) ? f.values[k] : null
     if (v == null) return { k, name, fam, v: null, used: false, why: e ? e.why : whyMissing(k, s) }
@@ -77,6 +86,20 @@ export function azizValue(s, peers = {}, now = Date.now()) {
     if (k === 'dcf' && f.profile === 'Financial') return { k, name, fam, v, used: false, why: 'Not counted for a bank or insurer: its cash flow moves with deposits and loans, not with profit' }
     return { k, name, fam, v, used: true, why: null }
   })
+  const cut = changeSentence(s.change, s.q.description, s.quoteAt ?? now)
+  if (cut) for (const m of models) if (OWN_HISTORY.includes(m.k)) Object.assign(m, { v: null, used: false, why: cut })
+  if (s.ai) {
+    for (const m of models) Object.assign(m, { used: false, why: m.v == null && m.why === cut ? cut : AI_WHY[m.fam === 'peers' ? 'peers' : m.k === 'ev' ? 'ev' : ['ps', 'fps', 'pgp'].includes(m.k) ? 'own' : m.fam === 'earn' ? 'earn' : ['dcf', 'pfcf', 'rdcf'].includes(m.k) ? 'cash' : 'other'] + (m.v == null && m.why && m.why !== cut ? ` (${m.why.replace(/\.$/, '')})` : '') })
+    return { az: null, used: 0, families: [], note: AI_NOTE, models, profile: 'ai' }
+  }
+  if (s.treasury) {
+    const n = s.nav ?? { why: 'Its net asset value has not been computed' }
+    for (const m of models) Object.assign(m, { used: false, why: TR_WHY + (m.v == null && m.why ? ` (${m.why.replace(/\.$/, '')})` : '') })
+    const nav = { k: 'nav', name: 'Net asset value per share (mNAV)', fam: 'assets', v: n.per ?? null, used: n.per > 0, why: n.per > 0 ? null : n.why }
+    const all = [nav, ...models]
+    return n.per > 0 ? { az: n.per, used: 1, families: [{ k: 'assets', name: FAMILIES.assets, v: n.per, n: 1 }], note: null, models: all, profile: 'treasury' }
+      : { az: null, used: 0, families: [], note: n.why, models: all, profile: 'treasury' }
+  }
   if (pre) return { az: null, used: 0, families: [], note: 'It has no sales yet, so there is nothing to value', models }
   const live = models.filter((m) => m.used)
   if (live.length >= 3) {
@@ -93,5 +116,16 @@ export function azizValue(s, peers = {}, now = Date.now()) {
   const families = famsOf(used)
   return { az: mean(families.map((x) => x.v)), used: used.length, families, note: null, models }
 }
+export const AI_NOTE = 'Valued on its contracts, not its past'
+// P4: why each kind of model is not counted for an AI-infrastructure company
+const AI_WHY = {
+  earn: 'Not counted for an AI-infrastructure company: it is building, so its earnings are losses or moved by non-cash items',
+  cash: 'Not counted for an AI-infrastructure company: its free cash flow is negative by design while it builds',
+  own: 'Not counted for an AI-infrastructure company: it has no history in this business to compare with, and a sales multiple ignores its debt',
+  ev: 'Not counted for an AI-infrastructure company: it has no history in this business to compare with, and its EBITDA is that of a company still building',
+  peers: "Not counted for an AI-infrastructure company: the data source's industry puts it among software makers or bitcoin miners",
+  other: 'Not counted for an AI-infrastructure company: not meaningful with net debt, no dividend and a thin book value',
+}
+const TR_WHY = 'Not counted for a crypto-treasury company: it is worth the coins it holds less what it owes'
 const famsOf = (used) => Object.entries(FAMILIES).map(([k, name]) => { const v = used.filter((m) => m.fam === k).map((m) => m.v); return v.length ? { k, name, v: mean(v), n: v.length } : null }).filter(Boolean)
 const azOf = (used) => mean(famsOf(used).map((x) => x.v))

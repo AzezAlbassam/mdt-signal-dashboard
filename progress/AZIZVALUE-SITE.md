@@ -375,3 +375,21 @@ snapshot (70 favourites; prices to 2026-11-27, fair values logged 2026-11-10) wa
 Not checked by Claude: the real Google sign-in in a browser (the owner does that), and a second Google account being
 refused in the live site (the rules and the fake-Firebase check cover it).
 The environment "Dream Indicator" allows azizvalue.web.app and firestore.googleapis.com for these checks.
+
+## A change of business, AI infrastructure and crypto treasuries (2026-12-01)
+
+The owner, on the neocloud stocks: «لازم نشوف لها حل لتقييمها بالطريقه الصحيحه» (decide from reliable sources). The rules
+are in the header of `scripts/site/change.js`, written before the first run on the list (a six-stock dry run came first;
+every fix after the full run is marked POST-HOC there with what the run showed):
+- Rule H: a stock's history starts when its present business does (a listing through a shell, also via a re-domiciled
+  company's predecessor; a reverse merger; the sale of most of the business; the first quarter with AI/HPC revenue at
+  half of sales; a crypto-treasury pivot). Under 36 months since, no valuation verdict and the own-history models say
+  why, with the evidence. `compute.cjs` runs the page's engine again on the cut history.
+- Rule P: "AI infrastructure" (entry from the company's own revenue lines, or one line, or stated contracts, each read
+  by hand): no Aziz Value, "valued on contracts", not ranked; a panel with backlog, EV/backlog, net debt, capex against
+  operating cash and the members side by side.
+- Rule T: crypto treasuries valued on net asset value (mNAV), coins from the latest 10-Q/10-K, prices from FRED
+  (`node scripts/site/market.js --coins`); a coin without a FRED price gives the reason.
+- Data: `node scripts/site/change.js <computed.json> <export> <hand.json> [work]` writes `<export>/azchange/rows.json`,
+  saved as the artifact document `azchange/rows` (private; a new export must include `azchange`). `hand.json` (the
+  reads by hand, each with its filing) stays in the scratchpad (`change/hand.json`). Re-run after new filings.

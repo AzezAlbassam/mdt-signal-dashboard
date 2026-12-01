@@ -6,6 +6,8 @@
 // the run now also checks the newest month against the newest daily close and stops if they differ.
 // It also saves this year's daily closes (and Bitcoin's, Coinbase) for the year-to-date chart. FRED has no gold price.
 // SP500: month-end levels; FRED may only show its last 10 years (S&P's licence), so the S&P 500 starts later here.
+// `node scripts/site/market.js --coins` only refreshes `coins`: bitcoin's and ether's daily closes (FRED CBBTCUSD and
+// CBETHUSD, Coinbase) from the start of last year, the prices of the crypto-treasury NAV (scripts/site/change.js, rule T).
 // These are public figures with no stock of the private list in them, so the file is committed.
 import { execFileSync } from 'node:child_process'
 import { writeFileSync, readFileSync, existsSync } from 'node:fs'
@@ -29,7 +31,17 @@ export function withOlder(fred, older) {
 /** FRED's daily CSV -> [['YYYY-MM-DD', number], ...], days without a value left out */
 export const daily = (csv) => csv.trim().split('\n').slice(1).map((l) => l.split(',')).filter(([d, v]) => /^\d{4}-\d\d-\d\d$/.test(d) && v !== '' && Number.isFinite(+v)).map(([d, v]) => [d, +v])
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv[2] === '--coins') {
+  const get = (q) => execFileSync('curl', ['-s', '--fail', '--max-time', '60', `${FRED}?${q}`], { maxBuffer: 1 << 26 }).toString()
+  const file = new URL('./data/market.json', import.meta.url), m = JSON.parse(readFileSync(file, 'utf8')), coins = {}
+  for (const [k, id, name] of [['btc', 'CBBTCUSD', 'Bitcoin'], ['eth', 'CBETHUSD', 'Ether']]) {
+    const d = daily(get(`id=${id}&cosd=${new Date().getUTCFullYear() - 1}-01-01`))
+    if (d.length < 200) throw new Error(`FRED ${id}: only ${d.length} days: nothing written`)
+    coins[k] = { name, id, src: `FRED ${id} (Coinbase), daily close`, d }
+  }
+  writeFileSync(file, JSON.stringify({ ...m, coins, coinsFetched: new Date().toISOString().slice(0, 10) }))
+  console.log(Object.entries(coins).map(([k, x]) => `${k} ${x.d[0][0]}..${x.d.at(-1)[0]} ${x.d.at(-1)[1]}`).join(' | '))
+} else if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const get = (q) => execFileSync('curl', ['-s', '--fail', '--max-time', '60', `${FRED}?${q}`], { maxBuffer: 1 << 26 }).toString()
   const cpi = monthly(get('id=CPIAUCSL&cosd=1995-01-01'))
   const idx = {}
@@ -46,6 +58,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     ytd[k] = { name, src: `FRED ${id}, daily close`, d: [start, ...d.filter(([day]) => day >= `${year}-01-01`)] }
     if (idx[k]) { const m = Object.keys(idx[k].c).at(-1), last = d.filter(([day]) => day.startsWith(m)).at(-1); if (!last || Math.abs(idx[k].c[m] / last[1] - 1) > 1e-6) throw new Error(`FRED ${id}: the month-end of ${m} (${idx[k].c[m]}) is not its last daily close (${last?.[1]}): nothing written`) }
   }
-  writeFileSync(new URL('./data/market.json', import.meta.url), JSON.stringify({ fetched: new Date().toISOString().slice(0, 10), cpiSrc: 'FRED CPIAUCSL (US Bureau of Labor Statistics), monthly, seasonally adjusted', cpi, idx, ytd }))
+  const prev = existsSync(new URL('./data/market.json', import.meta.url)) ? JSON.parse(readFileSync(new URL('./data/market.json', import.meta.url), 'utf8')) : {} // the coins (--coins) are kept
+  writeFileSync(new URL('./data/market.json', import.meta.url), JSON.stringify({ fetched: new Date().toISOString().slice(0, 10), cpiSrc: 'FRED CPIAUCSL (US Bureau of Labor Statistics), monthly, seasonally adjusted', cpi, idx, ytd, ...(prev.coins ? { coins: prev.coins, coinsFetched: prev.coinsFetched } : {}) }))
   console.log('CPI', Object.keys(cpi).length, 'months to', Object.keys(cpi).at(-1), '|', Object.entries(idx).map(([k, x]) => `${k} ${Object.keys(x.c)[0]}..${Object.keys(x.c).at(-1)}`).join(', '))
 }

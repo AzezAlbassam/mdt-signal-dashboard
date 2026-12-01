@@ -14,7 +14,7 @@ in order. Report to him in Saudi dialect, short, tickers as `$TICKER`.
    push, wait for the "azizvalue" workflow to succeed and check the live page; Firestore must still answer 403 to a
    visitor who is not signed in.
 2. Update steps (all in AZIZVALUE-SITE.md): export the stocks artifact database to a scratchpad folder (a subagent;
-   collections cache, q, qsnap, lists, meta, fvlog, azq, azfwd, azdeep, azdebt, sh, azlogo, secx), `node scripts/site/market.js`,
+   collections cache, q, qsnap, lists, meta, fvlog, azq, azfwd, azdeep, azdebt, sh, azlogo, secx, azchange), `node scripts/site/market.js`,
    `node scripts/site/debt.js …` when statements changed, `compute.cjs`, `snapshot.js`, `fwdlog.js`,
    `compute.cjs --shariah-check` (must report no difference), `seal.js`, commit, push.
 3. The repository is PUBLIC. His stock list and anything that names his stocks stay in the scratchpad, in private
