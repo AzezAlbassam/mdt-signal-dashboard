@@ -1,4 +1,4 @@
-# Pring Bottom Fisher, every trading day (versioned prompts)
+# Pring Bottom Fisher and the Nasdaq Record High Percent, every trading day (versioned prompts)
 
 2026-12-01, the owner: «ولا يتاخر يوم واحد حتى نبي يصير شي استثنائي في القراءه». StockCharts serves the chart only to a
 real browser, and we never get around that, so the reading is taken in the owner's own Chrome, on his iMac, by a
@@ -21,13 +21,13 @@ StockCharts' chart"), exact like a header reading. Nothing is ever estimated to 
 ## A. The prompt for the Mac (copy everything between the lines)
 
 ----------------------------------------------------------------------------------------------------------------------
-Read StockCharts' Pring Bottom Fisher (!PRBFISH) for the AzizValue site. Use Claude in Chrome, in the owner's own
+Read StockCharts' Pring Bottom Fisher (!PRBFISH) and Nasdaq Record High Percent ($RHCOMPQ) for the AzizValue site. Use Claude in Chrome, in the owner's own
 Chrome. Never use any other way to reach StockCharts. If Chrome or Claude in Chrome is not available or signed out,
 stop and say so in one line: the cloud check will warn the owner.
 
 1. The last NYSE trading day before now (US Eastern time) is D. If the stocks database
    https://claude.ai/artifact/TUkdHCEyfRfBorus6K5MDa (ArtifactData) already has collection `azpringin`, document D,
-   with no `error`, stop: today is done.
+   with no `error` and with `rhcompq`, stop: today is done.
 2. Open https://stockcharts.com/c-sc/sc?s=%21PRBFISH&p=D&yr=1&mn=0&dy=0&i=t in a new Chrome tab. It is one image
    (700×530). Its header must show date D; if it shows an older date, StockCharts has not updated yet: stop and say so
    (the next run tries again). Save the image to this folder as prbfish-D.png. Read from the image's header and panels,
@@ -39,10 +39,15 @@ stop and say so in one line: the cloud check will warn the owner.
    every NYSE trading day in the 30 trading days before D whose row is missing or whose `s` is not `h` or `hv`: point
    at that day on the SC3 chart and read the value it shows for that day. Write it only if the date the chart shows is
    exactly that day.
+4b. The Nasdaq Record High Percent ($RHCOMPQ), the same way: open
+   https://stockcharts.com/c-sc/sc?s=%24RHCOMPQ&p=D&yr=1&mn=0&dy=0&i=t (save it as rhcompq-D.png), then
+   https://stockcharts.com/sc3/ui/?s=%24RHCOMPQ (Daily, 1 Year). Its date must be D. Read: close ("Last"), the previous
+   close, and EMA(20) if the chart shows it (add EMA(20) to the chart if it is missing). For every trading day of the 30
+   before D whose `azrhcompq` row (document y<year>) is missing or not `h`/`hv`, point at that day and read its value.
 5. Write the database document `azpringin`/D with: date D, close, ma50, ma200, macd, signal, hist, rsi, sc3Last,
    missed (a list of {date, close} from step 4), png (the saved image as base64: `base64 -i prbfish-D.png`), readAt
-   (now, UTC). Pin the write with the version if the document exists.
-6. Answer in one line, in Saudi Arabic: D, the close, and how many missed days were read.
+   (now, UTC), and rhcompq: {close, prev, ema20, missed: [{date, close}], png (base64 of rhcompq-D.png)}. Pin the write with the version if the document exists.
+6. Answer in one line, in Saudi Arabic: D, the Pring close, the $RHCOMPQ close, and how many missed days were read.
 ----------------------------------------------------------------------------------------------------------------------
 
 ## B. The cloud check (the AzizValue session's scheduled task)
@@ -64,3 +69,8 @@ stop and say so in one line: the cloud check will warn the owner.
      قوي»), comparing with the day before.
 5. The site picks the new rows up at the next snapshot build (progress/AZIZVALUE-SITE.md); when a crossing was warned
    about, run that build now.
+
+$RHCOMPQ (2026-12-01, the owner: «مع حق قمم الناسداق او قيعانه»): his post read StockCharts' Nasdaq Record High Percent;
+our rebuild from TradingView's counts (scripts/site/breadth.js) does not match it (20 Nov: 2.88 against 1.29). From now
+on part A also reads it in his browser, and part B saves it to the collection `azrhcompq` (StockCharts' data: never in
+this repository) once its checks are built; until then its readings wait in `azpringin`.
