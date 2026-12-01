@@ -50,9 +50,13 @@ for (const r of Object.values(reports)) for (const h of r.holdings ?? []) {
   if (m.cik && !byCik.has(m.cik)) need.add(m.cik);
 }
 // --reuse: take fund-companies.json (up to 36 hours old) instead of fetching again (a rerun after new prices)
-const reuse = process.argv.includes('--reuse') && existsSync('data/shariah/fund-companies.json')
+// --reuse-week: the same up to 8 days old, for the earnings watcher (progress/EARNINGS-WATCH.md), which has just
+// re-read the companies with a new filing into it; the others are the weekly fetch's, as published (2026-12-01)
+const week = process.argv.includes('--reuse-week');
+const reuse = (week || process.argv.includes('--reuse')) && existsSync('data/shariah/fund-companies.json')
   ? JSON.parse(readFileSync('data/shariah/fund-companies.json', 'utf8')) : null;
-if (reuse && Date.now() - Date.parse(reuse.built) > 36 * 3600e3) throw new Error('fund-companies.json is older than 36 hours: run without --reuse');
+const maxHours = week ? 8 * 24 : 36;
+if (reuse && Date.now() - Date.parse(reuse.built) > maxHours * 3600e3) throw new Error(`fund-companies.json is older than ${maxHours} hours: run without --reuse`);
 const avgYield = reuse ? null : yieldAverager(get);
 // the interest a fund earns on its own bills, bonds and money funds, per quarter per unit of value: the 3-month bill
 // yield averaged over the quarter before the report (audit 2026-11-22: MAGS holds 65% in bills and money funds)
@@ -67,7 +71,7 @@ const prevCos = reuse ? null : existsSync('data/shariah/fund-companies.json') ? 
 const lost = prevCos ? newErrors(prevCos, extra) : [];
 if (lost.length > MAX_NEW_ERRORS) throw new Error(`${lost.length} held companies newly without SEC numbers (more than ${MAX_NEW_ERRORS}): ${lost.join(', ')}`);
 // a rerun with --reuse keeps the fetch's own time, so the 36-hour limit counts from the fetch, not from the last rerun
-writeFileSync('data/shariah/fund-companies.json', JSON.stringify({ built: reuse?.built ?? new Date().toISOString(), companies: extra }));
+writeFileSync('data/shariah/fund-companies.json', JSON.stringify({ built: reuse?.built ?? new Date().toISOString(), ...(reuse?.refreshed ? { refreshed: reuse.refreshed } : {}), companies: extra }));
 
 // Riyadh's date (UTC+3, no daylight saving): the weekly run starts Saturday 01:17 Riyadh, still Friday in UTC
 const today = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
