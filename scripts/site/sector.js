@@ -380,8 +380,9 @@ async function main() {
   // POST-HOC p1 (young.js): the site's SEC statements' latest quarter, as the loader read it (balanceAt with the latest
   // 10-K's balance-sheet lines): borrowings (total_debt) plus finance leases not inside them, and cash_sti
   const evSec = (sym) => {
-    const f = `${S}/secstmt/out/stocks/${sym.replace(':', '_')}.json`
-    if (!existsSync(f)) return null
+    // (2026-12-01: the site's statements folder is out-foreign2, US and foreign filers; out the US filers' of before)
+    const f = ['out-foreign2', 'out'].map((d) => `${S}/secstmt/${d}/stocks/${sym.replace(':', '_')}.json`).find(existsSync)
+    if (!f) return null
     const q = JSON.parse(readFileSync(f, 'utf8')).fq, i = (q?.labels?.length ?? 0) - 1, at = (k) => q?.series?.[k]?.[i] ?? {}
     const d = at('total_debt'), l = at('leases'), c = at('cash_sti')
     if (i < 0 || c.value == null) return null
