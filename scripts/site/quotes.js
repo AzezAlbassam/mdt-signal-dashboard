@@ -1,67 +1,113 @@
-// Fresh quotes for the site without spending TradingView's daily allowance (the owner, 2026-11-29: favourites first,
-// the rest in stages, the whole site refreshed every 3 to 5 days). A run asks for the favourites and one quarter of
-// the other stocks, those with the oldest saved quotes first: 6 calls of 50 stocks. What a run fetched is kept in the stocks page's database as new
-// documents azq/<date>-<nn> (the page ignores them), so the next run's computation still has it.
-//   node scripts/site/quotes.js plan <export dir> <columns.json> <work dir>                -> batch-NN.json to call
-//   node scripts/site/quotes.js ingest <work dir> [YYYY-MM-DD]                             -> azq/<date>-NN.json to save
+// Every site stock's close, every trading day (plan A6, 2026-12-01). It replaces the staged refresh of 2026-11-29
+// (favourites and a quarter of the rest a run): the owner's TradingView subscription now allows 500 calls a day and 50 a
+// minute (https://www.tradingview.com/mcp/docs, read 2026-12-01), and a whole market is 15 (US) or 6 (Tadawul) calls.
+// One run per market, after its close: US after 16:15 New York, Tadawul after 15:20 Riyadh (Sunday to Thursday). The
+// exact steps are in progress/DAILY-QUOTES.md.
+//   (first: one mcp-tv-get-ohlcv of the market's reference, MARKETS[m].ref, 1D, from 10 days back -> <work dir>/ref.json)
+//   node scripts/site/quotes.js plan <export dir> <us|sa> <work dir>   -> plan.json and batch-NN.json (50 symbols each),
+//     or nothing to call when the export already holds azq/<session>-<us|sa>
+//   (then one mcp-tv-get-symbol-data-batch per batch-NN.json, saved as resp-NN.json; stop at the first refusal)
+//   node scripts/site/quotes.js ingest <work dir>                       -> <work dir>/azq/<session>-<us|sa>.json
+// Rules, written before the first run:
+// - The day of a quote is the session of the market's reference's last daily bar (SPY for the US, TASI for Tadawul;
+//   a bar's time is its session's open), never the clock: a weekend or holiday run gets the last session.
+// - If that session is still open (its date is today where the market is and the time is before the cut-off above), the
+//   batch's close is not a close yet: the quote kept is the previous session's close (close - change_abs), dated the
+//   bar before, with its change and volume unknown (null; the 52-week range stays the saved quote's).
+//   POST-HOC (2026-12-01, after the first run; procedure only): the session and whether it is open are decided by `plan`,
+//   before any batch call, and a session already saved is not asked again.
+// - A symbol asked for and not answered, answered without a positive close, or answered after the close with no volume
+//   that session, is reported with its reason and not stored, never zero-filled: it keeps its older saved quote.
+// - One document a market and session, azq/<session>-<us|sa>: { at, date, market, rows: { sym: row } }; `at` is the
+//   session's close (US 21:00 UTC, Tadawul 12:00 UTC), so the site dates the quote by its session. compute.cjs lays
+//   each row over the stock's newest saved quote (qsnap) when it is newer: the batch serves prices only, so the
+//   fundamentals stay those of the saved quote and freshQuote (engine/fairvalue.js) puts the ratios at the new close.
 import fs from 'node:fs'
 import path from 'node:path'
 
-const STAGES = 4, BATCH = 50
+const BATCH = 50
+export const MARKETS = {
+  us: { list: 'us', ref: 'AMEX:SPY', tz: 'America/New_York', cut: '16:15', close: 'T21:00:00Z' },
+  sa: { list: 'sa', ref: 'TADAWUL:TASI', tz: 'Asia/Riyadh', cut: '15:20', close: 'T12:00:00Z' },
+}
+export const COLUMNS = ['description', 'currency', 'close', 'change', 'change_abs', 'volume', 'price_52_week_high', 'price_52_week_low']
 const body = (f) => { const d = JSON.parse(fs.readFileSync(f, 'utf8')); return d.data ?? d }
+// a column not answered is left out, so the saved quote's value stays (compute.cjs layQuotes)
+const keep = (r, ks) => Object.fromEntries(ks.filter((k) => r[k] !== undefined).map((k) => [k, r[k]]))
+const local = (ms, tz) => new Date(ms).toLocaleString('sv-SE', { timeZone: tz }) // "YYYY-MM-DD HH:MM:SS"
 
-/**
- * The symbols to ask for in one run: every favourite, then the other stocks whose saved quote is oldest (never
- * quoted first), a quarter of them. So a run that TradingView cuts short is made up by the next one, with no calendar.
- * `ages`: symbol -> time (ms) of its newest saved quote.
- */
-export function planFor({ us = [], sa = [], fav = [] }, ages = {}) {
-  const favs = [...new Set(fav)], rest = [...new Set([...us, ...sa])].filter((s) => !favs.includes(s)).sort()
-  const staged = [...rest].sort((x, y) => (ages[x] ?? 0) - (ages[y] ?? 0) || (x < y ? -1 : 1)).slice(0, Math.ceil(rest.length / STAGES))
-  const all = [...favs, ...staged], batches = []
-  for (let i = 0; i < all.length; i += BATCH) batches.push(all.slice(i, i + BATCH))
-  return { favourites: favs.length, staged: staged.length, batches }
+/** Which session the batch's prices belong to, from the reference's daily bars (`t` in seconds, session opens). */
+export function sessionOf(ref, market, now = Date.now()) {
+  const m = MARKETS[market], t = (ref?.bars?.t ?? ref?.payload?.bars?.t ?? []).slice()
+  if (t.length < 2) throw new Error(`the reference ${m.ref} has fewer than 2 daily bars`)
+  const days = t.map((s) => local(s * 1000, m.tz).slice(0, 10)), last = days.at(-1), [today, hm] = local(now, m.tz).split(' ')
+  const open = last === today && hm.slice(0, 5) < m.cut
+  return { date: open ? days.at(-2) : last, open }
 }
 
-/** symbol -> time of its newest saved quote, from an export's qsnap and azq documents. */
-export function agesOf(dir) {
-  const ages = {}, see = (sym, at) => { if (at > (ages[sym] ?? 0)) ages[sym] = at }
-  for (const f of fs.existsSync(path.join(dir, 'qsnap')) ? fs.readdirSync(path.join(dir, 'qsnap')) : []) for (const v of Object.values(body(path.join(dir, 'qsnap', f)).rows ?? {})) if (v?.sym) see(v.sym, v.at)
-  for (const f of fs.existsSync(path.join(dir, 'azq')) ? fs.readdirSync(path.join(dir, 'azq')) : []) { const d = body(path.join(dir, 'azq', f)); for (const sym of Object.keys(d.rows ?? {})) see(sym, d.at) }
-  return ages
-}
-
-/** The rows of one TradingView batch answer, whatever wrapper it came in; throws on a refusal. */
-export function rowsOf(resp, asked) {
+/** The rows to store and the symbols left out with their reason, from one batch answer; throws on a refusal. */
+export function rowsOf(resp, asked, open = false) {
   const p = resp?.payload ?? resp?.structuredContent ?? resp
   if (!p || p.success === false || typeof p.data !== 'object' || p.data == null) throw new Error(`not a batch answer: ${JSON.stringify(p?.error ?? p?.message ?? Object.keys(p ?? {})).slice(0, 200)}`)
-  const rows = {}
-  for (const [sym, row] of Object.entries(p.data)) if (asked.includes(sym) && row && row.close > 0) rows[sym] = row
-  return rows
+  const rows = {}, lost = {}, why = Object.fromEntries((p.missing ?? []).map((x) => [x.symbol, x.reason ?? 'not found']))
+  for (const sym of asked) {
+    const r = p.data[sym]
+    if (!r) lost[sym] = why[sym] ? `TradingView: ${why[sym]}` : p.partial ? 'its market did not answer (partial)' : 'not answered'
+    else if (!(r.close > 0)) lost[sym] = 'no price'
+    else if (open) {
+      if (!Number.isFinite(r.change_abs)) lost[sym] = 'session open and no change to take the previous close from'
+      else rows[sym] = { ...keep(r, ['description', 'currency']), close: +(r.close - r.change_abs).toFixed(6), change: null, volume: null }
+    } else if (!(r.volume > 0)) lost[sym] = 'no trade that session (volume 0)'
+    else rows[sym] = keep(r, COLUMNS.filter((k) => k !== 'change_abs'))
+  }
+  return { rows, lost }
+}
+
+/**
+ * compute.cjs's reader: every azq document of the export `store` (key -> document) folded into one saved-quote document
+ * qsnap/azq, the newest row of a stock winning. A row newer than the stock's newest qsnap quote is laid over it: the batch
+ * serves price columns only, so the saved fundamentals stay; a null in the row is a price field not known that session
+ * and replaces the saved one. A row not newer is dropped. The azq documents leave the store. Changes `store` in place.
+ */
+export function layQuotes(store) {
+  const best = {}, saved = {}
+  for (const [k, d] of Object.entries(store)) if (k.startsWith('azq/')) for (const [sym, row] of Object.entries(d.rows ?? {})) if (row?.close > 0 && !(best[sym]?.at >= d.at)) best[sym] = { sym, at: d.at, row }
+  for (const [k, d] of Object.entries(store)) if (k.startsWith('qsnap/')) for (const v of Object.values(d.rows ?? {})) if (v?.sym && !(saved[v.sym]?.at > v.at)) saved[v.sym] = v
+  for (const v of Object.values(best)) if (saved[v.sym]?.at >= v.at) delete best[v.sym]; else v.row = { ...saved[v.sym]?.row, ...v.row }
+  for (const k of Object.keys(store)) if (k.startsWith('azq/')) delete store[k]
+  if (Object.keys(best).length) store['qsnap/azq'] = { rows: Object.fromEntries(Object.values(best).map((v) => [v.sym.replace(/[^A-Za-z0-9_-]/g, '_'), v])) }
+  return store
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const [cmd, a, b, c, d] = process.argv.slice(2)
-  const today = new Date().toISOString().slice(0, 10)
-  if (cmd === 'plan') {
-    const plan = planFor({ us: body(path.join(a, 'lists/us.json')).symbols, sa: body(path.join(a, 'lists/sa.json')).symbols, fav: body(path.join(a, 'meta/favorites.json')).symbols }, agesOf(a))
-    const columns = JSON.parse(fs.readFileSync(b, 'utf8'))
-    fs.mkdirSync(c, { recursive: true })
-    plan.batches.forEach((symbols, i) => fs.writeFileSync(path.join(c, `batch-${String(i + 1).padStart(2, '0')}.json`), JSON.stringify({ symbols, columns })))
-    console.log(`${plan.favourites} favourites + the ${plan.staged} other stocks with the oldest quotes = ${plan.batches.length} calls`)
+  const [cmd, a, b, c] = process.argv.slice(2)
+  if (cmd === 'plan' && MARKETS[b]) {
+    const refFile = path.join(c, 'ref.json')
+    if (!fs.existsSync(refFile)) { console.error(`first save the daily bars of ${MARKETS[b].ref} (mcp-tv-get-ohlcv, 1D, from 10 days back) as ${refFile}`); process.exit(1) }
+    for (const f of fs.readdirSync(c)) if (/^(batch|resp)-\d\d\.json$|^plan\.json$/.test(f)) fs.rmSync(path.join(c, f))
+    const { date, open } = sessionOf(JSON.parse(fs.readFileSync(refFile, 'utf8')), b)
+    if (fs.existsSync(path.join(a, 'azq', `${date}-${b}.json`))) { console.log(`${b}: session ${date} is already saved as azq/${date}-${b}: nothing to call`); process.exit(0) }
+    const symbols = [...new Set(body(path.join(a, `lists/${MARKETS[b].list}.json`)).symbols)]
+    for (let i = 0; i < symbols.length; i += BATCH) fs.writeFileSync(path.join(c, `batch-${String(i / BATCH + 1).padStart(2, '0')}.json`), JSON.stringify({ symbols: symbols.slice(i, i + BATCH), columns: COLUMNS }))
+    fs.writeFileSync(path.join(c, 'plan.json'), JSON.stringify({ market: b, date, open }))
+    console.log(`${b}: session ${date}${open ? ' (still open: the previous session\'s closes will be kept)' : ''}; ${symbols.length} symbols = ${Math.ceil(symbols.length / BATCH)} batch calls`)
   } else if (cmd === 'ingest') {
-    const date = b ?? today, out = path.join(a, 'azq')
-    fs.mkdirSync(out, { recursive: true })
-    let got = 0, lost = 0
+    const { market, date, open } = JSON.parse(fs.readFileSync(path.join(a, 'plan.json'), 'utf8'))
+    const rows = {}, lost = {}
     for (const f of fs.readdirSync(a).filter((x) => /^batch-\d\d\.json$/.test(x)).sort()) {
-      const nn = f.slice(6, 8), respFile = path.join(a, `resp-${nn}.json`), asked = JSON.parse(fs.readFileSync(path.join(a, f), 'utf8')).symbols
-      if (!fs.existsSync(respFile)) { lost += asked.length; console.log(`batch ${nn}: no answer saved`); continue }
-      let rows
-      try { rows = rowsOf(JSON.parse(fs.readFileSync(respFile, 'utf8')), asked) } catch (e) { lost += asked.length; console.log(`batch ${nn}: ${e.message}`); continue }
-      got += Object.keys(rows).length; lost += asked.length - Object.keys(rows).length
-      fs.writeFileSync(path.join(out, `${date}-${nn}.json`), JSON.stringify({ at: Date.now(), date, rows }))
+      const respFile = path.join(a, `resp-${f.slice(6, 8)}.json`), asked = JSON.parse(fs.readFileSync(path.join(a, f), 'utf8')).symbols
+      let got
+      try { got = rowsOf(JSON.parse(fs.readFileSync(respFile, 'utf8')), asked, open) } catch (e) { got = { rows: {}, lost: Object.fromEntries(asked.map((s) => [s, fs.existsSync(respFile) ? e.message : 'no answer saved (call not made or refused)'])) } }
+      Object.assign(rows, got.rows); Object.assign(lost, got.lost)
     }
-    console.log(`${got} quotes saved under ${out}, ${lost} not answered`)
-    if (!got) process.exit(1)
-  } else { console.error('usage: quotes.js plan <export dir> <columns.json> <work dir> | ingest <work dir> [date]'); process.exit(1) }
+    const n = Object.keys(rows).length, out = path.join(a, 'azq', `${date}-${market}.json`)
+    console.log(`${market}: session ${date}${open ? ' (the session was still open: previous closes kept, change and volume unknown)' : ''}; ${n} quotes, ${Object.keys(lost).length} not stored`)
+    const by = {}
+    for (const [s, w] of Object.entries(lost)) (by[w] ??= []).push(s)
+    for (const [w, ss] of Object.entries(by)) console.log(`  ${ss.length} ${w}: ${ss.join(' ')}`)
+    if (!n) process.exit(1)
+    fs.mkdirSync(path.dirname(out), { recursive: true })
+    fs.writeFileSync(out, JSON.stringify({ at: Date.parse(date + MARKETS[market].close), date, market, rows }))
+    console.log(`saved ${out}: set it as the document azq/${date}-${market}`)
+  } else { console.error('usage: quotes.js plan <export dir> <us|sa> <work dir> | ingest <work dir>'); process.exit(1) }
 }

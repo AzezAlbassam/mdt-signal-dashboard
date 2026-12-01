@@ -55,9 +55,11 @@ One run does as many steps as TradingView allows, in this order, and stops at th
   and SPY (12 calls, in that order; a partial set is kept and completed the next day). Public figures: save them in
   `scripts/site/data/sectors.json`.
   Done when: all 12 series end in the same week.
-- [ ] A6. Quotes: the staged refresh that already exists (`scripts/site/quotes.js`, 6 calls a run: favourites and the
-  quarter of the list with the oldest quotes), and `fwdlog.js` after it. This also gives the Saudi stocks their first
-  prices. Repeat every run that has allowance left after A1 to A5.
+- [x] A6. DONE 2026-12-01: quotes every trading day for every stock, not staged (the owner's TradingView subscription:
+  500 calls a day). `scripts/site/quotes.js` (plan, ingest, `layQuotes` read by compute.cjs), one document per market
+  and session `azq/<session>-us|sa`; steps and first run in `progress/DAILY-QUOTES.md` (Tadawul 271/271 for 1 Dec, the
+  Saudi stocks' first prices; US 701/704 for 30 Nov, 3 not found by TradingView). `fwdlog.js` after it, as before.
+  Open: the scheduled task (the owner sets it).
 - [ ] A7. BLOCKED like A1. Older fiscal years for the other US stocks (the same five columns, 50 symbols a call, about 13 calls).
 - [ ] A8. Deeper prices for the stocks that only hold 72 or 120 months (about 500; ONE call each, 1M bars back to
   2006). Favourites first, then by market value. Store as artifact documents `azpx/<date>-<nn>` and merge in

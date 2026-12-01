@@ -97,11 +97,12 @@ fetches is saved as new documents `azq/<date>-<nn>` in the stocks page's databas
 `compute.cjs` reads them as saved quotes. A run TradingView cuts short is made up by the next one.
 2026-11-29: the first try was refused at call 1 (the daily allowance was already spent; the news task and this
 session share it), so nothing was fetched and no schedule is set yet.
-A run: export (add the collection `azq`); `NODE_PATH=$(npm root -g) node scripts/site/compute.cjs --columns >
-<w>/columns.json`; `node scripts/site/quotes.js plan <export> <w>/columns.json <w>`; one call of
-mcp-tv-get-symbol-data-batch per batch-NN.json, each answer saved as <w>/resp-NN.json (stop at the first quota
-refusal); `node scripts/site/quotes.js ingest <w>`; save each <w>/azq/*.json as the document azq/<its name> with
-ArtifactData (a new document each, so no version is needed) and copy them into <export>/azq/; then steps 3-4 below.
+2026-12-01 (plan A6): REPLACED by a daily refresh of every stock, now that the owner's TradingView subscription allows
+500 calls a day: `quotes.js plan <export> <us|sa> <w>` after one reference call, one batch call per 50 stocks (US 15,
+Tadawul 6), `quotes.js ingest <w>`, saved as ONE document per market and session, `azq/<session>-us` or
+`azq/<session>-sa`. `compute.cjs` (quotes.js `layQuotes`) lays each row over the stock's newest saved quote, so the
+fundamentals stay (the batch serves prices only). The exact steps, the timing of both markets and the first run:
+`progress/DAILY-QUOTES.md`. Step 2b below.
 
 ## Cheap or expensive against its own history (2026-11-29)
 
@@ -347,6 +348,9 @@ threshold or reason is written a second time in `scripts/site/` or in the templa
    `lists`, `meta` (it holds `azlisted`, the listing months), `fvlog`, `azq`, `azdebt`, `sh` (the Shariah screen's saved quarter
    averages; empty so far), `secx` (the SEC inputs of his US stocks outside data/fq; without it those stocks get no
    Shariah verdict), `azpring` (the Pring Bottom Fisher, below), `azsector` (the sector rules' hand file and rows, below), `aztang` (each US stock's latest SEC balance sheet, below), `azsec` (the capex hand list of the SEC statements, below), `azdelist` (delisted, acquired and renamed companies, below). Give this to a subagent: the listings are long.
+2b. Fresh quotes (plan A6, 2026-12-01): for `us` after the US close and `sa` after the Tadawul close, the steps 2-6 of
+   `progress/DAILY-QUOTES.md` (one reference call, then 15 or 6 batch calls; 0 calls when that session is already saved);
+   the new `azq/<session>-<us|sa>` file goes into <scratchpad>/sdb/azq/ before compute.cjs.
 3. The statements, from the SEC (the DEFAULT since 2026-12-01; section "Statements from the SEC" below):
    `node scripts/sec/load-statements.js <scratchpad>/sdb <scratchpad>/secstmt/out <scratchpad>/secstmt/cache
    <scratchpad>/sdb/azsec/hand.json` (SEC_USER_AGENT in the environment, never printed; at most 3 requests a second;
@@ -365,8 +369,8 @@ threshold or reason is written a second time in `scripts/site/` or in the templa
 4. `node scripts/site/seal.js site/data/public-key.pem <scratchpad>/snapshot.json > site/data/snapshot.enc.json`,
    commit, push. The workflow uploads it; the site shows it on the next visit.
 
-Known limits: quotes are as fresh as the stocks page's last visit (no TradingView call is made here yet), so Saudi
-stocks have none; each update adds about 1 MB to this repository's history (a data branch without history would fix
+Known limits: quotes are as fresh as the last step 2b or the stocks page's last visit (since 2026-12-01 the Saudi
+stocks have prices too); each update adds about 1 MB to this repository's history (a data branch without history would fix
 that). Next: fresh quotes in a daily run; the page's other analyses (projection, Shariah verdict) on the stock's page.
 
 ## Checks

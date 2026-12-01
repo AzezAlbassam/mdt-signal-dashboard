@@ -31,15 +31,9 @@ for (const coll of COLUMNS ? [] : fs.readdirSync(dir)) {
   if (!fs.statSync(cdir).isDirectory()) continue
   for (const f of fs.readdirSync(cdir)) if (f.endsWith('.json')) { const d = JSON.parse(fs.readFileSync(path.join(cdir, f), 'utf8')); store[`${coll}/${f.slice(0, -5)}`] = d.data ?? d }
 }
-// Quotes fetched by earlier runs (scripts/site/quotes.js; documents azq/<date>-<nn>) go in as saved quotes, the newest
-// one of a stock winning, exactly as if the page itself had saved them on that day.
-{
-  const best = {}
-  for (const [k, d] of Object.entries(store)) if (k.startsWith('azq/')) for (const [sym, row] of Object.entries(d.rows ?? {})) if (row?.close > 0 && !(best[sym]?.at >= d.at)) best[sym] = { sym, at: d.at, row }
-  for (const [k, d] of Object.entries(store)) if (k.startsWith('qsnap/')) for (const v of Object.values(d.rows ?? {})) if (v?.sym && best[v.sym] && !(best[v.sym].at > v.at)) delete best[v.sym]
-  for (const k of Object.keys(store)) if (k.startsWith('azq/')) delete store[k]
-  if (Object.keys(best).length) store['qsnap/azq'] = { rows: Object.fromEntries(Object.values(best).map((v) => [v.sym.replace(/[^A-Za-z0-9_-]/g, '_'), v])) }
-}
+// Quotes fetched by scripts/site/quotes.js (documents azq/...) go in as saved quotes, laid over the stock's newest saved
+// quote when newer, exactly as if the page itself had saved them on that day (quotes.js layQuotes; A6, 2026-12-01).
+require('./quotes.js').layQuotes(store)
 // the SEC statements in place of TradingView's (scripts/site/shadow.js); `none`: TradingView's saved statements throughout
 const SHADOW = STATEMENTS && STATEMENTS !== 'none' ? require('./shadow.js').applyStatements(store, STATEMENTS) : null
 if (SHADOW) console.error(`statements: SEC for ${SHADOW.syms.length} stocks (${STATEMENTS}), TradingView's saves for the rest`)

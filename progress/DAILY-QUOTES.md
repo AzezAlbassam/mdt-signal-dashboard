@@ -1,0 +1,49 @@
+# Daily quotes for every AzizValue stock (plan A6, 2026-12-01)
+
+Every stock on the site gets its close, change, volume and 52-week range once a trading day: about 704 US stocks
+(15 calls) and 271 Tadawul stocks (6 calls), plus one reference call per market. The owner's TradingView subscription
+allows 500 calls a day, 50 a minute (https://www.tradingview.com/mcp/docs, read 2026-12-01). The rules are in the header
+of `scripts/site/quotes.js`; the quotes land where `compute.cjs` reads them (`layQuotes`).
+
+What is stored: one document per market and session in the stocks database
+(https://claude.ai/artifact/TUkdHCEyfRfBorus6K5MDa), `azq/<session date>-us` or `azq/<session date>-sa`,
+`{ at, date, market, rows: { "EXCHANGE:TICKER": { close, change, volume, ... } } }`. Two writes a day, about 40 KB (US)
+and 50 KB (Tadawul). It names the owner's stocks: never in the repository.
+
+## When
+
+- US: after 16:15 New York, Monday to Friday sessions. 02:23 Riyadh (the daily market update) is after it all year.
+- Tadawul: after 15:20 Riyadh, Sunday to Thursday sessions.
+- A run before a market's close does not store today's price: it keeps the previous session's close (close minus
+  `change_abs`), dated that session, with change and volume unknown. A run on a weekend or holiday gets the last session.
+  A session already saved is not asked again (0 calls).
+
+## Steps (for each market, `m` = `us` or `sa`; `W` = <scratchpad>/quotes-m, `E` = the export folder)
+
+1. Export the collections `lists` and `azq` of the stocks database into `E` (ArtifactData `list`, `out_dir` E). For a
+   full site rebuild the whole export of AZIZVALUE-SITE.md "First data, and every update" step 2 already holds them.
+2. One `mcp-tv-get-ohlcv` call: symbol `AMEX:SPY` (us) or `TADAWUL:TASI` (sa), interval `1D`, `date_from` 10 days
+   before today, format `columns`. Save the answer as `W/ref.json`.
+3. `node scripts/site/quotes.js plan E m W`. It prints the session and the number of calls, or "already saved:
+   nothing to call" (then stop for this market).
+4. For each `W/batch-NN.json`, one `mcp-tv-get-symbol-data-batch` call with its `symbols` and `columns`; save the answer
+   verbatim as `W/resp-NN.json`. At the first refusal (quota, 429), stop calling; the missing batches are reported.
+5. `node scripts/site/quotes.js ingest W`. It prints the quotes stored and, by reason, every symbol not stored
+   ("TradingView: Quote data not found", "no trade that session (volume 0)", "no answer saved", ...). Nothing is ever
+   zero-filled: those stocks keep their older saved quote.
+6. ArtifactData `set`, collection `azq`, doc_id `<session>-m`, `file_path` `W/azq/<session>-m.json` (a new document;
+   if it exists, pin `if_version`). Copy the file into `E/azq/`.
+7. To show them on the site: `compute.cjs` and the rest of AZIZVALUE-SITE.md step 3, then seal and push (step 4).
+
+A quote of a newer `qsnap` save (the stocks page opened by the owner) wins over an older `azq` row; an `azq` row
+newer than the stock's saved quote is laid over it, so the saved fundamentals stay and the ratios are moved to the new
+close by the page's own `freshQuote`.
+
+## First run, 2026-12-01 (16:40-16:50 UTC; 23 TradingView calls: 2 reference, 6 Tadawul, 15 US)
+
+- Tadawul: session 2026-12-01 (closed), 271 of 271 stored as `azq/2026-12-01-sa`: the Saudi stocks' first prices.
+- US: the session was open (11:40 New York), so the 30 Nov closes were kept: 701 of 704 stored as `azq/2026-11-30-us`
+  (change and volume null). All 701 agree within 0.2% with the previous close implied by the stocks page's own save of
+  15:53 UTC (close / (1 + change)), and the 4 saved by hand that morning match to the cent. 3 symbols: "Quote data not
+  found" from TradingView (names in the scratchpad, not here). Those 701 do not show yet: the page's own save of 15:53
+  UTC is newer than the 30 Nov close. The first after-close US run replaces them.

@@ -9,7 +9,7 @@ import { extraModels, ownMedian, peerMedians, R } from '../scripts/site/models.j
 import { buildSnapshot, bucketOf, keyNumbers, suspect, statementsSource } from '../scripts/site/snapshot.js'
 import { hostedPage } from '../scripts/site/build.js'
 import { documentsOf } from '../scripts/site/upload.js'
-import { planFor, rowsOf } from '../scripts/site/quotes.js'
+import { sessionOf, rowsOf, layQuotes } from '../scripts/site/quotes.js'
 import { valuationChart, multipleHistory, listing, flatRun, fullHist, whatIf } from '../scripts/site/zones.js'
 import { deSpac } from '../scripts/site/listing.js'
 import { forwardRow } from '../scripts/site/fwdlog.js'
@@ -145,20 +145,50 @@ test('the upload splits a snapshot into the list and one document per bucket, an
   assert.throws(() => documentsOf({ ...snap, details: { b00: { A: { pad: 'x'.repeat(950e3) } } } }), /over 900 KB/)
 })
 
-test('a quote run asks for the favourites and the quarter of the rest with the oldest quotes', () => {
-  const us = Array.from({ length: 120 }, (_, i) => `NYSE:S${String(i).padStart(3, '0')}`), sa = ['TADAWUL:1120', 'TADAWUL:2222'], fav = ['NYSE:S005', 'NYSE:S110']
-  const ages = Object.fromEntries(us.map((s, i) => [s, 1000 + i])) // the Saudi stocks were never quoted
-  const plan = planFor({ us, sa, fav }, ages)
-  const all = plan.batches.flat()
-  assert.deepEqual(all.slice(0, 2), fav)
-  assert.equal(plan.staged, 30) // a quarter of the 120 others
-  assert.deepEqual(all.slice(2, 6), ['TADAWUL:1120', 'TADAWUL:2222', 'NYSE:S000', 'NYSE:S001']) // never quoted first, then the oldest
-  assert.ok(!all.slice(2).includes('NYSE:S005') && plan.batches.every((b) => b.length <= 50) && new Set(all).size === all.length)
-  // after that run the next one takes the following stocks
-  const next = planFor({ us, sa, fav }, { ...ages, ...Object.fromEntries(all.map((s) => [s, 9999])) }).batches.flat()
-  assert.ok(next.includes('NYSE:S040') && !next.includes('NYSE:S001') && !next.includes('TADAWUL:1120'))
-  assert.deepEqual(rowsOf({ data: { A: { close: 5 }, B: { close: 0 }, X: { close: 9 } }, success: true }, ['A', 'B']), { A: { close: 5 } })
+test('daily quotes: the session comes from the reference bars, an open session keeps the previous close', () => {
+  const bar = (iso) => Date.parse(iso) / 1000
+  // SPY-like bars open 14:30 UTC: Wed 25 Nov, (Thanksgiving), Fri 27, Mon 30 Nov, Tue 1 Dec
+  const us = { bars: { t: ['2026-11-25T14:30Z', '2026-11-27T14:30Z', '2026-11-30T14:30Z', '2026-12-01T14:30Z'].map(bar) } }
+  assert.deepEqual(sessionOf(us, 'us', Date.parse('2026-12-01T16:40Z')), { date: '2026-11-30', open: true }) // 11:40 New York
+  assert.deepEqual(sessionOf(us, 'us', Date.parse('2026-12-01T22:23Z')), { date: '2026-12-01', open: false }) // 01:23 Riyadh
+  assert.deepEqual(sessionOf({ bars: { t: us.bars.t.slice(0, 2) } }, 'us', Date.parse('2026-11-28T15:00Z')), { date: '2026-11-27', open: false }) // a Saturday
+  const sa = { bars: { t: ['2026-11-30T07:00Z', '2026-12-01T07:00Z'].map(bar) } } // Tadawul opens 10:00 Riyadh
+  assert.deepEqual(sessionOf(sa, 'sa', Date.parse('2026-12-01T11:00Z')), { date: '2026-11-30', open: true }) // 14:00 Riyadh
+  assert.deepEqual(sessionOf(sa, 'sa', Date.parse('2026-12-01T12:30Z')), { date: '2026-12-01', open: false }) // 15:30 Riyadh
+  assert.throws(() => sessionOf({ bars: { t: [1] } }, 'sa'), /fewer than 2/)
+
+  const resp = { success: true, partial: false, data: {
+    'X:A': { description: 'A Co', currency: 'USD', close: 10.5, change: 5, change_abs: 0.5, volume: 1200, price_52_week_high: 12 },
+    'X:B': { close: 0, change_abs: 0, volume: 0 }, 'X:C': { close: 7, change: 0, change_abs: 0, volume: 0 } },
+    missing: [{ symbol: 'X:D', reason: 'Quote data not found' }] }
+  const asked = ['X:A', 'X:B', 'X:C', 'X:D', 'X:E']
+  const closed = rowsOf(resp, asked)
+  assert.deepEqual(closed.rows, { 'X:A': { description: 'A Co', currency: 'USD', close: 10.5, change: 5, volume: 1200, price_52_week_high: 12 } })
+  assert.deepEqual(closed.lost, { 'X:B': 'no price', 'X:C': 'no trade that session (volume 0)', 'X:D': 'TradingView: Quote data not found', 'X:E': 'not answered' })
+  const open = rowsOf(resp, asked, true)
+  assert.deepEqual(open.rows['X:A'], { description: 'A Co', currency: 'USD', close: 10, change: null, volume: null }) // never a zero, never today's price
+  assert.deepEqual(open.rows['X:C'], { close: 7, change: null, volume: null })
+  assert.equal(rowsOf({ success: true, data: { 'X:A': { close: 3 } } }, ['X:A'], true).lost['X:A'], 'session open and no change to take the previous close from')
+  assert.match(rowsOf({ success: true, partial: true, data: {} }, ['X:A']).lost['X:A'], /partial/)
   assert.throws(() => rowsOf({ success: false, error: 'TOOL_QUOTA_EXCEEDED' }, ['A']), /not a batch answer/)
+})
+
+test('daily quotes are laid over the newest saved quote, which keeps its fundamentals', () => {
+  const saved = { close: 100, change: 1, volume: 5, earnings_per_share_diluted_ttm: 4, market_cap_basic: 1e9, description: 'A Co' }
+  const store = {
+    'qsnap/b01': { rows: { X_A: { sym: 'X:A', at: 1000, row: saved }, X_B: { sym: 'X:B', at: 5000, row: { close: 20 } } } },
+    'azq/old': { at: 2000, rows: { 'X:A': { close: 101, change: 1, volume: 7 } } },
+    'azq/new': { at: 3000, rows: { 'X:A': { close: 110, change: null, volume: null }, 'X:B': { close: 21 }, 'X:S': { close: 30, currency: 'SAR', change: 2 }, 'X:Z': { close: 0 } } },
+  }
+  layQuotes(store)
+  assert.ok(!Object.keys(store).some((k) => k.startsWith('azq/')))
+  const rows = store['qsnap/azq'].rows
+  assert.deepEqual(rows.X_A, { sym: 'X:A', at: 3000, row: { ...saved, close: 110, change: null, volume: null } }) // fundamentals stay, unknowns are null
+  assert.equal(rows.X_B, undefined) // the saved quote is newer
+  assert.deepEqual(rows.X_S, { sym: 'X:S', at: 3000, row: { close: 30, currency: 'SAR', change: 2 } }) // no saved quote: the row alone
+  assert.equal(rows.X_Z, undefined) // never a zero
+  const none = { 'qsnap/b01': store['qsnap/b01'] }
+  assert.equal(layQuotes(none)['qsnap/azq'], undefined)
 })
 
 test('a key number is a value or a reason, never a blank', () => {
