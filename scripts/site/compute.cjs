@@ -31,6 +31,8 @@ for (const coll of COLUMNS ? [] : fs.readdirSync(dir)) {
   if (!fs.statSync(cdir).isDirectory()) continue
   for (const f of fs.readdirSync(cdir)) if (f.endsWith('.json')) { const d = JSON.parse(fs.readFileSync(path.join(cdir, f), 'utf8')); store[`${coll}/${f.slice(0, -5)}`] = d.data ?? d }
 }
+// R10 (scripts/site/delisted.js carryMoves): a stock that moved exchanges is read from its old symbol's saves until it has its own
+{ const carried = require('./delisted.js').carryMoves(store, require('./snapshot.js').bucketOf); if (carried.length) console.error(`moved, read from the old symbol's saves: ${carried.join(', ')}`) }
 // Quotes fetched by scripts/site/quotes.js (documents azq/...) go in as saved quotes, laid over the stock's newest saved
 // quote when newer, exactly as if the page itself had saved them on that day (quotes.js layQuotes; A6, 2026-12-01).
 require('./quotes.js').layQuotes(store)
@@ -187,6 +189,8 @@ html = html.replace(HOOK, () => '  window.__az = { state, compute, putQuote, wea
   // delisted, acquired and renamed companies (document azdelist/rows; scripts/site/delisted.js): a stock still on the
   // lists carries its event; one already swapped out of them is kept in `gone`, so its page can still explain it
   { const D = store['azdelist/rows']?.rows ?? {}, on = new Set(out.stocks.map((s) => s.sym)); for (const s of out.stocks) s.delist = D[s.sym] ?? null; out.gone = Object.entries(D).filter(([k]) => !on.has(k)).map(([sym, r]) => ({ sym, ...r })) }
+  // R10: a move between exchanges is kept under the OLD symbol; the stock now on the list under the NEW one carries it
+  { const byTo = Object.fromEntries(Object.values(store['azdelist/rows']?.moves ?? {}).map((m) => [m.to, m])); for (const s of out.stocks) s.moved = byTo[s.sym] ?? null }
   // the month each former blank-cheque company began trading as itself (scripts/site/listing.js; document meta/azlisted)
   for (const s of out.stocks) s.listed = store['meta/azlisted']?.map?.[s.sym] ?? null
   { const sec = new Set(SHADOW?.syms ?? []); for (const s of out.stocks) { s.statements = sec.has(s.sym) ? 'sec' : 'tradingview'; s.sec = SHADOW?.info?.[s.sym] ?? null } }

@@ -70,6 +70,11 @@
 //    voluntary withdrawal, else "a notice of delisting") and the date: the first Form 25 within the 400 days ("Delisted
 //    from"), else the date in its "suspend trading ... <date>" sentence ("Suspended from trading on"), else the 8-K's
 //    event date. Without such an 8-K the line names only the Form 25, or SEC's record.
+// POST-HOC 2026-12-01, R10 on the site (found by the first build with NASDAQ:GM on the list: it came out with no saved
+// price and no value, because every save of the stocks database is still under NYSE:GM): until the new symbol has saves
+// of its own (no cache/<new>), compute.cjs reads the old symbol's saves for it (carryMoves below): its statements
+// (cache, q), its last quotes (qsnap), its monthly log (fvlog), and the rows keyed by symbol (azdebt, aztang, azfwd,
+// azlogo, meta/azlisted). The same company, so the same value; nothing in the database is changed.
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -210,6 +215,30 @@ export function sentence(T, ev) {
 }
 
 /** R9: the list with each event's swap made, and what changed. */
+/** R10 on the site: the old symbol's saves read for the new one, in compute.cjs's copy of the export (`store`: { 'coll/doc':
+ *  data }). Only for a move whose new symbol has no cache document of its own. Returns the moves carried, as 'from -> to'. */
+export function carryMoves(store, bucketOf) {
+  const key = (sym) => sym.replace(/[^A-Za-z0-9_-]/g, '_'), done = []
+  for (const { from, to } of Object.values(store['azdelist/rows']?.moves ?? {})) {
+    if (!from || !to || store[`cache/${to}`] || !store[`cache/${from}`]) continue
+    for (const c of ['cache', 'q']) if (store[`${c}/${from}`]) store[`${c}/${to}`] = { ...store[`${c}/${from}`], ...('sym' in store[`${c}/${from}`] ? { sym: to } : {}) }
+    const snap = Object.keys(store).filter((k) => k.startsWith('qsnap/')).map((k) => store[k].rows?.[key(from)]).find((r) => r?.sym === from)
+    if (snap) { const b = (store[`qsnap/${bucketOf(to)}`] ??= { rows: {} }); (b.rows ??= {})[key(to)] = { ...snap, sym: to } }
+    for (const k of Object.keys(store).filter((x) => x.startsWith('fvlog/'))) for (const [m, rows] of Object.entries(store[k])) {
+      if (!/^m\d{4}_\d\d$/.test(m) || !rows?.[key(from)]) continue
+      const b = (store[`fvlog/${bucketOf(to)}`] ??= {}); (b[m] ??= {})[key(to)] ??= { ...rows[key(from)], sym: to }
+    }
+    for (const [k, d] of Object.entries(store)) {
+      if (!/^(azdebt|aztang|azfwd)\//.test(k)) continue
+      if (d.rows?.[from] && !d.rows[to]) d.rows[to] = d.rows[from]
+    }
+    if (store['azlogo/map']?.m?.[from] && !store['azlogo/map'].m[to]) store['azlogo/map'].m[to] = store['azlogo/map'].m[from]
+    if (store['meta/azlisted']?.map?.[from] && !store['meta/azlisted'].map[to]) store['meta/azlisted'].map[to] = store['meta/azlisted'].map[from]
+    done.push(`${from} -> ${to}`)
+  }
+  return done
+}
+
 export function swapList(symbols, rows) {
   const out = [], changes = []
   for (const s of symbols) {

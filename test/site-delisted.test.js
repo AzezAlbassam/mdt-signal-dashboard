@@ -128,3 +128,40 @@ test('R10 a move between exchanges swaps the prefix and keeps the stock; R11 ove
   assert.deepEqual(swapList(['NYSE:GM', 'NASDAQ:DVLT', 'NASDAQ:X'], { 'NYSE:GM': { successor: 'NASDAQ:GM' }, 'NASDAQ:DVLT': { kind: 'otc', successor: null } }),
     { symbols: ['NASDAQ:GM', 'NASDAQ:DVLT', 'NASDAQ:X'], changes: ['NYSE:GM -> NASDAQ:GM'] })
 })
+
+// R10 on the page: the move is kept under the OLD symbol and compute.cjs attaches it to the stock under the NEW one
+// (s.moved); a synthetic stock shaped like General Motors' move keeps its value and signals and gets the one line.
+test('R10 on the page: a moved stock keeps its Aziz Value and signals, and its row carries the line and the filing', async () => {
+  const { buildSnapshot, mvOf } = await import('../scripts/site/snapshot.js')
+  const { documentsOf } = await import('../scripts/site/upload.js')
+  const mv = { kind: 'moved', from: 'NYSE:TSTM', to: 'NASDAQ:TSTM', date: '2026-11-17', cik: '1', name: 'Testmove Co', forms: [{ form: '25', d: '2026-11-16' }], at: '2026-12-01',
+    src: { form: '8-K', filed: '2026-10-27', acc: '0000000001-26-000002', items: '3.01,9.01', url: 'https://www.sec.gov/Archives/edgar/data/1/000000000126000002/x8k.htm' },
+    line: 'Moved its listing from the NYSE to Nasdaq on 17 Nov 2026 (8-K of 27 Oct 2026).', short: 'Moved from the NYSE to Nasdaq on 17 Nov 2026' }
+  const stock = (over = {}) => ({ sym: 'NASDAQ:TSTM', fav: false, market: 'us', hasFin: true, quoteAt: Date.UTC(2026, 10, 27), months: 60, peNow: 20, q: { description: 'Testmove Co', close: 100, currency: 'USD', net_income_ttm: 5e9, total_revenue_ttm: 2e10, earnings_per_share_diluted_ttm: 5 },
+    in: { eps: 5, rev: 2e10, ebitda: 8e9, fcf: 4e9, epsNorm: 4, g: 0.2 }, years: [], fair: { profile: 'Growth / tech', blend: 118, capped: [], values: { pe: 120, pen: 110, peg: 100, dcf: 130, ev: 125, ps: 115 } }, ...over })
+  const [plain] = buildSnapshot({ stocks: [stock()] }, Date.UTC(2026, 10, 29)).stocks, [moved] = buildSnapshot({ stocks: [stock({ moved: mv })] }, Date.UTC(2026, 10, 29)).stocks
+  assert.ok(moved.az > 0 && !moved.dl); assert.equal(moved.az, plain.az); assert.deepEqual(moved.sg, plain.sg); assert.equal(moved.note, plain.note)
+  assert.deepEqual(moved.mv, { from: 'NYSE:TSTM', to: 'NASDAQ:TSTM', date: '2026-11-17', line: mv.line, src: { form: '8-K', filed: '2026-10-27', url: mv.src.url } })
+  assert.ok(!('mv' in plain))
+  assert.equal(mvOf({ ...mv, src: undefined }).src, null)
+  assert.equal(JSON.parse(documentsOf(buildSnapshot({ stocks: [stock({ moved: mv })] }, Date.UTC(2026, 10, 29)))[0][1].json).stocks[0].mv.line, mv.line)
+})
+
+test('R10 on the site: until the new symbol has saves of its own, the old symbol\'s saves are read for it', async () => {
+  const { carryMoves } = await import('../scripts/site/delisted.js')
+  const { bucketOf } = await import('../scripts/site/snapshot.js')
+  const mv = { from: 'NYSE:TSTM', to: 'NASDAQ:TSTM' }, bo = bucketOf('NYSE:TSTM'), bn = bucketOf('NASDAQ:TSTM')
+  const store = () => ({ 'azdelist/rows': { moves: { 'NYSE:TSTM': mv } }, 'cache/NYSE:TSTM': { fin: [1], px: { t: [1], c: [2] } }, 'q/NYSE:TSTM': { sym: 'NYSE:TSTM', fq: { labels: ['Q3 2026'] } },
+    [`qsnap/${bo}`]: { rows: { NYSE_TSTM: { sym: 'NYSE:TSTM', at: 5, row: { close: 86 } }, NYSE_OTHR: { sym: 'NYSE:OTHR', at: 5, row: {} } } }, [`fvlog/${bo}`]: { m2026_11: { NYSE_TSTM: { sym: 'NYSE:TSTM', close: 88.69, fair: 51.77, day: '2026-11-10' } } },
+    'azdebt/b01': { rows: { 'NYSE:TSTM': { at: 'd' } } }, 'aztang/b02': { rows: { 'NYSE:TSTM': { at: 't' } } }, 'azfwd/m2026_11': { rows: { 'NYSE:TSTM': { '2026-11-16': [86] } } }, 'azlogo/map': { m: { 'NYSE:TSTM': 'testmove' } }, 'meta/azlisted': { map: {} } })
+  const s = store()
+  assert.deepEqual(carryMoves(s, bucketOf), ['NYSE:TSTM -> NASDAQ:TSTM'])
+  assert.deepEqual(s['cache/NASDAQ:TSTM'], s['cache/NYSE:TSTM']); assert.equal(s['q/NASDAQ:TSTM'].sym, 'NASDAQ:TSTM'); assert.deepEqual(s['q/NASDAQ:TSTM'].fq, { labels: ['Q3 2026'] })
+  assert.deepEqual(s[`qsnap/${bn}`].rows.NASDAQ_TSTM, { sym: 'NASDAQ:TSTM', at: 5, row: { close: 86 } }); assert.ok(!(`NASDAQ_OTHR` in s[`qsnap/${bn}`].rows))
+  assert.deepEqual(s[`fvlog/${bn}`].m2026_11.NASDAQ_TSTM, { sym: 'NASDAQ:TSTM', close: 88.69, fair: 51.77, day: '2026-11-10' })
+  assert.deepEqual([s['azdebt/b01'].rows['NASDAQ:TSTM'], s['aztang/b02'].rows['NASDAQ:TSTM'], s['azfwd/m2026_11'].rows['NASDAQ:TSTM'], s['azlogo/map'].m['NASDAQ:TSTM']], [{ at: 'd' }, { at: 't' }, { '2026-11-16': [86] }, 'testmove'])
+  assert.ok(s['cache/NYSE:TSTM'] && s['q/NYSE:TSTM'].sym === 'NYSE:TSTM') // the old saves stay as they are
+  // once the new symbol has its own saves, nothing is carried
+  const t = { ...store(), 'cache/NASDAQ:TSTM': { fin: [9] } }
+  assert.deepEqual(carryMoves(t, bucketOf), []); assert.deepEqual(t['cache/NASDAQ:TSTM'], { fin: [9] }); assert.equal(t['q/NASDAQ:TSTM'], undefined)
+})

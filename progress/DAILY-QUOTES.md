@@ -33,7 +33,11 @@ and 50 KB (Tadawul). It names the owner's stocks: never in the repository.
    zero-filled: those stocks keep their older saved quote.
 6. ArtifactData `set`, collection `azq`, doc_id `<session>-m`, `file_path` `W/azq/<session>-m.json` (a new document;
    if it exists, pin `if_version`). Copy the file into `E/azq/`.
-7. To show them on the site: `compute.cjs` and the rest of AZIZVALUE-SITE.md step 3, then seal and push (step 4).
+7. Gold, once a day, not per market (plan A4): ONE `mcp-tv-get-ohlcv` call, symbol `TVC:GOLD`, interval `1D`, `date_from`
+   the 20th of December of last year, format `columns`, after 22:00 UTC; save it as <scratchpad>/gold/gold.json and run
+   `node scripts/site/market.js --gold <scratchpad>/gold/gold.json` (AZIZVALUE-SITE.md step 2c). Commit
+   `scripts/site/data/market.json` with the site's update. Saturdays also the 12 sector-fund calls (step 2d there).
+8. To show them on the site: `compute.cjs` and the rest of AZIZVALUE-SITE.md step 3, then seal and push (step 4).
 
 A quote of a newer `qsnap` save (the stocks page opened by the owner) wins over an older `azq` row; an `azq` row
 newer than the stock's saved quote is laid over it, so the saved fundamentals stay and the ratios are moved to the new

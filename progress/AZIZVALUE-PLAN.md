@@ -49,12 +49,16 @@ One run does as many steps as TradingView allows, in this order, and stops at th
   Done: 323 months from TradingView, saved as `scripts/site/data/spx-tradingview.json`; 119 of the 120 shared months
   agree within 0.1% (the 120th is November 2026, still forming on TradingView's side, and FRED's close is used).
   `market.js` merges only the months before FRED's first one and stops if a shared month disagrees.
-- [ ] A4. Gold. ONE call (TVC:GOLD, 1D, from last year's 20 December) for "This year so far".
+- [x] A4 (2026-12-01). Gold. ONE call (TVC:GOLD, 1D, from last year's 20 December) for "This year so far".
   Done when: gold's line is on the Market page with its source, and the caption no longer says it is missing.
-- [ ] A5. Sector funds for the rotation graph: weekly closes, 3 years, of XLB XLC XLE XLF XLI XLK XLP XLRE XLU XLV XLY
+  Done: `market.js --gold` writes `ytd.gold` (finished days only); drawn with its source, checked at 1280 and 390px on
+  the real snapshot (gold -16% to 30 Nov). Daily: AZIZVALUE-SITE.md step 2c, one call.
+- [x] A5 (2026-12-01). Sector funds for the rotation graph: weekly closes, 3 years, of XLB XLC XLE XLF XLI XLK XLP XLRE XLU XLV XLY
   and SPY (12 calls, in that order; a partial set is kept and completed the next day). Public figures: save them in
   `scripts/site/data/sectors.json`.
   Done when: all 12 series end in the same week.
+  2026-12-01: all 12 saved (157 weeks, 27 Nov 2023 to the week of 23 Nov 2026, the same last week for all). Weekly
+  refresh on Saturdays: AZIZVALUE-SITE.md step 2d (`rrg.js ingest`).
 - [x] A6. DONE 2026-12-01: quotes every trading day for every stock, not staged (the owner's TradingView subscription:
   500 calls a day). `scripts/site/quotes.js` (plan, ingest, `layQuotes` read by compute.cjs), one document per market
   and session `azq/<session>-us|sa`; steps and first run in `progress/DAILY-QUOTES.md` (Tadawul 271/271 for 1 Dec, the
@@ -87,6 +91,11 @@ then deploy and check the live page.
   around 100; its rate of change, set around 100), with the four quadrants and a tail of weeks.
   Done when: the owner compares one week with StockCharts and the quadrant of each sector matches for at least 9 of
   the 11; where it does not, the page says the method differs.
+  2026-12-01: BUILT, waiting for the owner's comparison. `scripts/site/rrg.js` (rules G1-G6 committed before the first
+  run): RS-Ratio = 100 x (fund/SPY) / its 26-week mean, RS-Momentum = 100 x RS-Ratio / its value 8 weeks earlier, 6-week
+  tail (windows of rotation_observatory; weekly against SPY as in RRG-Lite). The page says it is our computation, not
+  StockCharts' RRG, and that a sector can sit in another quadrant there. Week of 23 Nov 2026, ours: leading XLB XLC XLE
+  XLF XLP XLRE XLU XLV XLY, improving XLI, lagging XLK. For the owner: the same week on StockCharts' weekly RRG against SPY.
 - [ ] B3. Each stock's share of the S&P 500's gain this year. Members and start-of-year weights from the SPY fund's
   N-PORT at SEC (`scripts/shariah/fund-load.js` is the model); each member's change from saved prices, and for members
   outside the list from the fund's own later N-PORT (value over shares, with a split check).

@@ -358,6 +358,22 @@ threshold or reason is written a second time in `scripts/site/` or in the templa
 2b. Fresh quotes (plan A6, 2026-12-01): for `us` after the US close and `sa` after the Tadawul close, the steps 2-6 of
    `progress/DAILY-QUOTES.md` (one reference call, then 15 or 6 batch calls; 0 calls when that session is already saved);
    the new `azq/<session>-<us|sa>` file goes into <scratchpad>/sdb/azq/ before compute.cjs.
+2c. Gold, DAILY (plan A4, 2026-12-01): ONE TradingView call a day, after 22:00 UTC (17:00 New York, when the day's gold
+   bar is finished; the 02:23 Riyadh daily update is after it): `mcp-tv-get-ohlcv` symbol `TVC:GOLD`, interval `1D`,
+   `date_from` the 20th of December of last year, format `columns`. Save the answer verbatim as
+   <scratchpad>/gold/gold.json, then `node scripts/site/market.js --gold <scratchpad>/gold/gold.json` (prints the first and
+   last day and the count). It writes `ytd.gold` in `scripts/site/data/market.json` (public, committed): last year's final
+   close, then this year's FINISHED days; a bar still forming is never saved (a day counts once 22:00 UTC has passed).
+   A refused call: stop, the page keeps the last saved gold. The FRED run (`node scripts/site/market.js`) keeps
+   `ytd.gold` as it is.
+2d. Sector funds, WEEKLY ON SATURDAYS (plan A5/B2, 2026-12-01): 12 TradingView calls, one per fund, in this order: XLB
+   XLC XLE XLF XLI XLK XLP XLRE XLU XLV XLY SPY. Each: `mcp-tv-get-ohlcv` symbol `AMEX:<fund>`, interval `1W`, `date_from`
+   about 10 weeks back (the first fill was 3 years), format `columns`; save each answer verbatim as
+   <scratchpad>/sectors/<fund>.json. Then `node scripts/site/rrg.js ingest <scratchpad>/sectors/*.json`: it keeps only
+   finished weeks (the Friday's close passed), merges them into `scripts/site/data/sectors.json` (public, committed) and
+   says whether all 12 end in the same week. At the first refusal stop; the funds not fetched keep their saved weeks and
+   are completed the next day (the graph uses only weeks all 12 hold). `node scripts/site/rrg.js` prints this week's
+   reading. Then snapshot, seal, push.
 3. The statements, from the SEC (the DEFAULT since 2026-12-01; section "Statements from the SEC" below):
    `node scripts/sec/load-statements.js <scratchpad>/sdb <scratchpad>/secstmt/out <scratchpad>/secstmt/cache
    <scratchpad>/sdb/azsec/hand.json` (SEC_USER_AGENT in the environment, never printed; at most 3 requests a second;
@@ -558,9 +574,15 @@ signals. A stock now OVER THE COUNTER (R11) gets a row of kind `otc` in azdelist
 item-3.01 8-K. First run: $GM moved from the NYSE to Nasdaq on 17 Nov 2026 (8-K of 27 Oct 2026, accession
 0001193125-26-432602; Form 25 of 16 Nov 2026) -> NASDAQ:GM; $DVLT suspended by Nasdaq on 17 Nov 2026 (bid price; 8-K of
 13 Nov 2026, accession 0001104659-26-127230; the company is seeking a hearing), now over the counter; its quotes may
-no longer come from TradingView's NASDAQ symbol. Open: the move's one line on the new symbol's page needs compute.cjs to
-attach `moves` (by `to`), snapshot.js to carry its `line`, and the template to show it; until then the page shows the
-stock under its new prefix without the line.
+no longer come from TradingView's NASDAQ symbol. Done 2026-12-01: compute.cjs attaches each move to the stock under its
+new symbol (`s.moved`, matched on `to`), snapshot.js carries it on the stock's row as `mv` (the line, the date and the
+8-K's link), and the stock's page shows the line under the card with "Read the filing"; the stock keeps its value and
+signals. POST-HOC (the first build showed NASDAQ:GM with no saved price and no value: every save of the stocks database
+is still under NYSE:GM): until the new symbol has saves of its own, compute.cjs reads the old symbol's saves for it
+(delisted.js `carryMoves`: cache, q, qsnap, fvlog, azdebt, aztang, azfwd, azlogo, meta/azlisted). $GM's Aziz Value came
+out as before ($76.46, 9 models, 5 families, the same signals), its page reading "Moved its listing from the NYSE to
+Nasdaq on 17 Nov 2026 (8-K of 27 Oct 2026). Read the filing." Its price stays the 16 Nov save until a quote under
+NASDAQ:GM is saved (step 2b asks for the list's symbol, so the next daily quotes bring it).
 
 ## Newly listed companies: rule L (2026-12-01, plan D3)
 
@@ -622,3 +644,27 @@ says so beside the switch). The choice is the viewer's own, in localStorage (`az
 - Checks: `test/site-views.test.js` (hand-worked values for each kind; the list rows are the same with and without the
   views) and `test/pages/azizvalue-check.cjs` (the switch at 1280 and 390px: default, each view's claim and gap, inputs,
   "not available", the test line, persistence across stocks and a reload, a missing value's reason, no sideways scroll).
+
+## Gold and the sector rotation graph on the Market page (2026-12-01, plan A4, A5, B2)
+
+- Gold (A4): `ytd.gold` in `scripts/site/data/market.json`, from TradingView TVC:GOLD daily closes (`market.js --gold`,
+  step 2c). "This year so far" draws it with the S&P 500, the Nasdaq-100 and Bitcoin, in grey unless it moved most (the
+  focus is the series that moved most); four tiles; its source in the source line. First fill: the TVC:GOLD answer
+  saved on 2026-12-01 at 17:08 UTC; the 1 Dec bar was still forming and is left out (2025-12-31 to 2026-11-30, 230
+  closes; 4,317.95 to 3,626.32, -16.0% this year).
+- The sector rotation graph (B2): `scripts/site/rrg.js`, rules G1-G6 in its header, committed (f90d36f) before its first
+  run on the funds. NOT StockCharts' RRG: the JdK RS-Ratio and RS-Momentum are RRG Research's and unpublished. Ours:
+  RS = 100 x fund / SPY (weekly closes); RS-Ratio = 100 x RS / its 26-week mean; RS-Momentum = 100 x RS-Ratio / its value
+  8 weeks earlier; a 6-week tail; quadrants leading (both >= 100), weakening, lagging, improving. Windows from the
+  open-source rotation_observatory (github.com/semidebahar/rotation_observatory, observatory.py: WINDOW 26, MOM_WINDOW 8,
+  TRAIL 6, its momentum 100 + the 8-week difference) and weekly bars against SPY as in RRG-Lite
+  (github.com/BennyThadikaran/RRG-Lite). StockCharts' own pages (chartschool, help, articles) could not be reached from
+  this session's network, so nothing is quoted from them. The page states the formula, the windows, the sources and that
+  it is our computation; the title names the leading sectors (G5); the leaders take the accent; three tiles; a table of
+  all 11 under the graph. Data: `scripts/site/data/sectors.json` (A5, public), refreshed weekly (step 2d); the snapshot's
+  `rrg`. First reading, the week of 23 Nov 2026: 9 of 11 lead (Health Care the longest, 16 weeks); Technology lags (RS-Ratio
+  91.1, 7 weeks); Industrials improving. Prices are split-adjusted only, not for dividends (the page says so).
+- Checks: `test/site-market.test.js` (hand-worked numbers for both), `test/site-delisted.test.js` (the moved stock and
+  `carryMoves`), `test/pages/azizvalue-check.cjs` (gold, the graph's title, tails, tiles, formula and table, the moved
+  stock's line, at 1280 and 390px).
+

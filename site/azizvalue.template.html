@@ -42,10 +42,12 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{ou
 .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 24px;margin-top:10px}
 .tile b{display:block;font:700 25px/1.25 var(--f);color:var(--ink);font-variant-numeric:tabular-nums}
 .tile b.lo{color:var(--acc)}
+.tiles.t4{grid-template-columns:repeat(4,minmax(0,1fr))}
+#rrgBox text.focus,#rrgBox text.ctxl{paint-order:stroke;stroke:var(--card);stroke-width:3px;stroke-linejoin:round}
 .tile span{display:block;font:400 13px/1.45 var(--f);color:var(--mut)}
 .src{font:400 11.5px/1.5 var(--f);color:var(--axt);margin-top:12px;overflow-wrap:anywhere}
 .dlline{font:600 16px/1.5 var(--f);color:var(--ink);margin:0 0 14px;overflow-wrap:anywhere}
-.dlline a,#goneCap a{color:inherit}
+.dlline a,#goneCap a,#mvLine a{color:inherit}
 #stockView.gone section.panel:not(#cardPanel){display:none}
 .tiles:empty,.src:empty,.sub:empty,.models:empty,.siglist:empty,.ztable:empty{display:none}
 .h3{font:800 16px var(--f);margin:20px 0 6px}
@@ -232,7 +234,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   .claim,.fv.big .claim{font-size:21px}
   .fv .claim{font-size:19px}
   .sub{font-size:14px}
-  .tiles{grid-template-columns:minmax(0,1fr)}
+  .tiles,.tiles.t4{grid-template-columns:minmax(0,1fr)}
   .tile{display:grid;grid-template-columns:minmax(0,38%) minmax(0,1fr);gap:12px;align-items:baseline}
   .tile b{font-size:19px;overflow-wrap:anywhere}
   .tile.none{display:block}
@@ -390,6 +392,10 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       <div id="raceBox"></div>
     </section>
     <section class="panel s12">
+      <div class="eyebrow">Sector rotation against the S&amp;P 500</div>
+      <div id="rrgBox"></div>
+    </section>
+    <section class="panel s12">
       <div class="eyebrow">Nasdaq new highs against new lows</div>
       <div class="vwrap"><div id="brBox"></div></div>
     </section>
@@ -423,6 +429,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       <div id="vwBar" hidden><div class="seg" id="vwSeg" role="group" aria-label="How the card values the stock"></div><span class="dim">Ranks, lists and signals stay on Aziz Value.</span></div>
       <article class="fv big" id="sfv"></article>
       <p class="sub" id="sfvNote" hidden>For semiconductors, Aziz Value is gross profit against its own history: in a 15-year test it came closest to the price a year later (a typical miss of 57%, against 71% before). It does not pick winners.</p>
+      <p class="sub" id="mvLine" hidden></p>
       <div id="vwDet" hidden></div>
       <div class="btns">
         <button class="btn" id="shot" type="button">Save the card as an image</button>
@@ -875,6 +882,9 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     // a company that no longer trades: the line saying what happened, and only the card under it
     $('stockView').classList.toggle('gone', !!o.dl); $('dlLine').hidden = !o.dl
     if (o.dl) { const nx = o.dl.successor && BY.get(o.dl.successor); $('dlLine').innerHTML = `${esc(o.dl.line)}${o.dl.src?.url ? ` <a href="${esc(o.dl.src.url)}" target="_blank" rel="noopener">Read the filing</a>.` : ''}${nx ? ` <a href="#s-${slug(nx)}">Open $${esc(nx.s)} →</a>` : ''}` }
+    // a stock that moved its listing between exchanges (scripts/site/delisted.js R10): one line under the card; it keeps its value
+    $('mvLine').hidden = !o.mv
+    if (o.mv) $('mvLine').innerHTML = `${esc(o.mv.line)}${o.mv.src?.url ? ` <a href="${esc(o.mv.src.url)}" target="_blank" rel="noopener">Read the filing</a>.` : ''}`
     $('shot').hidden = o.g == null
     $('shot').disabled = true // until its models are loaded, which the image lists
     for (const id of ['modelsCap', 'modelsTiles', 'models', 'modelsSrc', 'sigTitle', 'sigTiles', 'sigList', 'shTitle', 'shSub', 'shWhy', 'shRows', 'shCalc', 'shSrc', 'shNotes', 'debtTitle', 'debtSub', 'debtTiles', 'debtSrc', 'stEye', 'stTitle', 'stSub', 'stTiles', 'stCds', 'stSrc', 'tgTitle', 'tgSub', 'tgTiles', 'tgTable', 'tgSrc', 'ctTitle', 'ctSub', 'ctTiles', 'ctPeers', 'ctSrc', 'trTitle', 'trSub', 'trTiles', 'trSrc', 'lyTitle', 'lySub', 'lyDisc', 'lyTiles', 'lyPeers', 'lySrc', 'paceBox', 'valTitle', 'valSub', 'valTiles', 'zbar', 'valCap', 'valTable', 'bbTitle', 'bbSub', 'bbTiles', 'bbCap', 'keysTitle', 'keys', 'yearsTitle', 'yearsSub', 'yearsTiles', 'yearsCap']) $(id).innerHTML = ''
@@ -1500,15 +1510,15 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   function drawRace() {
     const el = $('raceBox'), r = SNAP.race
     if (!r) { el.innerHTML = '<h2 class="claim">No daily series has been uploaded yet</h2>'; return }
-    const show = ['ndx', 'spx', 'btc'].filter((k) => r[k]), full = (x) => `${x >= 0 ? '+' : '−'}${Math.abs(100 * x).toFixed(0)}%`
+    const show = ['ndx', 'spx', 'gold', 'btc'].filter((k) => r[k]), full = (x) => `${x >= 0 ? '+' : '−'}${Math.abs(100 * x).toFixed(0)}%`
     const focus = [...show].sort((a, b) => Math.abs(r[b].last) - Math.abs(r[a].last))[0], other = focus !== 'spx' && r.spx ? 'spx' : show.find((k) => k !== focus)
     const word = (x) => (Math.abs(x) < 0.005 ? 'flat' : `${x > 0 ? 'up' : 'down'} ${pc0(x)}`), longDay = (iso) => `${day(iso)}, ${iso.slice(0, 4)}`
     const title = show.every((k) => Math.abs(r[k].last) < 0.02) ? `${show.length === 1 ? cap(the(r[focus].name)) : `All ${show.length} series`} ${show.length === 1 ? 'is' : 'are'} within 2% of where ${show.length === 1 ? 'it' : 'they'} started the year`
       : `${cap(the(r[focus].name))} is ${word(r[focus].last)} this year${other ? ` while ${the(r[other].name)} is ${word(r[other].last)}` : ''}`
     el.innerHTML = `<h2 class="claim">${esc(title)}</h2><p class="sub">Each line starts at 100 on the last close of last year (${esc(longDay(r[show[0]].from))}); the change since then, in %</p>
       <svg class="chart" role="img" aria-label="This year's change of each series, from 100 at last year's final close"></svg>
-      <div class="tiles">${tilesHtml(show.map((k) => [full(r[k].last), `${r[k].name}, to ${day(r[k].to)}`]))}</div>
-      <div class="src">Source: ${show.map((k) => `${esc(r[k].name)}: ${esc(r[k].src)}`).join('; ')}.${SNAP.marketAt ? ` Fetched ${esc(SNAP.marketAt)}.` : ''} Gold is missing: no reachable source gives its price yet.</div>`
+      <div class="tiles${show.length === 4 ? ' t4' : ''}">${tilesHtml(show.map((k) => [full(r[k].last), `${r[k].name}, to ${day(r[k].to)}`]))}</div>
+      <div class="src">Source: ${show.map((k) => `${esc(r[k].name)}: ${esc(r[k].src)}`).join('; ')}.${SNAP.marketAt ? ` FRED series fetched ${esc(SNAP.marketAt)}.` : ''}${r.gold ? '' : ' Gold is missing: its price has not been fetched yet.'}</div>`
     const svg = el.querySelector('svg'), W = box(svg, innerWidth < 700 ? 260 : 320), H = svg.clientHeight, small = W < 560, L = 44, R = small ? 118 : 150, T0 = 12, B = H - 26
     const dayN = (d) => Date.parse(d) / 864e5, t0 = dayN(r[show[0]].from), t1 = Math.max(...show.map((k) => dayN(r[k].to)))
     const vals = show.flatMap((k) => r[k].p.map((p) => p[1])), lo = Math.min(100, ...vals) - 3, hi = Math.max(100, ...vals) + 3
@@ -1653,8 +1663,57 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     }
     svg.onpointerleave = () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden') }
   }
+  // ---- the sector rotation graph (plan B2; scripts/site/rrg.js, its rules G1-G6): our own computation, not StockCharts' RRG
+  const QN = { leading: 'Leading', weakening: 'Weakening', lagging: 'Lagging', improving: 'Improving' }
+  function drawRrg() {
+    const el = $('rrgBox'), g = SNAP.rrg
+    if (!g || g.none) { el.innerHTML = `<h2 class="claim">No sector rotation can be drawn yet</h2><p class="sub">${esc(g?.none ?? 'The sector funds\' weekly closes have not been uploaded')}.</p>`; return }
+    const longDay = (iso) => `${day(iso)}, ${iso.slice(0, 4)}`, n1 = (x) => x.toFixed(1), head = (f) => f.pts.at(-1)
+    const and = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`)
+    const lead = g.funds.filter((f) => f.q === 'leading').sort((a, b) => head(b)[0] - head(a)[0]), lag = g.funds.filter((f) => f.q === 'lagging')
+    const top = [...g.funds].sort((a, b) => head(b)[0] - head(a)[0])[0], bottom = [...g.funds].sort((a, b) => head(a)[0] - head(b)[0])[0]
+    const title = !lead.length ? `No sector leads the S&P 500 this week; ${top.name} is strongest, in the ${top.q} quadrant` // G5
+      : lead.length <= 4 ? `${and(lead.map((f) => f.name))} ${lead.length === 1 ? 'leads' : 'lead'} the S&P 500 this week`
+        : `${lead.length} of ${g.funds.length} sectors lead the S&P 500 this week${lag.length && lag.length <= 2 ? `, while ${and(lag.map((f) => f.name))} ${lag.length === 1 ? 'lags' : 'lag'}` : ''}`
+    const longest = lead.length ? [...lead].sort((a, b) => b.weeks - a.weeks)[0] : top
+    el.innerHTML = `<h2 class="claim">${esc(title)}</h2>
+      <p class="sub">Each sector fund against SPY, week by week. Right of the middle: stronger than its own ${g.n}-week trend against the S&amp;P 500; above the middle: that strength still rising. The tail is the last ${g.tail} weeks (${esc(longDay(g.tailFrom))} to the week of ${esc(longDay(g.week))}), the dot is this week.</p>
+      <svg class="chart" role="img" aria-label="Relative rotation of the 11 sector funds against SPY: RS-Ratio across, RS-Momentum up, with the last ${g.tail} weeks of each"></svg>
+      <div class="tiles">${tilesHtml([
+        [`${lead.length} of ${g.funds.length}`, `sectors in the leading quadrant: above their trend against SPY and still gaining`, lead.length > 0],
+        [`${longest.weeks} ${plural(longest.weeks, 'week')}`, (lead.length ? `${longest.name} has led the longest of the leaders${longest.weeks > 1 ? ", so this is not one week's move" : ': every leader got there this week'}` : `${longest.name}, the strongest against its trend, has been ${longest.q} that long`)],
+        [`${n1(head(bottom)[0])}`, `${bottom.name}'s RS-Ratio, the furthest below its trend: ${bottom.q} for ${bottom.weeks} ${plural(bottom.weeks, 'week')}`]])}</div>
+      <details class="more"><summary>All ${g.funds.length} sectors this week</summary><div class="ptable"><div class="th">Sector (fund)</div><div class="th">Quadrant</div><div class="th">Weeks in it</div><div class="th">RS-Ratio</div><div class="th">RS-Momentum</div>
+        ${[...g.funds].sort((a, b) => head(b)[0] - head(a)[0]).map((f) => { const me = f.q === 'leading' ? ' class="me"' : ''; return `<div${me}>${esc(f.name)} (${esc(f.k)})</div><div${me}>${QN[f.q]}</div><div>${f.weeks}</div><div>${n1(head(f)[0])}</div><div>${n1(head(f)[1])}</div>` }).join('')}</div></details>
+      <p class="sub" style="margin-top:12px">How it is computed (ours, written down before its first run): RS = 100 × fund close ÷ SPY close, weekly. RS-Ratio = 100 × RS ÷ its average over the last ${g.n} weeks. RS-Momentum = 100 × RS-Ratio ÷ its value ${g.m} weeks earlier. Leading: both at 100 or above; weakening: RS-Ratio at 100 or above, momentum under; lagging: both under; improving: RS-Ratio under, momentum at 100 or above.</p>
+      <div class="src">This is our own computation, not StockCharts' Relative Rotation Graph (RRG). The JdK RS-Ratio and JdK RS-Momentum behind the RRG are Julius de Kempenaer's (RRG Research) and their formulas are not published, so these readings will not equal StockCharts' and a sector can sit in another quadrant there. The windows (${g.n}-week average, ${g.m}-week momentum, ${g.tail}-week tail) are those of the open-source rotation_observatory (github.com/semidebahar/rotation_observatory); weekly bars against the S&amp;P 500 fund as in RRG-Lite (github.com/BennyThadikaran/RRG-Lite). Prices: ${esc(g.src)}; weeks from ${esc(longDay(g.from))}, each keyed by its first trading day. Not adjusted for dividends, so the high-yield sectors (utilities, real estate, staples) read slightly weaker than with dividends counted.</div>`
+    const svg = el.querySelector('svg'), W = box(svg, innerWidth < 700 ? Math.max(300, Math.min(400, (svg.clientWidth || 300) * 1.1)) : 460), H = svg.clientHeight, L = 40, R = 14, T0 = 24, B = H - 40
+    const xs = g.funds.flatMap((f) => f.pts.map((p) => p[0])), ys = g.funds.flatMap((f) => f.pts.map((p) => p[1]))
+    const span = (v) => { const lo = Math.min(100, ...v), hi = Math.max(100, ...v), m = (hi - lo) * 0.06 + 0.3; return [lo - m, hi + m] } // the data's own range, the middle (100) always in it
+    const [x0, x1] = span(xs), [y0, y1] = span(ys), X = (v) => L + (W - L - R) * (v - x0) / (x1 - x0), Y = (v) => T0 + (B - T0) * (y1 - v) / (y1 - y0)
+    let s = ''
+    const ticks = (lo, hi) => { const st = nice((hi - lo) / 3); const out = []; for (let v = Math.ceil(lo / st) * st; v <= hi; v += st) out.push(+v.toFixed(6)); return out }
+    for (const v of ticks(y0, y1)) s += T(L - 6, Y(v) + 4, 'ax', v, 'end')
+    for (const v of ticks(x0, x1)) s += T(X(v), B + 18, 'ax', v, 'middle')
+    s += T(W - R, H - 4, 'ax', 'RS-Ratio →', 'end') + T(L - 6, 12, 'ax', '↑ RS-Momentum', 'start')
+    s += `<line x1="${L}" x2="${W - R}" y1="${f1(Y(100))}" y2="${f1(Y(100))}" stroke="${C.bench}" stroke-dasharray="5 5"/><line x1="${f1(X(100))}" x2="${f1(X(100))}" y1="${T0}" y2="${B}" stroke="${C.bench}" stroke-dasharray="5 5"/>`
+    s += T(W - R - 2, T0 + 2, 'ctxl', 'Leading', 'end') + T(W - R - 2, B - 4, 'ctxl', 'Weakening', 'end') + T(L + 4, B - 4, 'ctxl', 'Lagging') + T(L + 4, T0 + 2, 'ctxl', 'Improving')
+    const order = [...g.funds.filter((f) => f.q !== 'leading'), ...lead] // the accent last, so it lies on top
+    const placed = [[W - R - 60, T0 - 2, 60], [L + 4, T0 - 2, 70], [W - R - 74, B - 8, 74], [L + 4, B - 8, 56]] // the quadrant names: [x, y, width]
+    const free = (x, y, w) => x >= L && x + w <= W - R && y - 11 >= T0 - 14 && y <= B && !placed.some(([px, py, pw]) => x < px + pw + 2 && px < x + w + 2 && Math.abs(py - y) < 12)
+    let labels = ''
+    for (const f of order) {
+      const on = f.q === 'leading', pts = f.pts.map((p) => [X(p[0]), Y(p[1])]), [hx, hy] = pts.at(-1)
+      s += `<path d="${P(pts)}" fill="none" stroke="${on ? C.acc : C.ctx}" stroke-width="${on ? 2 : 1.5}" stroke-linejoin="round" stroke-linecap="round" opacity="${on ? 0.85 : 1}"/>`
+      s += pts.slice(0, -1).map(([x, y]) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="1.8" fill="${on ? C.acc : C.ctx}"/>`).join('') + `<circle cx="${f1(hx)}" cy="${f1(hy)}" r="${on ? 4.5 : 3.5}" fill="${on ? C.acc : C.ctx}"/>`
+      // the ticker by its dot: right, left, above or below, the first place no other label holds
+      const w = f.k.length * 8.5, spot = [[hx + 7, hy + 4], [hx - 7 - w, hy + 4], [hx - w / 2, hy - 8], [hx - w / 2, hy + 16], [hx + 7, hy - 9], [hx + 7, hy + 17], [hx - 7 - w, hy - 9], [hx - 7 - w, hy + 17]].find(([x, y]) => free(x, y, w)) ?? [Math.min(hx + 7, W - R - w), hy + 4]
+      placed.push([spot[0], spot[1], w]); labels += T(spot[0], spot[1], on ? 'focus' : 'ctxl', f.k)
+    }
+    svg.innerHTML = s + labels
+  }
   function drawIdx() {
-    drawRace(); drawBreadth(); drawPring(); drawFp()
+    drawRace(); drawRrg(); drawBreadth(); drawPring(); drawFp()
     const box = $('idxList')
     if (!SNAP.idx) { box.innerHTML = '<section class="panel"><h2 class="claim">No index series has been uploaded yet</h2></section>'; return }
     box.innerHTML = Object.keys(SNAP.idx).map((k) => `<section class="panel"><div class="eyebrow">${esc(SNAP.idx[k].name)}: growth and risk</div><div data-k="${k}"></div></section>`).join('')
