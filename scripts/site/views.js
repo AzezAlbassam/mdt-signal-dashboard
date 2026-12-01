@@ -14,7 +14,7 @@
 //   2. "Second option", only where RESULTS-VALUATION-BACKTEST-ADDENDUM-2.md found one "about as accurate" as Aziz Value:
 //      semiconductors (the SEMI group, SIC 3670-3679): `nm`, the 10-year average net margin on today's sales
 //      (sector.js throughCycle); instruments and medical (the MED group, SIC 3800-3899 and 8000-8099): `evgp`, EV over
-//      gross profit against its own history (a2Values). No other group has one.
+//      gross profit against its own history (a2Values). No other group has one. Both withdrawn 2026-12-01 (POST-HOC below).
 // Each view carries its inputs, each with the filing it came from, and a one-line result of the test for the stock's
 // group, from the results files (numbers below, cited there). The talk's methods passed the test's rule in no sector.
 // Inputs (compute.cjs, `s.vf` = viewFacts): the SEC statements (load-statements.js output) and, for banks and property
@@ -23,6 +23,13 @@
 // else the latest fiscal year, as the backtest's `ttm ?? fy`. Shares are the site's quote shares.
 // POST-HOC 2026-12-01 (the independent code review of that day, finding 1): the quote's shares are every share class, the
 // market value over the close (models.js sharesOf), not total_shares_outstanding, which is one listed class only (GOOGL).
+// POST-HOC 2026-12-01, review finding 6: after the look-ahead fixes (ownMedian adb1795, ownEV faaeb15, sector.js
+// throughCycle r6), addendum 2 was rerun on its own inputs and its §8.2 rule, applied as written, gives NO second option
+// in any SIC group (RESULTS-VALUATION-BACKTEST-ADDENDUM-2.md, the second POST-HOC section). Semiconductors: `nm` is
+// 0.0305 further from the later price than REF on 2024-25 (0.660 against 0.630), outside 0.03. Instruments and medical:
+// the runner-up is now `nm` (development 0.391 against REF's 0.424, 0.033 apart), not within 0.03, so `evgp` (0.398)
+// is no longer the runner-up. Both are withdrawn from the site: SECOND is empty, and the old entries are kept in
+// WITHDRAWN (secondView computes them only when given that table, as the tests do).
 import { talkKind, talkIn, talkValue, a2Values, ownEV, groupOf, GROUPS, TAGS, TALK, cfInstant, cfAnnual, factsFor } from '../backtest/valuation-bt.js'
 import { azizValue } from './aziz.js'
 import { ownMedian, sharesOf } from './models.js'
@@ -77,7 +84,8 @@ export function viewFacts(sec, cfDir = null) {
 export const TALK_TEST = { SW: [0.492, -0.038], SEMI: [0.536, -0.036], PHARMA: [0.349, 0.095], AERO: [0.407, -0.055], HW: [0.414, 0.024], MED: [0.506, 0.014], RES: [0.325, 0.116], FIN: [0.420, 0.018], UTIL: [0.342, 0.026], CONS: [0.332, -0.027], OTHER: [0.446, -0.012] }
 // RESULTS-VALUATION-BACKTEST-ADDENDUM-2.md, "Why, group by group": the second option's mean error against today's method
 // on the development dates (2010-2023, the frozen ranking) and on the held-out dates (2024-25).
-export const SECOND = {
+export const SECOND = {}
+export const WITHDRAWN = {
   SEMI: { k: 'nm', name: "10-year average net margin on today's sales", dev: [0.372, 0.382], held: [0.699, 0.670], after: 'It does not rank returns better (its IC was −0.03 and −0.15).' },
   MED: { k: 'evgp', name: 'EV/gross profit against its own history', dev: [0.403, 0.423], held: [0.596, 0.626], after: 'A thin result: 22 companies, 13 test dates.' },
 }
@@ -88,8 +96,8 @@ export function talkTestLine(g) {
   const [az, d] = t, a = miss(az), m = miss(az + d), closer = d < 0
   return `In the 2010–2025 test this method landed ${closer ? 'closer to' : 'further from'} the price a year later than ${g === 'SEMI' ? 'the earlier Aziz Value' : 'Aziz Value'} in ${groupName(g)} (a typical miss of ${m}% against ${a}%)${closer ? ', not by the margin the test required' : ''}${g === 'SEMI' ? "; today's rule for semiconductors, gross profit against its own history, was closer than both" : ''}. The talk's methods passed the test in no sector.`
 }
-export function secondTestLine(g) {
-  const x = SECOND[g]
+export function secondTestLine(g, table = SECOND) {
+  const x = table[g]
   return `In the test it landed about as close to the price a year later as Aziz Value: a typical miss of ${miss(x.dev[0])}% against ${miss(x.dev[1])}% on the 2010–2023 dates, ${miss(x.held[0])}% against ${miss(x.held[1])}% on 2024–25. ${x.after}`
 }
 
@@ -172,12 +180,12 @@ export function talkView(s, peers = {}, now = Date.now()) {
 }
 
 /** The second option of addendum 2 for the stock's group, or null when its group has none. */
-export function secondView(s, now = Date.now()) {
+export function secondView(s, now = Date.now(), table = SECOND) {
   const vf = s.vf, q = s.q ?? {}
   if (s.market !== 'us' || !vf || s.ai || s.treasury) return null
-  const g = groupOf(vf.sic), x = SECOND[g]
+  const g = groupOf(vf.sic), x = table[g]
   if (!x) return null
-  const base = { k: x.k, n: x.name, test: secondTestLine(g) }
+  const base = { k: x.k, n: x.name, test: secondTestLine(g, table) }
   if (x.k === 'nm') {
     const tc = throughCycle(s, now).nm
     if (!pos(tc?.v)) return { ...base, v: null, why: tc?.why ?? 'It could not be computed', in: [] }

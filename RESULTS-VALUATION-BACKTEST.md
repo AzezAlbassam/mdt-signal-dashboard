@@ -147,3 +147,47 @@ stocks, and today's price (0.326) is closer than either.
 −0.038). No IC selector passes in any group (every Holm p 1.000). Oil, gas and mining's P/S IC is 0.171 [0.136, 0.206],
 within-group Holm p 0.005, before and after (descriptive only). In every group, today's price is still closer to the
 price a year later than any valuation, before and after.
+
+## Second POST-HOC correction, 2026-12-01: the through-cycle models' look-ahead removed
+
+**What was wrong.** The first correction above left one look-ahead of review finding 6 in place: rule E's through-cycle
+models `pen10` and `nm` (`scripts/site/sector.js` `throughCycle`, which this harness imports). In each month of their
+60-month window they read the fiscal year *labelled* with that month's calendar year from May on (`ufy`), by its label,
+not its end. A December year was read from the May of its own year; a year labelled by its start (ending in May of the
+next calendar year) a year earlier still. They now read the latest year usable that month, from 3 months after its own
+end (`models.js` `yearAt`, the rule `ownMedian` and `ownEV` already use). Fixed in efa5110, test written first (changing
+a fiscal year changes no month's multiple before its end plus 3 months; it failed on the label rule). The change reaches
+`nm`, `pen10`, `TC` (their mean with `ps`) and today's method in oil, gas and mining (rule E). This protocol is unchanged.
+
+**The rerun.** Exactly the inputs of the first correction (the statements copied at 13:46 UTC, the export's closes and
+change months, the saved company facts), the same command, from a clean worktree of efa5110, 162 s, with no other heavy
+job running. "Before" is the faaeb15 run of the first correction; "after" is efa5110.
+
+**Decisions that changed, before → after.**
+
+| group | decision | Holm p (error selector) | the selector's error, dErr [95%], IC; today's method |
+|---|---|---|---|
+| Financials, real estate | **switch to `nm` → stays** | 0.044 → **0.097** | 0.373 → 0.373, −0.041 [−0.069, −0.013] → −0.042 [−0.073, −0.010], IC 0.031 → 0.036; today's 0.414, IC 0.005 |
+| Utilities, telecom | **stays → switch: the through-cycle set (`TC`)** | 0.882 → **0.042** | 0.299 → 0.297, −0.060 [−0.108, 0.010] → −0.062 [−0.100, −0.020], IC 0.048 → 0.039; today's 0.359, IC 0.033 |
+
+- **Financials.** The gain barely moved; its certainty did. The frozen choice is now `B50_ps` (50/50 of P/S against its
+  own history and today's method), not `nm`. `nm` itself: error 0.350 → 0.374, IC 0.029 → 0.050. On the first run's
+  09:10 inputs this p was 0.078, on these inputs 0.080 with both look-aheads, 0.044 with one, 0.097 with none. The
+  result swings with small changes to the inputs and the code; it is not a stable finding either way.
+- **Utilities.** New by the pre-set rule: Holm p 0.042, gain 0.062 (more than 0.03), the selector's IC 0.039 at least
+  today's 0.033. Its frozen choice is `TC` (error 0.298, IC 0.017: as a single method it ranks worse than today's).
+  Addendum 2's stricter test of the same group still says "passed in development, not confirmed": on 2024–25 its frozen
+  `TC` is 0.047 further from the later price than today's method (`RESULTS-VALUATION-BACKTEST-ADDENDUM-2.md`). It
+  crosses 0.05 by 0.008.
+- §8 applies to both: nothing is applied to the site. The owner decides.
+
+**Semiconductors: the switch holds, unchanged.** Gross profit against its own history: Holm p 0.002, the selector's
+error 0.452 against today's method's 0.536, dErr −0.084 [−0.120, −0.049], IC −0.084 (today's −0.169): every figure as in
+the first correction (the walk-forward picks `pgp` throughout). `nm` alone moved from 0.458 to 0.432 by error and is now
+below `pgp`'s 0.438, but it is not the walk-forward choice.
+
+**Every other decision holds.** Oil, gas and mining (today's method there is rule E's set): 18 stocks on 13 test dates
+(was 14), today's method's error 0.298 → 0.314, IC 0.118 → 0.157; the price 0.245 → 0.248. Frozen choices that changed
+without changing a decision: aerospace `nm` → `ps`, instruments `pfcf` → `nm`, pharma `nm` → `B50_peerPS`. No IC selector
+passes (every Holm p 1.000 or 0.959). In every group, today's price is still closer to the price a year later than any
+valuation.

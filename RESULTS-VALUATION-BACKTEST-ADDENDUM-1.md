@@ -123,3 +123,13 @@ Semiconductors' adopted switch (gross profit against its own history) stays bett
 most 0.012 in error (utilities) and 0.010 in IC (machinery). Every group's figures before and after are in
 `RESULTS-VALUATION-BACKTEST.md`'s correction section. Today's price is still closer to the later price than any
 method, in every group.
+
+## Second POST-HOC correction, 2026-12-01: the through-cycle models' look-ahead removed
+
+Rule E's `pen10` and `nm` (`scripts/site/sector.js` `throughCycle`) read each month's fiscal year by its label; they now
+read it from 3 months after its end, as `ownMedian` (efa5110; `RESULTS-VALUATION-BACKTEST.md`, the second correction,
+has the details and the command). Same inputs, rerun from a clean worktree of efa5110.
+
+**Decisions: no change.** `TALK` and `TALK50` pass the rule in no group, before and after. Only oil, gas and mining
+moved, where today's method is rule E's set: `TALK` dErr +0.138 → +0.114, IC 0.194 → 0.206; `TALK50` dErr +0.057 →
++0.033; lowest Holm p 1.000 → 0.808, and machinery's 0.951 → 0.928. Every other figure is identical.

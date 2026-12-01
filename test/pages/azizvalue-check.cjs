@@ -580,18 +580,18 @@ const mk = (i) => {
       check(`${tag}: nothing unformatted with the switch on, and no sideways scroll`, !/undefined|NaN|\bnull\b|\[object/.test(sw.sfv + sw.det) && (await noScroll()), sw.sfv.slice(0, 200))
       // the choice is remembered: another stock opens on it, and so does the page after a reload and a new sign-in
       sw = await vwOpen(med.sym)
-      check(`${tag}: the choice carries to the next stock, which offers its second option too`, sw.btns.join('|') === "Aziz Value|Sector analysts' view*|Second option" && sw.h2 === claimOf(med, mv.t.v, "the sector analysts' view"), sw)
+      check(`${tag}: the choice carries to the next stock, a medical-device maker, which offers no second option (withdrawn 2026-12-01)`, sw.btns.join('|') === "Aziz Value|Sector analysts' view*" && mv.x === undefined && sw.h2 === claimOf(med, mv.t.v, "the sector analysts' view"), sw)
       await page.reload(); await page.waitForTimeout(300); await page.click('#in').catch(() => {}); await page.waitForTimeout(900)
       sw = await vwOpen(med.sym)
       check(`${tag}: after a reload the page opens on the remembered view`, sw.store === 't' && sw.eye === "Sector analysts' view" && sw.h2 === claimOf(med, mv.t.v, "the sector analysts' view"), sw)
-      await page.click('#vwSeg button[data-v="x"]'); await page.waitForTimeout(200)
+      // POST-HOC 2026-12-01: the second options were withdrawn (scripts/site/views.js); a viewer who had chosen one sees Aziz
+      // Value, and the bar says why
+      await page.evaluate(() => localStorage.setItem('azv.view', 'x')); await page.reload(); await page.waitForTimeout(300); await page.click('#in').catch(() => {}); await page.waitForTimeout(900)
       sw = await vwOpen(med.sym)
-      check(`${tag}: the second option shows its value, claim, inputs and the test's result`, mv.x.k === 'evgp' && mv.x.v > 0 && sw.h2 === claimOf(med, mv.x.v, "the second option's value") && sw.eye === 'Second option' && /EV\/gross profit against its own history/.test(sw.det) && /Gross profit, 12 months\s+\$1\.80B/.test(sw.det) && /Its usual EV\/gross profit\s+\d+\.\d×/.test(sw.det) && /about as close to the price a year later as Aziz Value: a typical miss of 50% against 53% on the 2010–2023 dates, 81% against 87% on 2024–25/.test(sw.sfv) && sw.store === 'x', sw)
-      sw = await vwOpen(bnk.sym)
-      check(`${tag}: a stock with no second option shows Aziz Value while the choice is the second option`, sw.eye === 'Aziz Value' && sw.btns.join('|') === "Aziz Value*|Sector analysts' view" && sw.store === 'x', sw)
+      check(`${tag}: a viewer who had chosen the second option sees Aziz Value, and the bar says there is no second option and why`, sw.eye === 'Aziz Value' && sw.btns.join('|') === "Aziz Value*|Sector analysts' view" && /No second option: since the test was corrected for a look-ahead \(1 Dec 2026\), no method passes its rule for one in any sector\./.test(sw.ranks), sw)
       const chpV = snap.stocks.find((o) => o.sym === 'NASDAQ:CHPZ'), cv2 = detailOf(chpV.sym).vw
       sw = await vwOpen(chpV.sym)
-      check(`${tag}: a chip maker's second option is the 10-year margin on today's sales`, cv2.x.k === 'nm' && cv2.x.v > 0 && sw.h2 === claimOf(chpV, cv2.x.v, "the second option's value") && /Average net margin over its last 7 fiscal years/.test(sw.det) && /typical miss of 45% against 47%/.test(sw.sfv), sw)
+      check(`${tag}: a chip maker offers no second option either`, cv2.x === undefined && sw.btns.join('|') === "Aziz Value*|Sector analysts' view" && sw.eye === 'Aziz Value', sw)
       // a value the view cannot give says why, never a dash
       await page.click('#vwSeg button[data-v="t"]'); await page.waitForTimeout(100)
       sw = await vwOpen(first.sym)

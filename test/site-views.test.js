@@ -1,7 +1,7 @@
 // Plan D4: the views beside Aziz Value (scripts/site/views.js), on synthetic stocks with hand-worked numbers.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { viewFacts, talkView, secondView, views, talkTestLine, secondTestLine } from '../scripts/site/views.js'
+import { viewFacts, talkView, secondView, views, talkTestLine, secondTestLine, SECOND, WITHDRAWN } from '../scripts/site/views.js'
 import { throughCycle } from '../scripts/site/sector.js'
 import { buildSnapshot, bucketOf } from '../scripts/site/snapshot.js'
 
@@ -84,20 +84,26 @@ test('a company before profits (rule B) has no value, with the reason; a stock w
   assert.equal(views({ ...stock({ vf: vfOf(6021) }), delist: { kind: 'acquired' } }, {}, NOW), null)
 })
 
-test('the second options: the 10-year margin for semiconductors, EV/gross profit for medical, none elsewhere', () => {
-  const chip = stock({ vf: vfOf(3674) }), x = secondView(chip, NOW)
+test('POST-HOC 2026-12-01: no second option in any group after the look-ahead fixes (addendum 2 rerun, §8.2)', () => {
+  assert.deepEqual(SECOND, {})
+  for (const sic of [3674, 3845, 7372]) assert.equal(secondView(stock({ vf: vfOf(sic) }), NOW), null, String(sic))
+  assert.equal(views(stock({ vf: vfOf(3674) }), {}, NOW).x, undefined)
+})
+
+test('the withdrawn second options still compute: the 10-year margin for semiconductors, EV/gross profit for medical', () => {
+  const chip = stock({ vf: vfOf(3674) }), x = secondView(chip, NOW, WITHDRAWN)
   assert.equal(x.k, 'nm')
   near(x.v, throughCycle(chip, NOW).nm.v)
   assert.match(x.test, /typical miss of 45% against 47% on the 2010–2023 dates, 101% against 95% on 2024–25/)
   // EV / gross profit each month: ($100 x 100M + $500M) / $1B = 10.5; today (10.5 x $1.2B - $500M) / 100M = $121
-  const med = secondView(stock({ vf: vfOf(3845, { gp: f10(1.2e9, 'GrossProfit', { how: 'the four quarters to 30 Sep 2026' }) }) }), NOW)
+  const med = secondView(stock({ vf: vfOf(3845, { gp: f10(1.2e9, 'GrossProfit', { how: 'the four quarters to 30 Sep 2026' }) }) }), NOW, WITHDRAWN)
   assert.equal(med.k, 'evgp')
   near(med.v, 121)
-  assert.equal(secondTestLine('MED'), 'In the test it landed about as close to the price a year later as Aziz Value: a typical miss of 50% against 53% on the 2010–2023 dates, 81% against 87% on 2024–25. A thin result: 22 companies, 13 test dates.')
-  const noGp = secondView(stock({ vf: vfOf(3845) }), NOW)
+  assert.equal(secondTestLine('MED', WITHDRAWN), 'In the test it landed about as close to the price a year later as Aziz Value: a typical miss of 50% against 53% on the 2010–2023 dates, 81% against 87% on 2024–25. A thin result: 22 companies, 13 test dates.')
+  const noGp = secondView(stock({ vf: vfOf(3845) }), NOW, WITHDRAWN)
   assert.equal(noGp.v, null)
   assert.match(noGp.why, /No positive gross profit/)
-  assert.equal(secondView(stock({ vf: vfOf(7372) }), NOW), null)
+  assert.equal(secondView(stock({ vf: vfOf(7372) }), NOW, WITHDRAWN), null)
 })
 
 test('viewFacts: the twelve months are the four quarters of the site window, a balance the newest of quarters and years', () => {
@@ -133,7 +139,7 @@ test('review fix 1: the views count every share class (market value / close), no
   const cf = { facts: { 'us-gaap': units('Goodwill', [{ end: '2026-09-30', val: 3e8, filed: '2026-11-05', form: '10-Q', accn: 'g' }]) } }
   const t = talkView(stock({ profile: 'Financial', vf: vfOf(6021, { cf }), q: { total_shares_outstanding: 5e7 } }), {}, NOW)
   near(t.m[1].v, 12 * ((2e8 / 1.2e9 - 0.025) / 0.065)) // tangible book $1.2B over 100M shares: $12, as in the bank test above
-  const med = secondView(stock({ vf: vfOf(3845, { gp: f10(1.2e9, 'GrossProfit', { how: 'the four quarters to 30 Sep 2026' }) }), q: { total_shares_outstanding: 5e7 } }), NOW)
+  const med = secondView(stock({ vf: vfOf(3845, { gp: f10(1.2e9, 'GrossProfit', { how: 'the four quarters to 30 Sep 2026' }) }), q: { total_shares_outstanding: 5e7 } }), NOW, WITHDRAWN)
   near(med.v, 121) // as in the medical test above
   assert.deepEqual(med.in.find((x) => x[0] === 'Shares').slice(1), ['100.0M', 'the market value over the close'])
 })

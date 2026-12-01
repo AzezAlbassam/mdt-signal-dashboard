@@ -290,3 +290,48 @@ s (23 s for the stock-dates, 135 s for the analyses), with no other heavy job ru
 
 **Nothing is applied to the site.** Rule S stays. The second options shown on the site (`nm` for semiconductors,
 `evgp` for instruments and medical) are unchanged in code. Whether to drop semiconductors' `nm` is the owner's call.
+
+## Second POST-HOC correction, 2026-12-01: the through-cycle models' look-ahead removed
+
+**What was wrong.** The section above left rule E's own look-ahead in place: `nm` and `pen10` (`scripts/site/sector.js`
+`throughCycle`) read each month's fiscal year by its label (`ufy`: the year labelled with the month's calendar year from
+May on), so a December year was read from the May of its own year. They now read the latest year usable that month,
+from 3 months after its own end (`models.js` `yearAt`), as `ownMedian` and `ownEV` do (efa5110, test first). This
+reaches `nm`, `pen10`, `TC`, `B50_nm` and the `TOP` mixes that hold them. The protocol is unchanged.
+
+**The rerun.** Exactly the inputs of the section above, the same command, from a clean worktree of efa5110: 162 s, with
+no other heavy job running. "Before" is that section's faaeb15 run.
+
+**Decisions that changed, before → after.**
+
+| group | second option | the numbers (mean per-date error; "within" = absolute difference under 0.03) |
+|---|---|---|
+| Semiconductors | none → none | runner-up `nm`: development 0.377 → **0.350** against `REF`'s 0.378 (within); held-out 0.672 → **0.660** against 0.630: **0.0305 behind**, outside 0.03 |
+| Instruments, medical | **`evgp` → none** | the runner-up is now `nm`: development **0.391** against `REF`'s 0.424 (0.033 apart), held-out 0.604 against 0.641 (0.038 apart): not within 0.03. `evgp` itself is unchanged (0.398, 0.613) but now ranks second to `nm` |
+| All stocks | **none → `nm`** | `nm`: development 0.328 against `REF`'s 0.358 (**0.0299**, within by 0.0001), held-out 0.474 against 0.483 (within) |
+
+- **Semiconductors.** `nm` improved in development but stays outside 0.03 on 2024–25, by 0.0005. No second option, as in
+  the section above. Rule S (`REF` = `pgp`) holds.
+- **Instruments and medical.** By reading 7 (fixed before the first run), the runner-up is the best-ranked entry that is
+  not the default. `nm` overtook `evgp`. It is too far from `REF` to be "about as accurate", and step 1 did not pass
+  (the walk-forward selector's dErr +0.130, Holm 1.000), so there is no second option. The protocol's own words ("the
+  method ranked second … counting `REF` as one of the entries") would name `evgp` here, which is within 0.03 on both
+  (0.026 and 0.029). The rule as implemented and used for every published decision is applied.
+- **All stocks.** `nm` is now "about as accurate" as `REF` over the pool, by 0.0001. The site has no all-stocks second
+  option. Under §8.2, nothing is applied by this rule alone. The owner decides.
+
+**Unchanged decisions, numbers that moved.**
+- Utilities: still "passed in development, not confirmed": `TC` dErr −0.101 → −0.095, Holm 0.002; on 2024–25 +0.112 →
+  +0.047 further than `REF`.
+- Aerospace: frozen `WF2_ERR` `nm` → `TC`, dErr +0.016 → −0.003; held-out −0.170 → −0.136. Step 1 still fails.
+- Financials: `WF2_ERR` (`B50_ps`) Holm 0.199 → 0.162; frozen `WF2_IC` `TOP5` → `TOP3`.
+- "Other": `WF2_ERR` (`pen`) Holm 0.008 → 0.006, IC still below `REF`'s.
+- `SECT`: −0.023 → −0.026, Holm 0.002, still under 0.03; held-out +0.015 → +0.011; against `ALL`'s selector 0.000 →
+  −0.009 [−0.019, 0.001].
+- No ranking selector passes. `SHR_AZ` and `SHR_IC` pass the accuracy arm in the same groups with the same weights.
+
+**Applied to the site (the instruction for this rerun: apply §8.2 mechanically to the two second options already on the site): both withdrawn.**
+`scripts/site/views.js` `SECOND` is empty, with semiconductors' `nm` and instruments' `evgp` kept as `WITHDRAWN`. The
+stock page's switch offers Aziz Value and the sector analysts' view only, and says: "No second option: since the test
+was corrected for a look-ahead (1 Dec 2026), no method passes its rule for one in any sector." Rule E and rule M's
+producers on the site now use the corrected `pen10` and `nm` (`sector.js` r6).
