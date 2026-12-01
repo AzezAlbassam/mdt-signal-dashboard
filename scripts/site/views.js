@@ -21,9 +21,11 @@
 // trusts, the SEC company facts saved beside them (<statements dir>/../cache, the loader's own cache). The twelve months
 // are the site's own window (shadow.js secTtm: the same four quarters as every other twelve-month figure on the site),
 // else the latest fiscal year, as the backtest's `ttm ?? fy`. Shares are the site's quote shares.
+// POST-HOC 2026-12-01 (the independent code review of that day, finding 1): the quote's shares are every share class, the
+// market value over the close (models.js sharesOf), not total_shares_outstanding, which is one listed class only (GOOGL).
 import { talkKind, talkIn, talkValue, a2Values, ownEV, groupOf, GROUPS, TAGS, TALK, cfInstant, cfAnnual, factsFor } from '../backtest/valuation-bt.js'
 import { azizValue } from './aziz.js'
-import { ownMedian } from './models.js'
+import { ownMedian, sharesOf } from './models.js'
 import { throughCycle, reserveValue, PIPELINE, NOTE as SECTOR_NOTE } from './sector.js'
 import { changeSentence } from './change.js'
 import { secTtm, debtFree } from './shadow.js'
@@ -114,7 +116,7 @@ export function talkView(s, peers = {}, now = Date.now()) {
   const kind = talkKind(vf.sic), day = new Date(now).toISOString().slice(0, 10), rule = s.sector?.rule, pipe = PIPELINE.includes(rule)
   const g = pipe ? 'PIPE' : groupOf(vf.sic)
   const hist = (s.hist ?? []).map((r) => { const y = vf.years?.[r.y] ?? {}; return { ...r, end: y.end ?? null, da: y.da?.v ?? null, dps: y.dps?.v ?? null, debt: y.debt?.v ?? null } })
-  const s2 = { ...s, hist }, sh = q.total_shares_outstanding, eps = q.earnings_per_share_diluted_ttm
+  const s2 = { ...s, hist }, sh = sharesOf(s), eps = q.earnings_per_share_diluted_ttm
   const t = talkIn({ sic: vf.sic, cf: vf.cf }, s2, { day, eps, nic: vf.nic?.v, dps: vf.dps?.v, sh, eq: vf.eq?.v, nd: q.net_debt_fq })
   const sm = kind === 'oil' ? reserveValue(s.sector?.sm, q.close) : null
   if (sm) t.res = sm.per ?? null
@@ -131,7 +133,7 @@ export function talkView(s, peers = {}, now = Date.now()) {
     const ins = [['Total equity', eq ? big(eq.v) : 'not tagged', eq ? filing(eq) : null], ...[['Preferred stock', pref], ['Goodwill', gw], ['Other intangible assets', intg]].map(([n, x]) => [`less ${n.toLowerCase()}`, x ? big(x.v) : 'none tagged: 0', x ? filing(x) : null])]
     const tbv = eq ? eq.v - (pref?.v ?? 0) - (gw?.v ?? 0) - (intg?.v ?? 0) : null
     if (Number.isFinite(tbv)) ins.push(['Tangible book', big(tbv), null])
-    if (pos(tbv) && pos(sh)) ins.push(['Tangible book a share', usd(tbv / sh), `over ${shs(sh)} shares (the quote)`])
+    if (pos(tbv) && pos(sh)) ins.push(['Tangible book a share', usd(tbv / sh), `over ${shs(sh)} shares (the market value over the close)`])
     if (vf.nic) ins.push(['Net income to common', big(vf.nic.v), `${vf.nic.how}: ${filing(vf.nic)}`])
     if (Number.isFinite(t.rote)) ins.push(['Return on tangible equity', pc(t.rote), null], ['Justified multiple', times(Math.min(TALK.cap, (t.rote - TALK.g) / (TALK.r - TALK.g))), `(ROTE − ${pc(TALK.g)}) ÷ (${pc(TALK.r)} − ${pc(TALK.g)}), at most ${TALK.cap}×`])
     const why = pos(t.ptbv) ? null : !vf.cfRead ? 'Its SEC company facts were not read in this build, so goodwill and intangibles are unknown' : !vf.cf ? "Its SEC company facts are not in the saved cache, so goodwill and intangibles are unknown" : !eq ? 'No total equity is tagged in its SEC statements' : !pos(tbv) ? 'Its tangible book is zero or negative' : !pos(sh) ? 'No share count is saved' : !Number.isFinite(vf.nic?.v) ? 'No net income to common is tagged for the last 12 months' : `Its return on tangible equity (${pc(t.rote)}) is under the ${pc(TALK.g)} long-run growth rate`
@@ -148,7 +150,7 @@ export function talkView(s, peers = {}, now = Date.now()) {
   } else if (kind === 'oil') {
     const x = s.sector?.sm
     m.push({ n: 'Reserve value per share (standardized measure)', v: r4(t.res), why: pos(t.res) ? null : s.sector?.rule === 'E' ? (s.sector.smWhy && /^[A-Z]/.test(s.sector.smWhy) ? s.sector.smWhy : sm?.why ?? 'Its latest 10-K does not tag the standardized measure of its proved reserves') : 'Its reserves were not read (it is not valued under rule E here)',
-      in: x ? [['Standardized measure', big(x.v), `its 10-K for ${x.rep}, filed ${x.filed}`], ['less net debt', big(x.nd ?? 0), 'at that date'], ['Shares', shs(x.sh), 'the cover page'], ...(pos(t.res) ? [['Reserve value a share', usd(t.res), null]] : [])] : [] })
+      in: x ? [['Standardized measure', big(x.v), `its 10-K for ${x.rep}, filed ${x.filed}`], ['less net debt', Number.isFinite(x.nd) ? big(x.nd) : 'not known: its borrowings or cash are not tagged', 'at that date'], ['Shares', shs(x.sh), 'the cover page'], ...(pos(t.res) ? [['Reserve value a share', usd(t.res), null]] : [])] : [] })
     m.push({ ...model('pe', epsIn), n: `${MODEL_NAME.pe} (when no reserve value)` })
   } else if (kind === 'util') {
     m.push(model('pe', epsIn))
@@ -184,13 +186,13 @@ export function secondView(s, now = Date.now()) {
   // evgp: EV over gross profit against its own history; EV = price × shares + borrowings (the backtest's ownEV)
   const cut = changeSentence(s.change, q.description, s.quoteAt ?? now)
   const hist = (s.hist ?? []).map((r) => ({ ...r, debt: vf.years?.[r.y]?.debt?.v ?? null }))
-  const s2 = { ...s, hist, a2: { sic: vf.sic, fin: s.fair?.profile === 'Financial', close: q.close, sh: q.total_shares_outstanding, debt: vf.debt?.v ?? null, gp: vf.gp?.v ?? null } }
+  const s2 = { ...s, hist, a2: { sic: vf.sic, fin: s.fair?.profile === 'Financial', close: q.close, sh: sharesOf(s), debt: vf.debt?.v ?? null, gp: vf.gp?.v ?? null } }
   const v = a2Values(s2).evgp, mG = cut ? null : ownEV(s2, (r) => r.gp, now), debt = Number.isFinite(vf.debt?.v) ? vf.debt.v : 0
   const ins = [['Gross profit, 12 months', vf.gp ? big(vf.gp.v) : 'not tagged', vf.gp ? `${vf.gp.how}: ${filing(vf.gp)}` : null]]
   if (mG) ins.push(['Its usual EV/gross profit', times(mG), 'the median over its last 60 monthly closes'])
   ins.push(['less borrowings', vf.debt ? big(debt) : 'none tagged: 0', vf.debt ? filing(vf.debt) : null])
-  if (pos(q.total_shares_outstanding)) ins.push(['Shares', shs(q.total_shares_outstanding), 'the quote'])
-  const why = pos(v) ? null : cut ?? (s.fair?.profile === 'Financial' ? 'Not used for a bank or insurer' : !pos(vf.gp?.v) ? 'No positive gross profit is tagged for the last 12 months' : !pos(q.total_shares_outstanding) ? 'No share count is saved' : !mG ? 'Fewer than 12 months in the last 5 years with an EV/gross profit of at most 100' : 'Its borrowings are larger than its gross profit at its usual multiple')
+  if (pos(sharesOf(s))) ins.push(['Shares', shs(sharesOf(s)), 'the market value over the close'])
+  const why = pos(v) ? null : cut ?? (s.fair?.profile === 'Financial' ? 'Not used for a bank or insurer' : !pos(vf.gp?.v) ? 'No positive gross profit is tagged for the last 12 months' : !pos(sharesOf(s)) ? 'No share count is saved' : !mG ? 'Fewer than 12 months in the last 5 years with an EV/gross profit of at most 100' : 'Its borrowings are larger than its gross profit at its usual multiple')
   return { ...base, v: r4(v), why, in: ins }
 }
 

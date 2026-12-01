@@ -126,3 +126,14 @@ test('the snapshot carries the views in the details and leaves every Aziz Value 
   assert.equal(d.vw.x, undefined)
   assert.match(a.details[bucketOf('NYSE:AAA')]['NYSE:AAA'].vw.t.none, /not on the SEC/)
 })
+
+// ---- the independent code review of 2026-12-01 (fix 1): each test below failed before its fix
+test('review fix 1: the views count every share class (market value / close), not the one class in the quote', () => {
+  // 100M shares in all (market value $10B at $100); the quote's count 50M is one class
+  const cf = { facts: { 'us-gaap': units('Goodwill', [{ end: '2026-09-30', val: 3e8, filed: '2026-11-05', form: '10-Q', accn: 'g' }]) } }
+  const t = talkView(stock({ profile: 'Financial', vf: vfOf(6021, { cf }), q: { total_shares_outstanding: 5e7 } }), {}, NOW)
+  near(t.m[1].v, 12 * ((2e8 / 1.2e9 - 0.025) / 0.065)) // tangible book $1.2B over 100M shares: $12, as in the bank test above
+  const med = secondView(stock({ vf: vfOf(3845, { gp: f10(1.2e9, 'GrossProfit', { how: 'the four quarters to 30 Sep 2026' }) }), q: { total_shares_outstanding: 5e7 } }), NOW)
+  near(med.v, 121) // as in the medical test above
+  assert.deepEqual(med.in.find((x) => x[0] === 'Shares').slice(1), ['100.0M', 'the market value over the close'])
+})

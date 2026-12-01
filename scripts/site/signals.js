@@ -45,6 +45,11 @@ export const shCode = (sh) => (sh ? SH_CODE[sh.state] ?? 'u' : null)
 //             price date, a newer quarter exists that is not saved, and the signal is not read (no stale verdict).
 //             Without a next-report date, the latest quarter must have ended within 100 days of the price date.
 //             And a report dated after the quarters were saved means the newest quarter is missing: not read either.
+//   POST-HOC 2026-12-01 (the independent code review of that day, finding 3): "6 months ago" is the close of the month 6
+//   before the quote's month, found by the bars' dates. The 7th bar from the end took the saved bars as ending in the
+//   quote's month, so bars that end a month or more before the quote read a close 7 or more months back (VG: bars to
+//   October, quote of 1 December). No close saved for that month, or that month being the last saved bar (its close not
+//   final when saved): not read, with that reason.
 export function interesting(s) {
   const Q = s.quarters, q = s.q ?? {}, close = q.close, at = s.quoteAt ?? null
   if (!(close > 0)) return { on: null, why: 'No saved price for this stock yet' }
@@ -58,8 +63,13 @@ export function interesting(s) {
   if (at && !next && endMs && at - endMs > 100 * 864e5) return { on: null, why: `Its last saved quarter (${Q.labels.at(-1)}) ended more than 100 days before the price date, and no next report date is saved` }
   const hi = q.price_52_week_high
   if (!(hi > 0)) return { on: null, why: 'Its 52-week high is not saved' }
-  const c = s.px?.c ?? [], ago = c.length >= 7 ? c[c.length - 7] : null
-  if (!(ago > 0)) return { on: null, why: 'Fewer than 7 monthly closes are saved, so the price 6 months ago is not known' }
+  // the close of the month 6 before the quote's month, found by its date (POST-HOC 2026-12-01, review finding 3)
+  const c = s.px?.c ?? [], t = s.px?.t ?? [], mi = (ms) => { const d = new Date(ms); return d.getUTCFullYear() * 12 + d.getUTCMonth() }
+  if (!at || !t.length) return { on: null, why: !at ? 'Its price date is not saved, so the price 6 months before it is not known' : 'No monthly prices are saved for this stock' }
+  const want = mi(at) - 6, k = t.findIndex((x) => mi(x * 1000) === want), mon = new Date(Date.UTC(Math.floor(want / 12), want % 12, 1)).toISOString().slice(0, 7)
+  if (k === t.length - 1) return { on: null, why: `Its saved monthly prices end in ${mon}, 6 months before its quote, and that month's close was not final when they were saved` }
+  const ago = k >= 0 ? c[k] : null
+  if (!(ago > 0)) return { on: null, why: `No monthly close is saved for ${mon}, 6 months before its quote, so the price 6 months ago is not known` }
   const g = [4, 3, 2, 1].map((k) => { const now = eps[n - k], before = eps[n - k - 4]; return before > 0 && now > 0 ? now / before - 1 : null })
   const r = Number.isFinite(rev[n - 1]) && rev[n - 5] > 0 ? rev[n - 1] / rev[n - 5] - 1 : null
   const off = close / hi - 1, m6 = close / ago - 1

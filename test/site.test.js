@@ -4,7 +4,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import zlib from 'node:zlib'
 import { seal, open, publicFromPrivate } from '../scripts/site/crypto.js'
-import { azizValue, whyMissing, MODELS, FAMILIES } from '../scripts/site/aziz.js'
+import { azizValue, whyMissing, whyFar, MODELS, FAMILIES } from '../scripts/site/aziz.js'
 import { extraModels, ownMedian, peerMedians, R } from '../scripts/site/models.js'
 import { buildSnapshot, bucketOf, keyNumbers, suspect, statementsSource } from '../scripts/site/snapshot.js'
 import { hostedPage } from '../scripts/site/build.js'
@@ -65,11 +65,13 @@ test('the added models: forecasts on the usual multiple, own-history medians, th
   const s = stock({ q: { ...stock().q, earnings_per_share_forecast_next_fy: 6, revenue_forecast_next_fy: 2.4e10, total_shares_outstanding: 1e9, free_cash_flow_ttm: 4e9, gross_margin: 50, oper_income_ttm: 6e9, dividends_yield: 3, dividend_payout_ratio_ttm: 60, price_sales_current: 5, industry: 'Widgets' },
     in: { ...stock().in, shares: 1e9 }, hist: [{ y: 2023, fcf: 2e9, gp: 8e9, shares: 1e9 }, { y: 2024, fcf: 3e9, gp: 9e9, shares: 1e9 }],
     px: { t: Array.from({ length: 24 }, (_, i) => t0 + i * 30.44 * 86400), c: Array.from({ length: 24 }, () => 60) } })
-  assert.equal(ownMedian(s, (r) => r.fcf, now), 25) // $60 is 30 times 2023's $2 a share in the 12 months of 2024, and 20 times 2024's $3 in the 12 of 2025
+  // review fix 6 (POST-HOC 2026-12-01): a fiscal year is read from 3 months after its end, as the engine's liveContext:
+  // 30 times 2023's $2 a share from March 2024 to February 2025 (12 months), 20 times 2024's $3 from March 2025 (10)
+  assert.equal(ownMedian(s, (r) => r.fcf, now), 30)
   const e = extraModels(s, { Widgets: { pe: 25, ps: 4 } }, now)
   assert.equal(e.fpe.v, 6 * (120 / 5)) // next year's EPS on the usual P/E the engine found (120 / 5)
-  assert.equal(e.fps.v, (2.4e10 / 1e9) * (115 / (2e10 / 1e9)))
-  assert.equal(e.pfcf.v, (4e9 / 1e9) * 25)
+  assert.equal(e.fps.v, (115 * 2.4e10) / 2e10) // review fix 2: the usual P/S times forecast sales over 12-month sales
+  assert.equal(e.pfcf.v, (4e9 / 1e9) * 30)
   assert.equal(e.peerPE.v, 5 * 25)
   assert.equal(e.peerPS.v, (100 / 5) * 4)
   assert.ok(Math.abs(e.epv.v - ((6e9 * 0.79) / R + 1e9) / 1e9) < 1e-9) // net cash of $1B added back
@@ -562,7 +564,7 @@ test('Nasdaq highs against lows: a share per day, the 20 line, and runs under 5 
 
 test('interesting: every one of the last 4 quarters above a year earlier, sales up, the price 20% under its high and lower than 6 months ago', () => {
   const at = Date.UTC(2026, 10, 27), base = {
-    quoteAt: at, px: { c: [100, 100, 100, 100, 100, 100, 100, 90, 80] }, // 6 months ago (7th from the end): 100
+    quoteAt: at, px: { t: Array.from({ length: 9 }, (_, i) => Date.UTC(2026, 2 + i, 1) / 1000), c: [100, 100, 100, 100, 100, 100, 100, 90, 80] }, // monthly bars to November 2026, the quote's month: 6 months ago (7th from the end) 100
     q: { close: 70, price_52_week_high: 100, earnings_release_next_date: Date.UTC(2027, 1, 20) / 1000 },
     quarters: { labels: ['Q4 2024', 'Q1 2025', 'Q2 2025', 'Q3 2025', 'Q4 2025', 'Q1 2026', 'Q2 2026', 'Q3 2026'], eps: [1, 1, 1, 1, 1.1, 1.2, 1.3, 1.4], rev: [10, 10, 10, 10, 11, 11, 12, 12], end: Date.UTC(2026, 8, 30) / 1000 } }
   const x = interesting(base)
@@ -571,7 +573,7 @@ test('interesting: every one of the last 4 quarters above a year earlier, sales 
   assert.equal(interesting({ ...base, quarters: { ...base.quarters, eps: [1, 1, 1, 1, 1.1, 0.9, 1.3, 1.4] } }).on, false) // one quarter below a year earlier
   assert.equal(interesting({ ...base, quarters: { ...base.quarters, rev: [10, 10, 10, 10, 11, 11, 12, 9] } }).on, false) // sales fell
   assert.equal(interesting({ ...base, quarters: { ...base.quarters, eps: [-1, 1, 1, 1, 0.5, 1.2, 1.3, 1.4] } }).on, false) // a loss a year earlier is not growth
-  assert.equal(interesting({ ...base, px: { c: [60, 60, 60, 60, 60, 60, 60, 65, 70] } }).on, false) // higher than 6 months ago
+  assert.equal(interesting({ ...base, px: { ...base.px, c: [60, 60, 60, 60, 60, 60, 60, 65, 70] } }).on, false) // higher than 6 months ago
   assert.match(interesting({ ...base, q: { ...base.q, earnings_release_next_date: Date.UTC(2026, 10, 18) / 1000 } }).why, /reported again on 2026-11-18/) // a newer quarter exists
   assert.match(interesting({ ...base, quarters: { ...base.quarters, eps: base.quarters.eps.slice(2) } }).why, /8 in a row are needed/)
   assert.match(interesting({ ...base, q: { ...base.q, earnings_release_date: Date.UTC(2026, 10, 20) / 1000 }, quarters: { ...base.quarters, fetched: Date.UTC(2026, 10, 10) } }).why, /after its quarterly results were saved/) // reported on the 20th, saved on the 10th
@@ -653,4 +655,95 @@ test('studies (scripts/site/data/studies.json): every figure names a known sourc
   const o = studies['NYSE:ORCL'], six = o.chart.quarters.slice(-6), sum = (k) => six.reduce((a, q) => a + q[k], 0)
   assert.deepEqual([sum('capex'), sum('cfo'), six.every((q) => q.capex > q.cfo), o.chart.quarters.at(-7).capex > o.chart.quarters.at(-7).cfo], [93242e6, 61237e6, true, false])
   assert.equal(o.tiles[0].v, 125337e6)
+})
+
+// ---- the independent code review of 2026-12-01: each test below failed before its fix
+const nearly = (a, b, tol = 1e-9) => assert.ok(Math.abs(a - b) <= tol * Math.abs(b), `${a} is not ${b}`)
+const googl = (over = {}) => { // GOOGL-like: the quote's count is one class (Class A, 5.868B); the market value counts all (12.16B)
+  const close = 297.52, all = 12.16e9, t0 = Date.UTC(2022, 0, 15) / 1000
+  return stock({ sym: 'NASDAQ:GOOGL', q: { ...stock().q, description: 'Alphabet Inc. Class A', close, market_cap_basic: close * all, total_shares_outstanding: 5.868e9, total_revenue_ttm: 4.71e11, revenue_forecast_next_fy: 5e11, free_cash_flow_ttm: 7.3e10, oper_income_ttm: 1.3e11, net_debt_fq: -1.1e11 },
+    in: { ...stock().in, rev: 4.71e11, shares: 12.3e9 }, fair: { ...stock().fair, values: { ...stock().fair.values, ps: 254.82 } }, fyEnd: Date.UTC(2025, 11, 31) / 1000,
+    hist: [2021, 2022, 2023, 2024, 2025].map((y) => ({ y, fcf: 6e10, gp: 2.5e11, shares: all })), px: { t: Array.from({ length: 48 }, (_, i) => t0 + i * 30.44 * 86400), c: Array(48).fill(150) }, ...over })
+}
+
+test('review fix 1: per-share models use every share class (market value / close), not the one class in the quote (GOOGL)', () => {
+  const now = Date.UTC(2026, 11, 1), s = googl(), all = s.q.market_cap_basic / s.q.close, e = extraModels(s, {}, now)
+  nearly(e.fps.v, (254.82 * 5e11) / 4.71e11) // P/S times forecast sales over 12-month sales: no share count at all
+  nearly(e.pfcf.v, (7.3e10 / all) * ownMedian(s, (r) => r.fcf, now))
+  nearly(e.epv.v, ((1.3e11 * 0.79) / R + 1.1e11) / all)
+  assert.ok(whyFar('epv', s).includes(`$${((1.3e11 * 0.79) / all).toFixed(2)} a share`), whyFar('epv', s))
+  // no market value: the engine's own count (net income / EPS)
+  nearly(extraModels(googl({ q: { ...googl().q, market_cap_basic: null } }), {}, now).epv.v, ((1.3e11 * 0.79) / R + 1.1e11) / 12.3e9)
+  // the valuation chart's share count today: P/S at the last month is close x all shares / sales
+  const c = charted(Array(40).fill(20)); c.q = { ...c.q, total_shares_outstanding: 5 }
+  assert.equal(multipleHistory(c, 'ps').points.at(-1)[1], 2) // 20 x 10 / 100, not 20 x about 5 / 100
+})
+
+test('review fix 2: forward P/S is the usual P/S times forecast sales over 12-month sales, one share count (BAC-like)', () => {
+  // the engine's count (net income / EPS) 8.1B, the market value's 7.3B: the two counts used to be mixed
+  const s = stock({ q: { ...stock().q, market_cap_basic: 100 * 7.3e9, total_shares_outstanding: 7.3e9, revenue_forecast_next_fy: 1.05e11 }, in: { ...stock().in, rev: 1e11, shares: 8.1e9 }, fair: { ...stock().fair, values: { ...stock().fair.values, ps: 63.5 } } })
+  nearly(extraModels(s, {}, Date.UTC(2026, 11, 1)).fps.v, (63.5 * 1.05e11) / 1e11)
+})
+
+test('review fix 3: "interesting" reads the close of the month 6 before the quote\'s month, by date, whatever month the saved bars end in (VG)', () => {
+  const at = Date.UTC(2026, 10, 27), q = { close: 70, price_52_week_high: 100, earnings_release_next_date: Date.UTC(2027, 1, 20) / 1000 }
+  const quarters = { labels: ['Q4 2024', 'Q1 2025', 'Q2 2025', 'Q3 2025', 'Q4 2025', 'Q1 2026', 'Q2 2026', 'Q3 2026'], eps: [1, 1, 1, 1, 1.1, 1.2, 1.3, 1.4], rev: [10, 10, 10, 10, 11, 11, 12, 12], end: Date.UTC(2026, 8, 30) / 1000 }
+  const bars = (lastMonth, c) => ({ t: c.map((_, i) => Date.UTC(2026, lastMonth - (c.length - 1 - i), 1) / 1000), c })
+  // bars to October, the quote in November: the quote follows the bars, so 6 months before it is May, the 6th bar from the end
+  const oct = interesting({ quoteAt: at, q, quarters, px: bars(9, [50, 50, 50, 100, 60, 60, 60, 60, 60]) })
+  assert.equal(oct.v.m6, -0.3) // 70 / 100 - 1, not 70 / 50 - 1
+  assert.equal(interesting({ quoteAt: at, q, quarters, px: bars(8, [50, 50, 50, 50, 100, 60, 60, 60, 60]) }).v.m6, -0.3) // bars to September: May is the 5th from the end
+  assert.match(interesting({ quoteAt: at, q, quarters, px: bars(4, Array(9).fill(100)) }).why, /end in 2026-05, 6 months before its quote, and that month's close was not final/)
+  assert.match(interesting({ quoteAt: at, q, quarters, px: bars(3, Array(9).fill(100)) }).why, /No monthly close is saved for 2026-05/)
+})
+
+test('review fix 5: a Saudi stock\'s values are in riyals, never dollars, in the reasons too (TADAWUL:1180)', () => {
+  const a = azizValue(stock({ sym: 'TADAWUL:1180', market: 'sa', q: { ...stock().q, currency: 'SAR' } }))
+  const g = a.models.find((m) => m.k === 'graham')
+  assert.match(g.why, /^Left out of the average: SAR 30\.00 is under a third of the middle value of its 7 models \(SAR 115\.00\)/)
+  assert.match(g.why, /earnings SAR 5\.00 x book value SAR 20\.00 a share/)
+  assert.match(g.why, /Aziz Value to SAR 110\.83\./)
+  assert.ok(!g.why.includes('$'), g.why)
+})
+
+test('review fix 6: own-history medians read a fiscal year only from 3 months after its end, by its real end date (ORCL\'s "2024" ends May 2025)', () => {
+  const t0 = Date.UTC(2024, 0, 15) / 1000
+  const s = stock({ fyEnd: Date.UTC(2025, 4, 31) / 1000, hist: [{ y: 2023, fcf: 2e9, shares: 1e9 }, { y: 2024, fcf: 3e9, shares: 1e9 }],
+    px: { t: Array.from({ length: 24 }, (_, i) => t0 + i * 30.44 * 86400), c: Array(24).fill(60) } })
+  // "2023" (to May 2024) from August 2024: 30 times, 12 months; "2024" (to May 2025) from August 2025: 20 times, 5 months
+  assert.equal(ownMedian(s, (r) => r.fcf, Date.UTC(2026, 10, 29)), 30)
+})
+
+test('review fix 7: a missing cash figure is not read as zero; earnings power gives no value and says why (TT)', () => {
+  const s = stock({ q: { ...stock().q, oper_income_ttm: 6e9, net_debt_fq: null, total_debt_fq: 4.2e9, cash_n_short_term_invest_fq: null, market_cap_basic: 1e11 } })
+  const e = extraModels(s, {}, Date.UTC(2026, 11, 1))
+  assert.equal(e.epv.v, null); assert.match(e.epv.why, /cash/)
+  const both = extraModels(stock({ q: { ...s.q, cash_n_short_term_invest_fq: 1.2e9 } }), {}, Date.UTC(2026, 11, 1))
+  nearly(both.epv.v, ((6e9 * 0.79) / R - 3e9) / 1e9)
+})
+
+test('review fix 9: an industry median counts each company once (GOOG and GOOGL by SEC CIK, BRK.A and BRK.B by name)', () => {
+  const co = (sym, pe, description, cik) => ({ sym, market: 'us', peNow: pe, q: { industry: 'Widgets', description, price_sales_current: 2 }, ...(cik ? { vf: { cik } } : {}) })
+  const p = peerMedians([co('A:A', 10, 'A Inc'), co('A:B', 11, 'B Inc'), co('A:C', 12, 'C Inc'), co('A:D', 13, 'D Inc'),
+    co('NASDAQ:GOOGL', 30, 'Alphabet Inc. Class A', '0001652044'), co('NASDAQ:GOOG', 30, 'Alphabet Inc. Class C', '0001652044'),
+    co('NYSE:BRK.A', 40, 'Berkshire Hathaway Inc. Class A'), co('NYSE:BRK.B', 40, 'Berkshire Hathaway Inc. Class B')])
+  assert.deepEqual([p.Widgets.nPe, p.Widgets.pe], [6, 12.5]) // 10 11 12 13 30 40, not 10 11 12 13 30 30 40 40
+  // the backtest's stocks have no name: they are never merged on an empty one
+  assert.equal(peerMedians(Array.from({ length: 6 }, (_, i) => co(`A:${i}`, 10 + i, ''))).Widgets.nPe, 6)
+})
+
+test('review fix 4: the snapshot is valued at the newest quote\'s time, so the same data built on another day gives the same snapshot', () => {
+  const t0 = Date.UTC(2021, 0, 15) / 1000, last = Date.UTC(2026, 10, 27, 21)
+  const hist = [2020, 2021, 2022, 2023, 2024, 2025].map((y) => ({ y, fcf: 3e9, gp: 9e9, shares: 1e9 }))
+  const c = { asOf: last, stocks: [stock({ hist, quoteAt: last - 864e5, px: { t: Array.from({ length: 70 }, (_, i) => t0 + i * 30.44 * 86400), c: Array.from({ length: 70 }, (_, i) => 40 + i) },
+    q: { ...stock().q, free_cash_flow_ttm: 4e9, gross_margin: 50, market_cap_basic: 1e11 } }), stock({ sym: 'NASDAQ:BBB', quoteAt: last })] }
+  const real = Date.now
+  try {
+    const a = buildSnapshot(c)
+    Date.now = () => last + 45 * 864e5 // built six weeks later
+    assert.deepEqual(buildSnapshot(c), a)
+    assert.equal(a.builtAt, new Date(last).toISOString())
+    const { asOf, ...old } = c // a computed.json written before compute.cjs gave asOf: the newest quoteAt
+    assert.equal(buildSnapshot(old).builtAt, new Date(last).toISOString())
+  } finally { Date.now = real }
 })

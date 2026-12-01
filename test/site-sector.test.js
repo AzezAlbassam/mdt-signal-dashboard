@@ -54,7 +54,7 @@ test('rule F: the Financial profile by SIC; the sector test stays the default', 
 // ten fiscal years of net income 10 on sales 100 and 10 shares (EPS 1, margin 10%), a flat $20 close for 60 months
 const MON = (k) => Date.UTC(2021, 11 + k, 1) / 1000
 const cyc = (over = {}) => ({ sym: 'NYSE:OILY', market: 'us', hasFin: true, quoteAt: Date.UTC(2026, 10, 27), months: 60,
-  q: { close: 22, total_revenue_ttm: 120, total_shares_outstanding: 10, description: 'Oily Corp' },
+  q: { close: 22, total_revenue_ttm: 120, total_shares_outstanding: 10, market_cap_basic: 220, description: 'Oily Corp' }, // a quote always has its market value: 10 shares in all
   hist: Array.from({ length: 10 }, (_, i) => ({ y: 2016 + i, ni: 10, rev: 100, shares: 10 })), px: { t: Array.from({ length: 60 }, (_, k) => MON(k)), c: Array(60).fill(20) },
   fair: { profile: 'Mature / profitable', values: { pe: 50, ps: 30, dcf: 80, pen: 25, graham: 15 }, capped: [] }, in: { eps: 1, rev: 120, epsNorm: 1 }, ...over })
 
@@ -152,4 +152,18 @@ test('rule S: no pgp value means no Aziz Value with its own reason; the history 
   assert.equal(c.az, null); assert.match(c.note, /has traded as itself for 18 months since June 2025/); assert.equal(cm.ps.why, c.note) // the cut sentence, not the backtest reason
   const f = azizValue(chip({ fair: { ...chip().fair, profile: 'Financial' } }), {}, AT)
   assert.notEqual(f.profile, 'S')
+})
+
+// ---- the independent code review of 2026-12-01: each test below failed before its fix
+test('review fix 1: rule E\'s today\'s sales a share are over every share class (market value / close), not one class', () => {
+  // 10 shares in all (market value 220 at 22), the quote's count 5 (one class): 120 / 10 = 12 a share, as in the test above
+  const t = throughCycle(cyc({ q: { ...cyc().q, total_shares_outstanding: 5, market_cap_basic: 220 } }))
+  assert.equal(+t.nm.v.toFixed(6), 24)
+})
+
+test('review fix 7: a missing debt or cash figure is not read as zero; the reserve value and the net cash a share give none', () => {
+  assert.match(reserveValue({ v: 1e9, nd: null, sh: 4e7 }, 30).why, /net debt .* not known/)
+  const row = { rule: 'B', sic: 2836, how: 'net losses', src: 'quote', cash: { v: 1.2e9 }, debt: null, shares: { v: 1e8 }, cfo12: { v: -6e8 } }
+  const p = cashPanel(cyc({ sym: 'NASDAQ:BIOX', sector: row }))
+  assert.deepEqual([p.cashPS, p.netPS], [12, null]) // the quote has no debt figure: no net cash, not cash less 0
 })

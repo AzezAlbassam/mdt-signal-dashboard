@@ -973,7 +973,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     $('modelsTiles').innerHTML = tilesHtml([o.az > 0 ? [money(o, o.az), o.pr === 'L' ? `Early valuation: the plain mean of its ${n} counted ${plural(n, 'leg')} against listed peers (rule L), not ranked` : o.pr === 'S' ? 'Aziz Value: gross profit against its own history, the one counted model for a semiconductor maker' : o.pr === 'E' ? `Aziz Value: the plain average of its ${n} counted through-cycle ${plural(n, 'model')} (rule E)` : `Aziz Value: the average of ${d.fams.length} ${plural(d.fams.length, 'family', 'families')}, from the ${n} counted ${plural(n, 'model')}`] : null,
       n > 1 ? [`${money(o, used.at(-1).v)} to ${money(o, used[0].v)}`, 'from the lowest counted model to the highest'] : n ? [money(o, used[0].v), 'the only counted model'] : null,
       [`${nOff} of ${d.models.length}`, `${plural(nOff, 'model is', 'models are')} not counted; each says why in the table`]])
-    $('models').innerHTML = FAM.map(([k, name]) => { const f = d.fams.find((x) => x.k === k); return `<div class="fam"><b>${name}</b><span>${f ? `${money(o, f.v)} from ${f.n} model${f.n === 1 ? '' : 's'}` : 'no model of this family counts for it'}</span></div>` +
+    $('models').innerHTML = FAM.map(([k, name]) => { const f = d.fams.find((x) => x.k === k); return `<div class="fam"><b>${name}</b><span>${f ? (o.pr === 'E' ? `${f.n} counted model${f.n === 1 ? '' : 's'}; rule E averages the models, not the families` : `${money(o, f.v)} from ${f.n} model${f.n === 1 ? '' : 's'}`) : 'no model of this family counts for it'}</span></div>` +
       d.models.map((m) => (m.fam !== k ? '' : `<div class="model${m.used ? '' : ' off'}"><b>${esc(m.name)}</b>${m.v == null ? '<span></span><span></span>' : `<span class="mv${m.used && priced && m.v >= o.c ? ' hi' : ''}">${money(o, m.v)}</span><span class="st">${m.used ? 'counted' : 'not counted'}</span>`}${m.why ? `<div class="mwhy">${esc(m.why)}</div>` : ''}</div>`)).join('') }).join('')
     $('modelsSrc').textContent = `${priced ? `Orange: the model's value is at or above today's price${o.at ? ` (${day(o.at)})` : ''}; grey: below it. ` : ''}${d.blend ? `The stocks page's weighted method gets ${money(o, d.blend)}.` : ''}${stmtSrc(d.src)}`
   }
@@ -1906,10 +1906,12 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     mid(`Aziz Value ${money(o, o.az)}`, o.az, gy - 46, 28, C.bench, 500)
     g.fillStyle = tone; g.beginPath(); g.arc(x(o.c), gy, 13, 0, 7); g.fill(); mid(`Price ${money(o, o.c)}`, o.c, gy + 62, 32, tone, 700)
     // the three numbers, then the families
-    const fams = d?.fams ?? [], ty = gy + 190
-    ;[[money(o, o.c), 'price'], [money(o, o.az), 'Aziz Value'], [`${o.u}`, `${plural(o.u, 'model')} in ${fams.length} ${plural(fams.length, 'family', 'families')}`]].forEach(([n, t], i) => { const tx = M + i * (W - 2 * M) / 3; text(n, tx, ty, 50, C.ink, 700); text(t, tx, ty + 44, 25, C.mut, 400) })
-    if (fams.length) text('Value by family of models', M, ty + 128, 26, C.ink, 700)
-    fams.forEach((f, i) => { const fy = ty + 182 + i * 52; text(`${famName(f.k)} · ${f.n} ${plural(f.n, 'model')}`, M, fy, 28, C.mut, 400); text(money(o, f.v), W - M, fy, 30, C.ink, 700, 'right'); g.fillStyle = C.axis; g.fillRect(M, fy + 14, W - 2 * M, 1.5) })
+    // rule E averages its counted models, not its families (review 2026-12-01, finding 8): its card lists those models
+    const fams = d?.fams ?? [], ty = gy + 190, byModel = o.pr === 'E'
+    const rows = byModel ? (d?.models ?? []).filter((m) => m.used).map((m) => [m.name, m.v]) : fams.map((f) => [`${famName(f.k)} · ${f.n} ${plural(f.n, 'model')}`, f.v])
+    ;[[money(o, o.c), 'price'], [money(o, o.az), 'Aziz Value'], [`${o.u}`, byModel ? `${plural(o.u, 'model')} averaged (rule E)` : `${plural(o.u, 'model')} in ${fams.length} ${plural(fams.length, 'family', 'families')}`]].forEach(([n, t], i) => { const tx = M + i * (W - 2 * M) / 3; text(n, tx, ty, 50, C.ink, 700); text(t, tx, ty + 44, 25, C.mut, 400) })
+    if (rows.length) text(byModel ? 'The models it averages' : 'Value by family of models', M, ty + 128, 26, C.ink, 700)
+    rows.forEach(([label, v], i) => { const fy = ty + 182 + i * 52; text(label, M, fy, 28, C.mut, 400); text(money(o, v), W - M, fy, 30, C.ink, 700, 'right'); g.fillStyle = C.axis; g.fillRect(M, fy + 14, W - 2 * M, 1.5) })
     text('Not advice', W - M, 1272, 26, C.axt, 500, 'right')
     if (withHandle) {
       g.fillStyle = C.ink; g.fillRect(M, 1238, 46, 46)

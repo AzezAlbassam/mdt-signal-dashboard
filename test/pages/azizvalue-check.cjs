@@ -101,7 +101,7 @@ const mk = (i) => {
     fair: { ...mk(11).fair, values: { ...mk(11).fair.values, pe: null, peg: null, graham: null } },
     sec: { at: '2026-12-01T10:13:25.280Z', latest: { form: '10-Q', end: '2026-09-30', filed: '2026-11-05', accn: 'x' }, ebitda: 'EBITDA = operating income + depreciation and amortisation + impairment charges, from the SEC filings', why: { eps: SEC_EPS } } })
   // rule S (scripts/site/sector.js): a chip maker valued on gross profit against its own history alone
-  extra.push({ ...mk(12), sym: 'NASDAQ:CHPZ', fav: false, q: { ...mk(12).q, description: 'Chpz Semiconductor Inc', total_shares_outstanding: 1e8 }, hist: mk(12).hist.map((h) => ({ ...h, gp: h.rev / 2 })),
+  extra.push({ ...mk(12), sym: 'NASDAQ:CHPZ', fav: false, q: { ...mk(12).q, description: 'Chpz Semiconductor Inc', total_shares_outstanding: 1e8, market_cap_basic: mk(12).q.close * 1e8 }, hist: mk(12).hist.map((h) => ({ ...h, gp: h.rev / 2 })),
     sector: { rule: 'S', sic: 3674, sicd: 'Semiconductors & Related Devices', how: "SIC 3674, semiconductors and electronic components (the backtest's SEMI group, 3670-3679)" } })
   // plan D4 (scripts/site/views.js): the inputs compute.cjs attaches as `vf` for the views beside Aziz Value: a bank (the
   // talk's justified price to tangible book, goodwill from its company facts), a medical-device maker (the talk's P/E and
@@ -109,7 +109,7 @@ const mk = (i) => {
   const f10 = (v, tag, more = {}) => ({ v, form: '10-Q', end: '2026-09-30', filed: '2026-11-05', tag, ...more })
   const vfOf = (sic, more = {}) => ({ sic, cik: '0000000077', years: Object.fromEntries([2019, 2020, 2021, 2022, 2023, 2024, 2025].map((y, k) => [y, { end: `${y}-12-31`, ni: null, da: null, dps: null, debt: { v: 5e8, form: '10-K', end: `${y}-12-31`, filed: `${y + 1}-02-20`, tag: 'LongTermDebt' }, gp: null }])),
     nic: f10(2e8, 'NetIncomeLoss', { how: 'the four quarters to 30 Sep 2026' }), dps: null, gp: null, eq: f10(1.5e9, 'StockholdersEquity'), debt: f10(5e8, 'LongTermDebt'), cf: null, cfRead: true, ...more })
-  extra.push({ ...mk(21), sym: 'NYSE:BNKZ', fav: false, q: { ...mk(21).q, description: 'Bnkz Bancorp', total_shares_outstanding: 1e8 }, fair: { ...mk(21).fair, profile: 'Financial' },
+  extra.push({ ...mk(21), sym: 'NYSE:BNKZ', fav: false, q: { ...mk(21).q, description: 'Bnkz Bancorp', total_shares_outstanding: 1e8, market_cap_basic: mk(21).q.close * 1e8 }, fair: { ...mk(21).fair, profile: 'Financial' },
     vf: vfOf(6021, { cf: { facts: { 'us-gaap': { Goodwill: { units: { USD: [{ end: '2026-09-30', val: 3e8, filed: '2026-11-05', form: '10-Q', accn: 'g' }] } } } } } }) })
   extra.push({ ...mk(25), sym: 'NASDAQ:MEDZ', fav: false, q: { ...mk(25).q, description: 'Medz Surgical Inc', total_shares_outstanding: 1e8 }, hist: mk(25).hist.map((h) => ({ ...h, gp: h.rev * 0.6 })),
     vf: vfOf(3845, { gp: f10(1.8e9, 'GrossProfit', { how: 'the four quarters to 30 Sep 2026' }) }) })
@@ -481,7 +481,9 @@ const mk = (i) => {
       const three = [om.pen10, om.nm, om.ps].filter((m) => m.used)
       check(`${tag}: an oil producer's Aziz Value is the plain mean of its counted through-cycle models; spot P/E and DCF are not counted`, oil.pr === 'E' && three.length >= 2 && Math.abs(oil.az - three.reduce((a, m) => a + m.v, 0) / three.length) < 0.01 * oil.az && !om.pe.used && /commodity price as permanent/.test(om.pe.why) && !om.dcf.used && om.res.v === 80 && !om.res.used, [oil.az, three.map((m) => [m.k, m.v]), om.pe, om.res])
       await open(oil)
-      const ep = await page.evaluate(() => ({ sc: !document.getElementById('scPanel').hidden, card: document.querySelector('#sfv').textContent, tiles: document.getElementById('modelsTiles').textContent, res: [...document.querySelectorAll('#models .model')].find((m) => /Reserve value per share/.test(m.textContent))?.textContent, text: document.getElementById('modelsPanel').innerText }))
+      const ep = await page.evaluate(() => ({ sc: !document.getElementById('scPanel').hidden, card: document.querySelector('#sfv').textContent, tiles: document.getElementById('modelsTiles').textContent, res: [...document.querySelectorAll('#models .model')].find((m) => /Reserve value per share/.test(m.textContent))?.textContent, text: document.getElementById('modelsPanel').innerText, fams: [...document.querySelectorAll('#models .fam span')].map((e) => e.textContent) }))
+      // review 2026-12-01, finding 8: rule E averages its models, so its family lines carry no average that is not used
+      check(`${tag}: under rule E the family lines give no family average, and say the models are averaged`, ep.fams.some((f) => /^\d counted models?; rule E averages the models, not the families$/.test(f)) && !ep.fams.some((f) => /\$/.test(f)), ep.fams)
       check(`${tag}: its page says the three through-cycle models, shows the reserve value as not counted, and no cash panel`, !ep.sc && /plain average of its \d through-cycle models \(rule E/.test(ep.card) && /plain average of its \d counted through-cycle models \(rule E\)/.test(ep.tiles) && /not counted/.test(ep.res ?? '') && /The price is 1\.\d\d times this value/.test(ep.res ?? '') && !/undefined|NaN|\bnull\b|\[object/.test(ep.text) && (await noScroll()), [ep.card, ep.tiles, ep.res])
       // rule S: a chip maker's Aziz Value is its gross profit against its own history, with one plain line under the card
       const chp = snap.stocks.find((o) => o.s === 'CHPZ'), cd = detailOf(chp.sym), cm = Object.fromEntries(cd.models.map((m) => [m.k, m]))

@@ -4,20 +4,40 @@
 // the stock's industry, the value of today's profit with no growth, dividends, and a revenue DCF for loss-makers.
 // NOT backtested: the nine come from the page's tested engine; these are standard formulas with fixed assumptions.
 // Each returns { v } or { v: null, why }.
+// POST-HOC 2026-12-01 (the independent code review of that day, findings 1, 2, 6, 7 and 9):
+//   - shares (sharesOf): every share class, the market value over the close (after the stocks page's freshQuote this is
+//     the engine's allShares), else the engine's net income / EPS. TradingView's total_shares_outstanding is one listed
+//     class only (GOOGL: 5.868B Class A against 12.16B in all), which doubled GOOGL's per-share models.
+//   - forward P/S = the usual P/S x forecast sales / 12-month sales: one share count, not the engine's and the quote's.
+//   - ownMedian reads a fiscal year from 3 months after its end, its end placed by the stock's fiscal year end (fyEnd), as
+//     the engine's liveContext does; it read TradingView's year label as a calendar year (ORCL's "2025" ends May 2026).
+//   - earnings power: no value when net debt is not reported and debt or cash is missing (a missing cash was read as 0).
+//   - peerMedians: one listing per company (SEC CIK, else the name without its share class): GOOG and GOOGL were two.
 const pos = (x) => Number.isFinite(x) && x > 0
 const median = (v) => { const s = [...v].sort((a, b) => a - b); return (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2 }
 export const R = 0.09 // the engine's discount rate (PARAMS.discount)
 const TAX = 0.21, MULT_MAX = 100, WINDOW = 60, MIN = 12, PEERS_MIN = 5
 
-/** Median of price ÷ a per-share figure over the last 60 monthly closes, each month on the fiscal year before it. */
+/** Every share class: the market value over the close (the engine's allShares, after freshQuote), else net income / EPS. */
+export const sharesOf = (s) => { const q = s.q ?? {}; return pos(q.market_cap_basic) && pos(q.close) ? q.market_cap_basic / q.close : pos(s.in?.shares) ? s.in.shares : null }
+
+const mi = (sec) => { const d = new Date(sec * 1000); return d.getUTCFullYear() * 12 + d.getUTCMonth() }
+/** The month (index) from which each saved fiscal year can be read: 3 months after its end (engine liveContext). Its end is
+ *  the row's own `end` when saved (the backtest's rows), else a whole number of years before the stock's fyEnd, else 31 Dec. */
+function usableFrom(s) {
+  const last = s.hist.at(-1).y, endM = Number.isFinite(s.fyEnd) ? mi(s.fyEnd) : (last + 1) * 12 - 1
+  return (r) => (r.end ? mi(Date.parse(r.end) / 1000) : endM - 12 * (last - r.y)) + 3
+}
+
+/** Median of price ÷ a per-share figure over the last 60 monthly closes, each month on the latest fiscal year known then. */
 export function ownMedian(s, per, now = Date.now()) {
   const px = s.px, out = []
   if (!px?.t?.length || !s.hist?.length) return null
-  const from = now / 1000 - WINDOW * 30.44 * 86400
+  const from = now / 1000 - WINDOW * 30.44 * 86400, at = usableFrom(s), today = mi(now / 1000), rows = [...s.hist].reverse()
   px.t.forEach((t, i) => {
     const c = px.c[i]
     if (t < from || !pos(c)) return
-    const y = new Date(t * 1000).getUTCFullYear(), row = [...s.hist].reverse().find((r) => r.y <= y - 1)
+    const m = mi(t), row = m === today ? rows[0] : rows.find((r) => at(r) <= m) // today's month reads every year, as liveContext
     const x = row && pos(row.shares) ? per(row) / row.shares : null
     if (pos(x) && c / x <= MULT_MAX) out.push(c / x)
   })
@@ -26,9 +46,12 @@ export function ownMedian(s, per, now = Date.now()) {
 
 /** Industry medians of P/E and P/S over the computed US stocks (an industry with fewer than 5 companies has none). */
 export function peerMedians(stocks) {
-  const by = {}
+  const by = {}, seen = new Set()
   for (const s of stocks) {
     if (s.market !== 'us' || !s.q?.industry) continue
+    const co = s.vf?.cik ? `cik ${+s.vf.cik}` : (s.q.description ?? '').replace(/\s+Class [A-Z]$/, '').trim()
+    if (co && seen.has(co)) continue // one listing per company (GOOG and GOOGL)
+    if (co) seen.add(co)
     const g = (by[s.q.industry] ??= { pe: [], ps: [] })
     if (pos(s.peNow) && s.peNow <= MULT_MAX) g.pe.push(s.peNow)
     if (pos(s.q.price_sales_current) && s.q.price_sales_current <= MULT_MAX) g.ps.push(s.q.price_sales_current)
@@ -38,7 +61,7 @@ export function peerMedians(stocks) {
 
 export function extraModels(s, peers = {}, now = Date.now()) {
   const q = s.q ?? {}, i = s.in ?? {}, f = s.fair ?? {}, fin = f.profile === 'Financial'
-  const shares = pos(q.total_shares_outstanding) ? q.total_shares_outstanding : pos(i.shares) ? i.shares : null
+  const shares = sharesOf(s)
   const eps = q.earnings_per_share_diluted_ttm, lost = Number.isFinite(eps) && eps <= 0
   const no = (why) => ({ v: null, why }), ok = (v) => (pos(v) ? { v } : null)
   const BANK = 'Not used for a bank or insurer: its cash flow and gross profit do not mean what they mean for other companies'
@@ -49,9 +72,8 @@ export function extraModels(s, peers = {}, now = Date.now()) {
   const medPE = pos(f.values?.pe) && pos(i.eps) ? f.values.pe / i.eps : null
   const fe = q.earnings_per_share_forecast_next_fy
   out.fpe = !Number.isFinite(fe) ? no("No analyst forecast of this fiscal year's earnings") : fe <= 0 ? no('Analysts expect a loss this fiscal year') : medPE == null ? no('It has no usual P/E to apply: see "P/E against its own history"') : ok(fe * medPE) ?? no('No value')
-  const medPS = pos(f.values?.ps) && pos(i.rev) && pos(i.shares) ? f.values.ps / (i.rev / i.shares) : null
   const fr = q.revenue_forecast_next_fy
-  out.fps = !pos(fr) ? no("No analyst forecast of this fiscal year's sales") : !shares ? no(NOSH) : medPS == null ? no('It has no usual P/S to apply: see "P/S against its own history"') : ok((fr / shares) * medPS) ?? no('No value')
+  out.fps = !pos(fr) ? no("No analyst forecast of this fiscal year's sales") : !(pos(f.values?.ps) && pos(i.rev)) ? no('It has no usual P/S to apply: see "P/S against its own history"') : ok((f.values.ps * fr) / i.rev) ?? no('No value')
 
   // free cash flow and gross profit against the stock's own history
   const fcf = Number.isFinite(q.free_cash_flow_ttm) ? q.free_cash_flow_ttm : i.fcf
@@ -68,8 +90,10 @@ export function extraModels(s, peers = {}, now = Date.now()) {
   out.peerPS = s.market !== 'us' ? no('Industry medians are built from the US list only') : !sps ? no('It has no sales yet') : !p?.ps ? no(`Fewer than 5 companies of its industry (${q.industry || 'not given'}) are in the list`) : ok(sps * p.ps)
 
   // earnings power value (Greenwald): today's operating profit after tax, kept for ever with no growth, less net debt
-  const oi = q.oper_income_ttm, nd = Number.isFinite(q.net_debt_fq) ? q.net_debt_fq : Number.isFinite(q.total_debt_fq) ? q.total_debt_fq - (q.cash_n_short_term_invest_fq ?? 0) : null
-  out.epv = fin ? no('Not used for a bank or insurer: debt is its raw material, not its financing') : !Number.isFinite(oi) ? no('Operating profit is not reported') : oi <= 0 ? no('Operating profit is negative') : nd == null ? no('Net debt is not reported') : !shares ? no(NOSH) : ok(((oi * (1 - TAX)) / R - nd) / shares) ?? no("Its net debt is larger than what today's profit is worth with no growth")
+  const oi = q.oper_income_ttm, D = q.total_debt_fq, C = q.cash_n_short_term_invest_fq
+  const nd = Number.isFinite(q.net_debt_fq) ? q.net_debt_fq : Number.isFinite(D) && Number.isFinite(C) ? D - C : null
+  const ndWhy = Number.isFinite(D) ? 'Net debt is not reported, and its cash is not reported to work it out' : Number.isFinite(C) ? 'Net debt is not reported, and its debt is not reported to work it out' : 'Net debt is not reported'
+  out.epv = fin ? no('Not used for a bank or insurer: debt is its raw material, not its financing') : !Number.isFinite(oi) ? no('Operating profit is not reported') : oi <= 0 ? no('Operating profit is negative') : nd == null ? no(ndWhy) : !shares ? no(NOSH) : ok(((oi * (1 - TAX)) / R - nd) / shares) ?? no("Its net debt is larger than what today's profit is worth with no growth")
 
   // dividend discount (Gordon), only where dividends are a real share of profit
   const dy = q.dividends_yield, pay = q.dividend_payout_ratio_ttm

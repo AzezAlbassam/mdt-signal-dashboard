@@ -16,6 +16,9 @@
 //   shares    P/S and P/FCF need the share count: each fiscal year's average count, placed at the middle of its year,
 //             and today's count. In the year a company lists, the average is diluted by the months before the listing,
 //             so the first full year's count is used from the listing on.
+//             POST-HOC 2026-12-01 (the independent code review of that day, finding 1): today's count is every share
+//             class, the market value over the close (models.js sharesOf), as the yearly counts (net income / EPS) are;
+//             TradingView's total_shares_outstanding, read first before, is one listed class only (GOOGL, BRK.B).
 //   listing   the month the company began trading as itself comes from its SEC record (scripts/site/listing.js);
 //             every month before it is cut. Without an SEC record: a series that starts near $10 and then does not
 //             move more than 4% a month for 6 months or more is a shell, cut the same way and said to be unverified.
@@ -30,6 +33,7 @@
 //             change from today's price. Arithmetic only: it assumes the 12-month figure stays as it is today, and
 //             says nothing about when, or whether, the multiple gets there.
 import { changeSentence, changeNote } from './change.js'
+import { sharesOf } from './models.js'
 const pos = (x) => Number.isFinite(x) && x > 0
 const CAP = 200, MIN = 36, FROM = Date.UTC(2000, 0, 1) / 1000, YEAR = 365.25 * 86400
 // the lengths of history the stock page asks for: a series exactly this long starts where the saved window starts,
@@ -102,7 +106,7 @@ export function multipleHistory(s, k) {
     return v
   }
   const fig = nodes((r) => r[FIELD[k]], q[TTM[k]])
-  const count = k === 'pe' ? null : nodes((r) => (pos(r.shares) ? r.shares : NaN), pos(q.total_shares_outstanding) ? q.total_shares_outstanding : pos(q.market_cap_basic) && pos(q.close) ? q.market_cap_basic / q.close : NaN, YEAR / 2)
+  const count = k === 'pe' ? null : nodes((r) => (pos(r.shares) ? r.shares : NaN), sharesOf(s) ?? NaN, YEAR / 2)
   const listT = list.kind === 'window' ? null : px.t[list.i]
   for (let i = list.i; i < px.t.length; i += 1) {
     const t = px.t[i], c = px.c[i]

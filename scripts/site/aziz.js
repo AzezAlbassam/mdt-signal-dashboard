@@ -31,7 +31,11 @@
 // 2026-12-01 (rule L, written in scripts/site/young.js's header before its first run): a company with fewer than 2 fiscal
 // years is valued on two legs against its listed peers' sales multiples (their plain mean); every other model is shown,
 // not counted. One that takes rule B, D, N or M inside L (`young`) gets that rule's treatment without its saved years.
-import { extraModels } from './models.js'
+// POST-HOC 2026-12-01 (the independent code review of that day): whyFar's per-share figures are over every share class
+// (models.js sharesOf), not TradingView's one-class count (finding 1); a Saudi stock's values in these sentences are in
+// riyals, as the page's unit() writes them, not dollars (finding 5); the forward P/S needs no share count since finding 2,
+// so it no longer says the EPS reason for one.
+import { extraModels, sharesOf } from './models.js'
 import { changeSentence, OWN_HISTORY } from './change.js'
 import { PIPELINE, NOTE as SECTOR_NOTE, WHO, throughCycle, reserveValue, SEMI_WHY } from './sector.js'
 import { youngValue, L_WHY } from './young.js'
@@ -76,7 +80,7 @@ const NEEDS = {
   pe: [(s) => [s.q?.earnings_per_share_diluted_ttm, s.in?.eps], 'eps'], peg: [(s) => [s.q?.earnings_per_share_diluted_ttm, s.in?.eps], 'eps'], graham: [(s) => [s.q?.earnings_per_share_diluted_ttm, s.in?.eps], 'eps'],
   peerPE: [(s) => [s.q?.earnings_per_share_diluted_ttm], 'eps'], pen: [(s) => [s.in?.epsNorm], 'eps'], epv: [(s) => [s.q?.oper_income_ttm], 'operating_income'],
   dcf: [(s) => [s.in?.fcf], 'fcf'], pfcf: [(s) => [s.q?.free_cash_flow_ttm, s.in?.fcf], 'fcf'], ev: [(s) => [s.in?.ebitda], 'ebitda'],
-  ps: [(s) => [s.q?.total_revenue_ttm, s.in?.rev], 'revenue'], fps: [(s) => [s.q?.total_revenue_ttm], 'revenue'], fpsShares: [(s) => [s.in?.shares], 'eps'], peerPS: [(s) => [s.q?.total_revenue_ttm], 'revenue'], rdcf: [(s) => [s.q?.total_revenue_ttm, s.in?.rev], 'revenue'],
+  ps: [(s) => [s.q?.total_revenue_ttm, s.in?.rev], 'revenue'], fps: [(s) => [s.q?.total_revenue_ttm], 'revenue'], peerPS: [(s) => [s.q?.total_revenue_ttm], 'revenue'], rdcf: [(s) => [s.q?.total_revenue_ttm, s.in?.rev], 'revenue'],
   pgp: [(s) => [s.q?.gross_margin], 'gross_profit'], cash: [(s) => [s.q?.net_debt_fq], 'total_debt'],
 }
 // the models whose usual multiple is read from the fiscal-year history, and the line it is read on
@@ -88,8 +92,6 @@ export function secWhy(k, s, generic = null) {
   const n = NEEDS[k], w = s.statements === 'sec' ? s.sec?.why : null
   if (!w) return null
   if (n && !n[0](s).every(fin_)) return w[n[1]] ?? (w.ttm ? `In its SEC filings, ${w.ttm}` : null)
-  // the engine's share count is net income / EPS: a forward P/S without it says the EPS reason
-  if (k === 'fps' && !NEEDS.fpsShares[0](s).every(fin_) && w.eps) return `The share count is worked out from EPS: ${lower(w.eps)}`
   // its inputs are there, but too little history: a fiscal year the SEC data left empty is said beside the engine's
   // reason (the history's share counts are net income / EPS, so an empty EPS year stops every per-share multiple)
   const h = HIST[k] && (s.sec?.hist?.[HIST[k]] ?? s.sec?.hist?.eps)
@@ -99,10 +101,12 @@ export function secWhy(k, s, generic = null) {
   return HIST[k] && /^Too few months/.test(generic ?? '') && ys.length && ys.length < 5 ? `${generic.replace(/\.$/, '')}: its SEC statements give ${ys.length === 1 ? `one fiscal year (${ys[0]})` : `only ${ys.length} fiscal years (${ys[0]} to ${ys.at(-1)})`}` : null
 }
 
+/** A price in the stock's currency, as the page's unit(): $12.34, or SAR 12.34. */
+const money = (s) => { const c = s.q?.currency; return (x) => `${!c || c === 'USD' ? '$' : `${c} `}${x.toFixed(2)}` }
 /** Why model `k` reads far from the other models for the computed stock `s`, from the inputs it was built on. */
 export function whyFar(k, s) {
-  const q = s.q ?? {}, i = s.in ?? {}, $ = (x) => `$${x.toFixed(2)}`, pc = (x) => `${(+x).toFixed(1)}%`
-  const sh = pos(q.total_shares_outstanding) ? q.total_shares_outstanding : pos(i.shares) ? i.shares : null
+  const q = s.q ?? {}, i = s.in ?? {}, $ = money(s), pc = (x) => `${(+x).toFixed(1)}%`
+  const sh = sharesOf(s)
   if (k === 'graham' && pos(i.eps) && pos(q.price_book_fq) && pos(q.close)) {
     const roe = Number.isFinite(q.return_on_equity) ? `, a return on equity of ${pc(q.return_on_equity)}` : ''
     return `Graham's formula, the square root of 22.5 x earnings ${$(i.eps)} x book value ${$(q.close / q.price_book_fq)} a share, allows at most 15 times earnings and 1.5 times book value. Its book value is small beside its profit (price ${q.price_book_fq.toFixed(1)} times book${roe}), as happens when a company buys back its shares or its assets are not on its balance sheet, so the formula reads it low. The stocks page uses Graham as a check, never as a fair value.`
@@ -174,8 +178,8 @@ export function azizValue(s, peers = {}, now = Date.now()) {
     const far = live.filter((m) => m.v > OUT * med || m.v < med / OUT)
     for (const m of far) m.used = false
     for (const m of far) {
-      const alt = azOf(models.filter((x) => x.used || x === m))
-      m.why = `Left out of the average: $${m.v.toFixed(2)} is ${m.v > med ? 'more than 3 times' : 'under a third of'} the middle value of its ${live.length} models ($${med.toFixed(2)}). ${whyFar(m.k, s)} Counted, it would move the Aziz Value to $${alt.toFixed(2)}.`.replace(/  +/g, ' ')
+      const alt = azOf(models.filter((x) => x.used || x === m)), $ = money(s)
+      m.why = `Left out of the average: ${$(m.v)} is ${m.v > med ? 'more than 3 times' : 'under a third of'} the middle value of its ${live.length} models (${$(med)}). ${whyFar(m.k, s)} Counted, it would move the Aziz Value to ${$(alt)}.`.replace(/  +/g, ' ')
     }
   }
   const used = models.filter((m) => m.used)

@@ -152,13 +152,19 @@ html = html.replace(HOOK, () => '  window.__az = { state, compute, putQuote, wea
         rdcf: state.rdcf[sym] ? { v: fin(state.rdcf[sym].value), why: state.rdcf[sym].why ?? null, m: fin(state.rdcf[sym].m), G: fin(state.rdcf[sym].G) } : null,
         score: fin(s?.total), years: known.slice(-6).map((k) => ({ y: k.year, rev: fin(k.rev), ni: fin(k.ni), eps: fin(k.eps), fcf: fin(k.fcf) })) }
     }
+    // POST-HOC 2026-12-01 (the independent code review of that day, finding 4): the page's engine reads the clock (the
+    // month today's close is placed in, the fiscal years usable now, the sales DCF), so the same data built on another day
+    // gave other values. It is run here at the newest saved quote's time (`asOf`, written to the output and used by
+    // snapshot.js for the site's own models). The Shariah screen keeps the real clock, as the page shows it.
+    const asOf = Math.max(0, ...syms.map((s) => state.quotes[s]?.__at ?? state.snap[s]?.at ?? 0)) || null
+    const atQuote = (fn) => { if (!asOf) return fn(); const real = Date.now; Date.now = () => asOf; try { return fn() } finally { Date.now = real } }
     for (const sym of syms) {
       const sn = state.snap[sym]
       if (!state.quotes[sym] && sn?.row) putQuote(sym, sn.row, sn.at) // the page's own entry point (freshQuote)
       if (overlay && TTM[sym] && state.quotes[sym]) state.quotes[sym] = overlay(state.quotes[sym], TTM[sym]) // shadow mode: the SEC's twelve months
       let err = null
-      try { compute(sym) } catch (e) { err = String(e?.message ?? e) }
-      stocks.push({ ...core(sym, err), shariah: shOf(sym) })
+      try { atQuote(() => compute(sym)) } catch (e) { err = String(e?.message ?? e) }
+      stocks.push({ ...atQuote(() => core(sym, err)), shariah: shOf(sym) })
     }
     // Rule H (scripts/site/change.js): a stock whose present business began after its first saved month is computed
     // again by the page's own engine on its saved data from that month on (prices, fiscal years and quarters ending
@@ -177,13 +183,13 @@ html = html.replace(HOOK, () => '  window.__az = { state, compute, putQuote, wea
       if (qs?.fq && !years) state.quarters[sym] = { ...qs, fq: keepQ.length ? sel(qs.fq, keepQ) : null }
       for (const k of ['fair', 'scores', 'rdcf', 'errors', 'exp', 'proj']) delete state[k][sym]
       let err = null
-      try { compute(sym) } catch (e) { err = String(e?.message ?? e) }
-      const { hasFin, noFin, fyEnd: fe, ...cut } = core(sym, err)
+      try { atQuote(() => compute(sym)) } catch (e) { err = String(e?.message ?? e) }
+      const { hasFin, noFin, fyEnd: fe, ...cut } = atQuote(() => core(sym, err))
       Object.assign(rec, cut, { cutFrom: from })
       state.cache[sym] = d; state.quarters[sym] = qs
-      try { compute(sym) } catch {}
+      try { atQuote(() => compute(sym)) } catch {}
     }
-    return { stocks, funds: fundsOf(), shariahBuilt: SHARIAH?.built ?? null, lists: { us: state.lists.us.length, sa: state.lists.sa.length, fav: state.lists.fav.length } }
+    return { asOf, stocks, funds: fundsOf(), shariahBuilt: SHARIAH?.built ?? null, lists: { us: state.lists.us.length, sa: state.lists.sa.length, fav: state.lists.fav.length } }
   }, [CUT, SHADOW?.ttm ?? {}, OVERLAY])
   await browser.close()
   // rule H's change of business, rule P's AI-infrastructure figures and rule T's treasury figures (azchange/rows)

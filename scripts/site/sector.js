@@ -129,10 +129,24 @@
 //   is missing name the case (a 20-F or 40-F filer; a registrant with no 10-K yet), a drilling company left out says it
 //   does not tag the measure, a through-cycle model with no month under 100 says so, and the profiles read "before
 //   steady profits" (a company kept in by the exit rule had one profitable year).
+//
+// POST-HOC 2026-12-01, the independent code review of that day:
+//   r1 (finding 1): rule E's "today's 12-month sales per share" and the cash panel's share count when its figures come from
+//      the quote are over every share class, the market value over the close (models.js sharesOf), not TradingView's
+//      total_shares_outstanding, which is one listed class only (GOOGL: 5.868B Class A against 12.16B in all).
+//   r7 (finding 7): a missing figure is no longer read as 0. The reserve value's net debt needs both the borrowings and
+//      the cash at the 10-K date, else no reserve value and the reason; the cash panel's net cash a share needs the
+//      borrowings (a quote without total_debt_fq gave cash less 0), else none (the page says its borrowings are not read).
+//   KNOWN LOOK-AHEAD, NOT CHANGED (finding 6, left for a later decision): rule E's pen10 and nm read, in month m, the
+//      fiscal year labelled with m's calendar year from May on (`ufy`, the research's dryrun.cjs tc()), by the year's
+//      label, not its end date. For a company whose fiscal year ends after April and whose data source labels the year
+//      by its start (ORCL's "2025" ends 31 May 2026), that year is read before it ended. It is the research's documented
+//      definition, so it stays until the owner decides; models.js ownMedian was moved to the end date plus 3 months.
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { flow12, lastInstant } from './change.js'
 import { youngRow, quartersOf, lossOnQuarters, peerRow } from './young.js'
+import { sharesOf } from './models.js'
 import { financialSic } from '../../engine/fairvalue.js'
 
 export { financialSic }
@@ -206,7 +220,7 @@ export function throughCycle(s) {
   if (!H.size || !P.size) return no('No saved yearly statements or monthly prices')
   const y = Math.max(...H.keys()), now = Math.max(...P.keys()), cur = st(H, y)
   if (!cur || cur.pen10 == null) return no(`Fewer than 5 consecutive saved fiscal years with sales and profit (${cur?.n ?? 0}), and 5 are needed for a 10-year average`)
-  const q = s.q ?? {}, ttm = pos(q.total_revenue_ttm) && pos(q.total_shares_outstanding) ? q.total_revenue_ttm / q.total_shares_outstanding : null
+  const q = s.q ?? {}, sh = sharesOf(s), ttm = pos(q.total_revenue_ttm) && pos(sh) ? q.total_revenue_ttm / sh : null // POST-HOC r1: every share class
   const today = { pen10: cur.pen10, nm: ttm != null ? cur.margin * ttm : cur.nm }
   const out = {}
   for (const f of ['pen10', 'nm']) {
@@ -223,16 +237,17 @@ export function throughCycle(s) {
 export function reserveValue(sm, close) {
   if (!sm) return { why: 'Its latest 10-K does not tag the standardized measure of its proved reserves' }
   if (!pos(sm.sh)) return { why: 'The shares outstanding at its 10-K date are not tagged' }
-  const per = (sm.v - (sm.nd ?? 0)) / sm.sh
+  if (!Number.isFinite(sm.nd)) return { why: 'Its borrowings or its cash at its 10-K date are not tagged, so its net debt is not known' } // POST-HOC r7
+  const per = (sm.v - sm.nd) / sm.sh
   return per > 0 ? { per, ratio: pos(close) ? close / per : null } : { why: 'Its net debt is larger than the standardized measure of its proved reserves' }
 }
 
 /** What the page draws for a company valued on cash and runway (rules B, D, N and M's developers). */
 export function cashPanel(s) {
-  const r = s.sector, sh = r.shares?.v, cash = r.cash?.v, debt = r.debt?.v ?? 0, burn = Number.isFinite(r.cfo12?.v) ? -r.cfo12.v : null
+  const r = s.sector, sh = r.shares?.v, cash = r.cash?.v, debt = r.debt?.v, burn = Number.isFinite(r.cfo12?.v) ? -r.cfo12.v : null
   const ps = (x) => (pos(sh) && Number.isFinite(x) ? +(x / sh).toPrecision(6) : null)
   return { rule: r.rule, who: WHO[r.rule], sic: r.sic ?? null, sicd: r.sicd ?? null, by: r.by ?? null, how: r.how ?? null, quote: r.quote ?? null, src: r.src, srcWhy: r.why ?? null, cash: r.cash ?? null, debt: r.debt ?? null, shares: r.shares ?? null, cfo12: r.cfo12 ?? null, rd12: r.rd12 ?? null, rpo: r.rpo ?? null,
-    cashPS: ps(cash), netPS: Number.isFinite(cash) ? ps(cash - debt) : null, months: pos(burn) && pos(cash) ? +((12 * cash) / burn).toFixed(1) : null, burning: pos(burn) }
+    cashPS: ps(cash), netPS: Number.isFinite(cash) && Number.isFinite(debt) ? ps(cash - debt) : null, months: pos(burn) && pos(cash) ? +((12 * cash) / burn).toFixed(1) : null, burning: pos(burn) }
 }
 
 /** The adoption test's miss: median |ln(value / close 12 months later)| of each method on the same stock-months.
@@ -383,11 +398,11 @@ async function main() {
         if (b && sh) {
           Object.assign(row, { src: 'sec', cash: b.cash, debt: b.debt, shares: sh, rd12: pick(flow12(cf, ['ResearchAndDevelopmentExpense', 'ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost'])) })
           if (r.rule === 'D') { const x = lastInstant(cf, 'RevenueRemainingPerformanceObligation'); if (x && (new Date(b.end) - new Date(x.end)) / 864e5 <= 120) row.rpo = pick(x) }
-        } else Object.assign(row, { src: 'quote', cash: Number.isFinite(q.cash_n_short_term_invest_fq) ? { v: q.cash_n_short_term_invest_fq } : null, debt: Number.isFinite(q.total_debt_fq) ? { v: q.total_debt_fq } : null, shares: pos(q.total_shares_outstanding) ? { v: q.total_shares_outstanding } : null, rd12: null, why: cf?.facts?.['us-gaap'] ? 'its cash or cover-page shares are not tagged under the tags read here' : 'it does not file US-GAAP XBRL facts (an IFRS or foreign filer)' })
+        } else Object.assign(row, { src: 'quote', cash: Number.isFinite(q.cash_n_short_term_invest_fq) ? { v: q.cash_n_short_term_invest_fq } : null, debt: Number.isFinite(q.total_debt_fq) ? { v: q.total_debt_fq } : null, shares: pos(sharesOf(s)) ? { v: sharesOf(s) } : null, rd12: null, why: cf?.facts?.['us-gaap'] ? 'its cash or cover-page shares are not tagged under the tags read here' : 'it does not file US-GAAP XBRL facts (an IFRS or foreign filer)' })
       }
       if (r.rule === 'E' && sm?.v > 0) {
         const b = balanceAt(cf, sm.rep), sh = coverShares(cf, sm.rep)
-        row.sm = { v: sm.v, how: sm.how, rep: sm.rep, filed: sm.filed, acc: sm.acc, nd: (b.debt?.v ?? 0) - (b.cash?.v ?? 0), ndHow: b.debt ? b.debt.how : 'no borrowings tagged at that date', sh: sh?.v ?? null, shEnd: sh?.end ?? null }
+        row.sm = { v: sm.v, how: sm.how, rep: sm.rep, filed: sm.filed, acc: sm.acc, nd: Number.isFinite(b.debt?.v) && Number.isFinite(b.cash?.v) ? b.debt.v - b.cash.v : null, ndHow: b.debt ? b.debt.how : 'no borrowings tagged at that date', sh: sh?.v ?? null, shEnd: sh?.end ?? null }
       } else if (r.rule === 'E') row.smWhy = sm?.why ?? null
       rows[s.sym] = row
       report.rows.push({ T, rule: r.rule, sic: c, how: r.how, src: row.src ?? null })

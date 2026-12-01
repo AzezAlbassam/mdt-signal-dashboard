@@ -37,6 +37,10 @@
 // from the public scripts/site/data/spx-members.json and the computed stocks' saved prices and newest US session.
 // 2026-12-01 (plan B1): `izones`, the index zones tested on past years (scripts/site/zones-index.js,
 // PROTOCOL-INDEX-ZONES.md), from the public scripts/site/data/indexes.json; absent until that file is saved.
+// POST-HOC 2026-12-01 (the independent code review of that day, finding 4): the snapshot is valued at `asOf`, the newest
+// saved quote's time (compute.cjs runs the page's engine at it and writes it; else the newest quoteAt), not at the build's
+// clock: the own-history windows, the views and the engine's month moved with the day of the build. `builtAt` is that time,
+// so the same data gives the same snapshot whenever it is built.
 // The plain snapshot holds TradingView's numbers for the owner's own use: it stays out of the repository
 // (scripts/site/seal.js seals it for the deploy workflow).
 import fs from 'node:fs'
@@ -127,7 +131,9 @@ export const dlOf = (r) => ({ kind: r.kind, date: r.date, by: r.by ?? null, line
 
 const forward = (q) => { const e = q.earnings_per_share_forecast_next_fy, c = q.close, cap = q.market_cap_basic; return e > 0 && c > 0 && cap > 0 ? { fp: +(c / e).toFixed(2), xp: Math.round(e * cap / c) } : {} }
 
-export function buildSnapshot(computed, now = Date.now(), market = null) {
+/** The time the data is valued at: compute.cjs's asOf, else the newest quote's time, else the clock (no quote at all). */
+export const asOfOf = (computed) => computed.asOf ?? (Math.max(0, ...(computed.stocks ?? []).map((s) => s.quoteAt ?? 0)) || Date.now())
+export function buildSnapshot(computed, now = asOfOf(computed), market = null) {
   const stocks = [], details = {}, peers = peerMedians(computed.stocks)
   // rule H (scripts/site/change.js): each stock from the month its present business started; rule P's members; rule T's NAV
   const members = computed.stocks.filter((s) => s.ai && s.q?.close > 0)
@@ -167,7 +173,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   for (const s of computed.stocks) s.sector = sector[s.sym] ?? null
   const studies = JSON.parse(fs.readFileSync(new URL('./data/studies.json', import.meta.url), 'utf8'))
   for (const s of computed.stocks) if (studies[s.sym]) s.study = studies[s.sym]
-  const snap = buildSnapshot(computed, Date.now(), { ...JSON.parse(fs.readFileSync(new URL('./data/market.json', import.meta.url), 'utf8')), ...(fs.existsSync(new URL('./data/breadth.json', import.meta.url)) ? { breadth: JSON.parse(fs.readFileSync(new URL('./data/breadth.json', import.meta.url), 'utf8')) } : {}), sectors: JSON.parse(fs.readFileSync(new URL('./data/sectors.json', import.meta.url), 'utf8')), ...(fs.existsSync(new URL('./data/spx-members.json', import.meta.url)) ? { spx: JSON.parse(fs.readFileSync(new URL('./data/spx-members.json', import.meta.url), 'utf8')) } : {}), ...(fs.existsSync(new URL('./data/indexes.json', import.meta.url)) ? { indexes: JSON.parse(fs.readFileSync(new URL('./data/indexes.json', import.meta.url), 'utf8')) } : {}) })
+  const snap = buildSnapshot(computed, asOfOf(computed), { ...JSON.parse(fs.readFileSync(new URL('./data/market.json', import.meta.url), 'utf8')), ...(fs.existsSync(new URL('./data/breadth.json', import.meta.url)) ? { breadth: JSON.parse(fs.readFileSync(new URL('./data/breadth.json', import.meta.url), 'utf8')) } : {}), sectors: JSON.parse(fs.readFileSync(new URL('./data/sectors.json', import.meta.url), 'utf8')), ...(fs.existsSync(new URL('./data/spx-members.json', import.meta.url)) ? { spx: JSON.parse(fs.readFileSync(new URL('./data/spx-members.json', import.meta.url), 'utf8')) } : {}), ...(fs.existsSync(new URL('./data/indexes.json', import.meta.url)) ? { indexes: JSON.parse(fs.readFileSync(new URL('./data/indexes.json', import.meta.url), 'utf8')) } : {}) })
   const valued = snap.stocks.filter((o) => o.az > 0).length
   if (snap.stocks.length < 5 || !valued) { console.error(`only ${snap.stocks.length} stocks, ${valued} valued: the computation looks incomplete`); process.exit(1) }
   console.error(`${snap.stocks.length} stocks, ${valued} with an Aziz Value (${snap.stocks.filter((o) => o.sus).length} of them not ranked), ${snap.stocks.filter((o) => o.fav).length} favourites`)
