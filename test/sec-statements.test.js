@@ -350,7 +350,7 @@ test('releasesFor: the item 2.02 8-K within 75 days of a year end whose Q4 EPS i
   const s = { cik: '0000000001', fin: { ends: ['2025-12-31'] }, fq: { ends: ['2025-12-31'], series: { eps: [{ derived: 'x' }] } } };
   const sub = { filings: { recent: { form: ['8-K', '8-K', '10-K'], items: ['5.02', '2.02,9.01', ''], filingDate: ['2026-02-10', '2026-01-29', '2026-02-20'], accessionNumber: ['1', '0000000001-26-000002', '3'], primaryDocument: ['a.htm', 'k8.htm', 'k.htm'] } } };
   const get = (url) => (url.endsWith('index.json') ? { directory: { item: [{ name: 'k8.htm' }, { name: 'pr.htm' }, { name: 'ex991.htm' }] } } : url.endsWith('ex991.htm') ? '<table><tr><td>Diluted</td><td>0.77</td></tr></table>' : '');
-  assert.deepEqual(releasesFor(s, sub, get), [{ end: '2025-12-31', accn: '0000000001-26-000002', filed: '2026-01-29', doc: 'ex991.htm', eps: [0.77] }]);
+  assert.deepEqual(releasesFor(s, sub, get), [{ end: '2025-12-31', accn: '0000000001-26-000002', filed: '2026-01-29', doc: 'ex991.htm', eps: [0.77], rows: [{ head: 'Diluted', nums: [0.77] }] }]);
 });
 
 test('buildStatements: a series under two tags says so', () => {

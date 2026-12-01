@@ -1,0 +1,278 @@
+// A filing's own XBRL (its instance, calculation and label linkbases, from the filing index on www.sec.gov), read for
+// the lines the SEC's company facts leave out: company-specific (extension) elements and figures filed per share class.
+// Written 2026-12-01 (POST-HOC to the statements loader, after the comparison of Aziz Value on SEC statements showed the
+// gaps: revenue missing in 151 stocks, capex in 176, EPS in 219, borrowings in the 10-Qs of 49). Pure parsing and mapping
+// here; the fetching is load-statements.js's. Rules, fixed before the first run on the owner's list:
+//   which facts   numeric facts with no dimension, in US dollars, shares or dollars per share, of an element that is not
+//                 already one the loader reads; and EPS / weighted shares filed with the single dimension
+//                 StatementClassOfStockAxis (per share class).
+//   mapping       an element is mapped to a standard line by its own labels (the filer's label linkbase: terse, total
+//                 or standard; the element's name must not contradict them) AND its place in the filing's calculation
+//                 linkbase, in a statement's role (income statement,
+//                 cash-flow statement, balance sheet; never a details note or a table):
+//                   revenue   a "revenue(s)" / "net sales" / "total revenues" label in the income statement's
+//                             calculation, not a cost, a deferral or a per-share figure; several: the largest (the total).
+//                             POST-HOC (first sample): no such total, but lines labelled "... revenue" / "... sales" added
+//                             (+1) under one parent of the income statement and no revenue the loader reads: their sum
+//                             ("Bitcoin mining revenue, net")
+//                   capex     a "purchases of / payments for / additions to / capital expenditures ... property, plant,
+//                             equipment" label subtracted (weight -1) in the investing total of the cash-flow statement's
+//                             calculation; not financed equipment, proceeds, businesses, intangibles, leased equipment, real
+//                             estate, purchases from affiliates or one segment's or subsidiary's line ("of FPL"); several:
+//                             added (siblings in the investing total; POST-HOC, first run: one of two was taken)
+//                   borrowings a "debt / borrowings / notes / term loan / convertible notes" label under a liabilities
+//                             total of the balance sheet's calculation, not cash, leases, interest, related parties, warrants or derivatives: under current
+//                             liabilities as DebtCurrent, else as LongTermDebtNoncurrent; several of one kind: added (they
+//                             are siblings in the statement)
+//                   eps       a per-share figure labelled "diluted" (or "basic and diluted"), not continuing or
+//                             discontinued operations (EPS has no calculation; its label and unit decide)
+//                 Each mapped value keeps the element's name and the filing's accession as its source
+//                 (`element: 'prefix:Name'`, the accession in `accn`).
+//   share class   the listed ticker's class is the StatementClassOfStockAxis member whose dei:TradingSymbol is the
+//                 ticker (Visa class A, Berkshire class A and B, Constellation class A); its diluted EPS (else basic and
+//                 diluted; basic only when the filing files no diluted EPS for any class, Berkshire) and diluted weighted
+//                 shares are read. A ticker with no class of its own is not mapped (no class is guessed).
+//   only gaps     a mapped value is added only for a period the loader has nothing for in that line (inject below).
+
+const NUM = /^-?\d+(\.\d+)?([eE][-+]?\d+)?$/;
+const local = (q) => q.slice(q.indexOf(':') + 1);
+const attr = (s, name) => { const m = new RegExp(`\\b${name.replace(':', '\\:')}="([^"]*)"`).exec(s); return m ? m[1] : null; };
+const text = (s) => s.replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#\d+;|&\w+;/g, ' ').replace(/\s+/g, ' ').trim();
+const STD = new Set(['us-gaap', 'dei', 'srt', 'ifrs-full']);
+/** an element's key: the standard prefixes as they are, a company's own prefix as `ext` (the instance and the schema
+ *  may spell a company prefix differently) */
+export const elKey = (prefix, name) => `${STD.has(prefix) ? prefix : 'ext'}:${name}`;
+
+/** contexts, units and numeric (or dei) facts of an instance document */
+export function parseInstance(xml) {
+  const contexts = new Map(), units = new Map(), facts = [];
+  for (const m of xml.matchAll(/<(?:[\w-]+:)?context\b[^>]*?\bid="([^"]+)"[^>]*>([\s\S]*?)<\/(?:[\w-]+:)?context>/g)) {
+    const d = {}, body = m[2];
+    for (const p of body.matchAll(/<(?:[\w-]+:)?(startDate|endDate|instant)>\s*([\d-]+)\s*</g)) d[p[1]] = p[2];
+    const dims = {};
+    for (const x of body.matchAll(/<(?:[\w-]+:)?explicitMember\b[^>]*?dimension="([^"]+)"[^>]*>\s*([^<\s]+)\s*</g)) dims[local(x[1])] = local(x[2]);
+    contexts.set(m[1], { start: d.startDate ?? null, end: d.endDate ?? d.instant ?? null, instant: !!d.instant, dims, typed: /typedMember/.test(body) });
+  }
+  for (const m of xml.matchAll(/<(?:[\w-]+:)?unit\b[^>]*?\bid="([^"]+)"[^>]*>([\s\S]*?)<\/(?:[\w-]+:)?unit>/g)) {
+    const ms = [...m[2].matchAll(/<(?:[\w-]+:)?measure>\s*([^<\s]+)\s*</g)].map((x) => local(x[1]).toLowerCase());
+    units.set(m[1], /divide/i.test(m[2]) ? (ms[0] === 'usd' && ms[1] === 'shares' ? 'USD/shares' : ms.join('/')) : ms[0] === 'usd' ? 'USD' : ms[0]);
+  }
+  for (const m of xml.matchAll(/<([\w-]+):(\w+)\b([^>]*?\bcontextRef="[^"]+"[^>]*?)(?:\/>|>([^<]*)<\/\1:\2>)/g)) {
+    const [, prefix, name, at, raw] = m, v = (raw ?? '').trim();
+    if (attr(at, 'xsi:nil') === 'true') continue;
+    const unit = attr(at, 'unitRef');
+    if (!unit && prefix !== 'dei') continue;
+    if (unit && !NUM.test(v)) continue;
+    facts.push({ el: elKey(prefix, name), ctx: attr(at, 'contextRef'), unit: unit ? units.get(unit) ?? unit : null, val: unit ? +v : v, decimals: attr(at, 'decimals') });
+  }
+  return { contexts, units, facts };
+}
+
+const hrefKey = (href) => { const id = href.slice(href.indexOf('#') + 1), i = id.indexOf('_'); return i > 0 ? elKey(id.slice(0, i), id.slice(i + 1)) : null; };
+/** arcs of a calculation linkbase: [{ role, from, to, weight }] (elements as elKey) */
+export function parseCalc(xml) {
+  const out = [];
+  for (const m of xml.matchAll(/<(?:[\w-]+:)?calculationLink\b([^>]*)>([\s\S]*?)<\/(?:[\w-]+:)?calculationLink>/g)) {
+    const role = attr(m[1], 'xlink:role'), loc = new Map();
+    for (const l of m[2].matchAll(/<(?:[\w-]+:)?loc\b([^>]*)>/g)) loc.set(attr(l[1], 'xlink:label'), hrefKey(attr(l[1], 'xlink:href') ?? ''));
+    for (const a of m[2].matchAll(/<(?:[\w-]+:)?calculationArc\b([^>]*)>/g)) {
+      const from = loc.get(attr(a[1], 'xlink:from')), to = loc.get(attr(a[1], 'xlink:to'));
+      if (from && to) out.push({ role, from, to, weight: +(attr(a[1], 'weight') ?? 1) });
+    }
+  }
+  return out;
+}
+
+/** the labels of a label linkbase: Map elKey -> [label texts], the terse label first (what the statement shows), then
+ *  total, standard and the rest (a company's standard label is often the element name spelled out) */
+export function parseLabels(xml) {
+  const loc = new Map(), res = new Map(), out = new Map();
+  for (const l of xml.matchAll(/<(?:[\w-]+:)?loc\b([^>]*)>/g)) loc.set(attr(l[1], 'xlink:label'), hrefKey(attr(l[1], 'xlink:href') ?? ''));
+  for (const l of xml.matchAll(/<(?:[\w-]+:)?label\b([^>]*)>([\s\S]*?)<\/(?:[\w-]+:)?label>/g)) {
+    const role = attr(l[1], 'xlink:role') ?? '', k = attr(l[1], 'xlink:label');
+    (res.get(k) ?? res.set(k, []).get(k)).push({ role, text: text(l[2]) });
+  }
+  const rank = (r) => (/terseLabel$/.test(r) ? 0 : /totalLabel$/.test(r) ? 1 : /\/role\/label$/.test(r) ? 2 : /documentation/i.test(r) ? 9 : 3);
+  for (const a of xml.matchAll(/<(?:[\w-]+:)?labelArc\b([^>]*)>/g)) {
+    const el = loc.get(attr(a[1], 'xlink:from')), ls = res.get(attr(a[1], 'xlink:to'));
+    if (!el || !ls) continue;
+    for (const l of ls) if (rank(l.role) < 9) (out.get(el) ?? out.set(el, []).get(el)).push(l);
+  }
+  return new Map([...out].map(([k, v]) => [k, [...new Set(v.sort((a, b) => rank(a.role) - rank(b.role)).map((l) => l.text))]]));
+}
+
+/** the kind of statement a calculation role is: income, cashflow, balance, or null (notes, details, tables) */
+export function roleKind(role) {
+  const r = String(role ?? '').split('/').pop().replace(/[^A-Za-z]/g, '');
+  if (/details?|tables?|polic|narrative|parenthetical|schedule|segment|disclosure/i.test(r)) return null;
+  if (/cashflow/i.test(r)) return 'cashflow';
+  if (/balancesheet|financialposition|financialcondition|statementsofcondition|statementofcondition/i.test(r)) return 'balance';
+  if (/income|operations|earnings|loss/i.test(r)) return 'income';
+  return null;
+}
+
+const REVENUE = /^(total )?(net )?(operating )?(revenues?|sales)(,? net)?( \(note \d+\))?$|^total (net )?(operating )?(revenues?|sales)\b|^revenues?,? net$|^net (sales|revenues?) and (other )?(revenues?|income)$|^total revenues? and other income$|^(revenues?|sales),? total$/i;
+const NOT_REVENUE = /cost|deferred|unearned|per share|percent|tax|expense|receivable|proceeds|shares|gain|loss|discontinued|disposal/i;
+const REVENUE_PART = /\brevenues?\b|\bsales\b/i; // a revenue line of its own ("Bitcoin mining revenue, net"), when no total is labelled
+const CAPEX = /^(purchases?|payments?|acquisitions?|additions?|investments?|expenditures?|capital expenditures?)\b.*\b(property|plant|equipment|premises|fixed assets|capital assets|long-lived assets|pp&e)\b|^capital expenditures?\b|^capital spending\b|^capital investments?\b/i;
+const NOT_CAPEX = /segment|affiliate|real estate|financ|\binterests? in\b|proceeds|sales? of|disposal|business|subsidiar|intangible|leased|lease|held for sale|acquired in|accrued|unpaid|non-?cash|in accounts payable/i;
+const DEBT = /\b(debt|borrowings?|notes?( payable)?|term loans?|loans? payable|convertible (senior )?notes|senior (secured )?notes|credit facilit(y|ies)|revolving|line of credit|commercial paper|debentures?)\b/i;
+const NOT_DEBT = /cash|extinguishment|expense|costs?\b|gain|loss|other than|excluding (long-term )?debt|other liabilities|lease|interest|related part|warrant|derivative|preferred|contingent|tax|pension|due (to|from)|deferred|accrued|issuance cost|discount|receivable|payable to|asset|investment|fair value|securit|available.for.sale|held.to.maturity|loans? (and leases )?receivable|deposit/i;
+const CURRENT = /\bcurrent\b|short-term|commercial paper|within one year/i, NOT_CURRENT = /(net of|less|excluding)\s+(the\s+)?current|non-?current/i;
+const EPS_DILUTED = /diluted/i;
+const NOT_EPS = /increase|decrease|benefit|effect|impact|change|continuing|discontinued|dividend|pro forma|weighted|shares outstanding|adjust|non-?gaap/i;
+
+/** the filing's statement roles each element sits in: Map elKey -> [{ kind, parent, weight, children }] */
+function placesOf(arcs) {
+  const out = new Map(), add = (el, p) => (out.get(el) ?? out.set(el, []).get(el)).push(p);
+  const kids = new Map();
+  for (const a of arcs) { const k = `${a.role}|${a.from}`; (kids.get(k) ?? kids.set(k, []).get(k)).push(a.to); }
+  for (const a of arcs) {
+    const kind = a.kind ?? roleKind(a.role);
+    if (!kind) continue;
+    add(a.to, { kind, parent: a.from, weight: a.weight, children: (kids.get(`${a.role}|${a.to}`) ?? []).length });
+    add(a.from, { kind, parent: null, weight: null, children: (kids.get(`${a.role}|${a.from}`) ?? []).length });
+  }
+  return out;
+}
+
+/** Maps a filing's elements to the standard lines (see the header): [{ line, target, element, label, how }] */
+export function mapElements({ arcs, labels, facts }, readTags = new Set()) {
+  const places = placesOf(arcs), out = [], seen = new Set();
+  const units = new Map();
+  for (const f of facts) if (f.unit) (units.get(f.el) ?? units.set(f.el, new Set()).get(f.el)).add(f.unit);
+  for (const [el, us] of units) {
+    if (seen.has(el) || readTags.has(el)) continue;
+    // the element's own name, in words, must not say otherwise either (a "Diluted" label on a discontinued-operations EPS)
+    const words = local(el).replace(/([a-z])([A-Z])/g, '$1 $2');
+    // labels without their note references ("Other current liabilities (Note 7)": "Note" is not a note payable)
+    const texts = [].concat(labels.get(el) ?? []).map((x) => x.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim()), ps = places.get(el) ?? [];
+    const hit = (re, not) => (not.test(words) ? undefined : texts.find((t) => re.test(t) && !not.test(t)));
+    const has = (kind, w) => ps.some((p) => p.kind === kind && (w == null || p.weight === w));
+    const lab = (x) => [].concat(labels.get(x) ?? []).join(' | ');
+    let t;
+    if (us.has('USD/shares') && !el.startsWith('us-gaap:') &&  !NOT_EPS.test(words) && (t = texts.find((x) => EPS_DILUTED.test(x) && !NOT_EPS.test(x) && /\b(earnings|income|loss|eps|per share)\b|^diluted\b/i.test(x))))
+      out.push({ line: 'eps', target: /basic and diluted|basic & diluted/i.test(t) ? 'EarningsPerShareBasicAndDiluted' : 'EarningsPerShareDiluted', element: el, label: t, how: 'per-share figure labelled diluted' });
+    else if (us.has('USD') && (t = hit(REVENUE, NOT_REVENUE)) && has('income'))
+      out.push({ line: 'revenue', target: 'Revenues', element: el, label: t, how: 'revenue label in the income statement calculation' });
+    else if (us.has('USD') && (t = hit(REVENUE_PART, NOT_REVENUE)) && ps.some((p) => p.kind === 'income' && p.parent && p.weight === 1))
+      out.push({ line: 'revenue_part', target: 'Revenues', element: el, label: t, parent: ps.find((p) => p.kind === 'income' && p.parent && p.weight === 1).parent, how: 'a revenue line added (+1) in the income statement calculation' });
+    else if (us.has('USD') && (t = hit(CAPEX, NOT_CAPEX)) && !texts.some((x) => /\bof [A-Z]{2,}\b/.test(x)) && ps.some((p) => p.kind === 'cashflow' && p.weight === -1 && /investing/i.test(`${p.parent} ${lab(p.parent)}`)))
+      out.push({ line: 'capex', target: 'PaymentsToAcquirePropertyPlantAndEquipment', element: el, label: t, how: 'subtracted in the cash-flow statement calculation, a purchase of property, plant or equipment' });
+    else if (us.has('USD') && (t = hit(DEBT, NOT_DEBT)) && !texts.some((x) => NOT_DEBT.test(x)) && ps.some((p) => p.kind === 'balance' && p.parent && /liabilit/i.test(`${p.parent} ${lab(p.parent)}`))) {
+      const parents = ps.filter((p) => p.kind === 'balance' && p.parent).map((p) => p.parent), plab = parents.map(lab).join(' ');
+      const current = parents.includes('us-gaap:LiabilitiesNoncurrent') ? false : parents.includes('us-gaap:LiabilitiesCurrent') || /^(total )?current liabilities/i.test(plab) || (CURRENT.test(t) && !NOT_CURRENT.test(t));
+      // a line under a debt total is part of it: skipped (the total stands for it)
+      if (ps.some((p) => p.kind === 'balance' && p.parent && DEBT.test(lab(p.parent)) && !/liabilities/i.test(lab(p.parent)))) continue;
+      out.push({ line: 'borrowings', target: current ? 'DebtCurrent' : 'LongTermDebtNoncurrent', element: el, label: t, how: `${current ? 'current' : 'non-current'} borrowing line in the balance sheet calculation` });
+    }
+    seen.add(el);
+  }
+  return out;
+}
+
+/** the listed class of `ticker`: the StatementClassOfStockAxis member whose dei:TradingSymbol is it, else null */
+export function classOf(inst, ticker) {
+  const norm = (t) => String(t ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  for (const f of inst.facts) {
+    if (f.el !== 'dei:TradingSymbol' || norm(f.val) !== norm(ticker)) continue;
+    const c = inst.contexts.get(f.ctx), m = c?.dims?.StatementClassOfStockAxis;
+    if (m && Object.keys(c.dims).length === 1) return m;
+  }
+  return null;
+}
+
+const CLASS_EPS = ['EarningsPerShareDiluted', 'EarningsPerShareBasicAndDiluted'];
+/** What is kept of one filing in the cache (the instance itself is megabytes), enough to map it again without reading
+ *  it: the non-dimensional facts of the elements in its statements' calculations and of its per-share elements, their
+ *  labels, the statements' calculation arcs, and the listed class's EPS and diluted weighted shares. */
+export function candidates(inst, arcs, labels, meta) {
+  const st = arcs.filter((a) => roleKind(a.role)).map((a) => ({ role: String(a.role).split('/').pop(), kind: roleKind(a.role), from: a.from, to: a.to, weight: a.weight }));
+  const inCalc = new Set(st.flatMap((a) => [a.from, a.to])), facts = [], els = new Set();
+  for (const f of inst.facts) {
+    const c = inst.contexts.get(f.ctx);
+    if (!c || Object.keys(c.dims).length || c.typed || !f.unit || !(inCalc.has(f.el) || f.unit === 'USD/shares')) continue;
+    facts.push({ el: f.el, start: c.instant ? null : c.start, end: c.end, val: f.val, unit: f.unit });
+    els.add(f.el);
+  }
+  for (const a of st) { if (els.has(a.to)) els.add(a.from); }
+  const fy = inst.facts.find((f) => f.el === 'dei:DocumentFiscalYearFocus')?.val, fp = inst.facts.find((f) => f.el === 'dei:DocumentFiscalPeriodFocus')?.val;
+  const out = { v: 3, ...meta, fy: fy ? +fy : null, fp: fp ?? null, facts, labels: Object.fromEntries([...els].filter((e) => labels.has(e)).map((e) => [e, labels.get(e)])), arcs: st.filter((a) => els.has(a.to) || els.has(a.from)) };
+  // per share class: the dei trading symbols of each class, and EPS and weighted shares filed per class (resolved for the
+  // listed ticker at mapping time, classFacts, so one cached filing serves Berkshire's two tickers)
+  const one = (f) => { const c = inst.contexts.get(f.ctx); return c && Object.keys(c.dims).length === 1 ? c.dims.StatementClassOfStockAxis : null; };
+  out.symbols = inst.facts.filter((f) => f.el === 'dei:TradingSymbol' && one(f)).map((f) => ({ symbol: f.val, member: one(f) }));
+  out.classRows = inst.facts.filter((f) => CLASS_ROWS.has(f.el) && one(f) && !inst.contexts.get(f.ctx).instant)
+    .map((f) => { const c = inst.contexts.get(f.ctx); return { el: f.el, member: one(f), start: c.start, end: c.end, val: f.val, unit: f.unit }; });
+  out.anyDiluted = inst.facts.some((f) => /^us-gaap:(EarningsPerShare(Diluted|BasicAndDiluted)|WeightedAverageNumberOfDilutedSharesOutstanding)$/.test(f.el));
+  return out;
+}
+const CLASS_ROWS = new Set(['us-gaap:EarningsPerShareDiluted', 'us-gaap:EarningsPerShareBasicAndDiluted', 'us-gaap:EarningsPerShareBasic', 'us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding',
+  'us-gaap:WeightedAverageNumberOfSharesOutstandingBasic']);
+
+/** The listed class's EPS and diluted weighted shares of a filing's candidates: { cls, facts }. The class's figures are
+ *  filed under the ticker's member, or under one that names the same class (Berkshire's EquivalentClassBMember beside
+ *  its CommonClassBMember): matched on the class name alone, only when one member matches. */
+export function classFacts(c, ticker) {
+  const norm = (t) => String(t ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const cls = ticker ? (c.symbols ?? []).find((x) => norm(x.symbol) === norm(ticker))?.member ?? null : null;
+  if (!cls) return { cls: null, facts: [] };
+  const name = (m) => m.replace(/Member$/, '').replace(/Common|Equivalent|Stock|Shares?|Ordinary/gi, '').toLowerCase();
+  const ofClass = (el) => {
+    const rows = (c.classRows ?? []).filter((f) => f.el === el), own = rows.filter((f) => f.member === cls);
+    if (own.length) return own;
+    const same = rows.filter((f) => name(f.member) === name(cls));
+    return new Set(same.map((f) => f.member)).size === 1 ? same : [];
+  };
+  const row = (f, tag, how) => ({ tag, element: `${f.el} [${f.member}]`, how, start: f.start, end: f.end, val: f.val, unit: f.unit });
+  let eps = CLASS_EPS.map((t) => ofClass(`us-gaap:${t}`)).find((x) => x.length) ?? [], how = 'diluted EPS of the listed class';
+  let shares = ofClass('us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding'), showHow = 'diluted weighted shares of the listed class';
+  if (!eps.length && !c.anyDiluted) { eps = ofClass('us-gaap:EarningsPerShareBasic'); how = 'basic EPS of the listed class (the filing files no diluted EPS)'; }
+  if (!shares.length && !c.anyDiluted) { shares = ofClass('us-gaap:WeightedAverageNumberOfSharesOutstandingBasic'); showHow = 'basic weighted shares of the listed class (the filing files no diluted figures)'; }
+  return { cls, facts: [...eps.map((f) => row(f, 'EarningsPerShareDiluted', how)), ...shares.map((f) => row(f, 'WeightedAverageNumberOfDilutedSharesOutstanding', showHow))] };
+}
+
+/** The standard-line values of a filing's candidates (mapElements): { accn, form, filed, fy, fp, class, maps, facts:
+ *  [{ tag, element, how, start, end, val, unit }] }. Borrowing lines of one balance sheet are siblings: added into one
+ *  figure per kind and date. */
+export function mapCandidates(c, readTags = new Set(), ticker = null, own = new Set()) {
+  const labels = new Map(Object.entries(c.labels ?? {})), all = mapElements({ arcs: c.arcs ?? [], labels, facts: c.facts ?? [] }, readTags);
+  // revenue lines with no labelled total: their sum when they are the children of one parent (none the total of another),
+  // and the filing's statement holds no revenue the loader reads already
+  // ponytail: a part not filed for some period gives that period a smaller sum; check per period if it shows
+  const parts = all.filter((m) => m.line === 'revenue_part'), hasRevenue = all.some((m) => m.line === 'revenue') || (c.facts ?? []).some((f) => /^us-gaap:(Revenues|RevenueFromContractWithCustomer\w*|SalesRevenueNet)$/.test(f.el));
+  const maps = all.filter((m) => m.line !== 'revenue_part' || (!hasRevenue && new Set(parts.map((p) => p.parent)).size === 1));
+  const byEl = new Map(maps.map((m) => [m.element, m])), facts = [], debt = new Map();
+  // the loader's own us-gaap elements, as the filing's instance holds them (company facts can lack a period of them)
+  for (const f of c.facts ?? []) if (own.has(f.el)) facts.push({ tag: local(f.el), element: f.el, how: "the loader's own element, from the filing's instance", start: f.start, end: f.end, val: f.val, unit: f.unit });
+  for (const f of c.facts ?? []) {
+    const m = byEl.get(f.el);
+    if (!m || (m.line === 'borrowings') !== !f.start) continue;
+    const r = { tag: m.target, element: f.el, how: `${m.how}: "${m.label}"`, start: f.start, end: f.end, val: f.val, unit: f.unit };
+    // capex lines of one cash-flow statement are siblings in its investing total: added too
+    if (m.line === 'revenue_part' || m.line === 'capex') { const k = `${m.line}|${r.start}|${r.end}`, o = debt.get(k); debt.set(k, o ? { ...o, val: o.val + r.val, element: `${o.element} + ${r.element}`, how: `${o.how}; ${r.how}` } : r); continue; }
+    if (f.start) { facts.push(r); continue; }
+    const k = `${r.tag}|${r.end}`, o = debt.get(k);
+    debt.set(k, o ? { ...o, val: o.val + r.val, element: `${o.element} + ${r.element}`, how: `${o.how}; ${r.how}` } : r);
+  }
+  const { facts: _f, labels: _l, arcs: _a, symbols: _s, classRows: _c, anyDiluted: _d, ...meta } = c, cl = classFacts(c, ticker);
+  return { ...meta, class: cl.cls, maps: maps.map(({ line, target, element, label }) => ({ line, target, element, label })), facts: [...facts, ...debt.values(), ...cl.facts] };
+}
+
+/** candidates and their mapping in one step */
+export const extract = (inst, arcs, labels, ticker, meta, readTags = new Set()) => mapCandidates(candidates(inst, arcs, labels, meta), readTags, ticker);
+
+/** company facts with the extracts' values added under their standard tags, only for periods the field has nothing
+ *  for: `has(tag, unit, start, end)` says whether the loader already holds a value. Returns { cf, added: [...] }. */
+export function inject(cf, extracts, has) {
+  const g = { ...(cf.facts?.['us-gaap'] ?? {}) }, added = [];
+  for (const x of extracts) for (const f of x.facts ?? []) {
+    if (has(f.tag, f.unit, f.start, f.end)) continue;
+    const t = (g[f.tag] = { ...(g[f.tag] ?? {}), units: { ...(g[f.tag]?.units ?? {}) } });
+    const rows = (t.units[f.unit] = [...(t.units[f.unit] ?? [])]);
+    if (rows.some((r) => r.accn === x.accn && r.end === f.end && (r.start ?? null) === f.start)) continue;
+    rows.push({ ...(f.start ? { start: f.start } : {}), end: f.end, val: f.val, accn: x.accn, fy: x.fy, fp: x.fp, form: x.form, filed: x.filed, element: f.element });
+    added.push({ tag: f.tag, element: f.element, accn: x.accn, start: f.start, end: f.end, val: f.val });
+  }
+  return { cf: { ...cf, facts: { ...cf.facts, 'us-gaap': g } }, added };
+}

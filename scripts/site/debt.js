@@ -96,7 +96,7 @@ const CASH = ['CashCashEquivalentsAndShortTermInvestments', 'CashAndCashEquivale
 const days = (a, b) => (Date.parse(b) - Date.parse(a)) / 864e5
 const units = (cf, tag) => cf.facts?.['us-gaap']?.[tag]?.units ?? {}
 const newest = (rows) => rows.reduce((b, x) => (!b || x.filed > b.filed || (x.filed === b.filed && x.accn > b.accn) ? x : b), null)
-const fact = (x, tag) => x && { v: x.val, end: x.end, form: x.form, filed: x.filed, tag, accn: x.accn }
+const fact = (x, tag) => x && { v: x.val, end: x.end, form: x.form, filed: x.filed, tag, accn: x.accn, ...(x.element ? { element: x.element } : {}) }
 const yearLong = (x) => x.start && ANNUAL.test(x.form) && x.fp === 'FY' && days(x.start, x.end) >= 350 && days(x.start, x.end) <= 380
 const flow = (cf, tag, end) => fact(newest((units(cf, tag).USD ?? []).filter((x) => x.end === end && yearLong(x))), tag)
 const instant = (cf, tag, end) => fact(newest((units(cf, tag).USD ?? []).filter((x) => x.end === end && !x.start && PERIODIC.test(x.form))), tag)

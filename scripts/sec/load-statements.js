@@ -6,13 +6,24 @@
 //   index.json                       per symbol: domestic | foreign | none | no CIK | no XBRL facts, with its CIK
 //   foreign.txt                      the 20-F / 40-F / 6-K filers (another loader's job)
 // The output names the owner's stocks: it goes to the scratchpad only, never into the repository.
-// SEC is read through scripts/sec/fetch.js (cache, 4 requests a second at most, the contact header from the environment).
+// SEC is read through scripts/sec/fetch.js (cache, 3 requests a second at most, the contact header from the environment).
 // For the Q4 EPS (statements.js POST-HOC), the earnings releases of the last RELEASE_YEARS (default 4) fiscal years are read
 // too: the 8-K item 2.02 filing index and its exhibit 99.1.
+// POST-HOC (2026-12-01, after the comparison of Aziz Value on SEC statements): where company facts leave a line empty in
+// the site's window (the last 16 quarters and 10 fiscal years: revenue, capex, EPS, and borrowings in a quarter of a
+// company whose latest 10-K tags them), the filings that report those periods are read in their own XBRL (instance,
+// calculation and label linkbases from the filing index; scripts/sec/xbrl.js maps the company's own elements and the
+// listed share class), newest filing first, a filing's comparative columns counting for the periods they cover. Their
+// values are added under the standard tag for those periods only, each with its element and accession, and the
+// statements are built again. The instances are not cached (megabytes each); their extract is, as
+// xbrlx_<cik>_<accession>.json in the cache. What stays empty is counted per line in the stock's `ext.remaining`.
 import { readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { secGet } from './fetch.js';
-import { buildStatements, filerType, mergePredecessor, rowsOf, firstReport, releaseEps, applyReleases } from './statements.js';
+import { join } from 'node:path';
+import { buildStatements, filerType, mergePredecessor, rowsOf, firstReport, releaseEps, releaseRows, applyReleases, TAGS, span } from './statements.js';
+import { parseInstance, parseCalc, parseLabels, candidates, mapCandidates, inject } from './xbrl.js';
+import { balanceAt } from '../site/debt.js';
 
 const symbolsOf = (dir) => [...new Set(readdirSync(`${dir}/lists`).filter((f) => f.endsWith('.json'))
   .flatMap((f) => { const d = JSON.parse(readFileSync(`${dir}/lists/${f}`, 'utf8')); return (d.data ?? d).symbols ?? []; })
@@ -44,13 +55,14 @@ export function htmlToRows(html) {
 }
 
 /** The earnings releases (8-K item 2.02, exhibit 99.1) filed within 75 days after each of the last `years` fiscal-year
- *  ends whose Q4 EPS is derived: [{ end, accn, filed, eps: [diluted EPS figures it prints] }] */
+ *  ends whose Q4 EPS is derived (or, POST-HOC, missing): [{ end, accn, filed, doc, eps: [diluted EPS figures it prints],
+ *  rows: its diluted EPS and net income rows with every number (statements.js releaseRows) }] */
 export function releasesFor(s, sub, get, years = 4) {
   const r = sub?.filings?.recent, cik = +s.cik, out = [];
   if (!r) return out;
   for (const end of s.fin.ends.slice(-years)) {
     const i = s.fq.ends.indexOf(end);
-    if (i < 0 || !s.fq.series.eps[i].derived) continue;
+    if (i < 0 || !(s.fq.series.eps[i].derived || s.fq.series.eps[i].value == null)) continue;
     const j = r.form.findIndex((f, k) => f === '8-K' && /(^|,)\s*2\.02/.test(r.items?.[k] ?? '') && r.filingDate[k] > end && (Date.parse(r.filingDate[k]) - Date.parse(end)) / 864e5 <= 75);
     if (j < 0) continue;
     const acc = r.accessionNumber[j].replace(/-/g, ''), idx = get(`https://www.sec.gov/Archives/edgar/data/${cik}/${acc}/index.json`);
@@ -58,14 +70,117 @@ export function releasesFor(s, sub, get, years = 4) {
     // that prints a diluted EPS
     const names = (idx?.directory?.item ?? []).map((x) => x.name).filter((n) => /\.html?$/i.test(n) && !/index/i.test(n) && n !== r.primaryDocument[j] && !/^R\d+\.htm/i.test(n));
     for (const ex of [...names.filter((n) => /ex.?99|ex-?9\b|exhibit99/i.test(n)), ...names.filter((n) => !/ex.?99|ex-?9\b|exhibit99/i.test(n))].slice(0, 3)) {
-      const html = get(`https://www.sec.gov/Archives/edgar/data/${cik}/${acc}/${ex}`, false), eps = html ? releaseEps(htmlToRows(html)) : [];
-      if (eps.length) { out.push({ end, accn: r.accessionNumber[j], filed: r.filingDate[j], doc: ex, eps }); break; }
+      const html = get(`https://www.sec.gov/Archives/edgar/data/${cik}/${acc}/${ex}`, false), text = html ? htmlToRows(html) : '', eps = releaseEps(text);
+      if (eps.length) { out.push({ end, accn: r.accessionNumber[j], filed: r.filingDate[j], doc: ex, eps, rows: releaseRows(text) }); break; }
     }
   }
   return out;
 }
 
-function loadOne(t, cik, get, years = 4) {
+/** The company's first annual report (10-K, 10-K405, 10-KSB, 10-KT) in its submissions, older pages read when the recent
+ *  list's first one is from 2009 or later (earlier ones change nothing: XBRL facts start in 2009): { filed, period, accn }
+ *  or null. The site values a company as listed: fiscal years ending before this report's year are left out
+ *  (statements.js `listed`). A successor issuer (an 8-K12B or 8-K12G3 among its filings: a holding-company
+ *  reorganisation or redomicile, BlackRock 2024, Broadcom 2018) was listed before its own first 10-K: null. */
+export function firstTenK(sub, get) {
+  let first = null, successor = false;
+  const scan = (r) => r?.form?.forEach((f, i) => {
+    if (/^8-K12[BG]/.test(f)) successor = true;
+    if (/^10-K(405|SB|T)?$/.test(f) && (!first || r.filingDate[i] < first.filed)) first = { filed: r.filingDate[i], period: r.reportDate?.[i] || null, accn: r.accessionNumber[i] };
+  });
+  scan(sub?.filings?.recent);
+  for (const page of sub?.filings?.files ?? []) if (!first || (first.filed >= '2009-01-01' && page.filingFrom < first.filed)) scan(get(`https://data.sec.gov/submissions/${page.name}`));
+  return successor ? null : first;
+}
+
+export const WINDOW = 16, YEARS = 10; // ponytail: 10 fiscal years for the XBRL reading (each filing costs 4 requests at 3 a second); 16 if older years matter
+const v = (x) => Number.isFinite(x?.value);
+/** The lines company facts left empty in the site's window: [{ field, kind: 'q' | 'y', end }] (see the header) */
+export function gapsOf(s) {
+  const out = [], fin = ['bank', 'broker', 'insurer'].includes(s.kind), free = !(s.fin.series.total_debt.at(-1)?.value > 0);
+  for (const [p, kind] of [[s.fq, 'q'], [s.fin, 'y']]) for (let i = Math.max(0, p.labels.length - (kind === 'q' ? WINDOW : YEARS)); i < p.labels.length; i++) {
+    const has = (f) => v(p.series[f][i]), end = p.ends[i], ni = has('net_income');
+    if (ni && !has('revenue') && !p.series.revenue[i]?.refused) out.push({ field: 'revenue', kind, end });
+    if (!fin && has('cfo') && !has('capex')) out.push({ field: 'capex', kind, end });
+    if (ni && !has('eps') && !p.series.eps[i]?.refused) out.push({ field: 'eps', kind, end });
+    if (kind === 'q' && !free && has('total_assets') && !has('total_debt')) out.push({ field: 'borrowings', kind, end });
+  }
+  return out;
+}
+
+/** The filings to read for `gaps`, newest first (each filing's comparative columns cover the year before: a 10-K's
+ *  income and cash-flow statements cover three years, a 10-Q the same quarter a year earlier; balance sheets only
+ *  their own date): [{ accn, form, report, filed, primary }] */
+export function filingsFor(gaps, s, sub) {
+  const r = sub?.filings?.recent, all = [];
+  if (!r?.form) return all;
+  r.form.forEach((f, i) => { if (/^10-[KQ]$/.test(f) && +(r.isXBRL?.[i] ?? 1) && r.reportDate[i]) all.push({ accn: r.accessionNumber[i], form: f, report: r.reportDate[i], filed: r.filingDate[i], primary: r.primaryDocument[i] }); });
+  all.sort((a, b) => b.report.localeCompare(a.report));
+  const chosen = new Map(), near = (a, b) => Math.abs(span(a, b)) <= 10;
+  const covers = (f, end, kind) => kind === 'y' ? f.form === '10-K' && span(end, f.report) >= -10 && span(end, f.report) <= 741 : kind === 'b' ? near(f.report, end) : f.form === '10-Q' && (near(f.report, end) || Math.abs(span(end, f.report) - 364) <= 10);
+  const need = (end, kind) => {
+    if ([...chosen.values()].some((f) => covers(f, end, kind))) return;
+    const f = all.find((x) => covers(x, end, kind));
+    if (f) chosen.set(f.accn, f);
+  };
+  const yearEnd = (e) => s.fin.ends.some((y) => near(y, e));
+  for (const g of [...gaps].sort((a, b) => b.end.localeCompare(a.end))) {
+    if (g.field === 'borrowings') { need(g.end, 'b'); continue; }
+    if (g.kind === 'y') { need(g.end, 'y'); continue; }
+    if (!yearEnd(g.end)) { need(g.end, 'q'); continue; }
+    need(g.end, 'y'); // a fiscal Q4: the year from a 10-K, the nine months from the third quarter's 10-Q
+    const k = s.fq.ends.indexOf(g.end);
+    if (k > 0) need(s.fq.ends[k - 1], 'q');
+  }
+  return [...chosen.values()];
+}
+
+// the us-gaap elements the loader already reads (company facts hold them): not mapped again
+const READ = new Set([...Object.values(TAGS).flat(), 'LongTermDebtNoncurrent', 'LongTermDebtAndCapitalLeaseObligations', 'LongTermNotesPayable', 'DebtCurrent', 'LongTermDebtCurrent',
+  'LongTermDebtAndCapitalLeaseObligationsCurrent', 'NotesPayableCurrent', 'ShortTermBorrowings', 'CommercialPaper', 'OtherShortTermBorrowings', 'LongTermDebt',
+  'LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities', 'DebtLongtermAndShorttermCombinedAmount',
+  // read by rule as NOT these lines (statements.js header): acquisitions of oil and gas properties, businesses, intangibles
+  'PaymentsToAcquireOilAndGasProperty', 'PaymentsToAcquireBusinessesNetOfCashAcquired', 'PaymentsToAcquireIntangibleAssets', 'FinanceLeasePrincipalPayments'].map((t) => `us-gaap:${t}`));
+
+// the loader's own us-gaap lines, read from the filing's instance when company facts lack them for a period (POST-HOC:
+// a car-rental company's 10-Q for June 2026 files us-gaap:Revenues in its instance; company facts do not hold it)
+const DEBT_TAGS = ['LongTermDebtNoncurrent', 'LongTermDebtAndCapitalLeaseObligations', 'LongTermNotesPayable', 'DebtCurrent', 'LongTermDebtCurrent', 'LongTermDebtAndCapitalLeaseObligationsCurrent',
+  'NotesPayableCurrent', 'ShortTermBorrowings', 'CommercialPaper', 'OtherShortTermBorrowings', 'LongTermDebt', 'LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities', 'DebtLongtermAndShorttermCombinedAmount'];
+const OWN = new Set([...TAGS.revenue, ...TAGS.revenue_fin, ...TAGS.capex_ppe, ...TAGS.eps, ...DEBT_TAGS].map((t) => `us-gaap:${t}`));
+
+/** One filing's values for the standard lines (xbrl.js mapCandidates), its candidates from the cache or read from its
+ *  instance and linkbases (those not cached) */
+export function filingExtract(cik, f, ticker, get, cacheDir) {
+  const acc = f.accn.replace(/-/g, ''), file = cacheDir ? join(cacheDir, `xbrlx_${+cik}_${acc}.json`) : null;
+  if (file && existsSync(file)) { const c = JSON.parse(readFileSync(file, 'utf8')); if (c.v === 3 || (c.v === 2 && !c.class)) return c.none ? c : mapCandidates(c, READ, ticker, OWN); } // v2 without a class: no class rows kept
+  const base = `https://www.sec.gov/Archives/edgar/data/${+cik}/${acc}/`, idx = get(`${base}index.json`);
+  const names = (idx?.directory?.item ?? []).map((x) => x.name);
+  const inst = names.find((n) => /_htm\.xml$/i.test(n)) ?? names.find((n) => /\.xml$/i.test(n) && !/(_cal|_def|_lab|_pre)\.xml$|FilingSummary|MetaLinks/i.test(n));
+  // linkbases: their own files, else embedded in the schema (.xsd), as newer filings have them
+  const xsd = names.find((n) => /\.xsd$/i.test(n)), cal = names.find((n) => /_cal\.xml$/i.test(n)) ?? xsd, lab = names.find((n) => /_lab\.xml$/i.test(n)) ?? xsd;
+  let out;
+  if (!inst) out = { v: 3, accn: f.accn, form: f.form, filed: f.filed, none: 'no XBRL instance in the filing index', facts: [] };
+  else {
+    const xml = get(base + inst, false, { store: false });
+    const calText = cal ? get(base + cal, false, { store: false }) ?? '' : '', labText = lab === cal ? calText : lab ? get(base + lab, false, { store: false }) ?? '' : '';
+    const arcs = parseCalc(calText), labels = parseLabels(labText);
+    out = candidates(parseInstance(xml ?? ''), arcs, labels, { accn: f.accn, form: f.form, filed: f.filed, report: f.report, instance: inst });
+  }
+  if (file) writeFileSync(file, JSON.stringify(out));
+  return out.none ? out : mapCandidates(out, READ, ticker, OWN);
+}
+
+/** whether the loader already holds a value for (tag's line, period): the line's whole tag list, or a balance sheet's debt */
+export function holdsFor(cf) {
+  const lines = {};
+  for (const chain of [[...TAGS.revenue, ...TAGS.revenue_fin], TAGS.capex_ppe, TAGS.eps, TAGS.diluted_shares]) for (const t of chain) lines[t] = chain;
+  return (tag, unit, start, end) => {
+    if (!start) return balanceAt(cf, end).debt != null;
+    return (lines[tag] ?? [tag]).some((t) => rowsOf(cf, t, unit).some((x) => x.start === start && x.end === end));
+  };
+}
+
+export function loadOne(t, cik, get, years = 4, cacheDir = null) {
   const sub = get(`https://data.sec.gov/submissions/CIK${cik}.json`);
   const type = filerType(sub);
   if (type !== 'domestic') return { row: { cik, type, name: sub?.name ?? null } };
@@ -73,7 +188,27 @@ function loadOne(t, cik, get, years = 4) {
   if (!cf?.facts) return { row: { cik, type: 'no XBRL facts', name: sub?.name ?? null } };
   const old = predecessorOf(cf, get);
   if (old) cf = mergePredecessor(cf, old);
-  const s = buildStatements(cf, { sic: sub?.sic ?? null, ipo: firstReport(sub) });
+  const listed = firstTenK(sub, get)?.period ?? null, opts = { sic: sub?.sic ?? null, ipo: firstReport(sub), listed };
+  let s = buildStatements(cf, opts);
+  // the gaps, from the filings' own XBRL
+  // (a second round when the first one changes what is a gap: borrowings found in a 10-K make its 10-Qs' missing ones gaps)
+  const gaps = gapsOf(s);
+  if (gaps.length && process.env.XBRL !== '0') {
+    const read = new Map(), holds = holdsFor(cf);
+    let left = gaps, added = [];
+    for (let round = 0; round < 2 && left.length; round++) {
+      const fresh = filingsFor(left, s, sub).filter((f) => !read.has(f.accn));
+      if (!fresh.length) break;
+      for (const f of fresh) read.set(f.accn, filingExtract(cik, f, t, get, cacheDir));
+      const r = inject(cf, [...read.values()], holds);
+      added = r.added;
+      if (added.length) s = buildStatements(r.cf, opts);
+      left = gapsOf(s);
+    }
+    const count = (gs) => gs.reduce((c, g) => ({ ...c, [g.field]: (c[g.field] ?? 0) + 1 }), {}), extracts = [...read.values()];
+    s.ext = { gaps: count(gaps), filings: extracts.length, unread: extracts.filter((x) => x.none).length, added: added.length, maps: [...new Map(extracts.flatMap((x) => x.maps ?? []).map((m) => [`${m.line}|${m.element}`, m])).values()],
+      classes: [...new Set(extracts.map((x) => x.class).filter(Boolean))], remaining: count(left) };
+  }
   if (years) applyReleases(s, (s.releases = releasesFor(s, sub, get, years)));
   return { row: { cik, type, name: s.name, sic: s.sic, kind: s.kind, quarters: s.fq.labels.length, years: s.fin.labels.length, ...(old ? { predecessor: s.predecessor.cik } : {}) }, s };
 }
@@ -91,13 +226,13 @@ function main() {
   for (const [i, sym] of symbols.entries()) {
     const t = sym.split(':')[1], cik = cikOf[t] ?? cikOf[t.replace('.', '-')] ?? cikOf[t.replace('/', '-')];
     if (!cik) { index[sym] = { type: 'no CIK' }; continue; }
-    const { row, s } = loadOne(t, cik, get, years);
+    const { row, s } = loadOne(t, cik, get, years, cacheDir);
     index[sym] = row;
     if (s) writeFileSync(`${out}/stocks/${sym.replace(/[^A-Za-z0-9._-]/g, '_')}.json`, JSON.stringify({ sym, at, ...s }));
     process.stderr.write(`\r${i + 1}/${symbols.length} ${sym}        `);
   }
   const golden = existsSync('test/fixtures/sec-golden.json') ? Object.keys(JSON.parse(readFileSync('test/fixtures/sec-golden.json', 'utf8')).companies ?? {}) : [];
-  for (const t of golden) { const { s } = loadOne(t, cikOf[t], get, years); if (s) writeFileSync(`${out}/golden/${t}.json`, JSON.stringify({ sym: t, at, ...s })); }
+  for (const t of golden) { const { s } = loadOne(t, cikOf[t], get, years, cacheDir); if (s) writeFileSync(`${out}/golden/${t}.json`, JSON.stringify({ sym: t, at, ...s })); }
   writeFileSync(`${out}/index.json`, JSON.stringify(index, null, 1));
   const by = (k) => Object.entries(index).filter(([, r]) => r.type === k).map(([s]) => s);
   writeFileSync(`${out}/foreign.txt`, by('foreign').join('\n') + '\n');

@@ -20,8 +20,10 @@
 //             checked the same way.
 //   gaps      (POST-HOC, the coordinator's point 10) a period with net income but no revenue, or with CFO but no capex
 //             (a non-financial company), or with net income but no CFO, or with no EPS at all: company facts leave out
-//             a company's own extension tags (NVDA's fiscal 2018 capex). Counted per field; not filled from the filing's
-//             own XBRL instance yet.
+//             a company's own extension tags (NVDA's fiscal 2018 capex). Counted per field over the whole history.
+//             POST-HOC 2026-12-01: the loader now fills gaps in the site's window from the filings' own XBRL
+//             (scripts/sec/xbrl.js); the summary's statements.xbrl counts that window's gaps before and after it, and
+//             statements.refused the values the loader refused, by reason.
 //   gross     a FILED gross profit = filed revenue - filed cost of revenue, within rounding (1.5 units).
 //   balance   total assets = liabilities-and-equity (exactly, within rounding), and = total liabilities + total equity
 //             (+ temporary equity when tagged), within rounding; no total-liabilities tag: not checkable, counted apart.
@@ -375,13 +377,32 @@ function main() {
   // per-field bands of the TradingView comparison, and what the statements carry
   const tvBands = {};
   for (const rs of Object.values(results)) for (const r of rs) if (r.check === 'tv' && r.band) { const b = (tvBands[r.field] ??= {}); b[r.band] = (b[r.band] ?? 0) + 1; }
-  const stats = { q4Eps: { release: 0, derived: 0, releaseDiffers: 0 }, restatedValues: 0, preIpoStocks: 0, splits: 0, splitStocks: 0, predecessor: 0, kinds: {} };
+  const stats = { q4Eps: { release: 0, derived: 0, releaseDiffers: 0, releaseHow: {}, releaseRestated: 0, missing: 0 }, restatedValues: 0, preIpoStocks: 0, splits: 0, splitStocks: 0, predecessor: 0, kinds: {},
+    // POST-HOC 2026-12-01: the window's gaps before and after the filings' own XBRL (scripts/sec/xbrl.js), values refused
+    xbrl: { stocks: 0, filings: 0, unread: 0, added: 0, gaps: {}, remaining: {}, remainingStocks: {}, classes: 0 }, refused: {}, refusedStocks: 0, scaledShares: 0, listedDrop: 0 };
+  const add = (o, k, n = 1) => { o[k] = (o[k] ?? 0) + n; };
   for (const st of stocks) {
     stats.kinds[st.kind] = (stats.kinds[st.kind] ?? 0) + 1;
     if (st.ipo) stats.preIpoStocks += 1;
     if (st.predecessor) stats.predecessor += 1;
     stats.splits += st.splits.length; if (st.splits.length) stats.splitStocks += 1;
-    for (const end of st.fin.ends) { const e = st.fq.series.eps[st.fq.ends.indexOf(end)]; if (!e || e.value == null) continue; if (e.release === true) stats.q4Eps.release += 1; else if (e.derived) stats.q4Eps.derived += 1; if (e.release?.differs) stats.q4Eps.releaseDiffers += 1; }
+    for (const end of st.fin.ends) {
+      const e = st.fq.series.eps[st.fq.ends.indexOf(end)];
+      if (!e) continue;
+      if (e.value == null) { stats.q4Eps.missing += 1; continue; }
+      if (e.release === true) { stats.q4Eps.release += 1; add(stats.q4Eps.releaseHow, e.how ?? 'agrees'); } else if (e.derived) stats.q4Eps.derived += 1;
+      if (e.release?.differs) stats.q4Eps.releaseDiffers += 1;
+      if (e.release?.restated) stats.q4Eps.releaseRestated += 1;
+    }
+    if (st.ext) {
+      const x = stats.xbrl; x.stocks += 1; x.filings += st.ext.filings; x.unread += st.ext.unread; x.added += st.ext.added; if (st.ext.classes?.length) x.classes += 1;
+      for (const [f, k] of Object.entries(st.ext.gaps ?? {})) add(x.gaps, f, k);
+      for (const [f, k] of Object.entries(st.ext.remaining ?? {})) { add(x.remaining, f, k); add(x.remainingStocks, f); }
+    }
+    for (const r of st.refused ?? []) add(stats.refused, `${r.field}: ${r.reason.replace(/[\d.,]+/g, 'N').replace(/\(.*?\)/g, '').slice(0, 70)}`);
+    if (st.refused?.length) stats.refusedStocks += 1;
+    if (st.scaled?.length) stats.scaledShares += 1;
+    if ((st.notes ?? []).some((x) => /before its first 10-K/.test(x))) stats.listedDrop += 1;
     for (const p of [st.fq, st.fin]) for (const v of Object.values(p.series)) for (const x of v) if (x.restated) stats.restatedValues += 1;
   }
   writeFileSync(`${out}/validation-report.txt`, lines.join('\n') + '\n');

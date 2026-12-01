@@ -14,6 +14,11 @@
 //                  counting 0 there gave Oracle a net debt of $6.7B for $132B (its 10-Qs tag no borrowings). The second
 //                  run's rule (debt-free = no borrowings in any period) left 116 stocks without a net debt, most of them
 //                  companies that had repaid an old loan.
+//                  POST-HOC (2026-12-01, after the comparison of Aziz Value on SEC statements): (1) EPS goes in
+//                  unrounded (net income to common / diluted weighted shares) when it rounds to the filed cents, as
+//                  TradingView keeps it, else the filed figure (epsValue): the engine's share history is net income /
+//                  EPS, and on the cents alone a small EPS moved it by a quarter or more. (2) A latest 10-K that tags
+//                  borrowings of 0 is debt-free as well (a memory maker repaid its loans; its next 10-Q tags none).
 //                  Only the SEC's numbers go in ({ value }), no TradingView value is kept beside them: a field the SEC
 //                  output lacks for a period is null there, and the engine treats it as not reported.
 //   window         the same years and quarters the TradingView save covered (from its first label on; with no save,
@@ -34,6 +39,15 @@ import path from 'node:path'
 
 export const FIELDS = ['revenue', 'gross_profit', 'net_income', 'eps', 'fcf', 'ebitda', 'total_debt']
 const val = (x) => (Number.isFinite(x?.value) ? x.value : null)
+/** The EPS the engine reads (POST-HOC 2026-12-01): the unrounded figure (net income to common / diluted weighted shares)
+ *  when it rounds to the filed cents, as TradingView keeps it, else the filed figure. The engine's share history is net
+ *  income / EPS: on the cents alone it moved a company with a small EPS by up to 25% a year (0.01 a share). */
+export const epsValue = (x) => {
+  const e = val(x), u = x?.unrounded
+  if (e == null || !Number.isFinite(u)) return e
+  return x.derived || Math.abs(u - e) <= 0.005 / (x.split ?? 1) + 1e-9 ? u : e
+}
+const num = (k, x) => (k === 'eps' ? epsValue(x) : val(x))
 const toUnix = (d) => (d ? Date.parse(d + 'T00:00:00Z') / 1000 : null)
 const qn = (l) => { const m = /^Q([1-4]) (\d{4})$/.exec(l ?? ''); return m ? +m[2] * 4 + +m[1] : null }
 
@@ -43,12 +57,13 @@ const debtAt = (series, i, free) => {
   const d = val(series.total_debt?.[i]), l = val(series.leases?.[i])
   return d == null && (!free || (l == null && val(series.total_assets?.[i]) == null)) ? null : (d ?? 0) + (l ?? 0)
 }
-/** no borrowings tagged at the latest fiscal year end (the latest 10-K) */
-export const debtFree = (sec) => val(sec.fin?.series?.total_debt?.at(-1)) == null
+/** no borrowings tagged at the latest fiscal year end (the latest 10-K), or borrowings of 0 there (POST-HOC 2026-12-01:
+ *  a memory maker repaid its loans and tagged 0; its next 10-Q tags none, and that is not "not reported") */
+export const debtFree = (sec) => !(val(sec.fin?.series?.total_debt?.at(-1)) > 0)
 
 /** One SEC history ({ labels, ends, series }) in the page's shape, kept to indexes `keep`. */
 function shape(h, keep, free) {
-  return { labels: keep.map((i) => h.labels[i]), series: Object.fromEntries(FIELDS.map((k) => [k, keep.map((i) => ({ value: k === 'total_debt' ? debtAt(h.series, i, free) : val(h.series[k]?.[i]) }))])) }
+  return { labels: keep.map((i) => h.labels[i]), series: Object.fromEntries(FIELDS.map((k) => [k, keep.map((i) => ({ value: k === 'total_debt' ? debtAt(h.series, i, free) : num(k, h.series[k]?.[i]) }))])) }
 }
 
 /** The indexes of `labels` on or after TradingView's first label (`first`), else the last 16. */
@@ -78,7 +93,7 @@ export function secTtm(fq, free = false) {
   while (i >= 0 && val(s.revenue?.[i]) == null && val(s.eps?.[i]) == null && val(s.net_income?.[i]) == null) i -= 1
   if (i < 3 || n[i] - n[i - 3] !== 3 || new Set(n.slice(i - 3, i + 1)).size !== 4) return none
   const w = [i - 3, i - 2, i - 1, i]
-  const sum = (k) => { const v = w.map((j) => val(s[k]?.[j])); return v.every((x) => x != null) ? v.reduce((a, b) => a + b, 0) : null }
+  const sum = (k) => { const v = w.map((j) => num(k, s[k]?.[j])); return v.every((x) => x != null) ? v.reduce((a, b) => a + b, 0) : null }
   const rev = sum('revenue'), gp = sum('gross_profit'), debt = debtAt(s, i, free), cash = val(s.cash_sti?.[i])
   return {
     earnings_per_share_diluted_ttm: sum('eps'), net_income_ttm: sum('net_income'), total_revenue_ttm: rev, free_cash_flow_ttm: sum('fcf'),
