@@ -157,7 +157,7 @@ footer{font:400 12px/1.7 var(--f);color:var(--axt)}
 .keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px 24px;margin-top:10px}
 .key{min-width:0}
 .key span{display:block;font:400 12.5px/1.4 var(--f);color:var(--mut)}
-.key b{font:700 20px var(--f);font-variant-numeric:tabular-nums}
+.key b{font:700 20px var(--f);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .key em{display:block;font:400 12.5px/1.45 var(--f);font-style:normal;color:var(--axt)}
 #idxList{display:flex;flex-direction:column;gap:16px}
 
@@ -529,7 +529,6 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   <p class="src" id="shotMsg"></p>
 </dialog>
 
-<!--ROUGH--><script src="https://cdn.jsdelivr.net/npm/roughjs@4.6.6/bundled/rough.js"></script><!--/ROUGH-->
 <script>
 ;(() => {
   const SNAP = /*DATA*/null, DETAILS = /*DETAILS*/null
@@ -1221,10 +1220,11 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     const n = p.ret.length, m0 = idxOf(p.from), mOf = (i) => { const m = m0 + i; return `${Math.floor(m / 12)}-${String(m % 12 + 1).padStart(2, '0')}` }
     const full = (x) => `${x >= 0 ? '+' : '−'}${Math.abs(100 * x).toFixed(0)}%`
     const target = (1 + p.base[n - 1]) ** (12 / Math.max(1, n - 1)) - 1 // what 8% a year plus inflation came to, a year
-    el.innerHTML = `<h2 class="claim">${esc(`${what} ${p.cagr >= 0 ? 'grew' : 'fell'} ${yr(p.cagr)} a year since ${mon(p.from)}, ${Math.abs(p.cagr - target) < 0.005 ? 'in line with' : p.beat ? 'ahead of' : 'behind'} 8% plus inflation`)}</h2>
-      <p class="sub">Price growth since ${mon(p.from)} (no dividends) against 8% a year on top of US consumer prices, which came to ${yr(target)} a year</p>
+    const short = n - 1 < 24, tot = p.ret[n - 1], realTot = (1 + p.real) ** p.years - 1 // under 24 months: the total change, not a yearly rate
+    el.innerHTML = `<h2 class="claim">${esc(short ? `${what} ${tot >= 0 ? 'rose' : 'fell'} ${yr(tot)} since ${mon(p.from)}, ${p.beat ? 'ahead of' : 'behind'} 8% a year plus inflation over the same ${n - 1} months` : `${what} ${p.cagr >= 0 ? 'grew' : 'fell'} ${yr(p.cagr)} a year since ${mon(p.from)}, ${Math.abs(p.cagr - target) < 0.005 ? 'in line with' : p.beat ? 'ahead of' : 'behind'} 8% plus inflation`)}</h2>
+      <p class="sub">${short ? `Price change since ${mon(p.from)} (no dividends), ${n - 1} months: too short a time for a yearly rate to mean much, so the total is given. 8% a year on top of US consumer prices came to ${yr(p.base[n - 1])} over those months` : `Price growth since ${mon(p.from)} (no dividends) against 8% a year on top of US consumer prices, which came to ${yr(target)} a year`}</p>
       <div class="vwrap"><svg role="img" aria-label="Price, the 8% plus inflation line and the 40% under the real peak line"></svg><div class="vtip" hidden></div></div>
-      <div class="tiles">${tilesHtml([[rate(p.real), 'a year after inflation'], [p.dd >= -0.005 ? 'At its peak' : rate(p.dd), `against its inflation-adjusted peak today; its deepest was ${rate(p.worst)}`],
+      <div class="tiles">${tilesHtml([short ? [rate(realTot), `after inflation, over ${n - 1} months`] : [rate(p.real), 'a year after inflation'], [p.dd >= -0.005 ? 'At its peak' : rate(p.dd), `against its inflation-adjusted peak today; its deepest was ${rate(p.worst)}`],
         [`${p.longest} ${plural(p.longest, 'month')}`, `its longest stay more than 40% under that peak${p.longest > 36 ? ', over the 36-month limit' : p.longest ? ', within the 36-month limit' : ''}${p.under ? `; it is there now, for ${p.under} ${plural(p.under, 'month')}` : ''}`]])}</div>
       <div class="src">${esc(src)}</div>`
     const svg = el.querySelector('svg'), tip = el.querySelector('.vtip'), W = box(svg, innerWidth < 700 ? 250 : 300), H = svg.clientHeight, small = W < 560, L = 44, R = small ? 112 : 170, T0 = 12, B = H - 26
@@ -1237,7 +1237,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     svg.innerHTML = `${ticks.map((m) => T(L - 8, Y(m - 1) + 4, 'ax', m === 1 ? 'start' : `×${m}`, 'end')).join('')}
       <path d="${line(p.floor)}" fill="none" stroke="${C.ctx}" stroke-width="1.5" stroke-linejoin="round"/><path d="${line(p.base)}" fill="none" stroke="${C.bench}" stroke-width="1" stroke-dasharray="5 5"/>
       <path d="${line(p.ret)}" fill="none" stroke="${C.acc}" stroke-width="2.6" stroke-linejoin="round"/><line class="cross" y1="${T0}" y2="${B}" stroke="${C.bench}" visibility="hidden"/>
-      ${endLabels(W - R + 10, [{ y: Y(p.ret[n - 1]), cls: 'focus', lines: [name, `${rate(p.cagr)} a year`] }, { y: Y(p.floor[n - 1]), cls: 'ctxl', lines: [small ? '40% under peak' : '40% under its real peak'] }, { y: Y(p.base[n - 1]), cls: 'bench', lines: ['8% + inflation'] }], T0, B)}${yearTicks(m0, m0 + n - 1, (m) => X(m - m0), W - L - R, H - 6)}`
+      ${endLabels(W - R + 10, [{ y: Y(p.ret[n - 1]), cls: 'focus', lines: [name, short ? (small ? rate(tot) : `${rate(tot)} since ${mon(p.from)}`) : `${rate(p.cagr)} a year`] }, { y: Y(p.floor[n - 1]), cls: 'ctxl', lines: [small ? '40% under peak' : '40% under its real peak'] }, { y: Y(p.base[n - 1]), cls: 'bench', lines: ['8% + inflation'] }], T0, B)}${yearTicks(m0, m0 + n - 1, (m) => X(m - m0), W - L - R, H - 6)}`
     const cross = svg.querySelector('.cross')
     svg.onpointermove = (e) => {
       const r = svg.getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, Math.round(((e.clientX - r.left) * W / r.width - L) / (W - L - R) * (n - 1)))), x = X(i)
@@ -1387,7 +1387,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     $('bbCap').textContent = `Orange: the fiscal years the yearly rate is measured over (${fromY} to ${lastY}); grey: the years before${b.now ? ' and the count today' : ''}. Falling bars mean the company is retiring shares, so each share left owns more of it. Not shown yet: buyback programmes it has announced for the future.`
   }
   function drawKeys(o, d) {
-    const show = (r) => (r.unit === 'money' ? big(o, r.v) : r.unit === 'price' ? money(o, r.v) : r.unit === '%' ? `${r.v.toFixed(1)}%` : r.unit === 'years' ? `${r.v.toFixed(1)} years` : r.v.toFixed(r.v >= 100 ? 0 : 1))
+    const show = (r) => (r.unit === 'money' ? big(o, r.v) : r.unit === 'price' ? money(o, r.v) : r.unit === '%' ? `${r.v.toFixed(1).replace('-', '−')}%` : r.unit === 'years' ? `${r.v.toFixed(1)} years` : r.v.toFixed(r.v >= 100 ? 0 : 1).replace('-', '−'))
     const extra = [d.ind ? { label: 'Industry', text: d.ind } : null, d.score != null ? { label: 'Quality score (the stocks page, out of 10)', text: d.score.toFixed(1) } : null,
       d.earn * 1000 > Date.now() ? { label: 'Next results', text: new Date(d.earn * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) } : { label: 'Next results', why: 'No date is announced yet' }].filter(Boolean)
     const all = [...d.key.map((r) => (r.v == null ? { label: r.label, why: r.why } : { label: r.label, text: show(r) })), ...extra], have = all.filter((r) => r.text != null).length

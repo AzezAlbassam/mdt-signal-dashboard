@@ -81,7 +81,7 @@ updating (Shariah weekly, market series and the W3 indicators daily). Propose to
 update steps (daily for market.js and prices that still work; after the weekly Shariah refresh for the verdicts) and
 create it only on his yes; a daily task was refused once because he had not asked for it in so many words.
 
-**W5. Small faults already known.** (2026-11-30: the PDF blank sheet is gone with the PDF redesign below.) The PDF of a stock with a debt panel has a blank sheet before it; on a phone the
+**W5. DONE 2026-12-01. Small faults already known.** (2026-11-30: the PDF blank sheet is gone with the PDF redesign below. 2026-12-01: key numbers wrap a long industry name and print a minus sign; under 24 months the growth panel gives the total change, not a yearly rate; rough.js removed.) The PDF of a stock with a debt panel has a blank sheet before it; on a phone the
 Key numbers panel scrolls sideways on a long industry name; key numbers print a hyphen for negative percentages; a
 stock listed under two years is still annualised ("fell 58.5% a year"): do not annualise under 24 months, say the
 total change instead; rough.js is still loaded but unused (needs `scripts/site/build.js`).

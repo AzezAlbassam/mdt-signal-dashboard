@@ -99,7 +99,6 @@ const mk = (i) => {
     await page.route('http://az.test/**', (r) => {
       const u = new URL(r.request().url()).pathname
       if (u === '/') return r.fulfill({ contentType: 'text/html', body: fs.readFileSync(path.join(out, 'index.html'), 'utf8') })
-      if (u === '/rough.js') return r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(out, 'rough.js'), 'utf8') })
       if (u === '/__/firebase/init.js') return r.fulfill({ contentType: 'text/javascript', body: fake(mode) })
       if (u.startsWith('/__/firebase/')) return r.fulfill({ contentType: 'text/javascript', body: '' })
       return r.fulfill({ status: 404, body: '' })

@@ -25,7 +25,6 @@ const LOADER = `
 <script src="/__/firebase/${FIREBASE}/firebase-auth.js"></script>
 <script src="/__/firebase/${FIREBASE}/firebase-firestore.js"></script>
 <script src="/__/firebase/init.js"></script>
-<script src="rough.js"></script>
 <script>
 ;(() => {
   const $ = (id) => document.getElementById(id)
@@ -64,7 +63,6 @@ export function hostedPage(template) {
   const swap = (a, b) => { if (t.split(a).length !== 2) throw new Error(`build mark not found exactly once: ${a.slice(0, 50)}`); t = t.replace(a, () => b) }
   const cut = (from, to, b) => { const i = t.indexOf(from), j = t.indexOf(to, i); if (i < 0 || j < 0) throw new Error(`build mark missing: ${from}`); t = t.slice(0, i) + b + t.slice(j + to.length) }
   cut('<!--PILL-->', '<!--/PILL-->', '<button class="btn sm" id="out" type="button">Sign out</button>')
-  cut('<!--ROUGH-->', '<!--/ROUGH-->', '')
   swap("${/*PREVIEW*/'This is a first preview of how the site will look. '}", '')
   swap('<div class="wrap" lang="en">', `${GATE}\n<div class="wrap" lang="en" id="app" hidden>`)
   swap(';(() => {\n  const SNAP = /*DATA*/null, DETAILS = /*DETAILS*/null\n  const getDetail = async (sym) => DETAILS?.[bucketOf(sym)]?.[sym] ?? null\n', 'window.azStart = (SNAP, getDetail) => {\n')
@@ -76,6 +74,5 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const out = process.argv[2] ?? 'site/public'
   fs.mkdirSync(out, { recursive: true })
   fs.writeFileSync(path.join(out, 'index.html'), hostedPage(fs.readFileSync('site/azizvalue.template.html', 'utf8')))
-  fs.copyFileSync('scripts/cards/sketch/rough.js', path.join(out, 'rough.js'))
   console.log(`${out}/index.html built`)
 }
