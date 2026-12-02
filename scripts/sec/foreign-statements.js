@@ -524,22 +524,18 @@ export function arbitrate(merged) {
 // POST-HOC 2026-12-02: maxFilings 80 -> 500. A company that files many large 6-Ks (Hong Kong announcements, buyback reports:
 // a recruiting platform's 176 in three years) used its 80 on the last six months and never reached its older results releases, so its
 // quarters stopped short (Q4 2025 revenue missing); the reading still stops once the quarters are covered.
-// POST-HOC 2026-12-02 (Job A): twelve quarters (six half years) of their own releases, and three years before the newest
-// (was eight and four, 800 days): a carmaker's Q3 2026 6-K, read once the loaders re-read new filings, moved its newest
-// quarter on, and its 2024 releases (their balance sheets, the 2023 quarters in their year-earlier columns) were no longer
-// read. Three years is the window of `since`.
 export function htmlDocs(cik, sub, get, { ccy, fyeMonth = 12, since, minSize = 60e3, want = 12, maxFilings = 500 } = {}) {
   const r = sub?.filings?.recent ?? {}, docs = [], ends = new Set(), own = new Set(), skipped = [];
   docs.skipped = skipped;
   let newest = null; // { months, end } of the newest period a document reports as its own
   const covered = () => {
     if (!newest) return false;
-    const n = newest.months === 6 ? 6 : 12;
+    const n = newest.months === 6 ? 4 : 8;
     return Array.from({ length: n }, (_, k) => snap(monthsBack(newest.end, k * newest.months + 1).replace(/-01$/, '-28'))).every((e) => own.has(`${newest.months}|${e}`));
   };
   const picks = (r.form ?? []).map((f, i) => i).filter((i) => /^6-K/.test(r.form[i]) && r.filingDate[i] >= since && r.size[i] >= minSize).slice(0, maxFilings);
   for (const i of picks) {
-    if (ends.size >= want && (covered() || (newest && r.filingDate[i] < addDays(newest.end, -1100)))) break;
+    if (ends.size >= want && (covered() || (newest && r.filingDate[i] < addDays(newest.end, -800)))) break;
     const dir = `https://www.sec.gov/Archives/edgar/data/${+cik}/${r.accessionNumber[i].replace(/-/g, '')}/`, filed = r.filingDate[i];
     for (const it of get(`${dir}index.json`)?.directory?.item ?? []) {
       if (!/\.htm$/i.test(it.name) || /index|^R\d+\.htm$/i.test(it.name) || +it.size > 12e6) continue;
