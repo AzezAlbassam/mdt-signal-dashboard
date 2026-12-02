@@ -646,7 +646,7 @@ function ttmFromQuarters(resp) {
     const m = /^Q([1-4]) (\d{4})$/.exec(label)
     if (!m) return
     const v = (k) => (Number.isFinite(s[k]?.[i]?.value) ? s[k][i].value : null)
-    qs.push({ label, n: Number(m[2]) * 4 + Number(m[1]), rev: v('revenue'), ni: v('net_income'), eps: v('eps'), fcf: v('fcf'), ebitda: v('ebitda'), gp: v('gross_profit'), debt: v('total_debt') })
+    qs.push({ label, n: Number(m[2]) * 4 + Number(m[1]), rev: v('revenue'), ni: v('net_income'), eps: v('eps'), fcf: v('fcf'), ebitda: v('ebitda'), gp: v('gross_profit'), debt: v('total_debt'), sh: filedCount(s, i) })
   })
   // POST-HOC (2026-10-21): TradingView sometimes repeats a label (UNH: … Q1 2026, Q3 2026, Q3 2026;
   // 12 of 665 saved files). Quarters come oldest first, so then they are numbered by position back
@@ -665,7 +665,12 @@ function ttmFromQuarters(resp) {
     const w = qs.slice(i - 3, i + 1)
     // Four consecutive quarters, the last one reported (a listed but empty quarter is not).
     if (w[3].n - w[0].n !== 3 || (w[3].rev == null && w[3].eps == null && w[3].ni == null)) continue
-    out.push({ label: w[3].label, n: w[3].n, rev: sum(w, 'rev'), ni: sum(w, 'ni'), eps: sum(w, 'eps'), fcf: sum(w, 'fcf'), ebitda: sum(w, 'ebitda'), gp: sum(w, 'gp'), debt: w[3].debt })
+    // POST-HOC 2026-12-02: `filed`, the mean of the four quarters' filed weighted diluted counts (SEC series only), the
+    // twelve months' count in liveContext in place of net income / EPS. None when a quarter has no count, or when the four
+    // are more than 2x apart: a quarter's count slipped in scale (an ADR's 0.2M among 174.5M), or an Up-C's count switches
+    // between its Class A shares and every unit as the exchange is anti-dilutive or not (196M, then 75M)
+    const sh = sum(w, 'sh'), lo = Math.min(...w.map((q) => q.sh ?? 0)), hi = Math.max(...w.map((q) => q.sh ?? 0))
+    out.push({ label: w[3].label, n: w[3].n, rev: sum(w, 'rev'), ni: sum(w, 'ni'), eps: sum(w, 'eps'), fcf: sum(w, 'fcf'), ebitda: sum(w, 'ebitda'), gp: sum(w, 'gp'), debt: w[3].debt, filed: sh != null && hi <= 2 * lo ? sh / 4 : null })
   }
   // POST-HOC (2026-10-22): the cash-flow statement and balance sheet can come out weeks after the
   // income statement (JNJ Q3 2026: revenue and EPS in, FCF, EBITDA and debt null). Until then the
@@ -711,11 +716,13 @@ function liveContext(funds, ttm, month, sharesNow = null, fyEnd = null) {
   // left the recent quarters empty (RZLV: Q2 2024 against FY2025, SHMD Q4 2023, LU Q4 2024).
   if (!ttm?.length || Number(ttm.at(-1).label.slice(-4)) < (funds.at(-1)?.year ?? 0)) return { state: fyState, f0: null, f1: null, yoy: null, period: null }
   const avail = ttm.map((_, i) => addMonths(month, -3 * (ttm.length - 1 - i)))
-  const sharesOf = (t) => (t.eps && t.ni && Math.sign(t.eps) === Math.sign(t.ni) ? t.ni / t.eps : null)
+  // POST-HOC 2026-12-02: the filed diluted count where the twelve months carry one (ttmFromQuarters `filed`, SEC series);
+  // net income / EPS is wrong wherever net income is not EPS's numerator (preferred dividends, warrant gains)
+  const sharesOf = (t) => (pos(t.filed) ? t.filed : t.eps && t.ni && Math.sign(t.eps) === Math.sign(t.ni) ? t.ni / t.eps : null)
   // POST-HOC (2026-11-10, audit 1.4b): a twelve-month count more than 1.5× away from at least half of its
   // four neighbours (an EPS sum near zero: CVNA Q3 2024 gave 10,000M shares and a P/S of 37 among 2.4–3.5;
   // MCHP 545M → 61M → 446M) takes the nearest good count, and that record's EPS is restated on it.
-  const counts = cleanCounts(ttm.map((t) => (Math.abs(t.eps ?? 0) >= 0.005 ? sharesOf(t) : null)))
+  const counts = cleanCounts(ttm.map((t) => (pos(t.filed) || Math.abs(t.eps ?? 0) >= 0.005 ? sharesOf(t) : null)))
   const state = (mk) => {
     const base = fyState(mk)
     let i = -1
@@ -897,11 +904,25 @@ function parseFundamentals(resp) {
     // to the parent beside a diluted loss per share), the filed weighted diluted shares when the series has them (the SEC
     // statements, scripts/site/shadow.js; TradingView's saves have none, so nothing changes for them). Not where EPS or net
     // income is missing: an EPS refused for disagreeing with net income / shares leaves its count in doubt.
-    const filed = v('diluted_shares')
-    const shares = eps && ni ? (Math.sign(eps) === Math.sign(ni) ? ni / eps : filed > 0 ? filed : null) : null
+    // POST-HOC 2026-12-02: where both are there, the filed weighted diluted count is the year's shares, net income / EPS
+    // only the fallback: net income is not EPS's numerator where preferred or deemed dividends or warrant gains come out
+    // of it (ARRY's 2025: 71.1M against 152.5M filed; HTZ's 2022: 612M against 403M). Not a filed count more than 3x
+    // from every neighbouring year's filed count (a scale slip; the loader has already put every count on today's split
+    // basis), nor one marked as not the filed EPS's denominator (scripts/site/shadow.js: one share class of several).
+    const filed = filedCount(s, i), calc = eps && ni && Math.sign(eps) === Math.sign(ni) ? ni / eps : null
+    const nb = [filedCount(s, i - 1), filedCount(s, i + 1)].filter(pos)
+    const trusted = filed != null && !(nb.length && nb.every((n) => filed > 3 * n || filed < n / 3))
+    const shares = eps && ni ? (trusted && calc != null ? filed : calc ?? (pos(v('diluted_shares')) ? v('diluted_shares') : null)) : null
     out.push({ year, eps, rev: v('revenue'), fcf: v('fcf'), ebitda: v('ebitda'), debt: v('total_debt'), ni, shares, gp: v('gross_profit') })
   })
   return out.sort((a, b) => a.year - b.year)
+}
+
+/** POST-HOC 2026-12-02: the filed weighted diluted count of period i (SEC series; TradingView's carry none), null when
+ *  missing or marked as not the filed EPS's denominator (`notEpsBasis`, scripts/site/shadow.js). */
+function filedCount(series, i) {
+  const x = series.diluted_shares?.[i]
+  return pos(x?.value) && !x.notEpsBasis ? x.value : null
 }
 
 /** Compound annual growth over the last (up to) 3 values, as the Pine script's cagr(). */

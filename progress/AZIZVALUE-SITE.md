@@ -684,6 +684,7 @@ filing, a decided definition, or a value missing in the SEC data that the page n
   TradingView ones kept under another name as the way back), teach the page not to overwrite them with a TradingView
   save, and show the SEC reasons on the page; the Shariah screen reads its own SEC inputs and is not affected. Not done:
   it changes his own tool and needs his yes.
+- Share counts (POST-HOC 2026-12-02): a fiscal year's shares are the filed weighted diluted count (`diluted_shares`), a twelve months' the mean of its four quarters' filed counts (when within 2x of each other); net income / EPS only as the fallback (TradingView's saves, a year's count over 3x from every neighbouring year's, or a count shadow.js marks as not the filed EPS's denominator, e.g. one class's count of a two-class company); engine/fairvalue.js, test/filed-shares.test.js.
 
 
 ## Delisted, acquired and renamed companies (2026-12-01, plan D2)

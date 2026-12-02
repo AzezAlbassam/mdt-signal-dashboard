@@ -92,6 +92,14 @@ export function cell(k, series, i, free) {
     return { value, basis: 'continuing operations', total: num(k, x), ...(value == null ? { why: k === 'eps' ? series.eps_continuing?.[i]?.refused ?? 'discontinued operations in the period, and no continuing-operations EPS filed or derivable' : 'discontinued operations in the period, and no net income to common to take them from' } : {}) }
   }
   const value = num(k, x)
+  // POST-HOC 2026-12-02: the engine takes the filed diluted count as the period's shares (engine/fairvalue.js filedCount),
+  // so a count that is not the filed EPS's own denominator is marked and the engine keeps net income / EPS: net income to
+  // common over it must give the filed diluted EPS within 0.8x-1.25x (a two-class company whose tag holds one class's
+  // count: 35M against 118M over both). Not tested under 10 cents of EPS, where the cents alone are that far off.
+  if (k === 'diluted_shares' && value > 0) {
+    const nic = val(series.net_income_common?.[i]), e = epsValue(series.eps?.[i]), r = nic != null && Math.abs(e ?? 0) >= 0.1 ? nic / value / e : null
+    if (r != null && !(r >= 0.8 && r <= 1.25)) return { value, notEpsBasis: `net income to common over this count is ${r.toFixed(2)}x the filed diluted EPS, so it is not the denominator of that EPS` }
+  }
   return value == null ? { value, why: x?.refused ?? x?.missing ?? emptyWhy(k, series, i) } : { value }
 }
 /** POST-HOC (2026-12-01, the switch: every value missing in the SEC data shows its reason): why a cell the loader left
