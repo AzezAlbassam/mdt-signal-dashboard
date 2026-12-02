@@ -119,8 +119,12 @@ const DOCS = {
   NVO: { fye: 12, ccy: 'DKK', docs: [['nvo-2026q3-report.htm', '2026-11-04', '0001628280-26-069805']] },
   SPOT: { fye: 12, ccy: 'EUR', docs: [['spot-2026q3-statements.htm', '2026-10-22', '0001628280-26-066889'], ['spot-2026h1-cashflow.htm', '2026-08-04', '0001628280-26-052543'], ['spot-2025q4-release.htm', '2026-02-10', '0001140361-26-004482']] },
   GLOB: { fye: 12, ccy: 'USD', docs: [['glob-2026q3-release.htm', '2026-11-19', '0001104659-26-130143']] },
+  // (POST-HOC 2026-12-02, second round)
+  DQ: { fye: 12, ccy: 'USD', docs: [['dq-2026q3-release.htm', '2026-10-29', '0001104659-26-119887']] },
+  HIMX: { fye: 12, ccy: 'USD', docs: [['himx-2026q3-release.htm', '2026-11-05', '0001171843-26-007146']] },
+  SKM: { fye: 12, ccy: 'KRW', docs: [['skm-2026q2-statements.htm', '2026-09-16', '0001193125-26-392477']] },
 };
-test('golden fixture: six companies, every value with its document and line', () => {
+test('golden fixture: nine companies, every value with its document and line', () => {
   assert.deepEqual(Object.keys(golden).sort(), Object.keys(DOCS).sort());
   for (const [t, g] of Object.entries(golden)) for (const v of g.values) assert.match(v.where, /\S/, `${t} ${v.field}`);
 });

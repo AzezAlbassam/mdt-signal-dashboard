@@ -39,7 +39,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { join } from 'node:path';
 import { secInputs, debtAt, instantAt } from '../../engine/sec-facts.js';
 import { estimateInterest } from '../../engine/shariah.js';
-import { tables, textTables, text, period, scaleOf, clean, rowValues, isYear, headerOver, extract, merge, quarterly, snap, adsRatio } from './foreign.js';
+import { tables, textTables, text, period, scaleOf, clean, rowValues, isYear, headerOver, extract, merge, quarterly, snap, adsRatio, adsFromAnnual } from './foreign.js';
 import { cacheKey } from './fetch.js';
 
 const days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
@@ -341,22 +341,37 @@ export const annualOf = (sub) => { const r = sub?.filings?.recent ?? {}; const i
 // R1), else `more` ([ratio, source, an ADS named?]: the 6-K text, the EPS printed per share and per ADS), else the latest
 // 8-A12B (the registration of the US security: SK hynix's 'each representing one-tenth of a common share'); plain shares
 // on the cover with no ADS named anywhere: 1. Returns (more = []) => { k, src } (k null: unknown).
+// POST-HOC 2026-12-01 (second round; 11 ADSs had no ratio although their 20-F states it): after `more`, the annual
+// report's own document (foreign.js adsFromAnnual: the Section 12(b) table of its cover, else every present-tense
+// statement of the ratio, all agreeing; the quote kept in `src`), before the 8-A12B. A company with no annual report yet
+// (listed this year) whose latest 8-A12B registers ordinary or common shares and names no depositary share: 1 (Bending
+// Spoons' 'Title of each class to be so registered: Ordinary shares, no par value'). The annual report's document is read
+// also where the cover names no ADS, before 'plain shares: 1'.
 export function adsFor(cik, sub, get, today = new Date().toISOString().slice(0, 10)) {
   const annual = annualOf(sub), rec = sub?.filings?.recent ?? {};
   const cover = annual ? get(`https://www.sec.gov/Archives/edgar/data/${+cik}/${annual.accession.replace(/-/g, '')}/R1.htm`, false) : null;
   const coverText = cover ? text(cover) : '';
   const coverRatio = adsRatio(coverText), coverAds = /depositary|\bADSs?\b|\bADRs?\b/i.test(coverText);
+  const annualDoc = () => {
+    const i = annual ? (rec.accessionNumber ?? []).indexOf(annual.accession) : -1;
+    const h = i < 0 || !rec.primaryDocument?.[i] ? null : get(`https://www.sec.gov/Archives/edgar/data/${+cik}/${annual.accession.replace(/-/g, '')}/${rec.primaryDocument[i]}`, false);
+    return h ? adsFromAnnual(text(h)) : null;
+  };
   const eightA = () => {
     // ponytail: only an 8-A12B of the last three years (an older one may predate a ratio change: Daqo's of 2010 read 6)
     const i = (rec.form ?? []).findIndex((f, j) => f === '8-A12B' && rec.filingDate[j] >= addDays(today, -3 * 365));
     const h = i < 0 ? null : get(`https://www.sec.gov/Archives/edgar/data/${+cik}/${rec.accessionNumber[i].replace(/-/g, '')}/${rec.primaryDocument[i]}`, false);
-    return h ? adsRatio(text(h)) : null;
+    const t = h ? text(h) : '';
+    return { k: adsRatio(t), plain: !!t && !/depositary|\bADSs?\b|\bADRs?\b/i.test(t) && /registered[\s\S]{0,200}\b(ordinary|common) shares\b/i.test(t) };
   };
   return (more = []) => {
     for (const [k, src] of [[coverRatio, 'cover R1'], ...more]) if (k > 0) return { k, src };
+    const a = annualDoc(); // (also where the cover names no ADS: a cover without the 12(b) titles says nothing either way)
+    if (a) return { k: a.k, src: a.quote };
     const e = eightA();
-    if (e) return { k: e, src: 'latest 8-A12B' };
-    return annual && !coverAds && !more.some(([, , named]) => named) ? { k: 1, src: 'cover: shares, no ADS named' } : { k: null, src: 'unknown' };
+    if (e.k) return { k: e.k, src: 'latest 8-A12B' };
+    if (!annual && e.plain && !more.some(([, , n]) => n)) return { k: 1, src: 'latest 8-A12B: ordinary shares registered, no depositary share named (no annual report yet)' };
+    return annual && !coverAds && !more.some(([, , n]) => n) ? { k: 1, src: 'cover: shares, no ADS named' } : { k: null, src: 'unknown' };
   };
 }
 

@@ -379,28 +379,28 @@ threshold or reason is written a second time in `scripts/site/` or in the templa
    are completed the next day (the graph uses only weeks all 12 hold). `node scripts/site/rrg.js` prints this week's
    reading. Then snapshot, seal, push.
 3. The statements, from the SEC (the DEFAULT since 2026-12-01; section "Statements from the SEC" below). THE FOLDER, from
-   2026-12-01 (the switch to the foreign filers' statements): `<scratchpad>/secstmt/out-foreign2`, the US 10-K/10-Q
+   2026-12-02 (the foreign filers' second round; out-foreign2 before it, from 2026-12-01): `<scratchpad>/secstmt/out-foreign3`, the US 10-K/10-Q
    filers AND the foreign filers in one `stocks/` folder; every command of this step and `--statements` name it (the old
    `<scratchpad>/secstmt/out` holds the US filers only: the way back for the foreign ones is `--statements` that folder).
-   `node scripts/sec/load-statements.js <scratchpad>/sdb <scratchpad>/secstmt/out-foreign2 <scratchpad>/secstmt/cache
+   `node scripts/sec/load-statements.js <scratchpad>/sdb <scratchpad>/secstmt/out-foreign3 <scratchpad>/secstmt/cache
    <scratchpad>/sdb/azsec/hand.json` (SEC_USER_AGENT in the environment, never printed; at most 3 requests a second;
    about 600 US stocks: from the cache in a few minutes, after new 10-Qs and 10-Ks an hour or more of SEC reading), then
    the foreign filers (20-F/40-F/6-K, since 2026-12-01), ALWAYS, on the same folder, after the US loader:
-   `node scripts/sec/foreign-statements.js <scratchpad>/secstmt/out-foreign2 <scratchpad>/secstmt/cache` (SEC_USER_AGENT;
+   `node scripts/sec/foreign-statements.js <scratchpad>/secstmt/out-foreign3 <scratchpad>/secstmt/cache` (SEC_USER_AGENT;
    FRED's daily rates; about 30 minutes from an empty cache, a few minutes from the cache). It must end with
-   "golden: TSM 7/7, ASML 8/8, BABA 7/7, NVO 8/8, SPOT 9/9, GLOB 2/2" (the hand-read figures of
+   "golden: TSM 7/7, ASML 8/8, BABA 7/7, NVO 8/8, SPOT 9/9, GLOB 2/2, DQ 4/4, HIMX 3/3, SKM 3/3" (the hand-read figures of
    test/fixtures/sec-foreign/golden-statements.json); a golden miss: stop and report, and delete the foreign files from
    `<out>/stocks` (`<out>/foreign.json` lists them under `site: true`) so the site keeps TradingView's saves for them.
-   Then `node scripts/sec/validate.js <scratchpad>/secstmt/out-foreign2 <scratchpad>/sdb` (read its summary: the golden companies
+   Then `node scripts/sec/validate.js <scratchpad>/secstmt/out-foreign3 <scratchpad>/sdb` (read its summary: the golden companies
    must still match to the dollar).
    Then `node scripts/build-stocks-page.js`, then `NODE_PATH=$(npm root -g) node scripts/site/compute.cjs --statements
-   <scratchpad>/secstmt/out-foreign2 <scratchpad>/sdb <scratchpad>/computed.json` (it prints how many stocks are on the SEC; the
+   <scratchpad>/secstmt/out-foreign3 <scratchpad>/sdb <scratchpad>/computed.json` (it prints how many stocks are on the SEC; the
    way back to TradingView's saved statements for every stock is `--statements none`; without the flag it stops), then `node scripts/site/sector.js <scratchpad>/computed.json <scratchpad>/sdb
    <scratchpad>/sdb/azsector/hand.json` (SEC_USER_AGENT; set the document azsector/rows from <scratchpad>/sdb/azsector/rows.json),
    then `node scripts/site/snapshot.js <scratchpad>/computed.json <scratchpad>/sdb/azsector/rows.json > <scratchpad>/snapshot.json`.
    The plain files stay in the scratchpad: never commit them.
    Then the Shariah acceptance test, on the same statements: `NODE_PATH=$(npm root -g) node scripts/site/compute.cjs
-   --statements <scratchpad>/secstmt/out-foreign2 --shariah-check <scratchpad>/sdb <scratchpad>/snapshot.json` must end with
+   --statements <scratchpad>/secstmt/out-foreign3 --shariah-check <scratchpad>/sdb <scratchpad>/snapshot.json` must end with
    "No difference".
 4. `node scripts/site/seal.js site/data/public-key.pem <scratchpad>/snapshot.json > site/data/snapshot.enc.json`,
    commit, push. The workflow uploads it; the site shows it on the next visit.
@@ -538,6 +538,17 @@ filing, a decided definition, or a value missing in the SEC data that the page n
   Shariah interest test open while its lending (Monee) is inside revenue, Globant's D&A summed over its two lines and its
   "Capital expenditures" read, Wheaton's depletion as D&A, Nu's Managerial P&L kept out of revenue, flows at the average
   rate, 6-K share counts checked against net income / EPS, Sohu's quarterly discontinued operations.
+  SECOND ROUND, 2026-12-02 (`scripts/sec/foreign-statements.js` header items 8-15, foreign.js and foreign-shariah.js
+  inline POST-HOC notes, tests in `test/sec-foreign-round2.test.js`; three more companies in the golden fixture, DQ, HIMX
+  and SKM, read by hand): 42 of the 105 foreign filers on their SEC statements (27 before), folder out-foreign3, built as
+  build-rev10 in the scratchpad. What changed: the ADS ratio read from the 20-F's own document where its cover XBRL
+  omits it (all 11 refused for that now have one); a printed EPS whose numerator is not net income stands when a second
+  print confirms it; the table reader's misreads found per company (losses printed positive, a nine-month block inside
+  a quarter's table, month-span headers, share counts in ADSs, note numbers, dilutive-share rows, summaries rounded to
+  billions); arithmetic breaks ties between documents; half-year reporters can go on the site on their last two half
+  years (scripts/site/shadow.js halfTtm: no quarters, the twelve months labelled as two halves; one does today). Each
+  company still left out keeps its reason in `<out>/foreign.json`. KSPI stays out: the tenge is not on FRED H.10, and the
+  National Bank of Kazakhstan, the IMF and the BIS cannot be reached from this environment (the proxy refuses them).
   OPEN, the owner's decision: Wheaton's mineral stream purchases ("Mineral stream interests" in investing) are NOT read
   as capex, so its free cash flow stays empty; TradingView counts them (its FCF is negative). Say yes to count them and
   the reader adds that line for streaming and royalty companies.
@@ -631,8 +642,8 @@ Liu, Nissim and Thomas 2002; the filings; the peer lists) is in the scratchpad `
   ANT's post-IPO cash, debt and shares, the peer lists with reasons, the disclosure line for ANT). Private: never
   committed. `sector.js` reads it from `<export>/azsec/listed.json` and writes the L rows with its own (azsector/rows);
   `aziz.js` values them; `snapshot.js` carries `ly`; the page draws the panel "An early valuation: listed recently".
-  `sector.js` reads peers' borrowings from `<scratchpad>/secstmt/out-foreign2/stocks` (the same folder as `--statements`;
-  `secstmt/out/stocks` when that folder is missing).
+  `sector.js` reads peers' borrowings from `<scratchpad>/secstmt/out-foreign3/stocks` (the same folder as `--statements`;
+  out-foreign2, then `secstmt/out/stocks` when that folder is missing).
 - To add a company to L's valued list: read its prospectus figures and pick its peers by hand, with a reason each, into
   `azsec/listed` BEFORE its first run. Without a peer list it shows its reason and no value.
 - First run, 2026-12-01 (prices of 1 Dec, 14:06 UTC, i.e. the 30 Nov close; peers' saved quotes of 27 Nov): $SPCX $18.86
