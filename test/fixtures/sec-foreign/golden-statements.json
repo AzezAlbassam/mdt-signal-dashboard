@@ -1,5 +1,5 @@
 {
-  "note": "Golden values for the foreign filers' statements (scripts/sec/foreign-statements.js), read by hand on 2026-12-01 from each company's latest 6-K results exhibit at www.sec.gov (the document itself, viewed as plain table rows, not through the reader), in the reporting currency and its full units (the document's 'in thousands' or 'in millions' applied). A quarter the document prints only year to date (a cash-flow line) is the printed nine months less the six months printed in the previous quarter's 6-K, both named in `where`. `unit` is the printed rounding (1e3 for thousands, 1e6 for millions): the check allows half of it, EPS 0.0051. `ads`: ordinary shares per US-listed security. Five household names, chosen for their paths: TSMC (TWD, Taiwan-IFRS tables), ASML (EUR, US GAAP, a 52/53-week quarter, the figures in a slide deck's text layer), Alibaba (CNY, US GAAP press release, fiscal year to March, 8 shares an ADS), Novo Nordisk (DKK, IFRS, 'DKK million' and '9M 2026' headers), Spotify (EUR, IFRS interim statements). Added POST-HOC 2026-12-01: Spotify's Q4 2025 diluted EPS from its Q4 results deck, and Globant (USD, IFRS, its D&A on two lines of one reconciliation). Public companies only.",
+  "note": "Golden values for the foreign filers' statements (scripts/sec/foreign-statements.js), read by hand on 2026-12-01 from each company's latest 6-K results exhibit at www.sec.gov (the document itself, viewed as plain table rows, not through the reader), in the reporting currency and its full units (the document's 'in thousands' or 'in millions' applied). A quarter the document prints only year to date (a cash-flow line) is the printed nine months less the six months printed in the previous quarter's 6-K, both named in `where`. `unit` is the printed rounding (1e3 for thousands, 1e6 for millions): the check allows half of it, EPS 0.0051. `ads`: ordinary shares per US-listed security. Five household names, chosen for their paths: TSMC (TWD, Taiwan-IFRS tables), ASML (EUR, US GAAP, a 52/53-week quarter, the figures in a slide deck's text layer), Alibaba (CNY, US GAAP press release, fiscal year to March, 8 shares an ADS), Novo Nordisk (DKK, IFRS, 'DKK million' and '9M 2026' headers), Spotify (EUR, IFRS interim statements). Added POST-HOC 2026-12-01: Spotify's Q4 2025 diluted EPS from its Q4 results deck, and Globant (USD, IFRS, its D&A on two lines of one reconciliation). Public companies only. Added POST-HOC 2026-12-02 (second round), read by hand from the plain text of each document: Daqo (USD, 5 shares an ADS stated in its 20-F, its share counts printed in ADSs), Himax (USD, revenue printed as two parts with an unlabelled total), SK Telecom (KRW, five-ninths of a share an ADS).",
   "companies": {
     "TSM": {
       "cik": "0001046179", "ccy": "TWD", "ads": 5,
@@ -64,6 +64,28 @@
       "cik": "0001557860", "ccy": "USD", "ads": 1,
       "values": [
         { "field": "da", "period": "Q3 2026", "end": "2026-09-30", "value": 37867000, "unit": 2e3, "where": "https://www.sec.gov/Archives/edgar/data/1557860/000110465926130143/tm2630201d1_ex99-1.htm (EX-99.1) | Supplemental Non-IFRS Financial Information | Depreciation and amortization expense: 12,675 in the reconciliation of adjusted gross profit + 25,192 in the reconciliation of selling, general and administrative expenses | three months ended September 30, 2026 (USD thousands) (added POST-HOC 2026-12-01: the reader had taken 25,192 alone)" }
+      ]
+    },
+    "DQ": {
+      "cik": "0001477641", "ccy": "USD", "ads": 5,
+      "values": [
+        { "field": "revenue", "period": "Q3 2026", "end": "2026-09-30", "value": 194153000.0, "unit": 1000.0, "where": "https://www.sec.gov/Archives/edgar/data/1477641/000110465926119887/tm2628527d1_ex99-1.htm | Unaudited Condensed Consolidated Statements of Operations (US dollars in thousands, except ADS and per ADS data) | Revenues | Three months ended Sep. 30, 2026" },
+        { "field": "net_income", "period": "Q3 2026", "end": "2026-09-30", "value": -52852000.0, "unit": 1000.0, "where": "same statement | Net loss attributable to Daqo New Energy Corp. shareholders (52,852)" },
+        { "field": "eps", "period": "Q3 2026", "end": "2026-09-30", "value": -0.156, "where": "same statement | Loss per ADS Diluted (0.78), over the 5 ordinary shares an ADS represents (20-F 2025 cover, Section 12(b)): -0.156 a share" }
+      ]
+    },
+    "HIMX": {
+      "cik": "0001342338", "ccy": "USD", "ads": 2,
+      "values": [
+        { "field": "revenue", "period": "Q3 2026", "end": "2026-09-30", "value": 246752000.0, "unit": 1000.0, "where": "https://www.sec.gov/Archives/edgar/data/1342338/000117184326007146/exh_991.htm | Statements of Profit or Loss (Amounts in Thousands of U.S. Dollars) | Revenues from third parties, net 246,719 + Revenues from related parties, net 33 = the unlabelled total 246,752 | Three Months Ended September 30, 2026" },
+        { "field": "net_income", "period": "Q3 2026", "end": "2026-09-30", "value": 18587000.0, "unit": 1000.0, "where": "same statement | Profit attributable to Himax Technologies, Inc. stockholders" }
+      ]
+    },
+    "SKM": {
+      "cik": "0001015650", "ccy": "KRW", "ads": 0.5555555555555556,
+      "values": [
+        { "field": "net_income", "period": "Q2 2026", "end": "2026-06-30", "value": 470623000000.0, "unit": 1000000.0, "where": "https://www.sec.gov/Archives/edgar/data/1015650/000119312526392477/d141168d6k.htm | condensed consolidated interim statements of income (in millions of won) | Profit for the period attributable to: Owners of the Parent Company | Three-month period ended June 30, 2026" },
+        { "field": "eps", "period": "Q2 2026", "end": "2026-06-30", "value": 2185, "where": "same statement | Diluted earnings per share (in won)" }
       ]
     }
   }

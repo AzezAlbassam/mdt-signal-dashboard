@@ -41,6 +41,12 @@
 //                  POST-HOC (2026-12-01, fourth round): (f) in a period with discontinued operations and no diluted share
 //                  count, net income is net income to common less discontinued operations (continuing EPS's numerator),
 //                  not empty; an empty continuing EPS says the loader's own reason when it refused it.
+//                  POST-HOC (2026-12-02, the foreign filers' second round): a company that reports HALF YEARS (a foreign
+//                  filer whose file says foreign.freq 'half-year', its halves in `fh`: scripts/sec/foreign-statements.js) has
+//                  no quarters: q.fq is left empty (the engine then reads its fiscal years, never a quarter made up from a
+//                  half), and the quote's twelve months are its last two half years, consecutive, added up (halfTtm:
+//                  labelled 'H1 2026 + H2 2025'); debt and cash are those of the latest balance sheet at or before the newer
+//                  half's end. secInfo says the twelve months are two half years.
 //   window         the same years and quarters the TradingView save covered (from its first label on; with no save,
 //                  the last 16, the page's own length), so a longer SEC history does not move a median by itself.
 //   period ends    cache.fyEnd and q.fqEnd are the SEC's last fiscal-year and quarter ends; fetchedAt is when the SEC
@@ -110,16 +116,19 @@ const LINE = { revenue: 'sales', gross_profit: 'gross profit', net_income: 'net 
  *  (secTtm) and the latest fiscal year; `fin`: no fiscal year; `ttm`: no four consecutive quarters }, hist: { <line>:
  *  the sentence for the newest empty cell among the last 6 fiscal years, the history the models' usual multiples read } }. */
 export function secInfo(sec, free = debtFree(sec)) {
-  const q = sec.fq ?? { labels: [], ends: [], series: {} }, y = sec.fin ?? { labels: [], ends: [], series: {} }, why = {}, hist = {}
-  const t = secTtm(q, free), M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  const half = isHalf(sec)
+  const q = (half ? sec.fh : sec.fq) ?? { labels: [], ends: [], series: {} }, y = sec.fin ?? { labels: [], ends: [], series: {} }, why = {}, hist = {}
+  const t = half ? halfTtm(sec, free) : secTtm(q, free), M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
   // a period by its end date (the labels are calendar quarters; a fiscal quarter can end in another month)
   const on = (d, l) => (d ? `${+d.slice(8, 10)} ${M[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}` : l)
-  if (!t.secTtm) why.ttm = q.labels.length ? `the last twelve months cannot be added up: no four consecutive quarters with results up to the quarter ended ${on(q.ends?.at(-1), q.labels.at(-1))}` : 'the last twelve months cannot be added up: no quarter is filed'
+  if (!t.secTtm) why.ttm = half ? `the last twelve months cannot be added up: no two consecutive half years with results up to the half year ended ${on(q.ends?.at(-1), q.labels.at(-1))}` : q.labels.length ? `the last twelve months cannot be added up: no four consecutive quarters with results up to the quarter ended ${on(q.ends?.at(-1), q.labels.at(-1))}` : 'the last twelve months cannot be added up: no quarter is filed'
+  if (half && t.secTtm) why.halves = `It reports half years, not quarters: its last twelve months are the half years ${t.secTtm.from} and ${t.secTtm.to} added up`
   const bare = sec.tenKNoXbrl?.at(-1) // POST-HOC (fourth round): a 10-K filed without XBRL data is not "no 10-K yet"
   if (!y.labels.length) why.fin = bare ? `its annual report (10-K for the year ended ${on(bare.period)}, filed ${on(bare.filed)}) was filed without XBRL data, so the SEC's data holds no fiscal year to value` : 'its SEC filings hold no annual report (10-K) yet, so there is no fiscal year to value'
-  const qi = t.secTtm ? [3, 2, 1, 0].map((d) => q.labels.indexOf(t.secTtm.to) - d).reverse() : []
+  const qi = t.secTtm ? (half ? [1, 0] : [3, 2, 1, 0]).map((d) => q.labels.indexOf(t.secTtm.to) - d).reverse() : []
   for (const k of Object.keys(LINE)) {
-    const spots = [...qi.map((i) => [q, i, `the quarter ended ${on(q.ends?.[i], q.labels[i])}`]), ...(y.labels.length ? [[y, y.labels.length - 1, `the fiscal year ended ${on(y.ends?.at(-1), y.labels.at(-1))}`]] : [])]
+    // (the half years hold the flows only; a half-year reporter's EBITDA and debt are read from its fiscal years)
+    const spots = [...(half && !HALF_LINES.has(k) ? [] : qi).map((i) => [q, i, `the ${half ? 'half year' : 'quarter'} ended ${on(q.ends?.[i], q.labels[i])}`]), ...(y.labels.length ? [[y, y.labels.length - 1, `the fiscal year ended ${on(y.ends?.at(-1), y.labels.at(-1))}`]] : [])]
     for (const [h, i, label] of spots) {
       const c = cell(k, h.series, i, free)
       if (c.value == null) { why[k] = `In its SEC filings, ${LINE[k]} for ${label} is left empty: ${c.why ?? (k === 'total_debt' ? 'no borrowings are tagged for that date' : 'not tagged')}`; break }
@@ -166,11 +175,11 @@ function windowOf(labels, first, order) {
 /** The page's documents q/<sym> and cache/<sym> with the SEC series in place of TradingView's. */
 export function secDocs(sym, tvQ, tvCache, sec) {
   const fy = windowOf(sec.fin.labels, tvCache?.fin?.labels?.[0], (l) => (Number.isInteger(+l) ? +l : null))
-  const fq = windowOf(sec.fq.labels, tvQ?.fq?.labels?.[0], qn)
+  const fq = isHalf(sec) ? [] : windowOf(sec.fq.labels, tvQ?.fq?.labels?.[0], qn) // (a half-year reporter: no quarters)
   const free = debtFree(sec), fin = fy.length ? shape(sec.fin, fy, free) : null, at = Date.parse(sec.at ?? '') || null
   const sources = sec.meta?.ebitda?.definition ? { sources: { ebitda: sec.meta.ebitda.definition } } : {}
   const cache = { ...(tvCache ?? { sym }), ...sources, fin, fyEnd: fy.length ? toUnix(sec.fin.ends[fy.at(-1)]) : null, missing: !fin, ...(at ? { fetchedAt: at } : {}), statements: 'sec' }
-  const q = { ...(tvQ ?? { sym }), ...sources, fq: fq.length ? shape(sec.fq, fq, free) : null, fqEnd: fq.length ? toUnix(sec.fq.ends[fq.at(-1)]) : null, ...(at ? { fetchedAt: at } : {}), statements: 'sec' }
+  const q = { ...(tvQ ?? { sym }), ...sources, fq: fq.length ? shape(sec.fq, fq, free) : null, fqEnd: fq.length ? toUnix(sec.fq.ends[fq.at(-1)]) : isHalf(sec) ? toUnix(sec.fh?.ends?.at(-1)) : null, ...(at ? { fetchedAt: at } : {}), statements: 'sec' }
   return { q, cache }
 }
 
@@ -194,6 +203,30 @@ export function secTtm(fq, free = false) {
   }
 }
 
+export const isHalf = (sec) => sec?.foreign?.freq === 'half-year' && !!sec.fh
+const HALF_LINES = new Set(['revenue', 'gross_profit', 'net_income', 'eps', 'fcf', 'operating_income'])
+/** POST-HOC (2026-12-02): the quote's twelve-month figures of a half-year reporter: its last two half years (consecutive,
+ *  the newer with revenue, EPS or net income) added up; debt and cash from the latest balance sheet (quarters or fiscal
+ *  years) at or before the newer half's end. All null without two such halves. EBITDA is not in the half years. */
+export function halfTtm(sec, free = false) {
+  const none = { ...Object.fromEntries(TTM_FIELDS.map((k) => [k, null])), secTtm: null }
+  const h = sec.fh, s = h?.series ?? {}, n = (h?.labels ?? []).map((l) => { const m = /^H([12]) (\d{4})$/.exec(l); return m ? +m[2] * 2 + +m[1] : null })
+  let i = n.length - 1
+  while (i >= 0 && val(s.revenue?.[i]) == null && val(s.eps?.[i]) == null && val(s.net_income?.[i]) == null) i -= 1
+  if (i < 1 || n[i] == null || n[i] - n[i - 1] !== 1) return none
+  const sum = (k) => { const v = [i - 1, i].map((j) => (k === 'eps' ? epsValue(s.eps?.[j]) : val(s[k]?.[j]))); return v.every((x) => x != null) ? v[0] + v[1] : null }
+  const rev = sum('revenue'), gp = sum('gross_profit'), end = h.ends[i]
+  // the balance sheet: the latest cell at or before the half's end, quarters or fiscal years
+  const at = [sec.fq, sec.fin].flatMap((x) => (x?.ends ?? []).map((e, j) => ({ e, x, j }))).filter((c) => c.e <= end && (val(c.x.series.total_debt?.[c.j]) != null || val(c.x.series.leases?.[c.j]) != null || val(c.x.series.cash_sti?.[c.j]) != null)).sort((a, b) => a.e.localeCompare(b.e)).at(-1)
+  const debt = at ? debtAt(at.x.series, at.j, free) : null, cash = at ? val(at.x.series.cash_sti?.[at.j]) : null
+  return {
+    earnings_per_share_diluted_ttm: sum('eps'), net_income_ttm: sum('net_income'), total_revenue_ttm: rev, free_cash_flow_ttm: sum('fcf'),
+    oper_income_ttm: sum('operating_income'), gross_margin: gp != null && rev > 0 ? (100 * gp) / rev : null,
+    total_debt_fq: debt, cash_n_short_term_invest_fq: cash, net_debt_fq: debt != null && cash != null ? debt - cash : null,
+    secTtm: { from: h.labels[i - 1], to: h.labels[i], end, halves: true, balanceAt: at?.e ?? null },
+  }
+}
+
 /** A quote (already at its close: engine freshQuote) with the SEC twelve-month figures `o` and the ratios on them.
  *  Self-contained: compute.cjs runs it inside the page. */
 export function overlayQuote(q, o) {
@@ -213,7 +246,7 @@ export function applyStatements(store, dir) {
     if (!sym || !sec.fin || !sec.fq) continue
     const { q, cache } = secDocs(sym, store[`q/${sym}`], store[`cache/${sym}`], sec)
     store[`q/${sym}`] = q; store[`cache/${sym}`] = cache
-    ttm[sym] = secTtm(sec.fq, debtFree(sec))
+    ttm[sym] = isHalf(sec) ? halfTtm(sec, debtFree(sec)) : secTtm(sec.fq, debtFree(sec))
     info[sym] = secInfo(sec)
     syms.push(sym)
   }
