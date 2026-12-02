@@ -430,6 +430,9 @@ threshold or reason is written a second time in `scripts/site/` or in the templa
    $21.09 -> $20.11). foreign-statements.js now stops the whole run when FRED does not answer three tries (before, the
    company was dropped quietly as a "reader error"); run it again. No step needs NODE_USE_ENV_PROXY: every SEC and FRED read goes through curl (scripts/sec/fetch.js).
    The plain files stay in the scratchpad: never commit them.
+   One heavy job at a time; to see whether one is running use ONLY `pgrep -f '^node .*(compute\.cjs|load-statements|refresh\.js|foreign-statements|azizvalue-check)'`:
+   an unanchored 'compute.cjs|load-statements' inside a `bash -c 'while pgrep …'` wait loop matches the loop's own
+   shell and never ends (2026-12-02: two agents waited on each other with no build running).
    From an EMPTY scratchpad (C4, 2026-12-02, one heavy job at a time): the US loader took about 1 h 50 min (2,178
    filing extracts at 3 requests a second), the foreign filers 1 h 25 min, programmes.js 26 min, sector.js seconds (23
    SEC requests), compute.cjs and snapshot.js under a minute each, the Shariah check about a minute. The scripts also read,
