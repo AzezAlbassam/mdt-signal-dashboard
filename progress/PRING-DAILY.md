@@ -60,8 +60,9 @@ stop and say so in one line: the cloud check will warn the owner.
    and, for each missed day, `node scripts/site/pring.js backfill <scratchpad>/sdb <scratchpad>/pring-out date=… close=…`
    (copy each changed year file back into `<scratchpad>/sdb/azpring` before the next command). A REFUSED reading is
    not saved; it is reported with its reasons.
-   Then the document's `rhcompq` the same way, with `series=rhcompq` and its own collection: decode `rhcompq.png` into
-   `<scratchpad>/pringin/rhcompq-<date>.png`; export `azrhcompq` into `<scratchpad>/sdb`;
+   Then the document's `rhcompq` the same way, with `series=rhcompq` and its own collection: decode `rhcompq.png` (or, when that field
+   is a note, the top-level `rhcompqPng`: the Mac stores the image there when it is too large to nest, first seen
+   2026-12-01) into `<scratchpad>/pringin/rhcompq-<date>.png`; export `azrhcompq` into `<scratchpad>/sdb`;
    `node scripts/site/pring.js add <png> <scratchpad>/sdb <scratchpad>/rh-out series=rhcompq date=… close=… prev=… ema20=…`
    (the first reading saves every day of the image as `d1`; it is also refused when the header's previous close is more
    than 1 point from the image's dash for that day, or 0.1 from a saved exact reading of it), and for each of its missed
