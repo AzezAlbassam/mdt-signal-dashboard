@@ -262,3 +262,19 @@ then deploy and check the live page.
 Part B and C are about 10 to 12 working days. Part A decides the calendar: A1 to A5 are 16 calls, A7 about 13, A8 about
 500. On TradingView's free daily allowance (its size is not known; it ran out on 2026-11-29 after a few calls) A8 alone
 can take weeks; with the paid add-on (500 calls a day) all of Part A fits in two days.
+
+## Owner's answers 2026-12-02 (work moved to Sunday 2026-12-06: his usage limit was at 96%)
+- Paused until Sunday: the daily update and the earnings watcher (disabled; a reminder on Sunday 05:47 UTC re-enables
+  them). Moved to Sunday: the Pine tests (A1/A2/A7), the recent-bars refresh, the A8 resume (292 stocks left). The
+  loader work ($NEE net income, the $LAC convertible line, the $NIO window) is saved on branch claude/wip-loader-1202.
+- $RIOT: approved, cut its history at 2017-10 (a medical company before its rename). To build: a business-change rule
+  in scripts/site/change.js, POST-HOC.
+- Shariah board: no answer yet.
+- $WPM stream purchases: the owner leaves it to us: research, decide with evidence, explain.
+- $ORCL CDS: the owner will send the site people use; dropped if we have no access.
+- C1: the owner picked five stocks (names kept out of this public file; in the Sunday reminder).
+- B10: the owner did not follow it; to explain in one line and ask whether to keep it.
+- B2: the owner did not like the rotation graph. Instead: extend the sector valuation cards (sector P/E history, now
+  from 2011) back as far as the data honestly allows, ideally 2000, as a long benchmark.
+- C3: the owner is reviewing the site on his phone; his notes go into Sunday's edits.
+- B9 and the Saudi market: next week.
