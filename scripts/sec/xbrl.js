@@ -56,7 +56,24 @@
 // stocks database, collection azsec, document hand; load-statements.js reads it from an optional argument). capexLines
 // counts a listed element as a capex line under the same condition as the others: subtracted (weight -1) under the
 // investing total of the cash-flow statement's calculation. Its label says it came from the hand list.
-
+// POST-HOC (2026-12-02, Job B, after the switch to a fresh extract cache misread four companies; tests in
+// test/sec-coregistrant.test.js, quotes in their header):
+//   co-registrants  a combined filing's subsidiary registrant (its contexts on dei:LegalEntityAxis, or on any axis whose
+//                   member carries its own dei:EntityCentralIndexKey) is never added up as the parent's line: a utility's
+//                   10-K files "Long-term debt | 20,651" for its co-registrant subsidiary only, beside its own
+//                   "Total long-term debt | 44,075"; the subsidiary's figure stood as the parent's.
+//   balance dates   a line filed per member is added up only at a date the balance sheet shows (a liabilities total it
+//                   sits under has its own figure then): a REIT's September note files 726,000 of secured debt for an
+//                   acquisition at 30 June, read as its June borrowings in place of "Secured and other debt, net | 1,591,118".
+//   own elements    the loader's own us-gaap borrowing elements (DEBT_LINES) are read under their own tags only, never
+//                   mapped again as one non-current total (the REIT's four lines counted twice: 38.99B for 19.49B).
+//   once            each element counts once per period in a mapped sum (a geothermal company files its convertible
+//                   notes twice, 807,353 and 807,400 thousand).
+//   recourse        a balance-sheet line named by its recourse alone ("Full recourse", "Limited and non-recourse") is a
+//                   borrowing, and a trailing "less deferred financing costs" clause of a label or element name is no
+//                   part of what the line is; a company borrowing line filed per member only is added up as a us-gaap
+//                   one is (format 5; the same company's 2023-24 10-Qs file their non-current debt lines per debt type
+//                   only, so a quarter read its convertible notes alone, about 421M of 1.77B).
 const NUM = /^-?\d+(\.\d+)?([eE][-+]?\d+)?$/;
 const local = (q) => q.slice(q.indexOf(':') + 1);
 const attr = (s, name) => { const m = new RegExp(`\\b${name.replace(':', '\\:')}="([^"]*)"`).exec(s); return m ? m[1] : null; };
@@ -139,7 +156,10 @@ const NOT_REVENUE = /cost|deferred|unearned|per share|percent|tax|expense|receiv
 const REVENUE_PART = /\brevenues?\b|\bsales\b/i; // a revenue line of its own ("Bitcoin mining revenue, net"), when no total is labelled
 const CAPEX = /^(purchases?|payments?|acquisitions?|additions?|investments?|expenditures?|capital expenditures?)\b.*\b(property|plant|equipment|premises|fixed assets|capital assets|long-lived assets|pp&e)\b|^capital expenditures?\b|^capital spending\b|^capital investments?\b/i;
 const NOT_CAPEX = /segment|affiliate|real estate|financ|\binterests? in\b|proceeds|sales? of|disposal|business|subsidiar|intangible|leased|lease|held for sale|acquired in|accrued|unpaid|non-?cash|in accounts payable/i;
-const DEBT = /\b(debt|borrowings?|notes?( payable)?|term loans?|loans? payable|convertible (senior )?notes|senior (secured )?notes|credit facilit(y|ies)|revolving|line of credit|commercial paper|debentures?)\b/i;
+const DEBT = /\b(debt|borrowings?|notes?( payable)?|term loans?|loans? payable|convertible (senior )?notes|senior (secured )?notes|credit facilit(y|ies)|revolving|line of credit|commercial paper|debentures?)\b|^(full |limited and non-?|non-?)recourse\b/i;
+// a trailing deduction in a label or an element name ("Full Recourse, Less Deferred Financing Costs") is no part of the line
+const LESS = /,?\s+less\s+(unamortized\s+)?(deferred|debt issuance|issuance|financing|discount)\b.*$/i;
+const lineText = (x) => String(x).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().replace(LESS, '');
 const NOT_DEBT = /cash|extinguishment|expense|costs?\b|gain|loss|other than|excluding (long-term )?debt|other liabilities|lease|interest|related part|warrant|derivative|preferred|contingent|tax|pension|due (to|from)|deferred|accrued|issuance cost|discount|receivable|payable to|asset|investment|fair value|securit|available.for.sale|held.to.maturity|loans? (and leases )?receivable|deposit/i;
 const CURRENT = /\bcurrent\b|short-term|commercial paper|within one year/i, NOT_CURRENT = /(net of|less|excluding)\s+(the\s+)?current|non-?current/i;
 const EPS_DILUTED = /diluted/i;
@@ -167,9 +187,9 @@ export function mapElements({ arcs, labels, facts }, readTags = new Set()) {
   for (const [el, us] of units) {
     if (seen.has(el) || readTags.has(el)) continue;
     // the element's own name, in words, must not say otherwise either (a "Diluted" label on a discontinued-operations EPS)
-    const words = local(el).replace(/([a-z])([A-Z])/g, '$1 $2');
+    const words = lineText(local(el).replace(/([a-z])([A-Z])/g, '$1 $2'));
     // labels without their note references ("Other current liabilities (Note 7)": "Note" is not a note payable)
-    const texts = [].concat(labels.get(el) ?? []).map((x) => x.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim()), ps = places.get(el) ?? [];
+    const texts = [].concat(labels.get(el) ?? []).map(lineText), ps = places.get(el) ?? [];
     const hit = (re, not) => (not.test(words) ? undefined : texts.find((t) => re.test(t) && !not.test(t)));
     const has = (kind, w) => ps.some((p) => p.kind === kind && (w == null || p.weight === w));
     const lab = (x) => [].concat(labels.get(x) ?? []).join(' | ');
@@ -218,6 +238,9 @@ export const DEBT_LINES = new Set(['ShortTermBorrowings', 'CommercialPaper', 'Ot
   'NotesPayableToBankCurrent', 'NotesPayableToBankNoncurrent', 'ConvertibleSubordinatedDebt', 'ConvertibleSubordinatedDebtCurrent', 'ConvertibleSubordinatedDebtNoncurrent']);
 const isLiabTotal = (el, labels) => /liabilit/i.test(`${el} ${[].concat(labels?.get?.(el) ?? labels?.[el] ?? []).join(' ')}`);
 const faceDebt = (a) => a.kind === 'balance' && a.to.startsWith('us-gaap:') && DEBT_LINES.has(local(a.to));
+/** a company element of the balance sheet under a liabilities total whose labels (else its name) say borrowing (format 5) */
+const extDebt = (a, labels) => a.kind === 'balance' && a.to.startsWith('ext:') && isLiabTotal(a.from, labels)
+  && [...[].concat(labels?.get?.(a.to) ?? labels?.[a.to] ?? []), local(a.to).replace(/([a-z])([A-Z])/g, '$1 $2')].map(lineText).some((t) => DEBT.test(t) && !NOT_DEBT.test(t));
 /** The borrowing lines of a filing's balance sheet (its candidates, as cached; POST-HOC, fifth round, scripts/site/debt.js
  *  balanceAt `face`): { accn, lines: [us-gaap local names of the DEBT_LINES elements directly under a liabilities total],
  *  ext: whether a company element labelled as a borrowing sits there too }, or null when it shows none. */
@@ -229,7 +252,8 @@ export function debtFace(c) {
 }
 /** a cached extract of format 3 whose balance sheet shows a borrowing line with no non-dimensional fact (a line filed
  *  only per segment): read again for its members (format 4) */
-export const needsMembers = (c) => c.v === 3 && (c.arcs ?? []).some((a) => faceDebt(a) && !(c.facts ?? []).some((f) => f.el === a.to && !f.start));
+// (format 4: a company borrowing line with no plain fact, which format 5 adds up)
+export const needsMembers = (c) => (c.v === 3 || c.v === 4) && (c.arcs ?? []).some((a) => (c.v === 3 ? faceDebt(a) : extDebt(a, c.labels)) && !(c.facts ?? []).some((f) => f.el === a.to && !f.start));
 
 /** What is kept of one filing in the cache (the instance itself is megabytes), enough to map it again without reading
  *  it: the non-dimensional facts of the elements in its statements' calculations and of its per-share elements, their
@@ -249,10 +273,12 @@ export function candidates(inst, arcs, labels, meta) {
     els.add(f.el);
   }
   // single-axis instants, by element and date: member -> value per axis (a fact repeated in an inline document counts once)
-  const face = new Set(st.filter(faceDebt).map((a) => a.to)), plain = new Map(facts.filter((f) => !f.start).map((f) => [`${f.el}|${f.end}`, f.val])), dim = new Map();
+  const face = new Set(st.filter((a) => faceDebt(a) || extDebt(a, labels)).map((a) => a.to)), plain = new Map(facts.filter((f) => !f.start).map((f) => [`${f.el}|${f.end}`, f.val])), dim = new Map();
+  // co-registrants (POST-HOC, Job B): dei:LegalEntityAxis, and any axis member that carries its own CIK
+  const coreg = new Set(inst.facts.filter((f) => f.el === 'dei:EntityCentralIndexKey').map((f) => inst.contexts.get(f.ctx)).filter((c) => c && Object.keys(c.dims).length === 1).map((c) => { const [a] = Object.keys(c.dims); return `${a}|${c.dims[a]}`; }));
   for (const f of inst.facts) {
     const c = inst.contexts.get(f.ctx), ax = c ? Object.keys(c.dims) : [];
-    if (f.unit !== 'USD' || !c?.instant || c.typed || ax.length !== 1) continue;
+    if (f.unit !== 'USD' || !c?.instant || c.typed || ax.length !== 1 || ax[0] === 'LegalEntityAxis' || coreg.has(`${ax[0]}|${c.dims[ax[0]]}`)) continue;
     const k = `${f.el}|${c.end}`, byAxis = dim.get(k) ?? dim.set(k, new Map()).get(k);
     (byAxis.get(ax[0]) ?? byAxis.set(ax[0], new Map()).get(ax[0])).set(c.dims[ax[0]], f.val);
   }
@@ -262,7 +288,8 @@ export function candidates(inst, arcs, labels, meta) {
   const parents = (el) => st.filter((a) => a.kind === 'balance' && a.to === el).map((a) => a.from);
   for (const [k, byAxis] of dim) {
     const [el, end] = k.split('|');
-    if (!face.has(el) || plain.has(k) || byAxis.size !== 1) continue;
+    // (only at a date the balance sheet shows: a liabilities total the line sits under has its own figure then)
+    if (!face.has(el) || plain.has(k) || byAxis.size !== 1 || !parents(el).some((p) => plain.has(`${p}|${end}`))) continue;
     const [axis, ms] = [...byAxis][0];
     const cols = parents(el).map((p) => { const t = plain.get(`${p}|${end}`), pm = dim.get(`${p}|${end}`)?.get(axis); return t != null && pm?.size > 1 && Math.abs([...pm.values()].reduce((x, v) => x + v, 0) - t) <= 0.005 * Math.abs(t) ? pm : null; }).find(Boolean);
     // no total split into columns: the line's own members are its rows (a machinery maker prints its debt per business
@@ -275,7 +302,7 @@ export function candidates(inst, arcs, labels, meta) {
   }
   for (const a of st) { if (els.has(a.to)) els.add(a.from); }
   const fy = inst.facts.find((f) => f.el === 'dei:DocumentFiscalYearFocus')?.val, fp = inst.facts.find((f) => f.el === 'dei:DocumentFiscalPeriodFocus')?.val;
-  const out = { v: 4, ...meta, fy: fy ? +fy : null, fp: fp ?? null, facts, labels: Object.fromEntries([...els].filter((e) => labels.has(e)).map((e) => [e, labels.get(e)])), arcs: st.filter((a) => els.has(a.to) || els.has(a.from) || face.has(a.to)) };
+  const out = { v: 5, ...meta, fy: fy ? +fy : null, fp: fp ?? null, facts, labels: Object.fromEntries([...els].filter((e) => labels.has(e)).map((e) => [e, labels.get(e)])), arcs: st.filter((a) => els.has(a.to) || els.has(a.from) || face.has(a.to)) };
   // per share class: the dei trading symbols of each class, and EPS and weighted shares filed per class (resolved for the
   // listed ticker at mapping time, classFacts, so one cached filing serves Berkshire's two tickers)
   const one = (f) => { const c = inst.contexts.get(f.ctx); return c && Object.keys(c.dims).length === 1 ? c.dims.StatementClassOfStockAxis : null; };
@@ -314,18 +341,26 @@ export function classFacts(c, ticker) {
  *  [{ tag, element, how, start, end, val, unit }] }. Borrowing lines of one balance sheet are siblings: added into one
  *  figure per kind and date. */
 export function mapCandidates(c, readTags = new Set(), ticker = null, own = new Set()) {
-  const labels = new Map(Object.entries(c.labels ?? {})), all = mapElements({ arcs: c.arcs ?? [], labels, facts: c.facts ?? [] }, readTags);
+  // (POST-HOC, Job B) a sum cached before the co-registrant and balance-date rules (format 4) that breaks them is not read
+  const shown = new Set((c.facts ?? []).filter((f) => !f.start && !f.members).map((f) => `${f.el}|${f.end}`));
+  const parentShown = (f) => (c.arcs ?? []).some((a) => (a.kind ?? roleKind(a.role)) === 'balance' && a.to === f.el && shown.has(`${a.from}|${f.end}`));
+  c = { ...c, facts: (c.facts ?? []).filter((f) => !f.members || (!/^LegalEntityAxis:/.test(f.members) && parentShown(f))) };
+  // (the loader's own elements, `own`, are read under their own tags below, never mapped again: POST-HOC, Job B)
+  const labels = new Map(Object.entries(c.labels ?? {})), all = mapElements({ arcs: c.arcs ?? [], labels, facts: c.facts ?? [] }, new Set([...readTags, ...own]));
   // revenue lines with no labelled total: their sum when they are the children of one parent (none the total of another),
   // and the filing's statement holds no revenue the loader reads already
   // ponytail: a part not filed for some period gives that period a smaller sum; check per period if it shows
   const parts = all.filter((m) => m.line === 'revenue_part'), hasRevenue = all.some((m) => m.line === 'revenue') || (c.facts ?? []).some((f) => /^us-gaap:(Revenues|RevenueFromContractWithCustomer\w*|SalesRevenueNet)$/.test(f.el));
   const maps = all.filter((m) => m.line !== 'revenue_part' || (!hasRevenue && new Set(parts.map((p) => p.parent)).size === 1));
-  const byEl = new Map(maps.map((m) => [m.element, m])), facts = [], debt = new Map();
+  const byEl = new Map(maps.map((m) => [m.element, m])), facts = [], debt = new Map(), once = new Set();
   // the loader's own us-gaap elements, as the filing's instance holds them (company facts can lack a period of them)
   for (const f of c.facts ?? []) if (own.has(f.el)) facts.push({ tag: local(f.el), element: f.el, how: f.members ? `the loader's own element, filed per member only, added up (${f.members})` : "the loader's own element, from the filing's instance", start: f.start, end: f.end, val: f.val, unit: f.unit, ...(f.members ? { members: f.members } : {}) });
   for (const f of c.facts ?? []) {
     const m = byEl.get(f.el);
     if (!m || (m.line === 'borrowings') !== !f.start) continue;
+    // each element once per period (a line filed twice at two roundings: the first)
+    if (once.has(`${f.el}|${f.start}|${f.end}`)) continue;
+    once.add(`${f.el}|${f.start}|${f.end}`);
     const r = { tag: m.target, element: f.el, how: `${m.how}: "${m.label}"`, start: f.start, end: f.end, val: f.val, unit: f.unit };
     // capex lines of one cash-flow statement are siblings in its investing total: added too
     if (m.line === 'revenue_part' || m.line === 'capex') { const k = `${m.line}|${r.start}|${r.end}`, o = debt.get(k); debt.set(k, o ? { ...o, val: o.val + r.val, element: `${o.element} + ${r.element}`, how: `${o.how}; ${r.how}` } : r); continue; }

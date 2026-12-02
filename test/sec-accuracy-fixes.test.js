@@ -94,7 +94,7 @@ const CAL = `<link:calculationLink xlink:role="http://x/role/ConsolidatedBalance
 
 test('xbrl: a balance-sheet debt line filed per column only (members of the axis its liabilities total is split on) is added up; its face is read; old extracts are read again', () => {
   const c = candidates(parseInstance(INST), parseCalc(CAL), new Map(), { accn: '0000000001-26-000001', form: '10-K', filed: '2026-02-13' });
-  assert.equal(c.v, 4);
+  assert.equal(c.v, 5); // (format 5 since 2026-12-02, Job B)
   const sum = c.facts.find((f) => f.el === 'us-gaap:LongTermDebtAndCapitalLeaseObligationsCurrent');
   assert.deepEqual([sum.val, sum.start, sum.members], [7120, null, 'ProductOrServiceAxis: MachineryMember + FinanceMember']); // 35 + 7,085, the repeated fact once; a note's segment member is no column
   assert.ok(!c.facts.some((f) => f.el === 'us-gaap:CommercialPaper')); // no column, and a consolidated member is no row to add

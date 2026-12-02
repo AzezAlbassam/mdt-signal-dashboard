@@ -809,6 +809,16 @@ export function derive(r, kind, { gains = null } = {}) {
   for (const f of ['cost_of_revenue', 'gross_profit', 'operating_income', 'net_income', 'net_income_common', 'income_continuing', 'eps_continuing', 'diluted_shares',
     'shares_outstanding', 'cfo_continuing', 'capex_ppe', 'capex_software', 'equipment_on_lease', 'da', 'dps', 'total_debt', 'leases', 'cash_sti', 'total_equity',
     'total_assets', 'total_liabilities', 'liabilities_and_equity', 'mezzanine', 'preferred_dividends']) if (r[f]) out[f] = r[f];
+  // (POST-HOC 2026-12-02, Job C) a net income "restated" by a filing that tags its own net income to common stockholders
+  // for the period at the figure filed before is that filing's tag error, not a restatement: the figure filed before
+  // stands (a solar-inverter maker's FY2024 10-K tags its 2022 segment operating profit, 441,725 thousand, as NetIncomeLoss;
+  // its statement prints "Net income (loss) | … | 93,779" and it tags 93,779 to common stockholders)
+  const ni = r.net_income, nc = r.net_income_common ?? r.nic_basic;
+  if (ni?.restated && nc && nc.accn === ni.accn && nc.start === ni.start && nc.end === ni.end && Math.abs(ni.value - nc.value) > 0.01 * Math.abs(nc.value)) {
+    const prior = [...ni.versions].reverse().find((v) => v.accn !== ni.accn && v.value === nc.value);
+    if (prior) out.net_income = { ...ni, value: prior.value, accn: prior.accn, filed: prior.filed, form: prior.form,
+      tagError: `the ${ni.form} ${ni.accn} tags ${ni.value} as the period's net income but ${nc.value} as its net income to common stockholders, the figure filed before (${prior.accn}): a tag error, not a restatement` };
+  }
   // net income to the parent: NetIncomeLoss, else ProfitLoss less the non-controlling interests' share (POST-HOC: Mastercard
   // and Broadcom tag only ProfitLoss in their 2025 filings, so no Q4 EPS could be derived)
   if (!r.net_income && ok(r.profit_loss)) {

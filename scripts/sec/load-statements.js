@@ -188,8 +188,9 @@ const OWN = new Set([...TAGS.revenue, ...TAGS.revenue_fin, ...TAGS.capex_ppe, ..
 export function filingCandidates(cik, f, get, cacheDir) {
   const acc = f.accn.replace(/-/g, ''), file = cacheDir ? join(cacheDir, `xbrlx_${+cik}_${acc}.json`) : null;
   // v2 with a class: no class rows kept, read again; v3 whose balance sheet shows a borrowing line with no total: read
-  // again for its members (POST-HOC, fifth round, xbrl.js candidates)
-  if (file && existsSync(file)) { const c = JSON.parse(readFileSync(file, 'utf8')); if (c.v === 4 || (c.v === 3 && !needsMembers(c)) || (c.v === 2 && !c.class)) return c; }
+  // again for its members (POST-HOC, fifth round, xbrl.js candidates); v4 whose balance sheet shows a company borrowing
+  // line with no plain fact: read again (POST-HOC 2026-12-02, Job B, format 5; its other rules apply to v4 at mapping)
+  if (file && existsSync(file)) { const c = JSON.parse(readFileSync(file, 'utf8')); if (c.v === 5 || ((c.v === 4 || c.v === 3) && !needsMembers(c)) || (c.v === 2 && !c.class)) return c; }
   const base = `https://www.sec.gov/Archives/edgar/data/${+cik}/${acc}/`, idx = get(`${base}index.json`);
   const names = (idx?.directory?.item ?? []).map((x) => x.name);
   const inst = names.find((n) => /_htm\.xml$/i.test(n)) ?? names.find((n) => /\.xml$/i.test(n) && !/(_cal|_def|_lab|_pre)\.xml$|FilingSummary|MetaLinks/i.test(n));
