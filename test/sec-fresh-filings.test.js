@@ -101,3 +101,24 @@ test('watcher: a site stock\'s results filing waits for the site until its state
   assert.deepEqual(Object.keys(state.site), ['new']);
   assert.ok(SITE_DAYS >= 3 && SITE_DAYS <= 14);
 });
+
+test('htmlDocs: each quarter\'s own release is read three years back (the site\'s window), not two', async () => {
+  // POST-HOC 2026-12-02 (Job A): a carmaker's Q3 2026 6-K, newly read, moved the newest quarter on: the reading stopped
+  // after eight quarters of their own releases, so its 2024 releases (their balance sheets, the 2023 quarters in their
+  // year-earlier columns) were no longer read
+  const { htmlDocs } = await import('../scripts/sec/foreign-statements.js');
+  const M = ['March 31', 'June 30', 'September 30', 'December 31'], q = [];
+  for (let y = 2023, k = 2; q.length < 13; k = (k + 1) % 4, y += k === 0 ? 1 : 0) q.push([y, k]);   // Q3 2023 … Q3 2026
+  const rel = (y, k, v) => `<p>(in thousands of U.S. dollars)</p><table><tr><td></td><td>Three months ended ${M[k]}, ${y}</td><td>Three months ended ${M[k]}, ${y - 1}</td></tr><tr><td>Total revenue</td><td>${v}</td><td>${v - 1}</td></tr><tr><td>Net income</td><td>5</td><td>4</td></tr></table>`;
+  const files = {}, base = 'https://www.sec.gov/Archives/edgar/data/1/', recent = { form: [], filingDate: [], accessionNumber: [], size: [] };
+  q.reverse().forEach(([y, k], i) => {
+    const accn = `0000000001-26-${String(i + 1).padStart(6, '0')}`, dir = `${base}${accn.replace(/-/g, '')}/`;
+    const end = new Date(Date.UTC(y, 3 * k + 3, 0)), filed = new Date(+end + 40 * 864e5).toISOString().slice(0, 10);
+    recent.form.push('6-K'); recent.filingDate.push(filed); recent.accessionNumber.push(accn); recent.size.push(90000);
+    files[`${dir}index.json`] = { directory: { item: [{ name: 'ex99.htm', size: 90000 }] } };
+    files[`${dir}ex99.htm`] = rel(y, k, 100 + i);
+  });
+  const docs = htmlDocs('1', { filings: { recent } }, (u) => files[u] ?? null, { ccy: 'USD', since: '2023-06-01' });
+  assert.equal(docs.length, 12);                                                     // Q4 2023 … Q3 2026 (eight before)
+  assert.ok(docs.some((d) => d.facts.some((f) => f.months === 3 && f.end === '2024-03-31' && d.filed < '2024-06-01')));
+});
