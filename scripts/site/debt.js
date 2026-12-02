@@ -150,7 +150,10 @@ export function balanceAt(cf, end, face = null, notes = false) {
   if (face?.lines?.length) {
     const used = debt?.parts ?? [], same = (x) => used.some((p) => Math.abs(p.v - x.v) <= 0.001 * Math.max(Math.abs(p.v), 1))
     const siblings = used.every((p) => face.lines.includes(p.tag))
-    const extra = face.lines.filter((t) => !used.some((p) => p.tag === t) && (!CHAIN.has(t) || siblings)).map(I).filter((x) => x && x.v > 0 && !same(x))
+    // (POST-HOC 2026-12-02, Job B) nor a line that a used total of a filing's own lines already names (its element
+    // "us-gaap:SecuredDebt + us-gaap:SeniorNotes …": a REIT's four lines counted twice, 38.99B for 19.49B)
+    const named = (t) => used.some((p) => String(p.element ?? '').split(' + ').includes(`us-gaap:${t}`))
+    const extra = face.lines.filter((t) => !used.some((p) => p.tag === t) && !named(t) && (!CHAIN.has(t) || siblings)).map(I).filter((x) => x && x.v > 0 && !same(x))
     // a total tag of the notes (not a balance-sheet line itself) at least as large as the balance sheet's own lines holds
     // them (a software maker's combined 129,541 = 7,199 + 122,342 of its two lines); a smaller one cannot (a server
     // maker's combined 208 beside 1,701 of convertible notes)

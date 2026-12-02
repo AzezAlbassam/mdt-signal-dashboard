@@ -65,8 +65,10 @@
 //   balance dates   a line filed per member is added up only at a date the balance sheet shows (a liabilities total it
 //                   sits under has its own figure then): a REIT's September note files 726,000 of secured debt for an
 //                   acquisition at 30 June, read as its June borrowings in place of "Secured and other debt, net | 1,591,118".
-//   own elements    the loader's own us-gaap borrowing elements (DEBT_LINES) are read under their own tags only, never
-//                   mapped again as one non-current total (the REIT's four lines counted twice: 38.99B for 19.49B).
+//   own elements    a us-gaap borrowing line read under its own tag (DEBT_LINES) AND inside a mapped total is counted
+//                   once: scripts/site/debt.js balanceAt no longer adds a face line that a used total names (the REIT's
+//                   four lines counted twice: 38.99B for 19.49B). (Not mapping them at all, tried first, lost a software
+//                   company's July 2026 debt of 0: a 10-Q line its latest 10-K does not show is read through the total only.)
 //   once            each element counts once per period in a mapped sum (a geothermal company files its convertible
 //                   notes twice, 807,353 and 807,400 thousand).
 //   recourse        a balance-sheet line named by its recourse alone ("Full recourse", "Limited and non-recourse") is a
@@ -345,8 +347,7 @@ export function mapCandidates(c, readTags = new Set(), ticker = null, own = new 
   const shown = new Set((c.facts ?? []).filter((f) => !f.start && !f.members).map((f) => `${f.el}|${f.end}`));
   const parentShown = (f) => (c.arcs ?? []).some((a) => (a.kind ?? roleKind(a.role)) === 'balance' && a.to === f.el && shown.has(`${a.from}|${f.end}`));
   c = { ...c, facts: (c.facts ?? []).filter((f) => !f.members || (!/^LegalEntityAxis:/.test(f.members) && parentShown(f))) };
-  // (the loader's own elements, `own`, are read under their own tags below, never mapped again: POST-HOC, Job B)
-  const labels = new Map(Object.entries(c.labels ?? {})), all = mapElements({ arcs: c.arcs ?? [], labels, facts: c.facts ?? [] }, new Set([...readTags, ...own]));
+  const labels = new Map(Object.entries(c.labels ?? {})), all = mapElements({ arcs: c.arcs ?? [], labels, facts: c.facts ?? [] }, readTags);
   // revenue lines with no labelled total: their sum when they are the children of one parent (none the total of another),
   // and the filing's statement holds no revenue the loader reads already
   // ponytail: a part not filed for some period gives that period a smaller sum; check per period if it shows

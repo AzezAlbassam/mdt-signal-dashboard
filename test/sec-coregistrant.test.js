@@ -46,12 +46,18 @@ test('a line filed per member is added up only at a date its balance sheet shows
   assert.ok(!mapCandidates(old, new Set(), null, OWN).facts.some((f) => f.end === '2026-06-30'));
 });
 
-test('the loader\'s own borrowing elements are read under their own tags only, not mapped again as one total', () => {
+test('a borrowing line read under its own tag and inside a mapped total counts once', async () => {
+  const { inject } = await import('../scripts/sec/xbrl.js'), { holdsFor } = await import('../scripts/sec/load-statements.js'), { balanceAt } = await import('../scripts/site/debt.js');
   const inst = parseInstance(xbrl(ctx('s', '2026-09-30'), fact('us-gaap:Liabilities', 's', 25000000), fact('us-gaap:SecuredDebt', 's', 1620303), fact('us-gaap:SeniorNotes', 's', 15809482)));
   const arcs = parseCalc(calc('ConsolidatedBalanceSheets', [['us-gaap:Liabilities', 'us-gaap:SecuredDebt'], ['us-gaap:Liabilities', 'us-gaap:SeniorNotes']]));
   const labels = new Map([['us-gaap:SecuredDebt', ['Secured and other debt, net']], ['us-gaap:SeniorNotes', ['Unsecured senior notes, net']]]);
   const x = mapCandidates(candidates(inst, arcs, labels, meta), new Set(), null, OWN);
-  assert.deepEqual(x.facts.map((f) => [f.tag, f.val]).sort(), [['SecuredDebt', 1620303], ['SeniorNotes', 15809482]]);
+  // both readings stay (a 10-Q line its latest 10-K does not show is read through the mapped total only) …
+  assert.deepEqual(x.facts.map((f) => [f.tag, f.val]).sort(), [['LongTermDebtNoncurrent', 17429785], ['SecuredDebt', 1620303], ['SeniorNotes', 15809482]]);
+  const cf = { cik: 1, facts: { 'us-gaap': { Liabilities: { units: { USD: [{ end: '2026-09-30', val: 25000000, accn: 'x', form: '10-Q', filed: '2026-10-30' }] } } } } };
+  const r = inject(cf, [x], holdsFor(cf));
+  // … and the balance sheet's own lines are not added beside the total that names them (38.99B for 19.49B before)
+  assert.equal(balanceAt(r.cf, '2026-09-30', { accn: 'k', lines: ['SecuredDebt', 'SeniorNotes'], ext: false }).debt.v, 17429785);
 });
 
 test('debt lines named by their recourse, net of financing costs, are borrowings; each filed per member only is added up; one line counts once', () => {
