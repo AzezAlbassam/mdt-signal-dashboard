@@ -988,10 +988,15 @@ export function checkGolden(s, g) {
 }
 
 // ---- the run ----
-function fredGetter() {
+export function fredGetter() {
   const memo = new Map();
   return (url) => {
-    if (!memo.has(url)) memo.set(url, execFileSync('curl', ['-s', '--fail', '--max-time', '60', url], { maxBuffer: 1 << 26 }).toString()); // no contact header: it is SEC's
+    // 2026-12-02 (C4): a timeout used to read as one company's "reader error" and drop it from the site quietly; now three
+    // tries, then the whole run stops (the "FRED series" message is rethrown by main)
+    for (let i = 0; !memo.has(url); i++) {
+      try { memo.set(url, execFileSync('curl', ['-s', '--fail', '--max-time', '60', url], { maxBuffer: 1 << 26 }).toString()); } // no contact header: it is SEC's
+      catch (e) { if (i === 2) throw new Error(`FRED series ${url} did not answer after 3 tries: ${e.message.split('\n')[0]}`); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5000 * (i + 1)); }
+    }
     return memo.get(url);
   };
 }

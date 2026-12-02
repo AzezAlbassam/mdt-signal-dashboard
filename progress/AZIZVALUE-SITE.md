@@ -419,16 +419,16 @@ threshold or reason is written a second time in `scripts/site/` or in the templa
    Then `node scripts/build-stocks-page.js`, then `NODE_PATH=$(npm root -g) node scripts/site/compute.cjs --statements
    <scratchpad>/secstmt/out-foreign5 <scratchpad>/sdb <scratchpad>/computed.json` (it prints how many stocks are on the SEC; the
    way back to TradingView's saved statements for every stock is `--statements none`; without the flag it stops), then `node scripts/site/sector.js <scratchpad>/computed.json <scratchpad>/sdb
-   <scratchpad>/sdb/azsector/hand.json` (SEC_USER_AGENT; set the document azsector/rows from <scratchpad>/sdb/azsector/rows.json),
+   <scratchpad>/sdb/azsector/hand.json <scratchpad>/sectors-run <scratchpad>/secstmt/out-foreign5` (SEC_USER_AGENT; set the document azsector/rows from <scratchpad>/sdb/azsector/rows.json),
    then `node scripts/site/snapshot.js <scratchpad>/computed.json <scratchpad>/sdb/azsector/rows.json > <scratchpad>/snapshot.json`
    (stderr: "975 stocks, N with an Aziz Value ..."), then `node scripts/site/fwdlog.js <scratchpad>/computed.json
    <scratchpad>/sdb` (merges today's forward P/E readings into `<scratchpad>/sdb/azfwd/m<YYYY>_<MM>.json`; set that
    document from it; it needs `azfwd` in the export, or it starts the month's document from empty).
-   sector.js does NOT take the statements folder from you: it looks for `<export>/../secstmt/<name>/stocks` in a list
-   written in its code (evSec; at 003f317: out-foreign5, out-foreign4, out-foreign3, out-foreign2, out). A new folder name
-   must be added there in the same commit that names it here; otherwise rule L's peers fall back to company facts
-   (C4 on 25f8b86, whose list stopped at out-foreign3: several peers read as having no debt, $SPCX's early value moved
-   $21.09 -> $20.11). No step needs NODE_USE_ENV_PROXY: every SEC and FRED read goes through curl (scripts/sec/fetch.js).
+   sector.js's fifth argument is the statements folder: always the same as compute.cjs's `--statements` (since
+   2026-12-02; without it, it falls back to a list written in its code, which went stale once already: C4 on 25f8b86,
+   whose list stopped at out-foreign3, read several of rule L's peers as having no debt and moved $SPCX's early value
+   $21.09 -> $20.11). foreign-statements.js now stops the whole run when FRED does not answer three tries (before, the
+   company was dropped quietly as a "reader error"); run it again. No step needs NODE_USE_ENV_PROXY: every SEC and FRED read goes through curl (scripts/sec/fetch.js).
    The plain files stay in the scratchpad: never commit them.
    From an EMPTY scratchpad (C4, 2026-12-02, one heavy job at a time): the US loader took about 1 h 50 min (2,178
    filing extracts at 3 requests a second), the foreign filers 1 h 25 min, programmes.js 26 min, sector.js seconds (23
