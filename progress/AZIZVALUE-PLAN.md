@@ -278,3 +278,23 @@ can take weeks; with the paid add-on (500 calls a day) all of Part A fits in two
   from 2011) back as far as the data honestly allows, ideally 2000, as a long benchmark.
 - C3: the owner is reviewing the site on his phone; his notes go into Sunday's edits.
 - B9 and the Saudi market: next week.
+- $ORCL CDS: dropped (the owner's chart is Bloomberg's, which we cannot read).
+- C3, the owner's site notes from his phone (2026-12-02), for Sunday:
+  1. The list's filter checkboxes: REMOVE "Expected return 12%+ a year", "Beat 8% a year plus inflation", "Positive
+     momentum", "Steady earnings", "In its selling zones", "Cyclical earnings", "Heavy debt". KEEP "Interesting:
+     earnings up, price down", "Shariah-compliant", "In its accumulation zones", "Dividend yield high for it", "Buying
+     back its shares", "Deep under its real peak".
+  2. "What is Aziz Value?" closed by default behind a dropdown arrow (it takes too much space).
+  3. Replace the word "families" with a more professional term (proposal: "approaches", as in the income, market and
+     asset approaches of valuation practice: "17 models in 5 approaches").
+  4. EVERY listed stock must get a value: 704 US stocks are listed and only 494 have a ranked Aziz Value; the unranked
+     ones include his most important stocks. Find why each one has none and give it a sound value (rule L's early
+     valuation, sales-based models for loss-makers, etc.), with the reason shown.
+  5. Beside each stock in the list: delete it, add it to favourites, remove it from favourites.
+  6. The index zones chart (S&P 500 log chart with numbered entries) is not clear at all: redesign it to read as
+     clearly as the site's other index charts (five-c-charts skill).
+  7. The valuation-against-its-own-history chart ($MU): (a) explain or remove the dashed and dotted lines; (b) "its high
+     145x = $10,748 today" is not sensible: a P/E at an earnings trough times today's EPS. Test it and agree a fix
+     (e.g. percentiles instead of the extreme, or drop months with trough earnings), and extend the history further
+     back; (c) why some stocks rest on one model only ($MU: semiconductors use gross profit against its own history,
+     rule S): show the reason clearly on the page, and re-check the choice.
