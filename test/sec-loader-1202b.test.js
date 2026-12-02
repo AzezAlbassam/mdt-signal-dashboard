@@ -100,3 +100,15 @@ test('htmlDocs reads the four quarters before the eight as extra documents; veri
   assert.deepEqual(st.fq.series.total_debt.map((x) => x.value), [100, 9]);
   assert.deepEqual(st.fq.series.cash_sti.map((x) => x.value), [50, 7]);
 });
+
+test('debt: with no other borrowing line, a current total mapped from one of the lines keeps the others beside it', async () => {
+  // a medical-device maker's 10-Q for September 2026 (0001213900-26-119647): "Convertible senior notes and loans payable at
+  // fair value | 2,627" (now mapped as DebtCurrent) and "Promissory notes and other | 399" (us-gaap:NotesPayableCurrent)
+  const { balanceAt } = await import('../scripts/site/debt.js');
+  const row = (tag, v, element) => ({ [tag]: { units: { USD: [{ end: '2026-09-30', val: v, accn: 'q', form: '10-Q', filed: '2026-11-13', ...(element ? { element } : {}) }] } } });
+  const cf = { facts: { 'us-gaap': { ...row('DebtCurrent', 2627000, 'us-gaap:ConvertibleDebtCurrent'), ...row('NotesPayableCurrent', 399000), ...row('Liabilities', 21095000) } } };
+  assert.equal(balanceAt(cf, '2026-09-30', { accn: 'k', lines: ['NotesPayableCurrent'], ext: false }).debt.v, 3026000);
+  // the same line tagged twice (a mapped OtherNotesPayableCurrent and NotesPayableCurrent, both 125,341) counts once
+  const twice = { facts: { 'us-gaap': { ...row('DebtCurrent', 125341, 'us-gaap:OtherNotesPayableCurrent'), ...row('NotesPayableCurrent', 125341), ...row('Liabilities', 900000) } } };
+  assert.equal(balanceAt(twice, '2026-09-30', { accn: 'k', lines: ['NotesPayableCurrent'], ext: false }).debt.v, 125341);
+});
