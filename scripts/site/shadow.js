@@ -64,7 +64,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { youngFacts } from './young.js'
 
-export const FIELDS = ['revenue', 'gross_profit', 'net_income', 'eps', 'fcf', 'ebitda', 'total_debt']
+// (POST-HOC 2026-12-02: diluted_shares too, the filed weighted count the engine's parseFundamentals takes where net income /
+// EPS gives no share count)
+export const FIELDS = ['revenue', 'gross_profit', 'net_income', 'eps', 'fcf', 'ebitda', 'total_debt', 'diluted_shares']
 const val = (x) => (Number.isFinite(x?.value) ? x.value : null)
 /** The EPS the engine reads (POST-HOC 2026-12-01): the unrounded figure (net income to common / diluted weighted shares)
  *  when it rounds to the filed cents, as TradingView keeps it, else the filed figure. The engine's share history is net

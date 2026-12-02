@@ -893,7 +893,12 @@ function parseFundamentals(resp) {
     // POST-HOC fix (2026-10-18): a year TradingView lists with no revenue, EPS or profit (FUBO's
     // 2025) is not reported yet; using it made a $1.6B-revenue company look pre-revenue.
     if (v('revenue') == null && eps == null && ni == null) return
-    const shares = eps && ni && Math.sign(eps) === Math.sign(ni) ? ni / eps : null
+    // POST-HOC (2026-12-02): where net income / EPS gives no count because the signs differ (a solar maker's 2020, a profit
+    // to the parent beside a diluted loss per share), the filed weighted diluted shares when the series has them (the SEC
+    // statements, scripts/site/shadow.js; TradingView's saves have none, so nothing changes for them). Not where EPS or net
+    // income is missing: an EPS refused for disagreeing with net income / shares leaves its count in doubt.
+    const filed = v('diluted_shares')
+    const shares = eps && ni ? (Math.sign(eps) === Math.sign(ni) ? ni / eps : filed > 0 ? filed : null) : null
     out.push({ year, eps, rev: v('revenue'), fcf: v('fcf'), ebitda: v('ebitda'), debt: v('total_debt'), ni, shares, gp: v('gross_profit') })
   })
   return out.sort((a, b) => a.year - b.year)

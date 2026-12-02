@@ -238,6 +238,17 @@
 //                 none, refused with the reason (sameVintage).
 //   shares        with no diluted weighted count tagged, the basic count when diluted EPS equals basic EPS wherever both
 //                 are filed (basicAsDiluted).
+//
+// POST-HOC, 2026-12-02, the foreign filers' fourth round (an independent check of the third; tests in
+// test/sec-foreign-round4.test.js):
+//   EPS scale     epsAgrees: a filed EPS more than 10 times from net income to common / diluted shares stands when the
+//                 numerator times 1,000 (or 1,000,000) gives the filed EPS within 2%: the numerator is tagged in thousands
+//                 (a solar maker's FY2020 diluted numerator -232,367 for RMB -232,367 thousand: -232,367,000 / 171,438,853
+//                 = -1.355 against its filed -1.36). `unrounded` takes the rescaled numerator; the note says so.
+//   intangibles   buildStatements({ intangibles: true }) adds purchases of intangible assets (PaymentsToAcquireIntangibleAssets)
+//                 to capex beside the plain PP&E tag, as capitalised software is: used for the foreign filers only
+//                 (scripts/sec/foreign-statements.js), whose cash-flow statements print 'Purchase of intangible assets' where a US
+//                 filer tags software; a US 10-K/10-Q filer's capex is unchanged.
 import { balanceAt } from '../site/debt.js';
 import { GAIN_TAGS } from './xbrl.js';
 
@@ -728,8 +739,14 @@ export function fixShareScale(cf) {
     const own = (x) => { const n = ni.get(key(x)), e = eps.get(key(x)); if (!(x.val > 0) || !n || !(Math.abs(e) >= 0.01)) return null; const r = n / (x.val * e); return [1e3, 1e6, 1e-3, 1e-6].find((k) => Math.abs(r / k - 1) < 0.15 && fits(x, k)) ?? (Math.abs(r - 1) < 0.15 ? 1 : null); };
     const byAccn = new Map();
     for (const x of rows) { const f = own(x); if (f != null) (byAccn.get(x.accn) ?? byAccn.set(x.accn, new Set()).get(x.accn)).add(f); }
+    // (POST-HOC 2026-12-02, foreign filers' fourth round) a filing with no check of its own (an annual report that tags no EPS) takes
+    // the factor every checked filing of the tag agrees on, for a count within 25% of a checked one as tagged (an iron-ore miner's
+    // 20-F weighted counts, 4,268,775 thousand, beside its 6-K/A counts that net income / EPS put at x1,000)
+    const every = new Set([...byAccn.values()].flatMap((x) => [...x])), one = every.size === 1 ? [...every][0] : 1;
+    const checked = one !== 1 ? rows.filter((x) => own(x) === one) : [];
+    const like = (x) => checked.some((c) => Math.abs(x.val / c.val - 1) <= 0.25) && fits(x, one);
     out.facts['us-gaap'][tag] = { ...g[tag], units: { ...g[tag].units, shares: rows.map((x) => {
-      const acc = byAccn.get(x.accn), f = own(x) ?? (acc?.size === 1 && fits(x, [...acc][0]) ? [...acc][0] : 1);
+      const acc = byAccn.get(x.accn), f = own(x) ?? (acc?.size === 1 && fits(x, [...acc][0]) ? [...acc][0] : !acc && like(x) ? one : 1);
       if (f === 1) return x;
       fixed.push({ tag, accn: x.accn, period: `${x.start}..${x.end}`, factor: f, asTagged: x.val });
       return { ...x, val: f < 1 ? x.val / Math.round(1 / f) : x.val * f, scaled: f, asTagged: x.val };
@@ -940,7 +957,7 @@ export function fiscalQuarterOf(cf, end) {
 
 /** The statements of one company: { cik, name, kind, splits, fq, fin, meta, notes }. sic: from its submissions; ipo: the
  *  period end of its first 10-Q/10-K as a public company (earlier periods are flagged preIpo). */
-export function buildStatements(cf0, { sic = null, ipo = null, listed = null, gains = null, revenueTag = null, face = null } = {}) {
+export function buildStatements(cf0, { sic = null, ipo = null, listed = null, gains = null, revenueTag = null, face = null, intangibles = false } = {}) {
   const kind = kindOf(sic), notes = [], refused = [];
   const { cf, fixed: scaled } = fixShareScale(cf0);
   if (scaled.length) notes.push(`share counts tagged at the wrong scale (thousands, millions, or 1,000 times too big), put back: ${scaled.length} facts (x ${[...new Set(scaled.map((x) => x.factor))].join(', ')})`);
@@ -952,6 +969,7 @@ export function buildStatements(cf0, { sic = null, ipo = null, listed = null, ga
   // the revenue tag of the latest 10-K's income statement first (POST-HOC, second round; not for banks): a tag the
   // statement does not use is a note's figure; a broker's net-revenue chain takes it in place of Revenues
   const tags = { ...TAGS };
+  if (intangibles) tags.capex_software = [...TAGS.capex_software, 'PaymentsToAcquireIntangibleAssets']; // (POST-HOC 2026-12-02: foreign filers only)
   if (revenueTag && kind !== 'bank') {
     tags.revenue = [revenueTag, ...TAGS.revenue.filter((t) => t !== revenueTag)];
     if (revenueTag !== 'Revenues' && revenueTag !== 'RevenuesNetOfInterestExpense') tags.revenue_fin = ['RevenuesNetOfInterestExpense', revenueTag];
@@ -1050,6 +1068,9 @@ export function epsAgrees(p) {
     if (e?.value == null || e.derived || !Number.isFinite(nic) || !(sh > 0)) return e;
     const u = nic / sh, r = u / e.value;
     if (Math.abs(e.value) < 0.05 || (r > 0 ? r >= 0.1 && r <= 10 : Math.abs(u) < 0.05)) return e;
+    // (POST-HOC 2026-12-02) a numerator tagged in thousands (or millions): the filed EPS stands on the rescaled numerator
+    const k = [1e3, 1e6].find((f) => Math.abs((nic * f) / sh / e.value - 1) <= 0.02);
+    if (k) return { ...e, unrounded: (nic * k) / sh, numerator: `net income to common is tagged ${nic}, ${k === 1e3 ? 'a thousand' : 'a million'} times below its value: ${nic} x ${k} / ${Math.round(sh)} = ${((nic * k) / sh).toFixed(4)} agrees with the filed EPS` };
     return { value: null, start: e.start, end: e.end, tag: e.tag, accn: e.accn ?? null, was: e.value, refused: `the filed EPS ${e.value} disagrees with the period's net income to common / diluted shares (${nic} / ${Math.round(sh)} = ${u.toFixed(2)}): ${r < 0 ? 'opposite sign' : 'over 10 times apart'}, a tag error in the filings` };
   });
   return p;

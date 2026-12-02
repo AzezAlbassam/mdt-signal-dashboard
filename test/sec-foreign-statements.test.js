@@ -132,8 +132,11 @@ const DOCS = {
   PBR: { fye: 12, ccy: 'USD', docs: [['pbr-2026q3-statements.htm', '2026-11-05', '0001292814-26-005248']] },
   B: { fye: 12, ccy: 'USD', docs: [['b-2026q3-statements.htm', '2026-11-09', '0001193125-26-453391']] },
 };
-test('golden fixture: eleven companies, every value with its document and line', () => {
-  assert.deepEqual(Object.keys(golden).sort(), Object.keys(DOCS).sort());
+// (POST-HOC 2026-12-02, fourth round) three companies whose golden figures need the annual XBRL and the 6-K balance sheets: checked by
+// the run itself (foreign-statements.js writes golden-foreign.json) and on their quoted rows by test/sec-foreign-round4.test.js
+const RUN_ONLY = ['GRAB', 'DLO', 'ONON'];
+test('golden fixture: fourteen companies, every value with its document and line', () => {
+  assert.deepEqual(Object.keys(golden).sort(), [...Object.keys(DOCS), ...RUN_ONLY].sort());
   for (const [t, g] of Object.entries(golden)) for (const v of g.values) assert.match(v.where, /\S/, `${t} ${v.field}`);
 });
 for (const [t, d] of Object.entries(DOCS)) {
