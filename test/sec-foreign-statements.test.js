@@ -23,6 +23,11 @@ test('localFacts: IFRS elements under the US GAAP names, the reporting currency 
   const g = localFacts(cf, 'EUR').facts['us-gaap'];
   // US GAAP's own tag wins over the IFRS one mapped to the same name
   assert.deepEqual(g.Revenues.units.USD.map((x) => x.val), [90]);
+  // (POST-HOC 2026-12-02, third round: for the periods it holds; the IFRS element fills the others, a company that left US
+  // GAAP for IFRS, revenue excepted)
+  const left = { facts: { 'ifrs-full': { DilutedEarningsLossPerShare: { units: { 'EUR/shares': [row({ start: '2025-01-01', end: '2025-12-31', val: 2.93, form: '20-F' }), row({ start: '2010-01-01', end: '2010-12-31', val: 9, form: '20-F' })] } } },
+    'us-gaap': { EarningsPerShareDiluted: { units: { 'EUR/shares': [row({ start: '2010-01-01', end: '2010-12-31', val: 1.28, form: '20-F' })] } } } } };
+  assert.deepEqual(localFacts(left, 'EUR').facts['us-gaap'].EarningsPerShareDiluted.units['USD/shares'].map((x) => x.val), [1.28, 2.93]);
   assert.equal(g.EarningsPerShareDiluted.units['USD/shares'][0].element, 'ifrs-full:DilutedEarningsLossPerShare');
   assert.equal(g.EarningsPerShareDiluted.units['USD/shares'][0].form, '10-K');
   assert.equal(g.WeightedAverageNumberOfDilutedSharesOutstanding.units.shares[0].form, '10-Q');
@@ -123,8 +128,11 @@ const DOCS = {
   DQ: { fye: 12, ccy: 'USD', docs: [['dq-2026q3-release.htm', '2026-10-29', '0001104659-26-119887']] },
   HIMX: { fye: 12, ccy: 'USD', docs: [['himx-2026q3-release.htm', '2026-11-05', '0001171843-26-007146']] },
   SKM: { fye: 12, ccy: 'KRW', docs: [['skm-2026q2-statements.htm', '2026-09-16', '0001193125-26-392477']] },
+  // (POST-HOC 2026-12-02, third round)
+  PBR: { fye: 12, ccy: 'USD', docs: [['pbr-2026q3-statements.htm', '2026-11-05', '0001292814-26-005248']] },
+  B: { fye: 12, ccy: 'USD', docs: [['b-2026q3-statements.htm', '2026-11-09', '0001193125-26-453391']] },
 };
-test('golden fixture: nine companies, every value with its document and line', () => {
+test('golden fixture: eleven companies, every value with its document and line', () => {
   assert.deepEqual(Object.keys(golden).sort(), Object.keys(DOCS).sort());
   for (const [t, g] of Object.entries(golden)) for (const v of g.values) assert.match(v.where, /\S/, `${t} ${v.field}`);
 });

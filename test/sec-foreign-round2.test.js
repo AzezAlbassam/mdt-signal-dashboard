@@ -105,7 +105,7 @@ test('a printed EPS off net income / diluted shares stands only when a second pr
   assert.match(epsCorroborated({ value: 0.54, end: '2026-09-30' }, 0.5086, m, 8), /per share \(0.54\) and per ADS \(4.35 = 8 x\)/);
   assert.equal(epsCorroborated({ value: 0.54, end: '2026-09-30' }, 0.5086, m.slice(0, 1), 8), null); // one print, nothing confirms it
   assert.equal(epsCorroborated({ value: 0.54, end: '2026-09-30' }, 0.0675, m, 8), null); // 8 times NI / shares: a per-ADS misread
-  assert.equal(epsCorroborated({ value: -0.005, end: '2026-09-30' }, 0.017, [{ ...m[0], value: -0.005, agree: 2 }], 1), null); // opposite sign
+  assert.equal(epsCorroborated({ value: -0.005, end: '2026-09-30' }, 0.017, [{ ...m[0], value: -0.005, agree: 0 }], 1), null); // opposite sign, printed once (POST-HOC 2026-12-02, third round: printed alike in two documents, a near-zero one now stands: test/sec-foreign-round3.test.js)
   const nine = [{ ...m[0], value: 1.62, agree: 1 }, { concept: 'eps_diluted', months: 9, end: '2026-09-30', value: 1.62, doc: 'a', agree: 0 }];
   assert.equal(epsCorroborated({ value: 1.62, end: '2026-09-30' }, 1.4, nine, 1), null); // the nine months' EPS read as the quarter
   const st = { fq: { ends: ['2026-09-30'], series: { eps: [{ value: 0.54, unrounded: 0.5086, end: '2026-09-30', element: '6-K x' }], net_income_common: [{}] } }, fin: { ends: [], series: { eps: [], net_income_common: [] } } };

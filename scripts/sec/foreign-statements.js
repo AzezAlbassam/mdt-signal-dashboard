@@ -80,13 +80,40 @@
 //   14 half years  a half-year reporter goes on the site when halfGap finds its last two halves complete
 //                  (scripts/site/shadow.js halfTtm adds them up; no quarter is made from a half).
 //   15 checks      a year with no revenue in the 6-K and none in the annual report agrees (it was refused as NaN times).
+//
+// POST-HOC 2026-12-02, third round, after the run that put 42 of the 105 on the site (each with its test in
+// test/sec-foreign-round3.test.js, built from the filings' quoted rows; the golden fixture gained Petrobras and Barrick):
+//   16 Q4 EPS      (q4Checks, groupAsParent) the counts a company prints for the year must be consistent (the fourth quarter's
+//                  count from the nine months and from the three quarters within 2%); where its EPS numerator is not its net
+//                  income (the year's EPS x diluted count off net income to common), Q4 EPS = the year's printed EPS less the
+//                  nine months', only on a count steady within 1% over the year; a quarter of loss takes its basic count; a
+//                  company with no minority shareholders has its 6-K group line as its net income. Otherwise empty, with why.
+//   17 revenue     (statementRevenueElement, useStatementRevenue) the annual report's own income-statement revenue line (its
+//                  SEC viewer page) wins over another revenue element tagged for the same year that differs by over 2%.
+//   18 restated    (checkForeign) a 6-K year equal to an earlier annual report's figure, or quarters of a year that a later
+//                  annual report re-presented, are a restatement: the latest annual report wins, with the note; a fourth quarter
+//                  across two bases, or quarters on more than one basis, are left empty with the reason.
+//   19 units       (anchorUnits) a statement that states no unit takes the factor at which its figures equal other 6-Ks'.
+//   20 later years (represented) a later year's report that re-presents two or more periods of a line: the latest print wins.
+//   21 documents   (htmlDocs) a prospectus, a business acquisition report, and a document whose unit phrases name the other of
+//                  reais and dollars are not read; a twelve-month column not ending at the fiscal year's end is no year.
+//   22 IFRS fill   (localFacts) an IFRS element fills the periods its company's old US GAAP tag of the same name does not hold.
+//   23 EPS checks  (epsCorroborated) a fourth quarter printed once is confirmed by the year less the nine months, to the cent; a
+//                  near-zero diluted EPS of the other sign printed alike twice stands. A share count is also put back from
+//                  millions by net income / EPS.
+//   24 tables      (foreign.js, inline POST-HOC notes) the currency and unit of a document read from the document itself
+//                  ('in millions of reais', an except clause's unit, a title not taken from the previous table's last row),
+//                  dots as thousands separators, headers of one duration over shifted columns, figures a column off a 'Notes'
+//                  header mapped in order, quarter summaries, spans ('Q1-Q3\'25', 'Jan 1 - Jun, 30', 'from ... through'),
+//                  month-only columns, statements cut in two tables, pro forma and parent-company columns, corrected columns of a
+//                  correction of errors, counts by Basic / Diluted column and by share-class total, more row names.
 import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { secGet } from './fetch.js';
 import { buildStatements, periodsOfTag, rowsOf, span, addDays, kindOf } from './statements.js';
 import { inject } from './xbrl.js';
-import { text, extract, merge, snap, adsRatio } from './foreign.js';
+import { text, extract, merge, snap, adsRatio, unitCurrency } from './foreign.js';
 import { H10, fxRates, reportingCcy, statedCcy, balanceSheets, readBalance, adsFor, annualOf, epsAdsRatio } from './foreign-shariah.js';
 
 // ---- the company facts as the 10-K/10-Q reader takes them ----
@@ -123,9 +150,27 @@ const FORM = { '6-K': '10-Q', '6-K/A': '10-Q/A', '20-F': '10-K', '20-F/A': '10-K
  *  convenience translations). */
 export function localFacts(cf, ccy) {
   const src = [['us-gaap', cf?.facts?.['us-gaap'] ?? {}, (t) => t], ['ifrs-full', cf?.facts?.['ifrs-full'] ?? {}, (t) => IFRS_TAGS[t]]], g = {};
+  const fromGaap = new Set();
   for (const [ns, facts, name] of src) for (const [t, v] of Object.entries(facts)) {
     const to = name(t);
+    // (POST-HOC 2026-12-02, third round) a company that left US GAAP for IFRS: its IFRS element fills the periods its old US GAAP
+    // tag does not hold (a gold miner tagged diluted shares under US GAAP to 2010, under IFRS since: its 2025 count of 1,707
+    // million was dropped, so no fourth quarter's EPS could be worked out). An IFRS element never fills another IFRS one's.
+    // (not revenue: a tanker owner tags IFRS 'Revenue' on its 'Total revenues and other operating income', 2,162,506 thousand
+    // for 2024, where its statement's revenue line is 2,050,385; its old US GAAP 'Revenues' kept that out, and still does)
+    if (to && g[to] && ns === 'ifrs-full' && fromGaap.has(to) && !REV_TAGS.includes(to)) {
+      const have = new Set(Object.values(g[to].units).flat().map((x) => `${x.start ?? ''}|${x.end}`));
+      for (const [u, xs] of Object.entries(v.units ?? {})) {
+        const [cur, per] = u.split('/'), money = /^[A-Z]{3}$/.test(cur);
+        if (money && cur !== ccy) continue;
+        const key = money ? ['USD', per].filter(Boolean).join('/') : u;
+        const rows = xs.filter((x) => FORM[x.form] && !have.has(`${x.start ?? ''}|${x.end}`)).map((x) => ({ ...x, form: FORM[x.form], element: `ifrs-full:${t}` }));
+        if (rows.length) g[to] = { ...g[to], units: { ...g[to].units, [key]: [...(g[to].units[key] ?? []), ...rows] } };
+      }
+      continue;
+    }
     if (!to || g[to]) continue;
+    if (ns === 'us-gaap') fromGaap.add(to);
     const units = {};
     for (const [u, xs] of Object.entries(v.units ?? {})) {
       const [cur, per] = u.split('/'), money = /^[A-Z]{3}$/.test(cur);
@@ -137,6 +182,48 @@ export function localFacts(cf, ccy) {
     if (Object.keys(units).length) g[to] = { ...v, units };
   }
   return { ...cf, facts: { ...(cf?.facts?.dei ? { dei: cf.facts.dei } : {}), 'us-gaap': g } };
+}
+
+/** POST-HOC 2026-12-02 (third round, item 17): the element the latest annual report's income statement prints as its revenue,
+ *  read from SEC's viewer page of that statement (FilingSummary.xml, then the first non-abstract row with a revenue element
+ *  and a revenue label), under its US GAAP name (IFRS_TAGS); null when not found. */
+const REV_ELEMENT = /^(us-gaap_(Revenues|RevenueFromContractWithCustomer(Ex|In)cludingAssessedTax|SalesRevenueNet)|ifrs-full_(Revenue|RevenueFromContractsWithCustomers))$/;
+export function statementRevenueElement(cik, sub, get) {
+  const a = annualOf(sub);
+  if (!a) return null;
+  const dir = `https://www.sec.gov/Archives/edgar/data/${+cik}/${a.accession.replace(/-/g, '')}/`, fsx = get(`${dir}FilingSummary.xml`, false);
+  if (!fsx || /^__404__/.test(fsx)) return null;
+  const reps = [...fsx.matchAll(/<Report[^>]*>([\s\S]*?)<\/Report>/g)].map((m) => ({ short: /<ShortName>([^<]*)/.exec(m[1])?.[1] ?? '', file: /<HtmlFileName>([^<]*)/.exec(m[1])?.[1] }))
+    .filter((r) => r.file && /statements? of (operations|income|comprehensive|profit|earnings)|income statements?|profit or loss/i.test(r.short) && !/parenthetical|parent company|condensed financial information/i.test(r.short));
+  for (const r of reps.slice(0, 2)) {
+    const html = get(dir + r.file, false) ?? '';
+    for (const [, row] of html.matchAll(/<tr class="r[eo]">([\s\S]*?)<\/tr>/g)) {
+      const el = /defref_([a-z-]+_\w+?)'/.exec(row)?.[1], label = text(/<td class="pl"[^>]*>([\s\S]*?)<\/td>/.exec(row)?.[1] ?? '');
+      if (el && REV_ELEMENT.test(el) && /revenue|sales|turnover/i.test(label)) { const [ns, t] = el.split('_'); return { element: ns === 'ifrs-full' ? IFRS_TAGS[t] : t, as: el, label, page: dir + r.file }; }
+    }
+  }
+  return null;
+}
+/** Where another revenue element's annual figure differs from the statement's own revenue line (`st`, above) by over 2% for
+ *  the same period, it is a sub-line tagged without its dimension (a solar maker's 'Revenues' 405,220 thousand against
+ *  'Total revenues' 92,256,302 thousand; an electric-car maker's 167,180 against 55,617,933): its annual rows take the
+ *  statement's figure, the element and the sub-line's value named in `element`. */
+const REV_TAGS = ['Revenues', 'RevenueFromContractWithCustomerExcludingAssessedTax', 'RevenueFromContractWithCustomerIncludingAssessedTax', 'SalesRevenueNet'];
+export function useStatementRevenue(local, st) {
+  const g = local?.facts?.['us-gaap'] ?? {}, E = st?.element;
+  if (!E || !g[E]) return { local, changed: [] };
+  const own = new Map((g[E].units?.USD ?? []).filter((x) => /^10-K/.test(x.form) && x.start).sort((a, b) => a.filed.localeCompare(b.filed)).map((x) => [`${x.start}|${x.end}`, x]));
+  const changed = [], out = { ...g };
+  for (const t of REV_TAGS) {
+    if (t === E || !g[t]?.units?.USD) continue;
+    out[t] = { ...g[t], units: { ...g[t].units, USD: g[t].units.USD.map((x) => {
+      const e = /^10-K/.test(x.form) && x.start ? own.get(`${x.start}|${x.end}`) : null;
+      if (!e || Math.abs(x.val - e.val) <= 0.02 * Math.abs(e.val)) return x;
+      changed.push({ tag: t, start: x.start, end: x.end, was: x.val, now: e.val });
+      return { ...x, val: e.val, element: `${st.as} (the annual report's income statement prints '${st.label}' on it, ${st.page}); ${t} ${x.val} is a sub-line` };
+    }) } };
+  }
+  return { local: { ...local, facts: { ...local.facts, 'us-gaap': out } }, changed };
 }
 
 // ---- the 6-K results exhibits ----
@@ -179,7 +266,7 @@ export function htmlExtracts(merged, { ads = null, starts = [] } = {}) {
     const ni = of('net_income_diluted', x) ?? of('net_income_common', x) ?? of('net_income_parent', x) ?? of('net_income', x);
     if (!(Math.abs(eps) >= 0.05) || !ni) return 1;
     const im = Math.abs(ni / eps), tol = 0.2 + 0.005 / Math.abs(eps), fits = (u) => Math.abs((value * u) / im - 1) <= tol;
-    return fits(1) ? 1 : [1e-3, 1e3].find(fits) ?? 1;
+    return fits(1) ? 1 : [1e-3, 1e3, 1e6].find(fits) ?? 1; // (POST-HOC 2026-12-02, third round: and a million, a gold miner's '506' diluted shares in millions)
   };
   const hasShares = { shares_diluted_ads: has('shares_diluted'), shares_basic_ads: has('shares_basic') };
   // (POST-HOC 2026-12-02) a company that prints one EPS for both ('Basic and diluted': a carmaker, a tanker owner, a photonics company) has no dilution:
@@ -205,9 +292,60 @@ export function htmlExtracts(merged, { ads = null, starts = [] } = {}) {
     const unit = /^eps/.test(x.concept) ? 'USD/shares' : /^shares/.test(x.concept) ? 'shares' : 'USD';
     const e = by.get(accn) ?? by.set(accn, { accn, form: '10-Q', filed: x.filed, fy: null, fp: null, facts: [] }).get(accn);
     e.facts.push({ tag, unit, start: startOf(end, x.months, [...yearStarts], qEnds), end, val,
-      element: `6-K ${x.doc} | table ${x.table} | ${x.label} | ${x.header}${note}${x.disagree?.length ? ` | other documents print ${x.disagree.map((d) => d.value).join(', ')}` : ''}${x.arbitrated ? ` | ${x.arbitrated}` : ''}` });
+      element: `6-K ${x.doc} | table ${x.table} | ${x.label} | ${x.header}${note}${x.disagree?.length ? ` | other documents print ${x.disagree.map((d) => d.value).join(', ')}` : ''}${x.arbitrated ? ` | ${x.arbitrated}` : ''}${x.restated ? ` | restated: ${x.restated}` : ''}` });
   }
   return [...by.values()];
+}
+
+export const fiscalYearsOnly = (merged, fye) => merged.filter((x) => x.months !== 12 || +x.end.slice(5, 7) === fye);
+
+/** POST-HOC 2026-12-02 (third round, item 20): a re-presentation in a later year's reports. Where the latest print of a period's
+ *  figure comes from a report filed 300 days or more after the period ended (a later year's comparative column) and differs from
+ *  the figure the vote chose, and at least two periods of the same line and fiscal year show such a later print, the company
+ *  re-presented that year: the latest print wins for each of them, the earlier one kept in `disagree` and named in
+ *  `restated` (a drugmaker's 2025 operating cash flows: Q1 24,591 in its four 2025 reports, 24,730 in its Q1 2026 report; H1
+ *  65,376 then 66,504; nine months 111,483 then 112,770). A single later print that differs (a typo in a later release: an
+ *  earlier test case, 452,713 printed once for 425,713) changes nothing. */
+export function represented(merged) {
+  const later = (x) => [x, ...(x.disagree ?? [])].filter((c) => c.filed && span(x.end, c.filed) >= 300).sort((a, b) => b.filed.localeCompare(a.filed))[0];
+  // (a later print that is the same figure rounded to its own coarser unit is no re-presentation: an e-commerce company's 2026
+  // releases print its 2025 quarters in millions, 30,754, against 30,753,457 thousand)
+  const tol = (x, l) => 0.5001 * (x.scale ?? 1) + 1.0001 * (l.scale ?? x.scale ?? 1); // (a unit of the coarser print: 30,753.457 printed 30,754)
+  const cands = merged.map((x) => { const l = x.months !== 12 && /^(revenue|net_income|net_income_parent|net_income_common|ocf|capex|da|gross_profit|operating_income|cost_of_revenue)$/.test(x.concept) ? later(x) : null; return l && l !== x && l.filed > x.filed && Math.abs(l.value - x.value) > tol(x, l) ? l : null; });
+  const fyOf = (x) => x.end.slice(0, 4), count = new Map();
+  merged.forEach((x, i) => { if (cands[i]) { const k = `${x.concept}|${fyOf(x)}`; count.set(k, (count.get(k) ?? 0) + 1); } });
+  return merged.map((x, i) => {
+    const l = cands[i];
+    if (!l || count.get(`${x.concept}|${fyOf(x)}`) < 2) return x;
+    return { ...x, ...l, disagree: [{ value: x.value, doc: x.doc, label: x.label, header: x.header, table: x.table, filed: x.filed }, ...x.disagree.filter((c) => c !== l)],
+      restated: `${x.value} as printed in ${x.agree + 1} earlier document(s); ${l.value} in ${l.doc} filed ${l.filed}, a later year's report that re-presents the year: the latest wins` };
+  });
+}
+
+/** POST-HOC 2026-12-02 (third round, item 19): a statement that states no unit at all (an iron-ore miner's 2026 interim
+ *  statements: no 'in millions' anywhere in the document) takes the unit that makes its figures equal the same periods'
+ *  figures other 6-Ks print WITH a unit: at least two such figures, and four in five of those that have a counterpart, agreeing at
+ *  that one factor (1,000, a million or a billion); its figures then go in with `unit` naming the anchor. Otherwise they
+ *  stay unused, as before; never a fiscal fourth quarter (the year less the nine months gives it). Mutates `docs` (each doc's `noUnit`, extract's figures without a unit). */
+export function anchorUnits(docs, fye = 12) {
+  const stated = merge(docs.map((d) => ({ ...d, facts: d.facts })));
+  const at = new Map(stated.map((x) => [`${x.concept}|${x.months}|${x.end}`, x]));
+  for (const d of docs) {
+    const firsts = [...new Map((d.noUnit ?? []).map((f) => [`${f.concept}|${f.months}|${f.end}`, f]).reverse()).values()].reverse(); // (the first figure of each line and period, as extract keeps)
+    d.noUnit = firsts;
+    const nu = firsts.map((f) => ({ f, m: at.get(`${f.concept}|${f.months}|${snap(f.end)}`) })).filter((x) => x.m && x.f.value);
+    if (nu.length < 2) continue;
+    const fits = (u) => nu.filter(({ f, m }) => Math.abs(m.value - f.value * u) <= 0.5001 * Math.max(u, m.scale)).length;
+    const k = [1e3, 1e6, 1e9].find((u) => fits(u) >= 2 && fits(u) >= 0.8 * nu.length);
+    if (!k) continue;
+    // (only figures no 6-K prints with a unit, and never a quarter that the year and the nine months printed with a unit already
+    // give by subtraction: an anchored summary's Q4 is not to replace the company's statements' arithmetic)
+    const have = new Set(d.facts.map((x) => `${x.concept}|${x.months}|${x.end}`));
+    const gives = (f) => f.months === 3 && (+snap(f.end).slice(5, 7) === fye || (at.has(`${f.concept}|12|${snap(f.end)}`) && at.has(`${f.concept}|9|${snap(monthsBack(f.end, 4).replace(/-01$/, '-28'))}`)));
+    d.facts = [...d.facts, ...d.noUnit.filter((f) => !have.has(`${f.concept}|${f.months}|${f.end}`) && !at.has(`${f.concept}|${f.months}|${snap(f.end)}`) && !gives(f)).map((f) => ({ ...f, value: +(f.value * k).toPrecision(15), scale: k,
+      label: `${f.label} (no unit stated: x${k}, at which ${nu.length} of its figures equal other 6-Ks' with a unit)` }))];
+  }
+  return docs;
 }
 
 /** POST-HOC 2026-12-02: where documents print different figures for a quarter, arithmetic breaks the vote. A quarter's revenue
@@ -262,14 +400,23 @@ export function htmlDocs(cik, sub, get, { ccy, fyeMonth = 12, since, minSize = 6
       if (!/\.htm$/i.test(it.name) || /index|^R\d+\.htm$/i.test(it.name) || +it.size > 12e6) continue;
       const html = get(dir + it.name, false);
       if (!html || /standalone|parent company only/i.test(text(html.slice(0, 20000)))) continue;
-      const { facts } = extract(html, { ccy: ccy ?? statedCcy(text(html.slice(0, 20000))), fyeMonth });
+      // (POST-HOC 2026-12-02, third round) a prospectus is not the company's results: a gold miner's 6-K of 10 November 2026 carried
+      // its subsidiary's Form S-1 ('this prospectus' 170 times), whose carve-out revenue of 11,403 million for 2025 was read
+      // as the group's 16,956 million
+      // (and a Canadian business acquisition report, Form 51-102F4, carries the acquired company's statements: a gold miner's of
+      // August 2026, its target's first quarter 140,670 read as its own 265,706)
+      if ((text(html).match(/\b(this|the) prospectus\b/gi) ?? []).length >= 10 || /business acquisition report|form 51-102F4/i.test(text(html.slice(0, 20000)))) continue;
+      // (POST-HOC 2026-12-02, third round: a document whose unit phrases name the other of reais and dollars is not in the reporting currency)
+      const uc = unitCurrency(text(html));
+      if (ccy && uc && uc !== ccy && (ccy === 'USD' || ccy === 'BRL')) continue; // (a krone reporter's 'USD million' asides say nothing of its tables)
+      const { facts, noUnit } = extract(html, { ccy: ccy ?? statedCcy(text(html.slice(0, 20000))), fyeMonth });
       const bs = balanceSheets(html);
       // (a period ending after the document was filed is a misread column)
       for (const e of Object.keys(bs)) if (e > filed) delete bs[e];
       const fs = facts.filter((f) => f.end <= filed);
-      if (!fs.length && !Object.keys(bs).length) continue;
+      if (!fs.length && !noUnit.length && !Object.keys(bs).length) continue;
       const t = text(html);
-      docs.push({ doc: dir + it.name, accession: r.accessionNumber[i], filed, facts: fs, bs, ccy: statedCcy(t.slice(0, 200000)), ads: adsRatio(t),
+      docs.push({ doc: dir + it.name, accession: r.accessionNumber[i], filed, facts: fs, noUnit: noUnit.filter((f) => f.end <= filed), bs, ccy: statedCcy(t.slice(0, 200000)), ads: adsRatio(t),
         epsAds: /per (ADR unit|ADS|ADR)\b/i.test(t) ? t.match(/.{0,300}per (ADR unit|ADS|ADR)\b.{0,50}/i)?.[0] ?? '' : '' });
       for (const f of fs) if ((f.months === 3 || f.months === 6) && /^(revenue|net_income)/.test(f.concept)) ends.add(`${f.months}|${snap(f.end)}`);
       const mine = fs.filter((f) => (f.months === 3 || f.months === 6) && /^(revenue|net_income)/.test(f.concept)).sort((a, b) => b.end.localeCompare(a.end) || a.months - b.months)[0];
@@ -372,16 +519,29 @@ export function inUsd(h, { ccy, fx, ads = 1, months = 3 }) {
 // ---- checks ----
 /** The 6-K's printed years against the 20-F/40-F (revenue; net income only noted), and the four printed quarters of each
  *  year against the year: { checks, refuse } (refuse: the reason, or null). `st` in the reporting currency. */
-export function checkForeign(st, merged) {
+// POST-HOC 2026-12-02 (third round, item 18): a restatement is not a misread. Where the 6-K's figure for a year, or the sum of
+// the year's four printed quarters, equals (within 2%, 1% for the quarters) what an EARLIER annual report filed for that
+// year (`local`: every 20-F / 40-F value of it, the restated ones too), the company re-presented the year since (an AI
+// cloud company's 2023 revenue: 20.9 million in its 2024 20-F, 9.8 million in its 2025 one, after more businesses went
+// to discontinued operations): the latest annual report wins, the check passes with a note, and a fourth quarter worked
+// out as the re-presented year less nine months printed on the old basis is left empty with the reason.
+function annualValues(local, end) {
+  if (!local) return [];
+  return REV_TAGS.flatMap((t) => rowsOf(local, t)).filter((x) => /^10-K/.test(x.form) && x.start && Math.abs(span(x.end, end)) < 8 && span(x.start, x.end) >= 350).sort((a, b) => a.filed.localeCompare(b.filed));
+}
+export function checkForeign(st, merged, local = null) {
   const checks = [], refuse = [];
+  const earlier = (end, v, tol) => annualValues(local, end).find((x) => Math.abs(x.val / v - 1) <= tol);
   const yearCell = (end) => { const i = st.fin.ends.findIndex((e) => Math.abs(span(e, end)) < 8); return i < 0 ? null : { i, rev: st.fin.series.revenue[i], ni: st.fin.series.net_income[i] }; };
   for (const x of merged.filter((m) => m.months === 12 && (m.concept === 'revenue' || m.concept === 'net_income_parent'))) {
     const y = yearCell(x.endReported ?? x.end), cell = x.concept === 'revenue' ? y?.rev : y?.ni;
     if (!cell || cell.value == null || /^6-K /.test(cell.element ?? '')) continue; // (no 20-F figure to check it against)
     if (x.value === 0 && cell.value === 0) { checks.push({ check: `6-K vs annual report, ${x.concept === 'revenue' ? 'revenue' : 'net income'}`, end: cell.end, sixK: 0, annual: 0, ok: true, doc: x.doc }); continue; } // (POST-HOC 2026-12-02: no revenue in either, a biotech's 0 / 0 was refused as NaN)
     const r = x.value / cell.value, ok = Math.abs(r - 1) <= 0.02;
-    checks.push({ check: `6-K vs annual report, ${x.concept === 'revenue' ? 'revenue' : 'net income'}`, end: cell.end, sixK: x.value, annual: cell.value, ok, doc: x.doc });
-    if (!ok && x.concept === 'revenue') refuse.push(`the revenue of the year to ${cell.end} printed in a 6-K (${x.value}, ${x.doc}) is ${r.toFixed(4)} times the annual report's (${cell.value})`);
+    const was = !ok && x.concept === 'revenue' ? earlier(cell.end, x.value, 0.02) : null;
+    checks.push({ check: `6-K vs annual report, ${x.concept === 'revenue' ? 'revenue' : 'net income'}`, end: cell.end, sixK: x.value, annual: cell.value, ok: ok || !!was, doc: x.doc,
+      ...(was ? { restated: `the 6-K printed the year as the annual report filed ${was.filed} did (${was.val}, ${was.accn}); a later annual report re-presents it as ${cell.value}, which is used` } : {}) });
+    if (!ok && !was && x.concept === 'revenue') refuse.push(`the revenue of the year to ${cell.end} printed in a 6-K (${x.value}, ${x.doc}) is ${r.toFixed(4)} times the annual report's (${cell.value})`);
   }
   const q = st.fq;
   st.fin.ends.forEach((end, i) => {
@@ -390,8 +550,27 @@ export function checkForeign(st, merged) {
     const qs = q.ends.map((e, j) => [e, q.series.revenue[j]]).filter(([e, c]) => c?.value != null && !c.derived && c.start >= year.start && e <= end && span(e, end) < 360);
     if (qs.length !== 4) return;
     const sum = qs.reduce((a, [, c]) => a + c.value, 0), ok = Math.abs(sum / year.value - 1) <= 0.01;
-    checks.push({ check: 'four printed quarters vs the year, revenue', end, quarters: sum, year: year.value, ok });
-    if (!ok) refuse.push(`the four quarters of revenue printed for the year to ${end} add up to ${sum}, the year to ${year.value}`);
+    // (or the year was re-presented more than once and the quarters sit on a basis between: the same company's 2024 quarters,
+    // printed again in its 2025 releases, add up to 93.2 million, its 2025 20-F says 117.5 million and its 2026 one 91.5)
+    const vals = annualValues(local, end), was = ok ? null : earlier(end, sum, 0.01) ?? (new Set(vals.map((x) => x.val)).size > 1 && Math.abs(sum / year.value - 1) <= 0.05 ? vals[0] : null);
+    checks.push({ check: 'four printed quarters vs the year, revenue', end, quarters: sum, year: year.value, ok: ok || !!was,
+      ...(was ? { restated: `the quarters add up to the year as the annual report filed ${was.filed} printed it (${was.val}); a later annual report re-presents the year as ${year.value}` } : {}) });
+    if (was) { // (its fourth quarter would mix the two bases)
+      const k = q.ends.findIndex((e) => Math.abs(span(e, end)) < 8);
+      if (k >= 0) for (const [f, cells] of Object.entries(q.series)) if (cells[k]?.value != null && cells[k].derived && !PER_SHARE_Q.has(f))
+        cells[k] = { value: null, start: cells[k].start, end: cells[k].end, refused: `the year to ${end} was re-presented in a later annual report (revenue ${year.value}, first ${was.val}): the year less the nine months printed on the earlier basis is not the quarter`, was: cells[k].value };
+    }
+    // (a re-presented year whose printed quarters are further off: they sit on more than one basis, the restated comparatives
+    // beside the first prints (a gold miner's 2024 after its acquisitions and disposals: 1,298.5 million against 912.8 re-presented,
+    // 1,514.1 first): that year's quarters are left empty with the reason, its later years still checked; the company is not refused)
+    const mixed = !ok && !was && new Set(vals.map((x) => x.val)).size > 1;
+    if (mixed) {
+      checks.at(-1).restated = `the year was re-presented (${[...new Set(vals.map((x) => x.val))].join(', ')} across its annual reports) and its quarters add up to ${sum}: they are left empty`;
+      for (const [e] of qs) { const k = q.ends.indexOf(e); for (const [f, cells] of Object.entries(q.series)) if (cells[k]?.value != null && !PER_SHARE_Q.has(f)) cells[k] = { value: null, start: cells[k].start, end: cells[k].end, refused: `the year to ${end} was re-presented in a later annual report (revenue ${[...new Set(vals.map((x) => x.val))].join(' then ')}) and its printed quarters add up to ${sum}, on more than one basis`, was: cells[k].value }; }
+      const k4 = q.ends.findIndex((e) => Math.abs(span(e, end)) < 8);
+      if (k4 >= 0) for (const [f, cells] of Object.entries(q.series)) if (cells[k4]?.value != null && !PER_SHARE_Q.has(f)) cells[k4] = { value: null, start: cells[k4].start, end: cells[k4].end, refused: `the year to ${end} was re-presented and its quarters sit on more than one basis`, was: cells[k4].value };
+    }
+    if (!ok && !was && !mixed) refuse.push(`the four quarters of revenue printed for the year to ${end} add up to ${sum}, the year to ${year.value}`);
   });
   return { checks, refuse: refuse.length ? refuse.join('; ') : null };
 }
@@ -469,12 +648,21 @@ export function epsCorroborated(x, u, merged, ads = 1) {
   const m = share ?? (adsRow ? { ...adsRow, value: adsRow.value / k } : null);
   if (!m || !near(m.value, x.value)) return null;
   const r = x.value / u;
-  if (!(x.value === 0 || Math.sign(x.value) === Math.sign(u))) return null;
+  // (POST-HOC 2026-12-02, third round: a near-zero diluted EPS of the other sign, within 0.05 of net income / diluted shares and
+  // printed alike in two documents, stands: the diluted numerator removes the convertible notes' fair-value gain, a
+  // ride-hailing company's Q1 2026 'Diluted $ (0.01)' beside 'Basic $ 0.03' on a profit of $136 million)
+  const flip = Math.abs(x.value) <= 0.05 && Math.abs(x.value - u) <= 0.05 && m.agree >= 1;
+  if (!(x.value === 0 || Math.sign(x.value) === Math.sign(u) || flip)) return null;
   if (!((r >= 0.6 && r <= 1.6) || Math.abs(x.value - u) <= 0.05)) return null;
   if (k !== 1 && [k, 1 / k].some((f) => Math.abs(r / f - 1) <= 0.1)) return null;
   if (merged.some((y) => /^eps_diluted/.test(y.concept) && y.months > 3 && y.end === e && near(y.concept === 'eps_diluted_ads' ? y.value / k : y.value, x.value))) return null;
   if (share && adsRow && k !== 1 && share.doc === adsRow.doc && Math.abs(adsRow.value - k * share.value) <= 0.0051 * (k + 1)) return `printed per share (${share.value}) and per ADS (${adsRow.value} = ${k} x) in the same document`;
   if (m.agree >= 1) return `printed alike in ${m.agree + 1} documents`;
+  // (POST-HOC 2026-12-02, third round) a fourth quarter printed once is confirmed by the year's printed EPS less the nine
+  // months' printed EPS, to the cent (a shoe maker's two-class Q4 2025: Class A 0.21 = 0.61 - 0.40, its net income / Class
+  // A diluted shares 0.2306 because Class B takes a tenth-share of the profit)
+  const fy = merged.find((y) => y.concept === 'eps_diluted' && y.months === 12 && y.end === e), nine = merged.find((y) => y.concept === 'eps_diluted' && y.months === 9 && y.end === snap(monthsBack(e, 4).replace(/-01$/, '-28')));
+  if (share && fy && nine && Math.abs(fy.value - nine.value - x.value) <= 0.0101) return `the year's printed EPS (${fy.value}) less the nine months' (${nine.value})`;
   return null;
 }
 export function epsChecks(st, merged, ads = 1) {
@@ -493,6 +681,84 @@ export function epsChecks(st, merged, ads = 1) {
   return st;
 }
 
+/** POST-HOC 2026-12-02 (third round, item 16): the fourth quarter's diluted EPS where no 6-K prints it. statements.js q4Eps
+ *  works it out as Q4 net income to common / Q4 diluted shares (the year's count less the nine months', day-weighted).
+ *  Two more checks on the year's PRINTED figures (`local`: the facts with the 6-K's injected):
+ *   counts     where both the nine months' diluted count and the three quarters' are printed, the Q4 count worked out from
+ *              each must agree within 2%; otherwise the counts the company printed are not consistent and Q4 EPS is left
+ *              empty with the reason (a drone maker: 42.9M from the nine months, 50.1M from the quarters).
+ *   numerator  where the year's printed diluted EPS x its diluted count is not its net income to common (beyond 1% and the
+ *              EPS's rounding: the company's EPS numerator deducts something, a Korean telecom's hybrid-bond interest,
+ *              388.7 against 408.4 billion won), net income / shares would overstate the quarter: Q4 EPS is the year's
+ *              printed EPS less the nine months' (or the three quarters'), and only when every diluted count printed for
+ *              the year's periods is within 1% of the year's (EPS adds up only on a steady count) and the subtraction's
+ *              rounding is under 5% of the result; otherwise empty with the reason. */
+export function q4Checks(st, local) {
+  const fq = st.fq, fin = st.fin, days = (s, e) => span(s, e) + 1;
+  const printed = (tag, unit, start, end) => rowsOf(local, tag, unit).filter((x) => x.start === start && Math.abs(span(x.end, end)) <= 8).sort((a, b) => b.filed.localeCompare(a.filed))[0] ?? null;
+  const dec = (v) => { const s = String(v); return s.includes('.') ? s.split('.')[1].length : 0; };
+  fin.ends.forEach((end, j) => {
+    const i = fq.ends.indexOf(end), Y = fin.series.diluted_shares?.[j], yEps = fin.series.eps?.[j];
+    if (i < 0 || !(Y?.value > 0) || Y.derived || !Y.start) return;
+    const e = fq.series.eps[i];
+    if (e?.value != null && !e.derived) return; // (printed)
+    const qs = fq.ends.map((_, k) => k).filter((k) => k !== i && fq.ends[k] > Y.start && fq.ends[k] < end);
+    const q3 = qs.length ? fq.ends[qs.at(-1)] : null;
+    if (!q3) return;
+    const dQ4 = span(q3, end), dY = days(Y.start, end);
+    const qc = qs.map((k) => fq.series.diluted_shares?.[k]).filter((c) => c?.value > 0 && !c.derived && c.start);
+    const nine = printed('WeightedAverageNumberOfDilutedSharesOutstanding', 'shares', Y.start, q3);
+    const fromNine = nine ? (Y.value * dY - nine.val * (dY - dQ4)) / dQ4 : null;
+    const fromQs = qc.length === 3 ? (Y.value * dY - qc.reduce((a, c) => a + c.value * days(c.start, c.end), 0)) / dQ4 : null;
+    const refuse = (why) => { fq.series.eps[i] = { value: null, start: e?.start ?? addDays(q3, 1), end, ...(e?.value != null ? { refused: why, was: e.value } : { missing: why }) }; };
+    // (a quarter of loss has no dilution, IAS 33.43: its diluted EPS is the loss / its BASIC count, which is additive where the
+    // diluted counts are not; the basic count worked out from the year's and the nine months' printed basic counts, kept when
+    // within 10% of the year's: an AI cloud company's Q4 2025, its diluted counts swinging with the quarters' profit or loss)
+    const nicQ = fq.series.net_income_common?.[i];
+    if (fromNine != null && fromQs != null && Math.abs(fromNine / fromQs - 1) > 0.02 && nicQ?.value < 0) {
+      const yb = printed('WeightedAverageNumberOfSharesOutstandingBasic', 'shares', Y.start, end), nb = printed('WeightedAverageNumberOfSharesOutstandingBasic', 'shares', Y.start, q3);
+      const qb = yb && nb ? (yb.val * dY - nb.val * (dY - dQ4)) / dQ4 : null;
+      if (qb > 0 && Math.abs(qb / yb.val - 1) <= 0.1) {
+        fq.series.eps[i] = { value: nicQ.value / qb, unrounded: nicQ.value / qb, start: addDays(q3, 1), end, derived: 'net loss / Q4 basic shares',
+          numerator: `a quarter of loss has no dilution: the loss ${nicQ.value} / the fourth quarter's basic count ${Math.round(qb)} (the year's ${yb.val} less the nine months' ${nb.val}, day-weighted); its diluted counts are not consistent (${Math.round(fromNine)} from the nine months, ${Math.round(fromQs)} from the quarters)` };
+        return;
+      }
+    }
+    if (fromNine != null && fromQs != null && Math.abs(fromNine / fromQs - 1) > 0.02)
+      return refuse(`no Q4 EPS: the diluted share counts printed for the year are not consistent (the fourth quarter's count works out at ${Math.round(fromNine)} from the year's ${Y.value} and the nine months' ${nine.val}, at ${Math.round(fromQs)} from the three quarters')`);
+    const nic = fin.series.net_income_common?.[j]?.value;
+    if (yEps?.value == null || yEps.derived || nic == null || !nic) return;
+    const tol = 0.01 + 0.0051 / Math.abs(yEps.value);
+    if (Math.abs((yEps.value * Y.value) / nic - 1) <= tol) return; // (its numerator is its net income: net income / shares stands)
+    const off = `the year's diluted EPS ${yEps.value} x its diluted shares ${Y.value} is not its net income to common ${nic}: the company's EPS numerator is not its net income`;
+    const e9 = printed('EarningsPerShareDiluted', 'USD/shares', Y.start, q3);
+    const qe = qs.map((k) => fq.series.eps[k]).filter((c) => c?.value != null && !c.derived);
+    const nineEps = e9 ? { value: e9.val, how: `the nine months' printed ${e9.val}`, d: [e9.val] } : qe.length === 3 ? { value: qe.reduce((a, c) => a + c.value, 0), how: `the three quarters' printed ${qe.map((c) => c.value).join(' + ')}`, d: qe.map((c) => c.value) } : null;
+    const counts = [...qc.map((c) => c.value), ...(nine ? [nine.val] : []), ...(fromNine != null ? [fromNine] : fromQs != null ? [fromQs] : [])];
+    if (!nineEps) return refuse(`no Q4 EPS: ${off}, and no nine months' EPS is printed to take from the year's`);
+    if (!counts.length || counts.some((c) => Math.abs(c / Y.value - 1) > 0.01)) return refuse(`no Q4 EPS: ${off}, and the diluted share count moved over the year (${counts.map(Math.round).join(', ')} against the year's ${Y.value}), so the year's EPS less the nine months' is not the quarter's`);
+    const v = +(yEps.value - nineEps.value).toPrecision(12), err = [yEps.value, ...nineEps.d].reduce((a, x) => a + 0.5 * 10 ** -dec(x), 0);
+    if (!v || err > 0.05 * Math.abs(v)) return refuse(`no Q4 EPS: ${off}, and the year's EPS less the nine months' (${v}) is too small for their rounding`);
+    fq.series.eps[i] = { value: v, start: addDays(q3, 1), end, derived: 'FY EPS - 9M EPS', from: [{ value: yEps.value, tag: yEps.tag ?? null, accn: yEps.accn ?? null }, { value: nineEps.value }],
+      numerator: `${off}; the quarter is the year's printed EPS less ${nineEps.how}, the diluted counts printed for the year within 1% of the year's (${counts.map(Math.round).join(', ')})` };
+  });
+  return st;
+}
+
+/** POST-HOC 2026-12-02 (third round, item 16): a company with no minority shareholders files its year under NetIncomeLoss
+ *  while its 6-Ks print only the group line ('Net loss for the period'): that line is its net income for each period
+ *  with no parent line, so Q4 = the year less the nine months can be made under one tag (a drone maker's Q4 2025 net
+ *  income and EPS were empty). Only when its latest annual report (`ni`, NetIncomeLoss) tags no non-controlling interest
+ *  for that year, or one of 0, and any ProfitLoss of that year equals its NetIncomeLoss. */
+export function groupAsParent(merged, ni, nci, pl) {
+  if (!ni || (nci && nci.end === ni.end && nci.val) || (pl && pl.end === ni.end && pl.val !== ni.val)) return merged;
+  const has = new Set(merged.filter((y) => y.concept === 'net_income_parent' || y.concept === 'net_income_common').map((y) => `${y.months}|${y.end}`)); // (a printed line to the shareholders comes first)
+  return [...merged, ...merged.filter((x) => x.concept === 'net_income' && !has.has(`${x.months}|${x.end}`))
+    .map((x) => ({ ...x, concept: 'net_income_parent', label: `${x.label} (the group's: no minority shareholders in its annual report)` }))];
+}
+
+const PER_SHARE_Q = new Set(['diluted_shares', 'shares_outstanding']);
+
 // ---- one company ----
 const hasQuarterly6K = (cf, minEnd) => Object.values(cf?.facts?.['us-gaap'] ?? {}).some((t) => Object.values(t.units ?? {}).some((xs) => xs.some((x) => x.form === '10-Q' && x.start && x.end >= minEnd && span(x.start, x.end) >= 80 && span(x.start, x.end) <= 100)));
 
@@ -503,7 +769,8 @@ export function foreignStatements(cik, sub, cf, { get, fx, today = new Date().to
   const base = { cik, name: sub?.name ?? cf?.entityName ?? null, sic, kind: kindOf(sic) };
   const none = (reason, more = {}) => ({ freq: null, reason, s: null, ...more });
   let ccy = reportingCcy(cf);
-  let local = cf ? localFacts(cf, ccy) : { facts: { 'us-gaap': {} } };
+  let local = cf ? localFacts(cf, ccy) : { facts: { 'us-gaap': {} } }, revLine = null;
+  if (cf) { const sr = statementRevenueElement(cik, sub, get); ({ local } = useStatementRevenue(local, sr)); revLine = sr; }
   const minEnd = addDays(today, -200), xbrlQ = cf && hasQuarterly6K(local, minEnd);
   let docs = [], merged = [], bals = {};
   const where = new Map(); // a 6-K figure's exhibit, table, row and column, for the derived values' inputs
@@ -516,7 +783,11 @@ export function foreignStatements(cik, sub, cf, { get, fx, today = new Date().to
   if (ccy !== 'USD' && !H10[ccy]) return none(`reports in ${ccy}, which FRED's H.10 does not quote`);
   let ads = { k: null, src: 'unknown' };
   if (docs.length) {
-    merged = arbitrate(merge(docs));
+    // (POST-HOC 2026-12-02, third round) a twelve-month column that does not end in the fiscal year's last month is no fiscal
+    // year: a solar maker's Q2 2024 release headed its six months 'For the year ended Jun 30, 2024' (47,097,329, the figure
+    // its other releases print for the six months), and a trailing-twelve-month column would de-cumulate as a year
+    anchorUnits(docs, fye);
+    merged = fiscalYearsOnly(represented(arbitrate(merge(docs))), fye);
     // the ADS ratio: the 20-F cover, the 6-K text, the EPS printed per share and per ADS, the 8-A12B (adsFor)
     const epsTxt = docs.map((d) => d.epsAds).find(Boolean) ?? '';
     const e = merged.filter((x) => x.concept === 'eps_diluted' && x.months === 3).sort((a, b) => b.end.localeCompare(a.end))[0];
@@ -529,13 +800,14 @@ export function foreignStatements(cik, sub, cf, { get, fx, today = new Date().to
     const nci = last('NetIncomeLossAttributableToNoncontrollingInterest'), pl = last('ProfitLoss');
     if (nci && pl && nci.end === pl.end && Math.abs(nci.val) > 0.01 * Math.abs(pl.val))
       merged = merged.filter((x) => x.concept !== 'net_income' || merged.some((y) => y.concept === 'net_income_parent' && y.months === x.months && y.end === x.end));
+    else merged = groupAsParent(merged, last('NetIncomeLoss'), nci, pl);
     const ex = htmlExtracts(merged, { ads: ads.k, starts });
     for (const e of ex) for (const f of e.facts) where.set(`${e.accn}|${f.tag}|${f.start}|${f.end}`, f.element);
     local = inject(local, ex, () => false).cf;
     bals = htmlBalances(docs);
   } else ads = adsFor(cik, sub, get, today)();
   if (!ads.k) return none('the US-listed security is an ADS whose ratio to the ordinary shares is not stated in the 20-F cover, the 6-Ks or the 8-A12B');
-  const st = epsChecks(overlayBalances(buildStatements(local, { sic }), bals), merged, ads.k);
+  const st = q4Checks(epsChecks(overlayBalances(buildStatements(local, { sic }), bals), merged, ads.k), local);
   // the inputs of a derived value (Q3 = 9M - H1) keep the exhibit and line they were read from too, and every figure
   // its own form's name again (6-K, 20-F / 40-F: the site names the latest filing read)
   const annualForm = annualOf(sub)?.form ?? '20-F', own = (x) => { if (x && typeof x === 'object' && x.form) x.form = /^10-Q/.test(x.form) ? x.form.replace('10-Q', '6-K') : x.form.replace('10-K', annualForm); };
@@ -546,9 +818,9 @@ export function foreignStatements(cik, sub, cf, { get, fx, today = new Date().to
       if (p && typeof p === 'object' && !p.element && where.has(`${p.accn}|${p.tag}|${p.start}|${p.end}`)) p.element = where.get(`${p.accn}|${p.tag}|${p.start}|${p.end}`);
     }
   }
-  const { checks, refuse } = checkForeign(st, merged);
+  const { checks, refuse } = checkForeign(st, merged, local);
   const fxSrc = ccy === 'USD' ? null : `FRED ${H10[ccy]} (H.10 noon rates): flows and per-share figures at the average daily rate of their period, the balance sheet at the rate of its date (IAS 21.39-40)`;
-  const foreign = { ccy, ads: ads.k, adsSource: ads.src, fx: fxSrc, path: xbrlQ ? '6-K XBRL' : docs.length ? '6-K HTML' : 'annual XBRL only', docs: docs.length, checks };
+  const foreign = { ccy, ads: ads.k, adsSource: ads.src, fx: fxSrc, path: xbrlQ ? '6-K XBRL' : docs.length ? '6-K HTML' : 'annual XBRL only', docs: docs.length, checks, ...(revLine ? { revenueLine: `${revLine.as}: '${revLine.label}'` } : {}) };
   if (refuse) return none(refuse, { foreign });
   const fh = halfYears(local), recent = (h) => h.ends.some((e, i) => e >= minEnd && (h.series.revenue[i]?.value != null || h.series.net_income[i]?.value != null));
   const freq = recent(st.fq) ? 'quarterly' : recent(fh) ? 'half-year' : null;

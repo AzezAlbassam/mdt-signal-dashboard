@@ -1,5 +1,5 @@
 {
-  "note": "Golden values for the foreign filers' statements (scripts/sec/foreign-statements.js), read by hand on 2026-12-01 from each company's latest 6-K results exhibit at www.sec.gov (the document itself, viewed as plain table rows, not through the reader), in the reporting currency and its full units (the document's 'in thousands' or 'in millions' applied). A quarter the document prints only year to date (a cash-flow line) is the printed nine months less the six months printed in the previous quarter's 6-K, both named in `where`. `unit` is the printed rounding (1e3 for thousands, 1e6 for millions): the check allows half of it, EPS 0.0051. `ads`: ordinary shares per US-listed security. Five household names, chosen for their paths: TSMC (TWD, Taiwan-IFRS tables), ASML (EUR, US GAAP, a 52/53-week quarter, the figures in a slide deck's text layer), Alibaba (CNY, US GAAP press release, fiscal year to March, 8 shares an ADS), Novo Nordisk (DKK, IFRS, 'DKK million' and '9M 2026' headers), Spotify (EUR, IFRS interim statements). Added POST-HOC 2026-12-01: Spotify's Q4 2025 diluted EPS from its Q4 results deck, and Globant (USD, IFRS, its D&A on two lines of one reconciliation). Public companies only. Added POST-HOC 2026-12-02 (second round), read by hand from the plain text of each document: Daqo (USD, 5 shares an ADS stated in its 20-F, its share counts printed in ADSs), Himax (USD, revenue printed as two parts with an unlabelled total), SK Telecom (KRW, five-ninths of a share an ADS).",
+  "note": "Golden values for the foreign filers' statements (scripts/sec/foreign-statements.js), read by hand on 2026-12-01 from each company's latest 6-K results exhibit at www.sec.gov (the document itself, viewed as plain table rows, not through the reader), in the reporting currency and its full units (the document's 'in thousands' or 'in millions' applied). A quarter the document prints only year to date (a cash-flow line) is the printed nine months less the six months printed in the previous quarter's 6-K, both named in `where`. `unit` is the printed rounding (1e3 for thousands, 1e6 for millions): the check allows half of it, EPS 0.0051. `ads`: ordinary shares per US-listed security. Five household names, chosen for their paths: TSMC (TWD, Taiwan-IFRS tables), ASML (EUR, US GAAP, a 52/53-week quarter, the figures in a slide deck's text layer), Alibaba (CNY, US GAAP press release, fiscal year to March, 8 shares an ADS), Novo Nordisk (DKK, IFRS, 'DKK million' and '9M 2026' headers), Spotify (EUR, IFRS interim statements). Added POST-HOC 2026-12-01: Spotify's Q4 2025 diluted EPS from its Q4 results deck, and Globant (USD, IFRS, its D&A on two lines of one reconciliation). Public companies only. Added POST-HOC 2026-12-02 (second round), read by hand from the plain text of each document: Daqo (USD, 5 shares an ADS stated in its 20-F, its share counts printed in ADSs), Himax (USD, revenue printed as two parts with an unlabelled total), SK Telecom (KRW, five-ninths of a share an ADS). Added POST-HOC 2026-12-02 (third round), read by hand from the plain table rows of each document: Petrobras (USD statements, one EPS for its common and preferred shares, two shares an ADS; its reais statements are another document) and Barrick (USD, IFRS since it left US GAAP, its statements in the MD&A exhibit).",
   "companies": {
     "TSM": {
       "cik": "0001046179", "ccy": "TWD", "ads": 5,
@@ -86,6 +86,23 @@
       "values": [
         { "field": "net_income", "period": "Q2 2026", "end": "2026-06-30", "value": 470623000000.0, "unit": 1000000.0, "where": "https://www.sec.gov/Archives/edgar/data/1015650/000119312526392477/d141168d6k.htm | condensed consolidated interim statements of income (in millions of won) | Profit for the period attributable to: Owners of the Parent Company | Three-month period ended June 30, 2026" },
         { "field": "eps", "period": "Q2 2026", "end": "2026-06-30", "value": 2185, "where": "same statement | Diluted earnings per share (in won)" }
+      ]
+    },
+    "PBR": {
+      "cik": "0001119639", "ccy": "USD", "ads": 2,
+      "values": [
+        { "field": "revenue", "period": "Q3 2026", "end": "2026-09-30", "value": 32962000000, "unit": 1e6, "where": "https://www.sec.gov/Archives/edgar/data/1119639/000129281426005248/pbrfs3q26usd_6k.htm | Consolidated Statements of Income (Expressed in millions of US Dollars) | Sales revenues | Jul-Sep/2026" },
+        { "field": "gross_profit", "period": "Q3 2026", "end": "2026-09-30", "value": 17691000000, "unit": 1e6, "where": "same statement | Gross profit | Jul-Sep/2026" },
+        { "field": "net_income", "period": "Q3 2026", "end": "2026-09-30", "value": 7740000000, "unit": 1e6, "where": "same statement | Net income attributable to shareholders of Petrobras | Jul-Sep/2026" },
+        { "field": "eps", "period": "Q3 2026", "end": "2026-09-30", "value": 0.60, "where": "same statement | Basic and diluted earnings per common and preferred share - in U.S. dollars | Jul-Sep/2026 (per share; an ADS is two shares, its note 26.5)" }
+      ]
+    },
+    "B": {
+      "cik": "0000756894", "ccy": "USD", "ads": 1,
+      "values": [
+        { "field": "revenue", "period": "Q3 2026", "end": "2026-09-30", "value": 5073000000, "unit": 1e6, "where": "https://www.sec.gov/Archives/edgar/data/756894/000119312526453391/d141003dex992.htm (EX-99.2) | Consolidated Statements of Income (in millions of United States dollars, except per share data) | Revenue (notes 5 and 6) | Three months ended September 30, 2026" },
+        { "field": "net_income", "period": "Q3 2026", "end": "2026-09-30", "value": 1317000000, "unit": 1e6, "where": "same statement | Attributable to: Equity holders of Barrick Mining Corporation | Three months ended September 30, 2026" },
+        { "field": "eps", "period": "Q3 2026", "end": "2026-09-30", "value": 0.80, "where": "same statement | Earnings per share attributable to the equity holders (note 8), Net income | Diluted $0.80" }
       ]
     }
   }
