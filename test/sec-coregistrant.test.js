@@ -105,3 +105,20 @@ test('statements: a net income "restated" by a filing that tags its own net inco
   assert.equal(y.value, 441725e3); assert.equal(y.tagError, undefined);
   assert.equal(addDays('2022-12-31', 1), '2023-01-01');
 });
+
+test('debt: a current total the loader mapped from a filing\'s own lines is one line beside the others, not the whole', async () => {
+  const { balanceAt } = await import('../scripts/site/debt.js');
+  const E = '2026-09-30', row = (val, element) => ({ end: E, val, accn: 'q', form: '10-Q', filed: '2026-10-30', ...(element ? { element } : {}) });
+  const cf = (tags) => ({ cik: 1, facts: { 'us-gaap': Object.fromEntries(Object.entries(tags).map(([t, r]) => [t, { units: { USD: [r] } }])) } });
+  // a utility's 10-Q: "Total long-term debt | 48,939", "Securities due within one year | 2,399", "Short-term debt | 3,308", a line of credit of 0
+  assert.equal(balanceAt(cf({ LongTermDebtAndCapitalLeaseObligations: row(48939), LongTermDebtAndCapitalLeaseObligationsCurrent: row(2399), ShortTermBorrowings: row(3308),
+    DebtCurrent: row(0, 'us-gaap:LinesOfCreditCurrent') }), E).debt.v, 54646);
+  // a geothermal company: its current lines mapped, its commercial paper beside them
+  assert.equal(balanceAt(cf({ LongTermDebtNoncurrent: row(2316788, 'ext:LimitedAndNonRecourse + ext:FullRecourseLessDeferredFinancingCosts + us-gaap:ConvertibleLongTermNotesPayable'),
+    DebtCurrent: row(669291, 'us-gaap:ConvertibleNotesPayableCurrent + ext:CurrentPortionOfLongTermDebtWithLimitedAndNonrecourse'), CommercialPaper: row(99987), OtherShortTermBorrowings: row(0) }), E).debt.v, 3086066);
+  // a filed DebtCurrent (company facts, or the filing's own element) is still the whole of the current debt
+  assert.equal(balanceAt(cf({ LongTermDebtNoncurrent: row(100), DebtCurrent: row(50), ShortTermBorrowings: row(20) }), E).debt.v, 150);
+  assert.equal(balanceAt(cf({ LongTermDebtNoncurrent: row(100), DebtCurrent: row(50, 'us-gaap:DebtCurrent'), ShortTermBorrowings: row(20) }), E).debt.v, 150);
+  // a line the mapped total names is not added again
+  assert.equal(balanceAt(cf({ LongTermDebtNoncurrent: row(100), DebtCurrent: row(70, 'us-gaap:ShortTermBorrowings + ext:Notes'), ShortTermBorrowings: row(20) }), E).debt.v, 170);
+});

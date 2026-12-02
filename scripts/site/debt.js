@@ -140,7 +140,11 @@ export function balanceAt(cf, end, face = null, notes = false) {
   const within = I('DebtCurrent'), maturing = F('LongTermDebtCurrent', 'LongTermDebtAndCapitalLeaseObligationsCurrent', 'NotesPayableCurrent')
   const stb = I('ShortTermBorrowings'), short = stb ? (stb.v === maturing?.v ? [] : [stb]) : all(I('CommercialPaper'), I('OtherShortTermBorrowings'))
   const total = F('LongTermDebt', 'LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities')
-  const lines = after ? (within ? [after, within] : [...all(after, maturing), ...short]) : null, whole1 = face && !face.ext
+  // (POST-HOC 2026-12-02, Job B) a DebtCurrent the loader mapped from a filing's own current borrowing lines (its element
+  // names them, not us-gaap:DebtCurrent) is one line of the balance sheet, not its whole current debt: a utility's 10-Q
+  // line of credit of 0, mapped so, dropped "Securities due within one year | 2,399" and "Short-term debt | 3,308"
+  const lineOnly = !!within?.element && within.element !== 'us-gaap:DebtCurrent', inWithin = (x) => lineOnly && String(within.element).split(' + ').includes(`us-gaap:${x.tag}`)
+  const lines = after ? (within && !lineOnly ? [after, within] : [...all(after, within, maturing), ...short].filter((x) => !inWithin(x))) : null, whole1 = face && !face.ext
   let debt = null
   if (comb && !(lines && sum(lines) > comb.v)) debt = { how: 'its own total of long- and short-term debt', parts: [comb] }
   else if (after && !within && !maturing && total && total.v > after.v) debt = { how: 'all long-term debt plus short-term borrowings', parts: [total, ...short] }
