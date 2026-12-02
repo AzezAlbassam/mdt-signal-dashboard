@@ -72,6 +72,9 @@ stop and say so in one line: the cloud check will warn the owner.
 3. Write the changed `azpring` and `azrhcompq` year documents (ArtifactData set, pinned), then update
    `azpringin`/<date> with `ingested: <now>` once both are done (a refused reading counts as done: it was reported).
 4. Warn the owner with a push notification (PushNotification) when:
+   - (the owner, 2026-12-02: «اذا كان فيه عطل ولا شي تنبهني عشان نعدل المشكله على طول») ANY fault, at either run:
+     a reading REFUSED by pring.js (one line with its reason), a document with an `error` field, a document without
+     `rhcompq`, an image that cannot be decoded, or a write that failed: «عطل في قراءة Pring لـ<date>: <السبب في سطر>»;
    - at 10:17 Riyadh the last NYSE trading day has no reading saved: «قراءة Pring لـ<date> ما وصلت: تأكد إن الجهاز
      شغال و Claude in Chrome مسجّل دخول، وراح أقرأها تلقائياً بأول تشغيل»;
    - a new close crosses under −10 («Pring نزل تحت −10: بداية منطقة قاع») or under −30 («Pring نزل تحت −30: قاع
