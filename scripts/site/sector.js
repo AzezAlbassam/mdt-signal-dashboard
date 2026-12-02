@@ -384,8 +384,8 @@ async function main() {
     // (2026-12-01: the site's statements folder is out-foreign2, US and foreign filers; out the US filers' of before;
     // 2026-12-02: out-foreign3, the foreign filers' second round; out-foreign4 the third, out-foreign5 the fourth)
     // (2026-12-02, C4: the folder is the fifth argument, the same as compute.cjs's --statements; the list is only the
-    // fallback for a run without it)
-    const f = (stmts ? [stmts] : ['out-foreign5', 'out-foreign4', 'out-foreign3', 'out-foreign2', 'out'].map((d) => `${S}/secstmt/${d}`)).map((d) => `${d}/stocks/${sym.replace(':', '_')}.json`).find(existsSync)
+    // fallback for a run without it; 2026-12-02, Job B: out-6, the version-4/5 extract cache and the co-registrant fixes)
+    const f = (stmts ? [stmts] : ['out-6', 'out-foreign5', 'out-foreign4', 'out-foreign3', 'out-foreign2', 'out'].map((d) => `${S}/secstmt/${d}`)).map((d) => `${d}/stocks/${sym.replace(':', '_')}.json`).find(existsSync)
     if (!f) return null
     const q = JSON.parse(readFileSync(f, 'utf8')).fq, i = (q?.labels?.length ?? 0) - 1, at = (k) => q?.series?.[k]?.[i] ?? {}
     const d = at('total_debt'), l = at('leases'), c = at('cash_sti')

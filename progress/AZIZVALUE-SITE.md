@@ -394,14 +394,15 @@ threshold or reason is written a second time in `scripts/site/` or in the templa
    committed (the S&P 500 contribution panel loses the TradingView closes of non-list members and says it covers part of
    the index). Nothing else in steps 3-4 calls TradingView.
 3. The statements, from the SEC (the DEFAULT since 2026-12-01; section "Statements from the SEC" below). THE FOLDER, from
-   2026-12-02, latest (the foreign filers' fourth round; out-foreign4 before it from the third round, out-foreign3 from the second, out-foreign2 from 2026-12-01): `<scratchpad>/secstmt/out-foreign5`, the US 10-K/10-Q
+   2026-12-02 (Job B: the fresh extract cache of C4, version 4 and 5 extracts, and the co-registrant fixes), latest:
+   `<scratchpad>/secstmt/out-6` (before it out-foreign5 from the foreign filers' fourth round, out-foreign4 from the third, out-foreign3 from the second, out-foreign2 from 2026-12-01), the US 10-K/10-Q
    filers AND the foreign filers in one `stocks/` folder; every command of this step and `--statements` name it (the old
    `<scratchpad>/secstmt/out` holds the US filers only: the way back for the foreign ones is `--statements` that folder).
-   `node scripts/sec/load-statements.js <scratchpad>/sdb <scratchpad>/secstmt/out-foreign5 <scratchpad>/secstmt/cache
+   `node scripts/sec/load-statements.js <scratchpad>/sdb <scratchpad>/secstmt/out-6 <scratchpad>/secstmt/cache
    <scratchpad>/sdb/azsec/hand.json` (SEC_USER_AGENT in the environment, never printed; at most 3 requests a second;
    about 600 US stocks: from the cache in a few minutes, after new 10-Qs and 10-Ks an hour or more of SEC reading), then
    the foreign filers (20-F/40-F/6-K, since 2026-12-01), ALWAYS, on the same folder, after the US loader:
-   `node scripts/sec/foreign-statements.js <scratchpad>/secstmt/out-foreign5 <scratchpad>/secstmt/cache` (SEC_USER_AGENT;
+   `node scripts/sec/foreign-statements.js <scratchpad>/secstmt/out-6 <scratchpad>/secstmt/cache` (SEC_USER_AGENT;
    FRED's daily rates; about 30 minutes from an empty cache, a few minutes from the cache). It must end with
    "golden: TSM 7/7, ASML 8/8, BABA 7/7, NVO 8/8, SPOT 9/9, GLOB 2/2, DQ 4/4, HIMX 3/3, SKM 3/3, PBR 5/5, B 4/4, GRAB 11/11, DLO 8/8, ONON 8/8" (the hand-read figures of
    test/fixtures/sec-foreign/golden-statements.json); a golden miss: stop and report, and delete the foreign files from
@@ -410,16 +411,16 @@ threshold or reason is written a second time in `scripts/site/` or in the templa
    "reader error" and the company silently leaves the site (C4: one company, one FRED timeout; the golden line was full). So
    also `grep -c "reader error" <out>/foreign.json` must print 0, and "on the site" must not fall below the previous run;
    otherwise run foreign-statements.js again (from the cache: about 4 minutes).
-   Then `node scripts/sec/validate.js <scratchpad>/secstmt/out-foreign5 <scratchpad>/sdb` (read its summary: the golden companies
+   Then `node scripts/sec/validate.js <scratchpad>/secstmt/out-6 <scratchpad>/sdb` (read its summary: the golden companies
    must still match to the dollar).
    Then the announced buyback programmes (plan B5, since 2026-12-02), on the same folder: `node scripts/sec/programmes.js
-   <scratchpad>/secstmt/out-foreign5 <scratchpad>/secstmt/cache` (SEC_USER_AGENT; it writes `<out>/buybacks.json`, which
+   <scratchpad>/secstmt/out-6 <scratchpad>/secstmt/cache` (SEC_USER_AGENT; it writes `<out>/buybacks.json`, which
    compute.cjs reads; about 45 minutes the first time of a day, seconds from that day's cache). Without that file every
    US filer's page says its filings have not been read for programmes yet. A new statements folder needs it run again.
    Then `node scripts/build-stocks-page.js`, then `NODE_PATH=$(npm root -g) node scripts/site/compute.cjs --statements
-   <scratchpad>/secstmt/out-foreign5 <scratchpad>/sdb <scratchpad>/computed.json` (it prints how many stocks are on the SEC; the
+   <scratchpad>/secstmt/out-6 <scratchpad>/sdb <scratchpad>/computed.json` (it prints how many stocks are on the SEC; the
    way back to TradingView's saved statements for every stock is `--statements none`; without the flag it stops), then `node scripts/site/sector.js <scratchpad>/computed.json <scratchpad>/sdb
-   <scratchpad>/sdb/azsector/hand.json <scratchpad>/sectors-run <scratchpad>/secstmt/out-foreign5` (SEC_USER_AGENT; set the document azsector/rows from <scratchpad>/sdb/azsector/rows.json),
+   <scratchpad>/sdb/azsector/hand.json <scratchpad>/sectors-run <scratchpad>/secstmt/out-6` (SEC_USER_AGENT; set the document azsector/rows from <scratchpad>/sdb/azsector/rows.json),
    then `node scripts/site/snapshot.js <scratchpad>/computed.json <scratchpad>/sdb/azsector/rows.json > <scratchpad>/snapshot.json`
    (stderr: "975 stocks, N with an Aziz Value ..."), then `node scripts/site/fwdlog.js <scratchpad>/computed.json
    <scratchpad>/sdb` (merges today's forward P/E readings into `<scratchpad>/sdb/azfwd/m<YYYY>_<MM>.json`; set that
@@ -445,14 +446,17 @@ threshold or reason is written a second time in `scripts/site/` or in the templa
    (load-statements.js, foreign-statements.js), `<scratchpad>/sec`, `<scratchpad>/sec-facts` and
    `<scratchpad>/sectors-run` (sector.js), `<cache>-daily/<date>` (programmes.js). They only save requests; a fresh run
    without them gives the same figures, except for the extract cache below.
-   The extract cache is versioned and keeps old extracts: load-statements.js accepts `xbrlx_*.json` of version 4, of
-   version 3 without share-class members, and of version 2 without a class. A fresh cache holds version 4 only; the
+   The extract cache is versioned and keeps old extracts: load-statements.js accepts `xbrlx_*.json` of version 5, of
+   version 4 or 3 without a borrowing line filed per member only (format 5 adds up a company's own such line; version 3
+   also without share-class members), and of version 2 without a class. Since 2026-12-02 (Job B) the working cache IS the
+   fresh one of C4 (versions 4 and 5 only); the old one was deleted. A fresh cache holds version 4 only; the
    working cache held 1,317 of version 2 and 910 of version 3 on 2 Dec. So a fresh build differs from the working one
    for 32 US stocks with no newer filing (a quarter's EPS or a company's borrowings now read; one stock gains its debt
    panel; their industries' medians move with them; the tickers are in the scratchpad, c4/). The fresh build is the current code's reading.
-   OPEN (not decided here): whether to delete the working cache's older extracts so the site matches a fresh build.
+   Decided 2026-12-02 (Job B): the site switched to the fresh cache (out-6) once the co-registrant, balance-date and
+   own-line fixes were in (xbrl.js header) and every Aziz Value move over 1% was checked against the filings.
    Then the Shariah acceptance test, on the same statements: `NODE_PATH=$(npm root -g) node scripts/site/compute.cjs
-   --statements <scratchpad>/secstmt/out-foreign5 --shariah-check <scratchpad>/sdb <scratchpad>/snapshot.json` must end with
+   --statements <scratchpad>/secstmt/out-6 --shariah-check <scratchpad>/sdb <scratchpad>/snapshot.json` must end with
    "No difference".
 4. `node scripts/site/seal.js site/data/public-key.pem <scratchpad>/snapshot.json > site/data/snapshot.enc.json`,
    commit, push. The workflow uploads it; the site shows it on the next visit.
@@ -749,7 +753,7 @@ Liu, Nissim and Thomas 2002; the filings; the peer lists) is in the scratchpad `
   ANT's post-IPO cash, debt and shares, the peer lists with reasons, the disclosure line for ANT). Private: never
   committed. `sector.js` reads it from `<export>/azsec/listed.json` and writes the L rows with its own (azsector/rows);
   `aziz.js` values them; `snapshot.js` carries `ly`; the page draws the panel "An early valuation: listed recently".
-  `sector.js` reads peers' borrowings from `<scratchpad>/secstmt/out-foreign5/stocks` (the same folder as `--statements`;
+  `sector.js` reads peers' borrowings from `<scratchpad>/secstmt/out-6/stocks` (the same folder as `--statements`;
   out-foreign2, then `secstmt/out/stocks` when that folder is missing).
 - To add a company to L's valued list: read its prospectus figures and pick its peers by hand, with a reason each, into
   `azsec/listed` BEFORE its first run. Without a peer list it shows its reason and no value.
