@@ -163,7 +163,10 @@ export function balanceAt(cf, end, face = null, notes = false) {
     // maker's combined 208 beside 1,701 of convertible notes)
     const tot = used.filter((p) => TOTALS.has(p.tag) && !face.lines.includes(p.tag)), shown = sum(face.lines.map(I).filter(Boolean))
     const cap = I('Liabilities'), withExtra = sum(used) + sum(extra)
-    if (extra.length && !(tot.length && sum(tot) >= shown) && !(cap && withExtra > cap.v) && (debt || whole1)) debt = { how: `${debt ? `${debt.how}, ` : ''}${debt ? 'plus ' : ''}the borrowing lines its balance sheet shows apart`, parts: [...used, ...extra] }
+    // (POST-HOC 2026-12-02, Job B) nor beside a used figure that is not a balance-sheet line and equals their sum: their
+    // total, tagged apart (a solar maker's LongTermDebtNoncurrent 651,787 = 495,140 + 101,116 + 55,531, its three lines)
+    const holds = used.some((p) => !face.lines.includes(p.tag) && Math.abs(p.v - sum(extra)) <= 0.001 * Math.abs(p.v))
+    if (extra.length && !holds && !(tot.length && sum(tot) >= shown) && !(cap && withExtra > cap.v) && (debt || whole1)) debt = { how: `${debt ? `${debt.how}, ` : ''}${debt ? 'plus ' : ''}the borrowing lines its balance sheet shows apart`, parts: [...used, ...extra] }
   }
   const pair = (name) => { const t = I(name); if (t) return [t]; const n = I(`${name}Noncurrent`); return n ? all(n, I(`${name}Current`)) : null }
   const val = (parts, more = {}) => (parts ? { v: sum(parts), ...more, parts } : null)

@@ -122,3 +122,17 @@ test('debt: a current total the loader mapped from a filing\'s own lines is one 
   // a line the mapped total names is not added again
   assert.equal(balanceAt(cf({ LongTermDebtNoncurrent: row(100), DebtCurrent: row(70, 'us-gaap:ShortTermBorrowings + ext:Notes'), ShortTermBorrowings: row(20) }), E).debt.v, 170);
 });
+
+test('debt: lines shown apart are not added beside a tagged figure that is exactly their total', async () => {
+  const { balanceAt } = await import('../scripts/site/debt.js');
+  const E = '2026-09-30', row = (val, element) => ({ end: E, val, accn: 'q', form: '10-Q', filed: '2026-11-10', ...(element ? { element } : {}) });
+  const cf = (tags) => ({ cik: 1, facts: { 'us-gaap': Object.fromEntries(Object.entries(tags).map(([t, r]) => [t, { units: { USD: [r] } }])) } });
+  // a solar maker's 10-Q: "Convertible notes | 495,140", "Long-term debt | 101,116", "Long-term debt - related party | 55,531",
+  // "Current portion of long-term debt | 51,698"; company facts tag LongTermDebtNoncurrent 651,787, the three together
+  const tags = { LongTermDebtNoncurrent: row(651787), LongTermDebtCurrent: row(51698), OtherLongTermDebtNoncurrent: row(156647, 'us-gaap:OtherLongTermDebtNoncurrent'),
+    ConvertibleLongTermNotesPayable: row(495140, 'us-gaap:ConvertibleLongTermNotesPayable') };
+  const face = { accn: 'k', lines: ['LongTermDebtCurrent', 'OtherLongTermDebtNoncurrent', 'ConvertibleLongTermNotesPayable'], ext: false };
+  assert.equal(balanceAt(cf(tags), E, face).debt.v, 703485);
+  // a line that is apart from the total is still added (the total is not their sum)
+  assert.equal(balanceAt(cf({ ...tags, LongTermDebtNoncurrent: row(156647) }), E, { ...face, lines: ['ConvertibleLongTermNotesPayable'] }).debt.v, 156647 + 51698 + 495140);
+});
