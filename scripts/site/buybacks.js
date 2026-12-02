@@ -8,7 +8,7 @@
 // Today's count is market value over price (the quote's own count covers one share class only: Alphabet), and is shown
 // only when it is within 25% of the last fiscal year's. "A year" below is the yearly rate of change over the last 5 fiscal years (fewer when fewer are saved,
 // never under 3): at -1% a year or lower it is buying back, at +1% or more it is issuing shares.
-// NOT here yet: buyback programmes a company has announced for the future (they are in its SEC filings and its news).
+// Announced programmes for the future: programmePanel below (plan B5).
 const pos = (x) => Number.isFinite(x) && x > 0
 const cagr = (a, b, n) => (pos(a) && pos(b) && n > 0 ? (b / a) ** (1 / n) - 1 : null)
 
@@ -27,4 +27,26 @@ export function buybacks(s) {
     kind: year <= -0.01 ? 'buying' : year >= 0.01 ? 'issuing' : 'steady',
     // how much of the growth in EPS came from fewer shares: EPS growth against net-income growth, same years
     eps: cagr(from.eps, last.eps, last.y - from.y), ni: cagr(from.ni, last.ni, last.y - from.y) }
+}
+
+// Announced programmes (plan B5): read from the filings by scripts/sec/programmes.js (rules P1-P7 in its header).
+// P8 (2026-12-02, before the first run): the share of market value is the remaining amount over the quote's market value
+// (a remaining count of shares is valued at the quote's close); more than the whole market value is not shown, since a
+// misread unit is likelier than a programme bigger than the company. Not a signal: nothing here is backtested.
+export function programmePanel(bp, q = {}) {
+  if (!bp) return { none: "Its SEC filings were not read for buyback programmes: it is not a US 10-K or 10-Q filer on the site's SEC statements" }
+  const filing = bp.filing ?? null
+  if (bp.none) return { none: bp.none, filing }
+  const cap = pos(q.market_cap_basic) ? q.market_cap_basic : null, r = bp.rem
+  let rem = null, pct = null, remWhy = null
+  if (!r) remWhy = `Its ${filing.form} for the period ended ${filing.period} states no amount remaining`
+  else if (r.bad) remWhy = `In its ${filing.form}, ${r.bad}`
+  else {
+    const usd = r.unit === 'shares' ? (pos(q.close) ? r.shares * q.close : null) : r.usd
+    pct = cap && usd != null ? usd / cap : null
+    if (pct > 1) { remWhy = `Its ${filing.form} reads as more than the company's whole market value, so a unit was probably misread and it is not shown`; pct = null }
+    else rem = { usd, ...(r.unit === 'shares' ? { shares: r.shares } : {}), from: r.from, quote: r.quote, ...(r.xbrl ? { xbrl: r.xbrl } : {}) }
+  }
+  const p = bp.prog
+  return { filing, rem, remWhy, pct: pct == null ? null : +pct.toFixed(4), cap, prog: p ? { usd: p.usd, date: p.date, expiry: p.expiry ?? null, quote: p.quote, src: { form: p.src.form, accn: p.src.accn, filed: p.src.filed, url: p.src.url, ...(p.src.exhibit ? { exhibit: p.src.exhibit } : {}) } } : null }
 }
