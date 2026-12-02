@@ -105,3 +105,7 @@ fresh agent with this file, and let it stop and write its progress here.
   skipped, 0 SAME, every overlap exact (0.000%); eight listed later than 2005-12 got their whole history. No constant-ratio
   case arose, so no filing check was needed. 185 written in all, 1 skipped, 452 left (292 US, 160 Saudi). No TradingView
   quota notice. Stopped at the round's size, not by a refusal: the next run starts at the first line of A8-remaining.txt.
+- 2026-12-02 (twelfth run): 15 more written (the next US stocks of the list by market value; 15 TradingView calls), 0
+  skipped, 0 SAME, every overlap exact (0.000%); four listed later than 2005-12 got their whole history. No constant-ratio
+  case arose, so no filing check was needed. 200 written in all, 1 skipped, 437 left (277 US, 160 Saudi). No TradingView
+  quota notice. Stopped at the round's size, not by a refusal: the next run starts at the first line of A8-remaining.txt.
