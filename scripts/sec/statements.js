@@ -238,6 +238,28 @@
 //                 none, refused with the reason (sameVintage).
 //   shares        with no diluted weighted count tagged, the basic count when diluted EPS equals basic EPS wherever both
 //                 are filed (basicAsDiluted).
+//
+// POST-HOC, 2026-12-02, the foreign filers' fourth round (an independent check of the third; tests in
+// test/sec-foreign-round4.test.js):
+//   EPS scale     epsAgrees: a filed EPS more than 10 times from net income to common / diluted shares stands when the
+//                 numerator times 1,000 (or 1,000,000) gives the filed EPS within 2%: the numerator is tagged in thousands
+//                 (a solar maker's FY2020 diluted numerator -232,367 for RMB -232,367 thousand: -232,367,000 / 171,438,853
+//                 = -1.355 against its filed -1.36). `unrounded` takes the rescaled numerator; the note says so.
+//   intangibles   buildStatements({ intangibles: true }) adds purchases of intangible assets (PaymentsToAcquireIntangibleAssets)
+//                 to capex beside the plain PP&E tag, as capitalised software is: used for the foreign filers only
+//                 (scripts/sec/foreign-statements.js), whose cash-flow statements print 'Purchase of intangible assets' where a US
+//                 filer tags software; a US 10-K/10-Q filer's capex is unchanged.
+//
+// POST-HOC, 2026-12-02, after checking the fourth round's share-count rule against the filings (tests in
+// test/sec-posthoc-1202.test.js):
+//   net income    with neither NetIncomeLoss nor ProfitLoss tagged for a period, net income available to common stockholders
+//                 (basic) is its net income when the period tags no preferred dividends (derive): Booking Holdings tags only
+//                 that line since 2016 (10-K 0001075531-26-000009: FY2025 5,404,000,000), so every year's net income was empty.
+//   EPS scale     epsAgrees' rescaled numerator is not taken when net income to common is within 10 times of the period's net
+//                 income: the numerator is then on its own scale and the EPS is the figure tagged too big (an oilfield-services
+//                 company's 10-Q EPS read as -1,910,000 beside a -1,676,000,000 net loss on 877,000,000 shares); it is refused,
+//                 as before the fourth round. The thousands case it was written for stands (a solar maker's numerator
+//                 -232,367 beside its net income of 230,384,653).
 import { balanceAt } from '../site/debt.js';
 import { GAIN_TAGS } from './xbrl.js';
 
@@ -265,6 +287,7 @@ export const TAGS = {
   profit_loss: ['ProfitLoss'],
   nci: ['NetIncomeLossAttributableToNoncontrollingInterest'],
   net_income_common: ['NetIncomeLossAvailableToCommonStockholdersDiluted', 'NetIncomeLossAvailableToCommonStockholdersBasic', 'NetIncomeLoss'],
+  nic_basic: ['NetIncomeLossAvailableToCommonStockholdersBasic'], // (POST-HOC 2026-12-02) net income's last fallback, derive()
   income_continuing: ['IncomeLossFromContinuingOperations'],
   eps: ['EarningsPerShareDiluted', 'EarningsPerShareBasicAndDiluted'],
   eps_continuing: ['IncomeLossFromContinuingOperationsPerDilutedShare', 'IncomeLossFromContinuingOperationsPerBasicAndDilutedShare'],
@@ -318,7 +341,7 @@ export const FIELDS = ['revenue', 'revenue_gross', 'cost_of_revenue', 'gross_pro
   'fcf_continuing', 'da', 'ebitda', 'dps', 'total_debt', 'leases', 'cash_sti', 'total_equity', 'total_assets', 'total_liabilities', 'liabilities_and_equity',
   'mezzanine', 'preferred_dividends', 'impairment', 'disposal_gains', 'discontinued'];
 const FLOWS = ['revenue', 'revenue_fin', 'net_interest_income', 'noninterest_income', 'interest_income', 'cost_of_revenue', 'gross_profit', 'operating_income',
-  'net_income', 'profit_loss', 'nci', 'net_income_common', 'income_continuing', 'eps', 'eps_continuing', 'diluted_shares', 'cfo_total', 'cfo_continuing', 'cfo_discontinued',
+  'net_income', 'profit_loss', 'nci', 'net_income_common', 'nic_basic', 'income_continuing', 'eps', 'eps_continuing', 'diluted_shares', 'cfo_total', 'cfo_continuing', 'cfo_discontinued',
   'capex_ppe', 'capex_other_ppe', 'capex_software', 'equipment_on_lease', 'da', 'dps', 'preferred_dividends', 'impairment', 'imp_goodwill', 'imp_intangible',
   'imp_longlived', 'imp_other', 'opex', 'sga', 'rnd', 'other_opex', 'restructuring', 'claims', 'imp_combined', 'selling', 'disc_ops', ...GAIN_TAGS.map((t) => `gain:${t}`)];
 // lines a quarter of which cannot be most of the year, nor negative when derived (POST-HOC 2026-12-01)
@@ -728,8 +751,14 @@ export function fixShareScale(cf) {
     const own = (x) => { const n = ni.get(key(x)), e = eps.get(key(x)); if (!(x.val > 0) || !n || !(Math.abs(e) >= 0.01)) return null; const r = n / (x.val * e); return [1e3, 1e6, 1e-3, 1e-6].find((k) => Math.abs(r / k - 1) < 0.15 && fits(x, k)) ?? (Math.abs(r - 1) < 0.15 ? 1 : null); };
     const byAccn = new Map();
     for (const x of rows) { const f = own(x); if (f != null) (byAccn.get(x.accn) ?? byAccn.set(x.accn, new Set()).get(x.accn)).add(f); }
+    // (POST-HOC 2026-12-02, foreign filers' fourth round) a filing with no check of its own (an annual report that tags no EPS) takes
+    // the factor every checked filing of the tag agrees on, for a count within 25% of a checked one as tagged (an iron-ore miner's
+    // 20-F weighted counts, 4,268,775 thousand, beside its 6-K/A counts that net income / EPS put at x1,000)
+    const every = new Set([...byAccn.values()].flatMap((x) => [...x])), one = every.size === 1 ? [...every][0] : 1;
+    const checked = one !== 1 ? rows.filter((x) => own(x) === one) : [];
+    const like = (x) => checked.some((c) => Math.abs(x.val / c.val - 1) <= 0.25) && fits(x, one);
     out.facts['us-gaap'][tag] = { ...g[tag], units: { ...g[tag].units, shares: rows.map((x) => {
-      const acc = byAccn.get(x.accn), f = own(x) ?? (acc?.size === 1 && fits(x, [...acc][0]) ? [...acc][0] : 1);
+      const acc = byAccn.get(x.accn), f = own(x) ?? (acc?.size === 1 && fits(x, [...acc][0]) ? [...acc][0] : !acc && like(x) ? one : 1);
       if (f === 1) return x;
       fixed.push({ tag, accn: x.accn, period: `${x.start}..${x.end}`, factor: f, asTagged: x.val });
       return { ...x, val: f < 1 ? x.val / Math.round(1 / f) : x.val * f, scaled: f, asTagged: x.val };
@@ -785,6 +814,10 @@ export function derive(r, kind, { gains = null } = {}) {
     out.net_income = nci ? { value: r.profit_loss.value - nci.value, start: r.profit_loss.start, end: r.profit_loss.end, derived: 'ProfitLoss - NetIncomeLossAttributableToNoncontrollingInterest', from: [cut(r.profit_loss), cut(nci)] }
       : { ...r.profit_loss, derived: 'ProfitLoss (no non-controlling interest tagged for the period)', from: [cut(r.profit_loss)] };
   }
+  // (POST-HOC 2026-12-02) neither tagged: net income available to common stockholders (basic), when the period tags no
+  // preferred dividends (Booking Holdings tags only that line for its bottom line since 2016)
+  if (!out.net_income && ok(r.nic_basic) && !(ok(r.preferred_dividends) && r.preferred_dividends.value !== 0))
+    out.net_income = { ...r.nic_basic, derived: 'NetIncomeLossAvailableToCommonStockholdersBasic (no NetIncomeLoss or ProfitLoss tagged, no preferred dividends)', from: [cut(r.nic_basic)] };
   if (!out.net_income_common && out.net_income) out.net_income_common = out.net_income;
   // revenue: a bank's or broker's is its net revenue; one that files neither net revenue nor net interest income takes the
   // ordinary revenue tags (POST-HOC: asset managers and exchanges filed under SIC 62xx, BlackRock and Nasdaq, had none)
@@ -940,7 +973,7 @@ export function fiscalQuarterOf(cf, end) {
 
 /** The statements of one company: { cik, name, kind, splits, fq, fin, meta, notes }. sic: from its submissions; ipo: the
  *  period end of its first 10-Q/10-K as a public company (earlier periods are flagged preIpo). */
-export function buildStatements(cf0, { sic = null, ipo = null, listed = null, gains = null, revenueTag = null, face = null } = {}) {
+export function buildStatements(cf0, { sic = null, ipo = null, listed = null, gains = null, revenueTag = null, face = null, intangibles = false } = {}) {
   const kind = kindOf(sic), notes = [], refused = [];
   const { cf, fixed: scaled } = fixShareScale(cf0);
   if (scaled.length) notes.push(`share counts tagged at the wrong scale (thousands, millions, or 1,000 times too big), put back: ${scaled.length} facts (x ${[...new Set(scaled.map((x) => x.factor))].join(', ')})`);
@@ -952,6 +985,7 @@ export function buildStatements(cf0, { sic = null, ipo = null, listed = null, ga
   // the revenue tag of the latest 10-K's income statement first (POST-HOC, second round; not for banks): a tag the
   // statement does not use is a note's figure; a broker's net-revenue chain takes it in place of Revenues
   const tags = { ...TAGS };
+  if (intangibles) tags.capex_software = [...TAGS.capex_software, 'PaymentsToAcquireIntangibleAssets']; // (POST-HOC 2026-12-02: foreign filers only)
   if (revenueTag && kind !== 'bank') {
     tags.revenue = [revenueTag, ...TAGS.revenue.filter((t) => t !== revenueTag)];
     if (revenueTag !== 'Revenues' && revenueTag !== 'RevenuesNetOfInterestExpense') tags.revenue_fin = ['RevenuesNetOfInterestExpense', revenueTag];
@@ -1050,6 +1084,12 @@ export function epsAgrees(p) {
     if (e?.value == null || e.derived || !Number.isFinite(nic) || !(sh > 0)) return e;
     const u = nic / sh, r = u / e.value;
     if (Math.abs(e.value) < 0.05 || (r > 0 ? r >= 0.1 && r <= 10 : Math.abs(u) < 0.05)) return e;
+    // (POST-HOC 2026-12-02) a numerator tagged in thousands (or millions): the filed EPS stands on the rescaled numerator
+    // (POST-HOC 2026-12-02) not when the numerator sits on net income's own scale: then the EPS is the mis-scaled figure
+    // (an oilfield-services 10-Q's EPS read as -1,910,000 beside its -1,676,000,000 net income), refused as before
+    const ni = p.series.net_income?.[i]?.value;
+    const k = Number.isFinite(ni) && ni !== 0 && Math.abs(nic / ni) > 0.1 ? null : [1e3, 1e6].find((f) => Math.abs((nic * f) / sh / e.value - 1) <= 0.02);
+    if (k) return { ...e, unrounded: (nic * k) / sh, numerator: `net income to common is tagged ${nic}, ${k === 1e3 ? 'a thousand' : 'a million'} times below its value: ${nic} x ${k} / ${Math.round(sh)} = ${((nic * k) / sh).toFixed(4)} agrees with the filed EPS` };
     return { value: null, start: e.start, end: e.end, tag: e.tag, accn: e.accn ?? null, was: e.value, refused: `the filed EPS ${e.value} disagrees with the period's net income to common / diluted shares (${nic} / ${Math.round(sh)} = ${u.toFixed(2)}): ${r < 0 ? 'opposite sign' : 'over 10 times apart'}, a tag error in the filings` };
   });
   return p;

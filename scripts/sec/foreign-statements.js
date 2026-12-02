@@ -107,6 +107,40 @@
 //                  header mapped in order, quarter summaries, spans ('Q1-Q3\'25', 'Jan 1 - Jun, 30', 'from ... through'),
 //                  month-only columns, statements cut in two tables, pro forma and parent-company columns, corrected columns of a
 //                  correction of errors, counts by Basic / Diluted column and by share-class total, more row names.
+//
+// POST-HOC 2026-12-02, fourth round, after an independent check of the third round's run against the filings (scratchpad
+// f4-verify.md; each with its test in test/sec-foreign-round4.test.js, built from the filings' quoted lines; GRAB, DLO and ONON
+// added to the golden fixture):
+//   25 costs       (htmlExtracts) a cost printed in brackets, 'Cost of revenue (509)', is an expense of 509: gross profit is revenue
+//                  less it (a ride-hailing company's gross margin read 155.6% for 44.4%).
+//   26 IFRS first  (localFacts) where an IFRS element and a stray US GAAP tag of the same line hold the same period, the IFRS one wins
+//                  (not revenue, item 22): the same company's 2022 us-gaap CostOfRevenue 68 beside its ifrs CostOfSales 1,356.
+//   27 balance     (foreign-shariah.js balanceSheets) a statement continued in a second table, a section heading in the header rows,
+//                  figures a column off a 'Notes' header, 'Financial liabilities' that the document's own note breaks into
+//                  borrowings, totals printed without 'Total'; the statements' cash is cash and CURRENT investments, not a row
+//                  of prepayments and other assets (readBalance `sti`).
+//   28 capex       purchases or additions of intangible assets are capex beside PP&E ('Purchase of intangible assets',
+//                  'Additions of intangible assets'; PurchaseOfIntangibleAssetsClassifiedAsInvestingActivities), as capitalised
+//                  software is for a US filer (statements.js buildStatements `intangibles`).
+//   29 two classes (twoClass) a company that prints its net income and weighted shares per share class ('Class A | Class B'
+//                  columns) has its share count in the listed class's equivalents: Class B's count / k, k the ratio of the two
+//                  classes' earnings per share from those printed figures, a whole number within 2% (a shoe maker: Class B
+//                  earns a tenth of Class A; FY2025 203.7 / (298.78 + 350.79 / 10) = 0.610 against its printed 0.61; its
+//                  annual EPS was refused on Class A's count alone).
+//   30 lines       'Operating result', 'Cash inflow from operating activities', D&A printed only as its parts in the cash
+//                  flow ('Amortization of intangible assets' + 'Depreciation ... of property, plant and equipment and
+//                  right-of-use assets'), counts headed 'Weighted number of outstanding shares' (foreign.js).
+//   31 currency    a company that changed its presentation currency: a 6-K whose unit phrases name another currency than the
+//                  reporting one (Canadian dollars beside US dollars, as reais beside dollars in item 21) is not read, and an
+//                  annual report whose statement header names another currency than the XBRL unit of some of its figures
+//                  ('CAD ($)' over a net loss tagged in both CAD and USD) has its figures in the reporting currency left out,
+//                  with the reason in `foreign.notes`. No year is converted: a pre-change year is left out, never mixed (a
+//                  lithium miner's Q4 2024 net income: -51,396 - -42,854 = -8,542 thousand USD, not CAD -69,981 less USD 9M).
+//   32 PBR, VALE   ifrs-full:BasicAndDilutedEarningsLossPerShare is the diluted EPS (EarningsPerShareBasicAndDiluted); ifrs-full:
+//                  WeightedAverageShares is also the diluted count of a company that tags no adjusted (diluted) count and whose
+//                  basic and diluted EPS are equal wherever both are tagged (no dilution, IAS 33).
+//   Diluted EPS stays the site's EPS for every stock, also where diluted EPS only removes a derivative's fair-value gain (a
+//   ride-hailing company's convertible notes): the owner's standard, noted in progress/AZIZVALUE-SITE.md.
 import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -132,6 +166,9 @@ export const IFRS_TAGS = {
   PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities: 'PaymentsToAcquirePropertyPlantAndEquipment',
   AdjustmentsForDepreciationAndAmortisationExpense: 'DepreciationDepletionAndAmortization', DepreciationAndAmortisationExpense: 'DepreciationAndAmortization',
   DividendsPaidOrdinarySharesPerShare: 'CommonStockDividendsPerShareCashPaid',
+  // (POST-HOC 2026-12-02, fourth round: one EPS printed as basic and diluted, a Brazilian oil major's 2015-2020; intangible purchases in capex)
+  BasicAndDilutedEarningsLossPerShare: 'EarningsPerShareBasicAndDiluted', BasicAndDilutedEarningsLossPerShareFromContinuingOperations: 'IncomeLossFromContinuingOperationsPerBasicAndDilutedShare',
+  PurchaseOfIntangibleAssetsClassifiedAsInvestingActivities: 'PaymentsToAcquireIntangibleAssets',
   Assets: 'Assets', Liabilities: 'Liabilities', EquityAndLiabilities: 'LiabilitiesAndStockholdersEquity',
   Equity: 'StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest', EquityAttributableToOwnersOfParent: 'StockholdersEquity',
   CashAndCashEquivalents: 'CashAndCashEquivalentsAtCarryingValue',
@@ -148,9 +185,15 @@ const FORM = { '6-K': '10-Q', '6-K/A': '10-Q/A', '20-F': '10-K', '20-F/A': '10-K
  *  10-K/10-Q names, the reporting currency's units under the name 'USD' (the 10-K reader reads that unit only: the values
  *  stay in the reporting currency until inUsd), every other currency dropped (a non-dollar reporter's dollar facts are
  *  convenience translations). */
-export function localFacts(cf, ccy) {
+export function localFacts(cf, ccy, skip = new Map()) {
   const src = [['us-gaap', cf?.facts?.['us-gaap'] ?? {}, (t) => t], ['ifrs-full', cf?.facts?.['ifrs-full'] ?? {}, (t) => IFRS_TAGS[t]]], g = {};
   const fromGaap = new Set();
+  // (POST-HOC 2026-12-02, item 31) an annual report whose statements are in another currency than some of its tags say: its money facts are not read
+  const off = (x, money) => money && skip.has(x.accn);
+  const isIfrs = (x) => /^ifrs-full:/.test(x.element ?? '');
+  const per = new Map(); // accn -> [US GAAP facts, IFRS facts]
+  for (const [i, ns] of ['us-gaap', 'ifrs-full'].entries()) for (const v of Object.values(cf?.facts?.[ns] ?? {})) for (const xs of Object.values(v.units ?? {})) for (const x of xs) { const n = per.get(x.accn) ?? per.set(x.accn, [0, 0]).get(x.accn); n[i]++; }
+  const stray = (accn) => { const n = per.get(accn); return !!n && n[1] >= 10 * n[0]; }; // (ten IFRS facts or more for each US GAAP one)
   for (const [ns, facts, name] of src) for (const [t, v] of Object.entries(facts)) {
     const to = name(t);
     // (POST-HOC 2026-12-02, third round) a company that left US GAAP for IFRS: its IFRS element fills the periods its old US GAAP
@@ -159,12 +202,17 @@ export function localFacts(cf, ccy) {
     // (not revenue: a tanker owner tags IFRS 'Revenue' on its 'Total revenues and other operating income', 2,162,506 thousand
     // for 2024, where its statement's revenue line is 2,050,385; its old US GAAP 'Revenues' kept that out, and still does)
     if (to && g[to] && ns === 'ifrs-full' && fromGaap.has(to) && !REV_TAGS.includes(to)) {
-      const have = new Set(Object.values(g[to].units).flat().map((x) => `${x.start ?? ''}|${x.end}`));
+      // (POST-HOC 2026-12-02, item 26) a US GAAP row filed in an IFRS annual report (ten IFRS facts or more for each US GAAP one) is a
+      // stray: where this IFRS element holds its period, it goes
+      const k = (x) => `${x.start ?? ''}|${x.end}`;
+      const mine = new Set(Object.entries(v.units ?? {}).filter(([u]) => { const cur = u.split('/')[0]; return !/^[A-Z]{3}$/.test(cur) || cur === ccy; }).flatMap(([, xs]) => xs.filter((x) => FORM[x.form] && !off(x, true)).map(k)));
+      g[to] = { ...g[to], units: Object.fromEntries(Object.entries(g[to].units).map(([u, xs]) => [u, xs.filter((x) => isIfrs(x) || !stray(x.accn) || !mine.has(k(x)))])) };
+      const have = new Set(Object.values(g[to].units).flat().map(k));
       for (const [u, xs] of Object.entries(v.units ?? {})) {
         const [cur, per] = u.split('/'), money = /^[A-Z]{3}$/.test(cur);
         if (money && cur !== ccy) continue;
         const key = money ? ['USD', per].filter(Boolean).join('/') : u;
-        const rows = xs.filter((x) => FORM[x.form] && !have.has(`${x.start ?? ''}|${x.end}`)).map((x) => ({ ...x, form: FORM[x.form], element: `ifrs-full:${t}` }));
+        const rows = xs.filter((x) => FORM[x.form] && !have.has(k(x)) && !off(x, money)).map((x) => ({ ...x, form: FORM[x.form], element: `ifrs-full:${t}` }));
         if (rows.length) g[to] = { ...g[to], units: { ...g[to].units, [key]: [...(g[to].units[key] ?? []), ...rows] } };
       }
       continue;
@@ -176,12 +224,60 @@ export function localFacts(cf, ccy) {
       const [cur, per] = u.split('/'), money = /^[A-Z]{3}$/.test(cur);
       if (money && cur !== ccy) continue;
       const key = money ? ['USD', per].filter(Boolean).join('/') : u;
-      const rows = xs.filter((x) => FORM[x.form]).map((x) => ({ ...x, form: FORM[x.form], ...(ns === 'ifrs-full' ? { element: `ifrs-full:${t}` } : {}) }));
+      const rows = xs.filter((x) => FORM[x.form] && !off(x, money)).map((x) => ({ ...x, form: FORM[x.form], ...(ns === 'ifrs-full' ? { element: `ifrs-full:${t}` } : {}) }));
       if (rows.length) units[key] = [...(units[key] ?? []), ...rows];
     }
     if (Object.keys(units).length) g[to] = { ...v, units };
   }
+  // (POST-HOC 2026-12-02, item 32) IFRS's weighted count is the diluted one too where the company tags no adjusted count and its basic
+  // and diluted EPS are equal wherever both are tagged (an iron-ore miner: 'Basic and diluted earnings per share', 2015-2025)
+  const ifrs = cf?.facts?.['ifrs-full'] ?? {}, epsRows = (t) => Object.values(ifrs[t]?.units ?? {}).flat();
+  const pairs = epsRows('DilutedEarningsLossPerShare').map((d) => [d, epsRows('BasicEarningsLossPerShare').find((b) => b.accn === d.accn && b.start === d.start && b.end === d.end)]).filter(([, b]) => b);
+  const wa = g.WeightedAverageNumberOfSharesOutstandingBasic?.units?.shares?.filter((x) => x.element === 'ifrs-full:WeightedAverageShares') ?? [];
+  if (wa.length && !ifrs.AdjustedWeightedAverageShares && !g.WeightedAverageNumberOfShareOutstandingBasicAndDiluted && (ifrs.BasicAndDilutedEarningsLossPerShare || (pairs.length && pairs.every(([d, b]) => d.val === b.val))))
+    g.WeightedAverageNumberOfShareOutstandingBasicAndDiluted = { units: { shares: wa.map((x) => ({ ...x, element: `${x.element} (no adjusted count tagged; basic and diluted EPS equal wherever both are tagged: no dilution)` })) } };
   return { ...cf, facts: { ...(cf?.facts?.dei ? { dei: cf.facts.dei } : {}), 'us-gaap': g } };
+}
+
+/** POST-HOC 2026-12-02 (item 31): the annual reports (20-F / 40-F) whose statements are in another currency than some of their money
+ *  tags say. Only a filing that tags the SAME figure (element, period, value) in the reporting currency and in another one is looked
+ *  at (a convenience translation, a Chinese filer's dollar column, is another figure and is not): its income statement's (or first
+ *  statement's) SEC viewer page names the currency in its header ('Dec. 31, 2024 CAD ($)', 'Consolidated Statements of Loss - USD
+ *  ($)'); without one, the currency most of its money facts carry. Map accession -> its statements' currency, for those that are
+ *  not the reporting currency. */
+export function otherCurrencyFilings(cik, cf, ccy, get) {
+  const n = new Map(), seen = new Map(); // accn -> { currency: count }; accn -> { figure: currencies }
+  for (const ns of ['us-gaap', 'ifrs-full']) for (const [t, v] of Object.entries(cf?.facts?.[ns] ?? {})) for (const [u, xs] of Object.entries(v.units ?? {})) {
+    const [cur, per] = u.split('/');
+    if (!/^[A-Z]{3}$/.test(cur)) continue;
+    for (const x of xs) if (/^(20|40)-F/.test(x.form)) {
+      const m = n.get(x.accn) ?? n.set(x.accn, {}).get(x.accn); m[cur] = (m[cur] ?? 0) + 1;
+      const f = seen.get(x.accn) ?? seen.set(x.accn, new Map()).get(x.accn), k = `${ns}:${t}|${per ?? ''}|${x.start ?? ''}|${x.end}|${x.val}`;
+      f.set(k, new Set([...(f.get(k) ?? []), cur]));
+    }
+  }
+  const out = new Map();
+  for (const [accn, m] of n) {
+    if (!m[ccy] || Object.keys(m).length < 2 || ![...seen.get(accn).values()].some((c) => c.size > 1 && c.has(ccy))) continue;
+    // (both must name the other currency: the header's first currency, and the one most of its money facts carry; a Chinese filer's
+    // viewer page can head a column 'USD ($)' while its statements and nearly all its facts are in yuan)
+    const most = Object.entries(m).sort((a, b) => b[1] - a[1])[0][0];
+    if (most === ccy) continue;
+    const head = statementCurrency(cik, accn, get);
+    if (head && head !== most) continue;
+    out.set(accn, `the annual report ${accn} states its statements in ${most} (${head ? 'its statement\'s header, and ' : ''}${m[most]} of its money facts) while ${m[ccy]} of its figures are tagged in ${ccy} with the same values: those are not used (a year before the change of presentation currency is left out, not converted)`);
+  }
+  return out;
+}
+function statementCurrency(cik, accn, get) {
+  const dir = `https://www.sec.gov/Archives/edgar/data/${+cik}/${accn.replace(/-/g, '')}/`, fsx = get(`${dir}FilingSummary.xml`, false);
+  if (!fsx || /^__404__/.test(fsx)) return null;
+  const reps = [...fsx.matchAll(/<Report[^>]*>([\s\S]*?)<\/Report>/g)].map((m) => ({ short: /<ShortName>([^<]*)/.exec(m[1])?.[1] ?? '', file: /<HtmlFileName>([^<]*)/.exec(m[1])?.[1] }))
+    .filter((r) => r.file && /statements? of (operations|income|loss|comprehensive|profit|earnings|financial position)|income statements?|balance sheets?/i.test(r.short) && !/parenthetical/i.test(r.short));
+  const html = reps[0] ? get(dir + reps[0].file, false) ?? '' : '';
+  const ths = [...html.matchAll(/<th[^>]*>([\s\S]*?)<\/th>/g)].map((m) => text(m[1]));
+  for (const t of ths) { const c = /\b([A-Z]{3}) \((?:[^)]*)\)/.exec(t)?.[1]; if (c && H10[c] !== undefined || c === 'USD') return c; }
+  return null;
 }
 
 /** POST-HOC 2026-12-02 (third round, item 17): the element the latest annual report's income statement prints as its revenue,
@@ -231,7 +327,8 @@ export function useStatementRevenue(local, st) {
 export const HTML_TAGS = { revenue: 'Revenues', cost_of_revenue: 'CostOfRevenue', gross_profit: 'GrossProfit', operating_income: 'OperatingIncomeLoss', net_income_parent: 'NetIncomeLoss',
   net_income: 'ProfitLoss', net_income_common: 'NetIncomeLossAvailableToCommonStockholdersBasic', eps_diluted: 'EarningsPerShareDiluted', shares_diluted: 'WeightedAverageNumberOfDilutedSharesOutstanding', shares_basic: 'WeightedAverageNumberOfSharesOutstandingBasic',
   ocf: 'NetCashProvidedByUsedInOperatingActivities', capex: 'PaymentsToAcquirePropertyPlantAndEquipment', da: 'DepreciationDepletionAndAmortization',
-  net_income_diluted: 'NetIncomeLossAvailableToCommonStockholdersDiluted', disc_ops: 'IncomeLossFromDiscontinuedOperationsNetOfTax', eps_cont_diluted: 'IncomeLossFromContinuingOperationsPerDilutedShare' };
+  net_income_diluted: 'NetIncomeLossAvailableToCommonStockholdersDiluted', disc_ops: 'IncomeLossFromDiscontinuedOperationsNetOfTax', eps_cont_diluted: 'IncomeLossFromContinuingOperationsPerDilutedShare',
+  capex_intangible: 'PaymentsToAcquireIntangibleAssets' }; // (POST-HOC 2026-12-02, item 28)
 const accnOf = (doc) => { const m = /\/(\d{10})(\d{2})(\d{6})\//.exec(doc); return m ? `${m[1]}-${m[2]}-${m[3]}` : doc; };
 const lastOfMonth = (d) => new Date(Date.parse(d) + 864e5).getUTCDate() === 1;
 const monthsBack = (end, m) => { const d = new Date(`${end}T00:00:00Z`); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - m + 1); return d.toISOString().slice(0, 10); };
@@ -261,12 +358,22 @@ export function htmlExtracts(merged, { ads = null, starts = [] } = {}) {
   // (POST-HOC 2026-12-01) a share count printed a thousand times off net income / diluted EPS of its period is put back
   // (Sigma Lithium's 2024 quarters read 110.8 billion shares), as foreign-shariah.js checks its count; EPS of 0.05 or more
   const of = (c, x) => merged.find((y) => y.concept === c && y.months === x.months && y.end === x.end)?.value;
-  const scaleFix = (x, value = x.value) => {
+  const byEps = (x, value = x.value) => { // (null: no EPS to check against, or no factor fits)
     const eps = of('eps_diluted', x) ?? (ads > 0 && of('eps_diluted_ads', x) != null ? of('eps_diluted_ads', x) / ads : null);
     const ni = of('net_income_diluted', x) ?? of('net_income_common', x) ?? of('net_income_parent', x) ?? of('net_income', x);
-    if (!(Math.abs(eps) >= 0.05) || !ni) return 1;
+    if (!(Math.abs(eps) >= 0.05) || !ni) return null;
     const im = Math.abs(ni / eps), tol = 0.2 + 0.005 / Math.abs(eps), fits = (u) => Math.abs((value * u) / im - 1) <= tol;
-    return fits(1) ? 1 : [1e-3, 1e3, 1e6].find(fits) ?? 1; // (POST-HOC 2026-12-02, third round: and a million, a gold miner's '506' diluted shares in millions)
+    return fits(1) ? 1 : [1e-3, 1e3, 1e6].find(fits) ?? null; // (POST-HOC 2026-12-02, third round: and a million, a gold miner's '506' diluted shares in millions)
+  };
+  const scaleFix = (x, value = x.value) => byEps(x, value) ?? byNeighbours(x, value);
+  // (POST-HOC 2026-12-02, fourth round) with no EPS to check it against, a count a thousand (or a million) times off the same line's
+  // counts of the periods within a year of it, all within 25% of their median, is put back (a lithium miner's Q4 2024 release:
+  // 'Weighted avg diluted shares outstanding 111,124' in thousands beside 110.8 and 111.3 million in its other quarters)
+  const byNeighbours = (x, value) => {
+    const vs = merged.filter((y) => y.concept === x.concept && y.end !== x.end && Math.abs(span(y.end, x.end)) <= 380 && y.value > 0 && byEps(y) != null).map((y) => y.value * byEps(y)).sort((a, b) => a - b);
+    const med = vs[Math.floor(vs.length / 2)];
+    if (vs.length < 2 || vs.some((v) => Math.abs(v / med - 1) > 0.25)) return 1;
+    return [1e3, 1e6, 1e-3].find((u) => Math.abs((value * u) / med - 1) <= 0.25) ?? 1;
   };
   const hasShares = { shares_diluted_ads: has('shares_diluted'), shares_basic_ads: has('shares_basic') };
   // (POST-HOC 2026-12-02) a company that prints one EPS for both ('Basic and diluted': a carmaker, a tanker owner, a photonics company) has no dilution:
@@ -287,7 +394,7 @@ export function htmlExtracts(merged, { ads = null, starts = [] } = {}) {
     if (x.concept === 'capex_other' && !hasCapex.has(`${x.months}|${x.end}`)) tag = 'PaymentsToAcquirePropertyPlantAndEquipment';
     if (/^shares_(diluted|basic)$/.test(x.concept)) { const u = scaleFix(x); if (u !== 1) { val = x.value * u; note = ` | rescaled x${u} to net income / EPS`; } }
     if (!tag) continue;
-    if (tag.startsWith('Payments') || x.concept === 'da') val = Math.abs(val); // printed as an outflow '(1,234)'
+    if (tag.startsWith('Payments') || x.concept === 'da' || x.concept === 'cost_of_revenue') val = Math.abs(val); // printed as an outflow '(1,234)' (a cost too: POST-HOC 2026-12-02, item 25)
     const end = x.endReported ?? x.end, accn = accnOf(x.doc);
     const unit = /^eps/.test(x.concept) ? 'USD/shares' : /^shares/.test(x.concept) ? 'shares' : 'USD';
     const e = by.get(accn) ?? by.set(accn, { accn, form: '10-Q', filed: x.filed, fy: null, fp: null, facts: [] }).get(accn);
@@ -295,6 +402,38 @@ export function htmlExtracts(merged, { ads = null, starts = [] } = {}) {
       element: `6-K ${x.doc} | table ${x.table} | ${x.label} | ${x.header}${note}${x.disagree?.length ? ` | other documents print ${x.disagree.map((d) => d.value).join(', ')}` : ''}${x.arbitrated ? ` | ${x.arbitrated}` : ''}${x.restated ? ` | restated: ${x.restated}` : ''}` });
   }
   return [...by.values()];
+}
+
+/** POST-HOC 2026-12-02 (item 29): a company with two share classes of different economic rights that prints its net income and
+ *  weighted shares per class (`classes` of foreign.js extract): the listed class is the first one its tables print; k = (its net
+ *  income / its shares) / (the other class's net income / shares), on basic counts where printed, else diluted, a whole number
+ *  within 2% and the same for every period that gives it. Each period's diluted (and basic) count is then the listed class's
+ *  count + the other's / k, in place of the listed class's alone: the count its EPS divides by (a shoe maker's Class B earns a
+ *  tenth of Class A). Returns { merged, k, how } (merged unchanged when no such pair of classes or no agreed k). */
+export function twoClass(docs, merged) {
+  const cl = docs.flatMap((d) => (d.classes ?? []).map((x) => ({ ...x, end: snap(x.end), doc: d.doc })));
+  if (!cl.length) return { merged, k: null };
+  const A = cl[0].cls, B = cl.find((x) => x.cls !== A)?.cls;
+  if (!B) return { merged, k: null };
+  const row = (c, cls, m, e) => cl.find((x) => (Array.isArray(c) ? c.includes(x.concept) : x.concept === c) && x.cls === cls && x.months === m && x.end === e), at = (...a) => row(...a)?.value;
+  // a printed figure's rounding, relative: half a unit of its last digit ('21.0' -> 0.05 / 21.0)
+  const rnd = (x) => { const r = String(x?.raw ?? '').replace(/[^\d.]/g, ''), d = r.includes('.') ? r.split('.')[1].length : 0; return +r ? (0.5 * 10 ** -d) / +r : 0; };
+  const NI = ['net_income', 'net_income_parent', 'net_income_common'], per = [...new Set(cl.map((x) => `${x.months}|${x.end}`))].map((p) => p.split('|'));
+  const ks = per.map(([m, e]) => {
+    const c = at('shares_basic', A, +m, e) != null && at('shares_basic', B, +m, e) != null ? 'shares_basic' : 'shares_diluted';
+    const a = at(NI, A, +m, e), b = at(NI, B, +m, e), sa = at(c, A, +m, e), sb = at(c, B, +m, e);
+    return a > 0 && b > 0 && sa > 0 && sb > 0 ? { k: (a / sa) / (b / sb), tol: 0.02 + rnd(row(NI, A, +m, e)) + rnd(row(NI, B, +m, e)) } : null;
+  }).filter(Boolean);
+  const ints = ks.map((x) => Math.round(x.k));
+  // (within 2% plus the rounding of the two printed net incomes: a half year's Class B net income of 1.6 million is printed to 3%)
+  if (!ks.length || ints.some((k, i) => k < 1 || k !== ints[0] || Math.abs(ks[i].k / k - 1) > ks[i].tol)) return { merged, k: null };
+  const k = ints[0], how = `Class ${B} earns 1/${k} of Class ${A} a share (its printed net income and weighted shares per class give ${ks.length} ratios from ${Math.min(...ks.map((x) => x.k)).toFixed(3)} to ${Math.max(...ks.map((x) => x.k)).toFixed(3)})`;
+  return { k, how, merged: merged.map((x) => {
+    if (!/^shares_(basic|diluted)$/.test(x.concept)) return x;
+    const a = at(x.concept, A, x.months, x.end), b = at(x.concept, B, x.months, x.end);
+    if (!(a > 0 && b > 0) || Math.abs(x.value / a - 1) > 0.005) return x;
+    return { ...x, value: +(a + b / k).toPrecision(15), label: `${x.label}: Class ${A} ${a} + Class ${B} ${b} / ${k} (${how})` };
+  }) };
 }
 
 export const fiscalYearsOnly = (merged, fye) => merged.filter((x) => x.months !== 12 || +x.end.slice(5, 7) === fye);
@@ -385,7 +524,8 @@ export function arbitrate(merged) {
 // a recruiting platform's 176 in three years) used its 80 on the last six months and never reached its older results releases, so its
 // quarters stopped short (Q4 2025 revenue missing); the reading still stops once the quarters are covered.
 export function htmlDocs(cik, sub, get, { ccy, fyeMonth = 12, since, minSize = 60e3, want = 12, maxFilings = 500 } = {}) {
-  const r = sub?.filings?.recent ?? {}, docs = [], ends = new Set(), own = new Set();
+  const r = sub?.filings?.recent ?? {}, docs = [], ends = new Set(), own = new Set(), skipped = [];
+  docs.skipped = skipped;
   let newest = null; // { months, end } of the newest period a document reports as its own
   const covered = () => {
     if (!newest) return false;
@@ -408,15 +548,16 @@ export function htmlDocs(cik, sub, get, { ccy, fyeMonth = 12, since, minSize = 6
       if ((text(html).match(/\b(this|the) prospectus\b/gi) ?? []).length >= 10 || /business acquisition report|form 51-102F4/i.test(text(html.slice(0, 20000)))) continue;
       // (POST-HOC 2026-12-02, third round: a document whose unit phrases name the other of reais and dollars is not in the reporting currency)
       const uc = unitCurrency(text(html));
-      if (ccy && uc && uc !== ccy && (ccy === 'USD' || ccy === 'BRL')) continue; // (a krone reporter's 'USD million' asides say nothing of its tables)
-      const { facts, noUnit } = extract(html, { ccy: ccy ?? statedCcy(text(html.slice(0, 20000))), fyeMonth });
+      // (POST-HOC 2026-12-02, item 31: and Canadian dollars beside US dollars)
+      if (ccy && uc && uc !== ccy && ['USD', 'BRL', 'CAD'].includes(ccy)) { skipped.push(`${dir + it.name}: its unit phrases name ${uc}, not ${ccy}`); continue; } // (a krone reporter's 'USD million' asides say nothing of its tables)
+      const { facts, noUnit, classes } = extract(html, { ccy: ccy ?? statedCcy(text(html.slice(0, 20000))), fyeMonth });
       const bs = balanceSheets(html);
       // (a period ending after the document was filed is a misread column)
       for (const e of Object.keys(bs)) if (e > filed) delete bs[e];
       const fs = facts.filter((f) => f.end <= filed);
       if (!fs.length && !noUnit.length && !Object.keys(bs).length) continue;
       const t = text(html);
-      docs.push({ doc: dir + it.name, accession: r.accessionNumber[i], filed, facts: fs, noUnit: noUnit.filter((f) => f.end <= filed), bs, ccy: statedCcy(t.slice(0, 200000)), ads: adsRatio(t),
+      docs.push({ doc: dir + it.name, accession: r.accessionNumber[i], filed, facts: fs, noUnit: noUnit.filter((f) => f.end <= filed), classes: classes.filter((f) => f.end <= filed), bs, ccy: statedCcy(t.slice(0, 200000)), ads: adsRatio(t),
         epsAds: /per (ADR unit|ADS|ADR)\b/i.test(t) ? t.match(/.{0,300}per (ADR unit|ADS|ADR)\b.{0,50}/i)?.[0] ?? '' : '' });
       for (const f of fs) if ((f.months === 3 || f.months === 6) && /^(revenue|net_income)/.test(f.concept)) ends.add(`${f.months}|${snap(f.end)}`);
       const mine = fs.filter((f) => (f.months === 3 || f.months === 6) && /^(revenue|net_income)/.test(f.concept)).sort((a, b) => b.end.localeCompare(a.end) || a.months - b.months)[0];
@@ -450,7 +591,8 @@ export function overlayBalances(st, bals) {
     const src = (rows) => rows.map((r) => `${x.doc} | table ${r.table} | ${r.label} | ${r.header} | ${r.raw}`);
     h.series.total_debt[i] = { value: x.b.debt, end, tag: '6-K balance sheet', how: 'the borrowing rows of its balance sheet', element: src(x.b.rows.debt).join(' ; ') || `${x.doc} (no borrowing row)`, xbrl: h.series.total_debt[i]?.value ?? null };
     h.series.leases[i] = { value: x.b.leases, end, tag: '6-K balance sheet', element: src(x.b.rows.lease).join(' ; ') || `${x.doc} (no lease row)` };
-    if (x.b.cash != null) h.series.cash_sti[i] = { value: x.b.cash + (x.b.investCur ?? 0), end, tag: '6-K balance sheet', how: 'cash and cash equivalents plus current deposits and investments', element: x.doc };
+    // (POST-HOC 2026-12-02, item 27: current investments only, no row of prepayments or other assets)
+    if (x.b.cash != null) h.series.cash_sti[i] = { value: x.b.cash + (x.b.sti ?? x.b.investCur ?? 0), end, tag: '6-K balance sheet', how: 'cash and cash equivalents plus current deposits and investments', element: x.doc };
     const xb = h.series.total_debt[i].xbrl;
     if (xb != null && Math.abs(xb - x.b.debt) > 0.1 * Math.max(x.b.debt, 1)) off.push(`${end}: XBRL ${xb}, 6-K ${x.b.debt}`);
   });
@@ -769,13 +911,15 @@ export function foreignStatements(cik, sub, cf, { get, fx, today = new Date().to
   const base = { cik, name: sub?.name ?? cf?.entityName ?? null, sic, kind: kindOf(sic) };
   const none = (reason, more = {}) => ({ freq: null, reason, s: null, ...more });
   let ccy = reportingCcy(cf);
-  let local = cf ? localFacts(cf, ccy) : { facts: { 'us-gaap': {} } }, revLine = null;
+  const otherCcy = cf && ccy ? otherCurrencyFilings(cik, cf, ccy, get) : new Map(), notes = [...otherCcy.values()]; // (POST-HOC 2026-12-02, item 31)
+  let local = cf ? localFacts(cf, ccy, otherCcy) : { facts: { 'us-gaap': {} } }, revLine = null;
   if (cf) { const sr = statementRevenueElement(cik, sub, get); ({ local } = useStatementRevenue(local, sr)); revLine = sr; }
   const minEnd = addDays(today, -200), xbrlQ = cf && hasQuarterly6K(local, minEnd);
   let docs = [], merged = [], bals = {};
   const where = new Map(); // a 6-K figure's exhibit, table, row and column, for the derived values' inputs
   if (!xbrlQ) {
     docs = htmlDocs(cik, sub, get, { ccy, fyeMonth: fye, since: addDays(today, -3 * 365 - 90) });
+    if (docs.skipped?.length) notes.push(`${docs.skipped.length} 6-K document(s) not read, in another currency than the reporting one: ${docs.skipped.slice(0, 3).join('; ')}`);
     ccy ??= docs.map((d) => Object.values(d.bs).map((b) => b.ccy).find(Boolean) ?? d.ccy).find(Boolean) ?? null;
     if (!cf) local = localFacts({ facts: {} }, ccy);
   }
@@ -788,6 +932,8 @@ export function foreignStatements(cik, sub, cf, { get, fx, today = new Date().to
     // its other releases print for the six months), and a trailing-twelve-month column would de-cumulate as a year
     anchorUnits(docs, fye);
     merged = fiscalYearsOnly(represented(arbitrate(merge(docs))), fye);
+    const tc = twoClass(docs, merged); // (POST-HOC 2026-12-02, item 29)
+    if (tc.k) { merged = tc.merged; notes.push(`share counts in Class A equivalents: ${tc.how}`); }
     // the ADS ratio: the 20-F cover, the 6-K text, the EPS printed per share and per ADS, the 8-A12B (adsFor)
     const epsTxt = docs.map((d) => d.epsAds).find(Boolean) ?? '';
     const e = merged.filter((x) => x.concept === 'eps_diluted' && x.months === 3).sort((a, b) => b.end.localeCompare(a.end))[0];
@@ -807,7 +953,7 @@ export function foreignStatements(cik, sub, cf, { get, fx, today = new Date().to
     bals = htmlBalances(docs);
   } else ads = adsFor(cik, sub, get, today)();
   if (!ads.k) return none('the US-listed security is an ADS whose ratio to the ordinary shares is not stated in the 20-F cover, the 6-Ks or the 8-A12B');
-  const st = q4Checks(epsChecks(overlayBalances(buildStatements(local, { sic }), bals), merged, ads.k), local);
+  const st = q4Checks(epsChecks(overlayBalances(buildStatements(local, { sic, intangibles: true }), bals), merged, ads.k), local);
   // the inputs of a derived value (Q3 = 9M - H1) keep the exhibit and line they were read from too, and every figure
   // its own form's name again (6-K, 20-F / 40-F: the site names the latest filing read)
   const annualForm = annualOf(sub)?.form ?? '20-F', own = (x) => { if (x && typeof x === 'object' && x.form) x.form = /^10-Q/.test(x.form) ? x.form.replace('10-Q', '6-K') : x.form.replace('10-K', annualForm); };
@@ -820,7 +966,7 @@ export function foreignStatements(cik, sub, cf, { get, fx, today = new Date().to
   }
   const { checks, refuse } = checkForeign(st, merged, local);
   const fxSrc = ccy === 'USD' ? null : `FRED ${H10[ccy]} (H.10 noon rates): flows and per-share figures at the average daily rate of their period, the balance sheet at the rate of its date (IAS 21.39-40)`;
-  const foreign = { ccy, ads: ads.k, adsSource: ads.src, fx: fxSrc, path: xbrlQ ? '6-K XBRL' : docs.length ? '6-K HTML' : 'annual XBRL only', docs: docs.length, checks, ...(revLine ? { revenueLine: `${revLine.as}: '${revLine.label}'` } : {}) };
+  const foreign = { ccy, ads: ads.k, adsSource: ads.src, fx: fxSrc, path: xbrlQ ? '6-K XBRL' : docs.length ? '6-K HTML' : 'annual XBRL only', docs: docs.length, checks, ...(revLine ? { revenueLine: `${revLine.as}: '${revLine.label}'` } : {}), ...(notes.length ? { notes } : {}) };
   if (refuse) return none(refuse, { foreign });
   const fh = halfYears(local), recent = (h) => h.ends.some((e, i) => e >= minEnd && (h.series.revenue[i]?.value != null || h.series.net_income[i]?.value != null));
   const freq = recent(st.fq) ? 'quarterly' : recent(fh) ? 'half-year' : null;
@@ -842,10 +988,15 @@ export function checkGolden(s, g) {
 }
 
 // ---- the run ----
-function fredGetter() {
+export function fredGetter() {
   const memo = new Map();
   return (url) => {
-    if (!memo.has(url)) memo.set(url, execFileSync('curl', ['-s', '--fail', '--max-time', '60', url], { maxBuffer: 1 << 26 }).toString()); // no contact header: it is SEC's
+    // 2026-12-02 (C4): a timeout used to read as one company's "reader error" and drop it from the site quietly; now three
+    // tries, then the whole run stops (the "FRED series" message is rethrown by main)
+    for (let i = 0; !memo.has(url); i++) {
+      try { memo.set(url, execFileSync('curl', ['-s', '--fail', '--max-time', '60', url], { maxBuffer: 1 << 26 }).toString()); } // no contact header: it is SEC's
+      catch (e) { if (i === 2) throw new Error(`FRED series ${url} did not answer after 3 tries: ${e.message.split('\n')[0]}`); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5000 * (i + 1)); }
+    }
     return memo.get(url);
   };
 }

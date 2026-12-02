@@ -239,7 +239,11 @@ then deploy and check the live page.
 - [ ] C2. An independent review of `scripts/site/*.js` by reviewers who did not write it, each trying to refute one
   rule (zones, listing dates, signals, pace, buybacks); confirmed findings fixed with a test first.
 - [ ] C3. The owner's own checks on his phone: sign-in, the image card, the PDF, every checkbox.
-- [ ] C4. A fresh full run from an empty scratchpad following `AZIZVALUE-SITE.md` only, to prove the steps are complete.
+- [x] C4 (2026-12-02). A fresh full run from an empty scratchpad following `AZIZVALUE-SITE.md` only, to prove the steps are complete.
+  2026-12-02: the run as written did not reproduce the site (the export list lacked `azchange` and `azlogo`); with the
+  book fixed it did, field for field on the live statements, and every difference on fresh SEC statements is a newer
+  filing, the extract cache's versions or sector.js's folder list. All checks passed. Findings and fixes:
+  AZIZVALUE-SITE.md "A fresh run from an empty scratchpad".
 
 ## Time
 

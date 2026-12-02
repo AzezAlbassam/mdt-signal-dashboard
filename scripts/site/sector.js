@@ -339,8 +339,9 @@ export function smTotal(facts, rep) {
 async function main() {
   const argv = process.argv.slice(2)
   if (argv[0] === '--adopt') return adopt(argv[1], argv[2])
-  const [file, dir, handFile, work = `${dir}/../sectors-run`] = argv
-  if (!file || !dir || !handFile) { console.error('usage: node scripts/site/sector.js <computed.json> <export dir> <hand.json> [work dir]'); process.exit(1) }
+  const [file, dir, handFile, work = `${dir}/../sectors-run`, stmts] = argv
+  if (!file || !dir || !handFile) { console.error('usage: node scripts/site/sector.js <computed.json> <export dir> <hand.json> [work dir] [statements folder]'); process.exit(1) }
+  if (stmts && !existsSync(`${stmts}/stocks`)) { console.error(`no ${stmts}/stocks`); process.exit(1) }
   const { secGet, cacheKey } = await import('../sec/fetch.js'), { balanceAt } = await import('./debt.js')
   const S = join(dir, '..'), caches = [`${S}/secstmt/cache`, `${S}/sec`].filter(existsSync)
   mkdirSync(`${work}/tmp`, { recursive: true }); mkdirSync(`${work}/sm`, { recursive: true })
@@ -381,8 +382,10 @@ async function main() {
   // 10-K's balance-sheet lines): borrowings (total_debt) plus finance leases not inside them, and cash_sti
   const evSec = (sym) => {
     // (2026-12-01: the site's statements folder is out-foreign2, US and foreign filers; out the US filers' of before;
-    // 2026-12-02: out-foreign3, the foreign filers' second round)
-    const f = ['out-foreign3', 'out-foreign2', 'out'].map((d) => `${S}/secstmt/${d}/stocks/${sym.replace(':', '_')}.json`).find(existsSync)
+    // 2026-12-02: out-foreign3, the foreign filers' second round; out-foreign4 the third, out-foreign5 the fourth)
+    // (2026-12-02, C4: the folder is the fifth argument, the same as compute.cjs's --statements; the list is only the
+    // fallback for a run without it)
+    const f = (stmts ? [stmts] : ['out-foreign5', 'out-foreign4', 'out-foreign3', 'out-foreign2', 'out'].map((d) => `${S}/secstmt/${d}`)).map((d) => `${d}/stocks/${sym.replace(':', '_')}.json`).find(existsSync)
     if (!f) return null
     const q = JSON.parse(readFileSync(f, 'utf8')).fq, i = (q?.labels?.length ?? 0) - 1, at = (k) => q?.series?.[k]?.[i] ?? {}
     const d = at('total_debt'), l = at('leases'), c = at('cash_sti')

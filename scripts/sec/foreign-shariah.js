@@ -128,7 +128,12 @@ export function bsKind(label, heading = '', side = 'liab') {
   let l = clean(label.replace(/^[^<>]*>\s*/, '')).replace(/[’‘`]/g, "'").replace(/\s+/g, ' ').replace(/^(assets|current assets:?|liabilities and (stockholders'?|shareholders'?|owners'?)? ?equity|current liabilities:?|liabilities:?) (?=\S)/i, '');
   // 'Current' / 'Non-current' under a heading ('Borrowings:' / 'Current'): the heading names the row
   if (/^(current|non-?current)( portion)?$/i.test(l) && heading) l = `${clean(heading).replace(/:$/, '')} ${l}`;
-  if (/^total liabilities$/i.test(l)) return 'tl';
+  // (POST-HOC 2026-12-02, fourth round) totals printed without 'Total' ('Assets 3,661.1', 'Equity 2,175.9', 'Equity and liabilities
+  // 3,661.1': a shoe maker's interim balance sheet, which was not read at all)
+  if (/^assets$/i.test(l)) return 'ta';
+  if (/^(equity and liabilities|liabilities and (shareholders'? |stockholders'? )?equity)$/i.test(l)) return 'tle';
+  if (/^equity$/i.test(l)) return 'eq';
+  if (/^total liabilities$|^liabilities$/i.test(l)) return 'tl';
   if (/^total (liabilities,? (and|&) (stockholders'?|shareholders'?|owners'?)? ?equity|equity and liabilities)$/i.test(l)) return 'tle';
   if (/^total current liabilities$/i.test(l)) return 'tcl';
   if (/^total non-?current liabilities$|^total long-term liabilities$/i.test(l)) return 'tncl';
@@ -145,7 +150,7 @@ export function bsKind(label, heading = '', side = 'liab') {
     return null;
   }
   if (/lease liabilit|lease obligation|finance leases?\b|operating leases?\b|liabilities (under|for) (finance |operating )?leases|^leases?\b/i.test(l)) return 'lease';
-  if (/(short|long)[- ]term (debt|borrowings?|loans?|bank (loans?|borrowings?)|notes)|bank (loans?|borrowings?|overdrafts?)|\bborrowings?\b|^loans?\b|loans? (payable|from)|^bonds\b|bonds? payable|corporate bonds|\bdebentures?\b|senior (unsecured |secured )?notes|convertible (senior )?(notes|bonds|debentures|debt|loans?)|commercial paper|financial debt|^debt\b|\bdebt$|\bdebt,|interest[- ]bearing (liabilities|loans|borrowings|debt)|current (portion|maturities) of (long[- ]term )?(debt|borrowings?|loans?|bonds?|notes|liabilities)|long[- ]term liabilities\s*[-–—]\s*current portion|notes payable (to banks|due)|exchangeable (notes|bonds)/i.test(l)
+  if (/(short|long)[- ]term (debt|borrowings?|loans?|bank (loans?|borrowings?)|notes)|bank (loans?|borrowings?|overdrafts?)|\bborrowings?\b|^loans?\b|loans? (payable|from)|^bonds\b|bonds? payable|corporate bonds|\bdebentures?\b|senior (unsecured |secured )?notes|convertible (senior )?(notes|bonds|debentures|debt|loans?)|commercial paper|financial debt|^debt\b|\bdebt$|\bdebt,|interest[- ]bearing (liabilities|loans|borrowings|debt)|current (portion|maturities) of (long[- ]term )?(debt|borrowings?|loans?|bonds?|notes|liabilities)|long[- ]term liabilities\s*[-–—]\s*current portion|notes payable (to banks|due)|exchangeable (notes|bonds)|credit facilit(y|ies)/i.test(l)
     && !/interest payable|guarantee|deposits? received/i.test(l)) return 'debt';
   // surely not borrowings ("other ..." and a plain "notes payable", which can be a bank loan, are not sure)
   if (/payable|payables|accrued|accruals|\btax(es)?\b|deferred (revenue|income)|contract liabilit|provisions?\b|dividends?|employee|pension|post[- ]employment|retirement|defined benefit|salar|bonus|wages|compensation|derivative|hedging|advances? (from|received)|receipts in advance|unearned|customer (deposits|advances)|deferred government grants?|refund liabilit|warrant liabilit/i.test(l)
@@ -158,10 +163,29 @@ export function bsKind(label, heading = '', side = 'liab') {
 // later summary repeating it (ASML's quarterly summary) is not read twice. A table right after a balance sheet with no
 // header of its own continues it when its rows hold as many figures as that one has dates (STMicro's equity).
 const ASSET_KINDS = new Set(['ta', 'tca', 'cash', 'invest', 'plain']), LIAB_KINDS = new Set(['tl', 'tcl', 'tncl', 'debt', 'lease', 'nondebt']);
+// POST-HOC 2026-12-02, fourth round (tests in test/sec-foreign-round4.test.js):
+//  - a table right after a balance sheet that continues it (no header of its own) is the same statement: its rows count for
+//    the dates that statement holds (a ride-hailing company's Q3 2026 statement breaks after its non-current liabilities: its
+//    current 'Loans and borrowings 1,618' were left out beside the non-current 452, so its debt read 452 for 2,070);
+//  - a section heading in the table's header rows ('Non-current assets' just above the first figures) sets current or not
+//    (the same statement's non-current 'Other investments 1,793' were read as current);
+//  - a statement whose figures sit a column off its header (a 'Notes' column whose numbers fall under the first date: a
+//    payments company's 'Cash and cash equivalents | 15 | 1,033,887 | 719,897' under 'Notes | September 30, 2026 |
+//    December 31, 2025') maps each row's figures to the dates in order, after the note number;
+//  - 'Financial liabilities' on the balance sheet are borrowings where the same document's note of that name breaks them into
+//    borrowing rows only (the same payments company's note 23: borrowings, a bank overdraft and a credit facility).
+const NOTE_NO = /^\d{1,2}(\.\d{1,2})?$/;
+function finLiabilitiesAreDebt(tbs) {
+  return tbs.some((tb) => /\bfinancial liabilities\b.{0,80}\b(breakdown|as follows|consists? of|comprises?)\b/i.test(tb.pre.slice(-250)) && (() => {
+    const ls = tb.rows.map(rowValues).filter((x) => x.label && x.vals.length && !/^total\b/i.test(clean(x.label))).map((x) => x.label);
+    return ls.length >= 1 && ls.every((l) => bsKind(l) === 'debt');
+  })());
+}
 export function balanceSheets(html) {
   const out = {}, lock = new Map(), soft = new Map(); // lock: the date's statement (a table with its rows); soft: a summary until one comes
-  let prev = null; // the balance sheet just read: {ends, scale, ccy, side}
-  for (const tb of [...tables(html), ...textTables(html)]) {
+  let prev = null; // the balance sheet just read: {ends, scale, ccy, side, sid}
+  const tbs = [...tables(html), ...textTables(html)], finDebt = finLiabilitiesAreDebt(tbs);
+  for (const tb of tbs) {
     const first = tb.rows.findIndex((r) => { const { label, vals } = rowValues(r); return label && vals.some((v) => !isYear(v)); });
     if (first < 0) continue;
     const hdr = tb.rows.slice(0, first), hdrText = hdr.flat().map((c) => c.t).join(' ');
@@ -177,18 +201,23 @@ export function balanceSheets(html) {
     const labels = tb.rows.slice(first).map((r) => rowValues(r).label);
     const kinds0 = labels.flatMap((l) => [bsKind(l, '', 'assets'), bsKind(l, '', 'liab')]);
     const totals = labels.map((l) => bsKind(l)).filter((k) => ['tl', 'tle', 'tcl', 'tncl', 'ta', 'tca', 'eqp', 'eq'].includes(k));
-    let ends, scale, ccy, positional = false, side;
+    let ends, scale, ccy, positional = false, side, sid = tb.n;
+    // (a 'Notes' header whose numbers sit under the first date: the figures map to the dates in order)
+    const dates = hdr.flat().filter((c) => c.t && period(c.t).end && !period(c.t).months && !(period(c.t).ccy && stated && period(c.t).ccy !== stated));
+    const shifted = hdr.flat().some((c) => /^notes?$/i.test(c.t.trim())) && dates.length >= 2
+      && tb.rows.slice(first).some((r) => { const vs = rowValues(r).vals; return vs.length === dates.length + 1 && NOTE_NO.test(vs[0].raw) && cols.has(vs[0].c0); });
     if (cols.size && totals.some((k) => k !== 'eqp' && k !== 'eq')) {
-      ends = [...new Set(cols.values())]; scale = scaleOf(hdrText) ?? scaleOf(tb.pre); ccy = stated;
+      ends = shifted ? dates.map((c) => period(c.t).end) : [...new Set(cols.values())]; scale = scaleOf(hdrText) ?? scaleOf(tb.pre); ccy = stated;
       side = /liabilit/i.test(hdrText) && !/assets/i.test(hdrText) ? 'liab' : 'assets';
     } else if (!cols.size && first === 0 && prev && totals.length) {
-      ({ ends, scale, ccy, side } = prev); positional = true;
+      ({ ends, scale, ccy, side, sid } = prev); positional = true;
     } else { prev = null; continue; }
     if (!scale) { prev = null; continue; } // a balance sheet whose unit the document does not give is not used
     // a summary of lumps ('Current Liabilities', 'Non-Current Liabilities': SK hynix's selected data) is a date's statement
     // only while no table with its rows (3 or more read) comes
     const detail = { assets: kinds0.filter((k) => ['cash', 'invest', 'plain'].includes(k)).length, liab: kinds0.filter((k) => ['debt', 'lease', 'nondebt'].includes(k)).length };
     let heading = '', cur = side === 'assets';
+    if (!positional) for (const r of hdr) { const l = r.map((c) => c.t).find(Boolean) ?? ''; if (/^current assets\b/i.test(l)) cur = true; else if (/^(non-?current|long[- ]term) assets\b/i.test(l)) cur = false; }
     for (const r of tb.rows.slice(first)) {
       const { label, vals } = rowValues(r);
       if (/liabilit/i.test(label) && !/assets/i.test(label)) { if (side === 'assets') cur = true; side = 'liab'; }
@@ -196,28 +225,29 @@ export function balanceSheets(html) {
         if (label) { heading = label; if (/^current (assets|liabilities)/i.test(label)) cur = true; else if (/non-?current|long[- ]term (assets|liabilities)/i.test(label)) cur = false; }
         continue;
       }
-      const kind = bsKind(label, heading, side);
+      const kind = bsKind(label, heading, side) ?? (finDebt && side === 'liab' && /^(current |non-?current )?financial liabilities$/i.test(clean(label)) ? 'debt' : null);
       // (a section line carrying its subtotal: SK hynix's 'Current Assets 195,941,926' then 'Non-Current Assets ...')
       if (/^\W*current (assets|liabilities)$/i.test(label)) cur = true; else if (/^\W*(non-?current|long[- ]term) (assets|liabilities)$/i.test(label)) cur = false;
       if (kind === 'tca' || kind === 'tcl') cur = false;
       if (kind === 'ta') { side = 'liab'; cur = true; }
       if (!kind) continue;
       const group = ASSET_KINDS.has(kind) ? 'assets' : LIAB_KINDS.has(kind) ? 'liab' : null;
-      const vs = positional ? (vals.length === ends.length ? vals.map((v, i) => [v, ends[i]]) : []) : vals.map((v) => [v, cols.get(v.c0)]).filter(([, e]) => e);
+      const inOrder = (xs) => (xs.length === ends.length ? xs.map((v, i) => [v, ends[i]]) : []);
+      const vs = positional ? inOrder(vals) : shifted ? inOrder(vals.length === ends.length + 1 && NOTE_NO.test(vals[0].raw) ? vals.slice(1) : vals) : vals.map((v) => [v, cols.get(v.c0)]).filter(([, e]) => e);
       for (const [v, end] of vs) {
         const o = (out[end] ??= { rows: [], ccy, scale });
         o.ccy ??= ccy;
         if (group) {
           const k = `${end}|${group}`;
-          if (!lock.has(k) && detail[group] >= 3) { lock.set(k, tb.n); o.rows = o.rows.filter((x) => x.table === tb.n || !(group === 'assets' ? ASSET_KINDS : LIAB_KINDS).has(x.kind)); }
-          if (!lock.has(k)) soft.set(k, soft.get(k) ?? tb.n);
-          if ((lock.get(k) ?? soft.get(k)) !== tb.n) continue;
+          if (!lock.has(k) && detail[group] >= 3) { lock.set(k, sid); o.rows = o.rows.filter((x) => x.sid === sid || !(group === 'assets' ? ASSET_KINDS : LIAB_KINDS).has(x.kind)); }
+          if (!lock.has(k)) soft.set(k, soft.get(k) ?? sid);
+          if ((lock.get(k) ?? soft.get(k)) !== sid) continue;
         }
         if (!group && o.rows.some((x) => x.kind === kind)) continue; // equity and the grand total: the first one found
-        o.rows.push({ kind, label, value: +(v.v * scale).toPrecision(15), raw: v.raw, scale, header: positional ? `(continued) ${end}` : over(v).join(' '), table: tb.n, cur: kind === 'tca' || kind === 'tcl' ? true : cur });
+        o.rows.push({ kind, label, value: +(v.v * scale).toPrecision(15), raw: v.raw, scale, header: positional ? `(continued) ${end}` : shifted ? `(figures in order of the dates) ${end}` : over(v).join(' '), table: tb.n, sid, cur: kind === 'tca' || kind === 'tcl' ? true : cur });
       }
     }
-    prev = { ends, scale, ccy, side };
+    prev = { ends, scale, ccy, side, sid };
   }
   return out;
 }
@@ -241,6 +271,9 @@ export function readBalance(bs) {
   const high = tl - leases - nondebt.reduce((s, x) => s + x.value, 0);
   const tca = one('tca'), cash = one('cash');
   const investCur = sum('invest', (x) => x.cur === true), invest = sum('invest');
+  // (POST-HOC 2026-12-02) short-term investments for the statements' cash: current, and not a row that holds prepayments or
+  // other assets ('Deposits, prepayments and other assets'), which the screen's estimate keeps as possibly interest-bearing
+  const sti = sum('invest', (x) => x.cur === true && !/prepa|other assets|receivable|advances|\bother\b.*\bfinancial assets\b/i.test(x.label)); // (nor 'Other current financial assets': a shoe maker's credit-card receivables and rent deposits, its note 4.2)
   const plainCur = sum('plain', (x) => x.cur === true);
   const unexplained = tca != null && cash != null ? Math.max(0, tca - cash - investCur - plainCur) : 0;
   const checks = {};
@@ -250,7 +283,7 @@ export function readBalance(bs) {
   // loans the company has lent (a lending book: POST-HOC 2026-12-01, see foreignInputs), not loans to related parties
   const loanRows = rows.filter((x) => x.kind === 'plain' && LOAN_BOOK.test(clean(x.label)) && !/related part|associate|joint venture|employee|director|shareholder/i.test(x.label));
   return { tl, tlFrom, debt, debtHigh: Math.max(debt, high), leases, bookEquity: eqp ?? eq ?? (one('tle') != null ? one('tle') - tl : null),
-    cash, invest, investCur, unexplained, interestBearing: cash != null ? cash + invest + unexplained : null, checks,
+    cash, invest, investCur, sti, unexplained, interestBearing: cash != null ? cash + invest + unexplained : null, checks,
     ta: one('ta'), loans: loanRows.reduce((s, x) => s + x.value, 0), rows: { debt: debtRows, lease: leaseRows, loans: loanRows } };
 }
 

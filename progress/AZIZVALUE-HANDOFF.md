@@ -9,12 +9,15 @@ in order. Report to him in Saudi dialect, short, tickers as `$TICKER`.
 ## How to work here without breaking anything
 
 1. A push that touches `site/**` or `scripts/site/**` DEPLOYS to https://azizvalue.web.app. Never commit half-done
-   site work. Commit only after `npm test` (866) and `NODE_PATH=$(npm root -g) node test/pages/azizvalue-check.cjs`
-   (216 checks, 1280px and 390px) pass, you have looked at real-data screenshots, and the snapshot is sealed. After the
+   site work. Commit only after `npm test` and `NODE_PATH=$(npm root -g) node test/pages/azizvalue-check.cjs`
+   (1280px and 390px) pass with the counts in AZIZVALUE-SITE.md "Checks" (1,069 and 370 on 2026-12-02, growing),
+   you have looked at real-data screenshots, and the snapshot is sealed. After the
    push, wait for the "azizvalue" workflow to succeed and check the live page; Firestore must still answer 403 to a
    visitor who is not signed in.
-2. Update steps (all in AZIZVALUE-SITE.md): export the stocks artifact database to a scratchpad folder (a subagent;
-   collections cache, q, qsnap, lists, meta, fvlog, azq, azfwd, azdeep, azdebt, sh, azlogo, secx, azchange, azsec), `node scripts/site/market.js`,
+2. Update steps: AZIZVALUE-SITE.md "First data, and every update", steps 2 to 4, are the reference (the full list of
+   collections, the statements folder of the day, the foreign filers, programmes, sector.js, the checks); this summary
+   is older and shorter. Export the stocks artifact database to a scratchpad folder (a subagent;
+   the collections of that step 2), `node scripts/site/market.js`,
    `node scripts/site/debt.js …` when statements changed, the SEC statements (`node scripts/sec/load-statements.js
    <export> <out> <cache> <export>/azsec/hand.json`, then `validate.js`), `compute.cjs --statements <out>` (the DEFAULT
    since 2026-12-01; `--statements none` is the way back to TradingView's saved statements), `snapshot.js`, `fwdlog.js`,

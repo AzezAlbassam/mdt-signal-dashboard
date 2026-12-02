@@ -92,7 +92,7 @@ run's SEC filing documents; create it if missing). D = date and hour in Asia/Riy
     listed (a conflict: stop and report; the weekly run retries), then copy that us.json over <scratchpad>/sdb/lists/us.json,
     and name the events in the reply. Then step 3 of AZIZVALUE-SITE.md exactly as written there
     (since 2026-12-01 the SEC statements are the site's default: load-statements.js from its cache re-reads the
-    companies that filed, validate.js, build-stocks-page.js, `compute.cjs --statements` the folder named in AZIZVALUE-SITE.md step 3 (from 2026-12-02 `<scratchpad>/secstmt/out-foreign3`, the US and foreign statements together; before it out-foreign2; foreign-statements.js runs on it after load-statements.js, as step 3 says),
+    companies that filed, validate.js, build-stocks-page.js, `compute.cjs --statements` the folder named in AZIZVALUE-SITE.md step 3 today (its name changes with each foreign round: always copy it from there; foreign-statements.js, validate.js and programmes.js run on it after load-statements.js, as step 3 says, with its reader-error check),
     sector.js, snapshot.js with the azsector rows), the Shariah parity check with the same `--statements` flag
     (must end with "No difference"), `npm test` and `NODE_PATH=$(npm root -g) node test/pages/azizvalue-check.cjs`
     (all pass), then `node scripts/site/seal.js site/data/public-key.pem <scratchpad>/snapshot.json >
