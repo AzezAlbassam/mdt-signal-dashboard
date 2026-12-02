@@ -313,6 +313,7 @@ const mk = (i) => {
           const recount = g.c.filter((c, i) => i > 0 && c <= g.b.acc[i] && g.c[i - 1] > g.b.acc[i - 1]).length
           check(`${tag}: ${g.name}: the accumulation entries can be recounted from the chart (${acc.n}): numbered dots, the table and the boxes agree`, acc.n > 0 && dots === acc.n && recount === acc.n && JSON.stringify(nums) === JSON.stringify(Array.from({ length: acc.n }, (_, j) => j + 1)) && cells[6] === String(acc.n), [dots, recount, acc.n, cells.slice(5, 10)])
           check(`${tag}: ${g.name}: four zone boxes, the price line, three tiles, a table of the four zones and the random-month benchmark, the rules and sources stated`, (await page.locator('#izBox svg path').count()) === 5 && (await page.locator('#izBox .tile').count()) === 3 && cells.length === 5 * 6 && cells[25] === 'Any month' && /random draws/.test(t) && /PROTOCOL-INDEX-ZONES\.md/.test(t) && t.includes(`test ${g.name} closes`) && /test CPI from 1947/.test(t) && !/undefined|NaN|null|Infinity/.test(t), [cells.length, t.slice(0, 200)])
+          check(`${tag}: ${g.name}: a zone never entered says so (not "not yet")`, g.table.every((z, j) => z.n > 0 || (cells[5 + 5 * j + 2] === 'no entry' && cells[5 + 5 * j + 3] === 'no entry')), cells.slice(5, 25))
         }
         check(`${tag}: no sideways scroll with the index zones open`, await noScroll())
         await page.click('#izSeg button[data-v="spx"]'); await page.waitForTimeout(100)
