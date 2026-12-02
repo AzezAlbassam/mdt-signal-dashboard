@@ -430,6 +430,11 @@ threshold or reason is written a second time in `scripts/site/` or in the templa
    $21.09 -> $20.11). foreign-statements.js now stops the whole run when FRED does not answer three tries (before, the
    company was dropped quietly as a "reader error"); run it again. No step needs NODE_USE_ENV_PROXY: every SEC and FRED read goes through curl (scripts/sec/fetch.js).
    The plain files stay in the scratchpad: never commit them.
+   New filings (POST-HOC 2026-12-02, Job A): load-statements.js and foreign-statements.js read a company's submissions
+   again when the cached record is over 3 hours old (SEC_SUBMISSIONS_MAX_AGE_H), and its company facts when they lack a
+   results filing with XBRL of the last 120 days; each statements file lists the filings it read (`src.filings`). Before,
+   the cache kept both for ever and a rebuild never saw a 10-Q filed after the first run (five 10-Qs and a 10-K of 30 Nov
+   and 1 Dec missed the site). So every run reads about 810 submissions records (about 5 minutes at 3 a second).
    One heavy job at a time; to see whether one is running use ONLY `pgrep -f '^node .*(compute\.cjs|load-statements|refresh\.js|foreign-statements|azizvalue-check)'`:
    an unanchored 'compute.cjs|load-statements' inside a `bash -c 'while pgrep …'` wait loop matches the loop's own
    shell and never ends (2026-12-02: two agents waited on each other with no build running).
