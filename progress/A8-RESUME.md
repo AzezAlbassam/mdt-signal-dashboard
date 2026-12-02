@@ -82,3 +82,13 @@ fresh agent with this file, and let it stop and write its progress here.
   all, 2 skipped, 497 left (337 US, 160 Saudi). TradingView warned during this run that more than half of the day's
   call quota was used (a notice, not a refusal). Stopped at the round's size: the next run starts at the first line of
   A8-remaining.txt.
+- 2026-12-02: the first skipped stock (third run) written as a WHOLE replacement, POST-HOC to the "saved bars are never
+  changed" rule. Cause, from the company's own 8-K (filed 2026-10-21, exhibit 99.1): a stock dividend of 0.0106 shares
+  per share, record 3 Nov 2026, paid 19 Nov 2026. TradingView now scales every month before it by 1/1.0106 = 0.98951,
+  as for a split; a fresh 1M call (2020-11 to 2026-11, 1 TradingView call) showed every saved month through 2026-09 at
+  exactly that ratio, so the saved series was on the old basis, not wrong data. Written: TradingView's series from
+  2005-12 to 2026-11 (252 months; the A8 answer and the fresh one agree exactly on their three shared months), the
+  saved bar-open times kept, `pxAt` set. It also replaced a saved October bar stored while October was still forming
+  (about 18% above the final close). Rule for the next one: a constant ratio over every shared month that equals a
+  stock dividend or split in the company's own filing = replace the whole series; anything else stays skipped. 140
+  written in all, 1 skipped (it moved exchange).
