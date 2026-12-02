@@ -115,7 +115,7 @@ then deploy and check the live page.
   tail (windows of rotation_observatory; weekly against SPY as in RRG-Lite). The page says it is our computation, not
   StockCharts' RRG, and that a sector can sit in another quadrant there. Week of 23 Nov 2026, ours: leading XLB XLC XLE
   XLF XLP XLRE XLU XLV XLY, improving XLI, lagging XLK. For the owner: the same week on StockCharts' weekly RRG against SPY.
-- [ ] B3. Each stock's share of the S&P 500's gain this year. Members and start-of-year weights from the SPY fund's
+- [x] B3 (2026-12-02). Each stock's share of the S&P 500's gain this year. Members and start-of-year weights from the SPY fund's
   N-PORT at SEC (`scripts/shariah/fund-load.js` is the model); each member's change from saved prices, and for members
   outside the list from the fund's own later N-PORT (value over shares, with a split check).
   Done when: the shares add up to 100% of the index's change within 2 points, and the top five are checked against one
@@ -135,6 +135,18 @@ then deploy and check the live page.
   and retries). Their 31 Dec 2025 price would then be the N-PORT's own (value over shares; one daily-bar call per stock
   is out of reach), a POST-HOC change to C3 to be written down before that run, with a split check; then
   the 2-point test above and the top five against a published source of that week (not done: no source read yet).
+  2026-12-02: DONE on the sum test; the outside check of the top five could NOT be made (below). Rules C8-C9 (POST-HOC,
+  committed in f82eec7 before their first run): members missing from the site's lists take their 31 Dec 2025 price from
+  the N-PORT (value / shares) and their 1 Dec 2026 close from one TradingView round of 6 calls (session checked: SPY
+  739.05 and 5 stocks of azq 2026-12-01 equal), with the 52-week range as the split check; the 12 unmatched holdings
+  matched by CUSIP to SEC CIKs checked in SEC's submissions. 31 Dec 2025 to 1 Dec 2026: 98.3% of the weight priced
+  (485 of 503); the sum +8.45 points against SPY's +8.38%, a 0.07-point gap (the test asks within 2). At most 5 stocks
+  made half of the rise: Apple +2.01 points, Micron +0.86, AMD +0.70, Amazon +0.53, Eli Lilly +0.41; largest drag
+  Nvidia -1.24. Outside check: no published "top contributors" note of that week could be read. WebSearch found only
+  older ones (ETF.com's "The 15 Stocks Driving the S&P 500's Gain in 2026", a Reuters piece, a Motley Fool piece of early
+  October) and the hosts etf.com and topstocksytd.com do not resolve from this session's network, so no figure from
+  them is used. Open for the owner: compare the top five with S&P Dow Jones Indices' or a major outlet's note of the
+  week of 1 Dec 2026. Details in AZIZVALUE-SITE.md (B3 section).
 - [x] B4 (2026-12-01). Dividend-yield valuation (his #9): today's yield against its own history, as a signal and a line.
   Rules Y1-Y7 in the header of `scripts/site/dividend.js`, committed and pushed (d41381b, 20:33 UTC) before the first run
   on the real list: SEC dividends a share, point in time (each month reads only the four quarters, else the fiscal year,

@@ -825,10 +825,32 @@ says so beside the switch). The choice is the viewer's own, in localStorage (`az
   index's weight is covered and, under 90%, that it shows the covered part only.
 - To keep it current: after each daily US quote run (step 2b), re-run the `fetch` line above with that run's `ref.json`
   (no SEC call once cached), so SPY has a close on the quotes' day; without it the panel says the sum cannot be checked.
+- 2026-12-02, rules C8-C9 (POST-HOC, committed in f82eec7 before their first run): the members missing from the site's
+  lists take their 31 Dec 2025 price from the N-PORT itself (value / shares) and their close from ONE TradingView round
+  of the same session as the newest azq; the 12 holdings C2 left unmatched are matched by CUSIP to an SEC CIK checked in
+  SEC's submissions (current or former name; Fox's two classes by SEC's 13F list), and those since delisted stay out
+  with their Form 25 date. Steps, after `fetch` (which rewrites the members file, so they follow it every time):
+  `SEC_USER_AGENT=… node scripts/site/contrib.js plan <scratchpad>/b3/cache <export>/azq/<session>-us.json <work dir>`
+  (C9 into the members file; batch-NN.json, about 6 of 50, the first with AMEX:SPY and 5 azq stocks as session anchors),
+  one `mcp-tv-get-symbol-data-batch` per batch with columns close, volume, price_52_week_high, price_52_week_low, each
+  answer saved as resp-NN.json, then `node scripts/site/contrib.js tv <export>/azq/<session>-us.json <work dir>/resp-*.json`
+  (refuses a round whose SPY or anchors differ from that session). The file keeps every member's close of the session,
+  from the round or the daily quotes alike, so it does not tell which members are on the owner's list. When the site's
+  newest US session moves on, the round no longer applies (C8) and the panel falls back to the covered part until the
+  three steps are run again (6 calls).
 - Check: `test/site-contrib.test.js` (synthetic, worked by hand), `test/pages/azizvalue-check.cjs` (the panel at 1280 and
   390px: title, covered-part line, accent bars, tiles, source line, table).
 - First reading (31 Dec 2025 to 30 Nov 2026): 82.1% of the weight covered; at most 4 stocks made half of SPY's +7.5%.
-  To complete it, one TradingView batch round after the allowance resets (plan B3's note).
+- With C8-C9 (31 Dec 2025 to 1 Dec 2026): 98.3% of the index's weight priced (485 of 503 members;
+  268 of them by C8); their contributions add to +8.45 points against SPY's +8.38% (681.92 to 739.05): a gap of 0.07
+  points, inside the 2-point test. At most 5 stocks made half of the rise: Apple +2.01 points (24% of it), Micron +0.86,
+  AMD +0.70, Amazon +0.53, Eli Lilly +0.41; the 10 largest gave 68%. Largest drags: Nvidia -1.24, Oracle -0.25, Netflix
+  -0.24, Intuit -0.19, Alphabet C -0.14. Left out (counts only; which ones would tell the owner's list): 6 bought or
+  delisted during 2026 (C9, 0.33% of the weight), 5 price check failed (1.08%), 3 split check failed (0.14%), 3 without a
+  close that day (0.12%), 1 a split may lie between the saved prices (0.06%). C9 matched 6 of the 12: Equity Residential
+  (now Vivmark Residential, VMRK), Franklin Resources (Franklin Templeton, BEN), Paramount Skydance (Skydance Corp, SKYD),
+  US Bancorp (USB), Fox Corp class A (FOXA) and class B (FOX); out with their Form 25 date: AvalonBay, Coterra, Dayforce,
+  Electronic Arts, Hologic, Warner Bros. Discovery.
 
 ## Dividend yield and the starting month of the two lines (2026-12-01, plan B4 and B7)
 
