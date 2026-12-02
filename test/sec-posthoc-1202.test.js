@@ -24,6 +24,10 @@ test('a travel company (Booking Holdings): net income tagged only as available t
   assert.equal(pref.value ?? null, null);
   // NetIncomeLoss, where tagged, is still the one read
   assert.equal(buildStatements(cfOf({ ...bk, NetIncomeLoss: [d(...Y, 5410e6)] })).fin.series.net_income[0].value, 5410e6);
+  // a stray twelve months with no EPS and no revenue (an aluminium maker's 2015-04-01..2016-03-31 to-common figure) is not an
+  // income statement: no net income there, so the history gets no second 2015
+  const stray = buildStatements(cfOf({ NetIncomeLossAvailableToCommonStockholdersBasic: [d('2015-04-01', '2016-03-31', -149252000)] })).fin;
+  assert.ok(stray.series.net_income.every((x) => x?.value == null));
 });
 
 test('an oilfield-services 10-Q: an EPS tagged a million times too big is refused again; a numerator tagged in thousands (the solar maker) still stands', () => {

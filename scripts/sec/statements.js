@@ -255,6 +255,8 @@
 //   net income    with neither NetIncomeLoss nor ProfitLoss tagged for a period, net income available to common stockholders
 //                 (basic) is its net income when the period tags no preferred dividends (derive): Booking Holdings tags only
 //                 that line since 2016 (10-K 0001075531-26-000009: FY2025 5,404,000,000), so every year's net income was empty.
+//                 Only in a period with an EPS or a revenue filed: an aluminium maker's stray 2015-04-01..2016-03-31 figure
+//                 would otherwise have become a second fiscal 2015.
 //   EPS scale     epsAgrees' rescaled numerator is not taken when net income to common is within 10 times of the period's net
 //                 income: the numerator is then on its own scale and the EPS is the figure tagged too big (an oilfield-services
 //                 company's 10-Q EPS read as -1,910,000 beside a -1,676,000,000 net loss on 877,000,000 shares); it is refused,
@@ -815,8 +817,9 @@ export function derive(r, kind, { gains = null } = {}) {
       : { ...r.profit_loss, derived: 'ProfitLoss (no non-controlling interest tagged for the period)', from: [cut(r.profit_loss)] };
   }
   // (POST-HOC 2026-12-02) neither tagged: net income available to common stockholders (basic), when the period tags no
-  // preferred dividends (Booking Holdings tags only that line for its bottom line since 2016)
-  if (!out.net_income && ok(r.nic_basic) && !(ok(r.preferred_dividends) && r.preferred_dividends.value !== 0))
+  // preferred dividends (Booking Holdings tags only that line for its bottom line since 2016), in a period with an EPS or a
+  // revenue filed (a stray twelve months tagged with that line alone is no income statement)
+  if (!out.net_income && ok(r.nic_basic) && (ok(r.eps) || ok(r.revenue) || ok(r.revenue_fin)) && !(ok(r.preferred_dividends) && r.preferred_dividends.value !== 0))
     out.net_income = { ...r.nic_basic, derived: 'NetIncomeLossAvailableToCommonStockholdersBasic (no NetIncomeLoss or ProfitLoss tagged, no preferred dividends)', from: [cut(r.nic_basic)] };
   if (!out.net_income_common && out.net_income) out.net_income_common = out.net_income;
   // revenue: a bank's or broker's is its net revenue; one that files neither net revenue nor net interest income takes the
