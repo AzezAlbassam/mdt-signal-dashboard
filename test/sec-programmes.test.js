@@ -76,7 +76,7 @@ test('P5: the latest date wins; at the same date the 8-K (the announcement) wins
 // one synthetic company, read end to end through fake getters (no network)
 const DOC = `<html><body><p>NOTES. Share Repurchases. On September 16, 2025, our Board of Directors approved a share repurchase program
 authorizing up to $60.0 billion in share repurchases. The program has no expiration date.</p><p>ITEM 2. UNREGISTERED SALES OF EQUITY SECURITIES</p>${T1}</body></html>`
-const PR = '<html><p>REDMOND - September 16, 2025 - The Board of Directors approved a new share repurchase program of up to $60 billion. The program has no expiration date.</p></html>'
+const PR = '<html><p>TESTVILLE - September 16, 2025 - The Board of Directors approved a new share repurchase program of up to $60 billion. The program has no expiration date.</p></html>'
 const fakes = (facts) => {
   const sub = { filings: { recent: { form: ['8-K', '10-Q/A', '10-Q', '10-K'], accessionNumber: ['a1', 'a2', '0000000001-26-000010', 'a4'], filingDate: ['2026-11-01', '2026-10-30', '2026-10-28', '2026-07-30'], reportDate: ['', '', '2026-09-30', '2026-06-30'], primaryDocument: ['x.htm', 'y.htm', 'q3.htm', 'k.htm'] } } }
   const search = { hits: { hits: [{ _id: '0000000001-25-000040:ex99.htm', _source: { file_date: '2025-09-16', file_type: 'EX-99.1' } }, { _id: '0000000001-25-000041:main.htm', _source: { file_date: '2025-09-16', file_type: '8-K' } }] } }
@@ -116,4 +116,66 @@ test('P8: the share of market value; a count of shares at the close; over the wh
   assert.match(programmePanel({ filing, rem: null, prog }, {}).remWhy, /states no amount remaining/)
   assert.match(programmePanel(null).none, /not a US 10-K or 10-Q filer/)
   assert.equal(programmePanel({ none: 'nothing', filing }).none, 'nothing')
+})
+
+// POST-HOC fixes of 2026-12-02 (scripts/sec/programmes.js header), each on the shape that broke on the first real run
+test('POST-HOC P2: cells written as <td/>, a unit row under the heading, a zero-width "Total" label', () => {
+  const t = `<table><tr><td colspan="3">Period</td><td colspan="3">Total Number of Shares Purchased</td><td colspan="3">Average Price Paid</td><td colspan="3">Approximate Dollar Value That May Yet Be Purchased</td></tr>
+<tr><td colspan="3"/><td colspan="3">(in thousands)</td><td colspan="3"/><td colspan="3">(in millions)</td></tr>
+<tr><td colspan="3">September</td><td colspan="2">1,308</td><td/><td>$</td><td>311.44</td><td/><td>$</td><td>394</td><td/></tr>
+<tr><td colspan="3">&#8203;Total</td><td colspan="2">1,308</td><td/><td colspan="3"/><td>$</td><td>—</td><td/></tr></table>`
+  const r = tableRemaining(t)
+  assert.equal(r.usd, 394e6); assert.equal(r.said, true)
+  assert.match(r.quote, /\(in millions\) … September 1,308 \$ 311\.44 \$ 394$/)
+})
+
+test('POST-HOC P2b: a table with no unit takes the scale that matches the filing\'s XBRL or its own words; else a small number is refused', () => {
+  const doc = (words) => `<p>Item 2. Issuer Purchases of Equity Securities. ${words}</p><table><tr><td>Period</td><td>Total Number of Shares Purchased</td><td>Average Price Paid per Share</td><td>Approximate Dollar Value of Shares that May Yet Be Purchased</td></tr><tr><td>September</td><td>719,314</td><td>288.52</td><td>$1,992</td></tr></table>`
+  const run = (words, facts = null) => {
+    const sub = { filings: { recent: { form: ['10-Q'], accessionNumber: ['0000000002-26-000001'], filingDate: ['2026-11-04'], reportDate: ['2026-09-30'], primaryDocument: ['q.htm'] } } }
+    return readCompany('2', (u) => (u.endsWith('q.htm') ? doc(words) : u.includes('companyfacts') ? facts : null), (u) => (u.includes('submissions') ? sub : { hits: { hits: [] } }), '2026-12-02')
+  }
+  const w = run('The Board approved a $4.4 billion increase relative to the remaining $0.6 billion authorization. As of the date of this filing, we have approximately $2.0 billion of remaining authority for repurchases.')
+  assert.equal(w.rem.usd, 1992e6); assert.match(w.rem.unitFrom, /approximately \$2\.0 billion of remaining authority/) // the first sentence ($0.6B) is 3.3 times off: the second matches
+  assert.equal(run('', { facts: { 'us-gaap': { StockRepurchaseProgramRemainingAuthorizedRepurchaseAmount1: { units: { USD: [{ accn: '0000000002-26-000001', end: '2026-09-30', val: 1.99e9 }] } } } } }).rem.unitFrom, "the filing's XBRL tag")
+  assert.match(run('Nothing else is said.').rem.bad, /gives 1,992 with no unit/)
+})
+
+test('POST-HOC P5: tables are not programme sentences; "the remaining amount authorized" is not a programme; end dates are not its date', () => {
+  assert.deepEqual(programmes('At September 30, 2026, the remaining amount authorized by the Board of Directors for future share repurchases was $166.6 million with no time limitation.'), [])
+  const sub = { filings: { recent: { form: ['10-Q'], accessionNumber: ['0000000003-26-000001'], filingDate: ['2026-11-04'], reportDate: ['2026-09-30'], primaryDocument: ['q.htm'] } } }
+  const doc = '<table><tr><td>Preferred stock, $1.00 par value; authorized, 0.3 shares; repurchased $5,000,000 under the program approved</td></tr></table><p>The Board of Directors authorized a new $50.0 million repurchase program through June 30, 2027.</p>'
+  const r = readCompany('3', (u) => (u.endsWith('q.htm') ? doc : null), (u) => (u.includes('submissions') ? sub : { hits: { hits: [] } }), '2026-12-02')
+  assert.deepEqual([r.prog.usd, r.prog.date, r.prog.expiry.date], [50e6, null, '2027-06-30'])
+})
+
+test('POST-HOC P5 (second round): the nearest authorisation word; "from $X to $Y"; no "previously announced", notes or headlines; no expiry from "since inception"', () => {
+  const p = programmes('Further, on October 29, 2026, our board approved an increase in our annual base dividend to $4.72 per share and declared a dividend. 43 Table of Contents On July 30, 2026, our board of directors approved an increase in our common stock repurchase program, from $8.0 billion to $16.0 billion, excluding the excise tax. Since the inception of the stock repurchase program through October 30, 2026, we have repurchased 44.2 million shares for $6.3 billion.')
+  assert.deepEqual([p.length, p[0].usd, p[0].date, p[0].expiry], [1, 16e9, '2026-07-30', null])
+  assert.deepEqual(programmes('Amount as of October 4, 2026 and reflects stock repurchases by the Company pursuant to its previously announced Stock Repurchase Plan totaling $6.2 million during the quarter.'), [])
+  assert.deepEqual(programmes('The Company also announced that it has obtained approximately $450 million in new financing, the net proceeds of which were used for the repurchase of the Notes.'), [])
+  assert.deepEqual(programmes("Testco Announces First Quarter 2026 Financial Results Global retail sales growth of 3.4% " + 'and more words '.repeat(40) + 'excluding the $3.6 million positive impact of currency; share repurchases continued.'), [])
+})
+
+test('POST-HOC third round: a footnote row inside the table; "$" makes dollars; small bare share counts refused; no trillion from "in thousands"; bare small amounts in a 10-Q', () => {
+  const head = '<tr><td>Period</td><td>Total Number of Shares Purchased</td><td>Average Price Paid</td><td>Maximum number of shares that may yet be purchased</td></tr>'
+  assert.equal(tableRemaining(`<table>${head}<tr><td>Sept</td><td>5</td><td>$1.00</td><td>$ 100</td></tr></table>`).unit, 'usd')
+  const foot = `<table>${head}<tr><td>Sept</td><td>5</td><td>$1.00</td><td>12,000,000</td></tr><tr><td colspan="4">(1) Effective November 12, 2025, the Board authorized a stock repurchase program of up to $400 million.</td></tr></table>`
+  assert.equal(tableRemaining(foot).shares, 12e6)
+  const big = `(in thousands)<table><tr><td>Period</td><td>Total Number of Shares Purchased</td><td>Average Price Paid</td><td>Approximate Dollar Value That May Yet Be Purchased</td></tr><tr><td>Sept</td><td>5</td><td>$1.00</td><td>$ 1,287,245,287</td></tr></table>`
+  assert.equal(tableRemaining(big).usd, 1287245287)
+  assert.deepEqual(programmes('In January 2023, our Board authorized a repurchase program for up to $500,000 of our common stock.', 1e6), [])
+  assert.equal(programmes('In January 2023, our Board authorized a repurchase program for up to $500,000 of our common stock.').length, 1) // in an 8-K the figure is as written
+})
+
+test('POST-HOC fourth and last rounds: the right-most heading run, never the label, short value cells, bullets, and amounts that are not a new authorisation', () => {
+  const citi = `<table><tr><td colspan="3">In thousands, except per share amounts and remaining program dollar value</td><td colspan="3">Total shares purchased</td><td colspan="3">Average price paid per share</td><td colspan="3">Approximate remaining dollar value of shares that may yet be purchased (in billions)</td></tr>
+<tr><td colspan="3">Total for 3Q26</td><td colspan="2">22,410</td><td/><td>$</td><td>133.87</td><td/><td>$</td><td>23.0</td><td/></tr></table>`
+  assert.equal(tableRemaining(citi).usd, 23e9)
+  const att = `<table><tr><td>Period</td><td>Total Number of Shares Purchased</td><td>Average Price Paid</td><td>Approximate Dollar Value That May Yet Be Purchased</td></tr><tr><td>Sept</td><td>5</td><td>$1.00</td><td>$8,496,000,000</td></tr><tr><td colspan="4">2 Of the shares repurchased or transferred, 78,718 were acquired through withholding of taxes.</td></tr></table>`
+  assert.equal(tableRemaining(att).usd, 8.496e9)
+  assert.deepEqual(programmes('Sales of $18.6 billion • Increased share repurchase authority by $2 billion to a total authorization of $9 billion • Record backlog of $179 billion').map((p) => p.usd), [9e9])
+  assert.deepEqual(programmes('Subsequent to August 31, 2026, we repurchased 607,371 shares pursuant to the 2025 Authorization at an aggregate cost of $75.0 million.'), [])
+  assert.deepEqual(programmes('We completed $37 million of share repurchases, with additional purchases in April exhausting the outstanding authorization and bringing the year-to-date total to $77 million.'), [])
+  assert.deepEqual(programmes('This authorization is in addition to the $300 million previously authorized by the Board under the 2022 Repurchase Plan.'), [])
 })

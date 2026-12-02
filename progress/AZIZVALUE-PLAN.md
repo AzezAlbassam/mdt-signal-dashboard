@@ -140,8 +140,14 @@ then deploy and check the live page.
   growth and risk lines drawn for only 77 stocks). Also: 21 stocks with a dividend yield on their quote have no dividend
   a share tagged in their latest SEC fiscal year; and the backtest's 1%-yield floor makes the usual yield of a low
   yielder the middle of its months at 1% or more only.
-- [ ] B5. Announced buyback programmes (his #4, second half): SEC full-text search of 8-K filings (efts.sec.gov is
+- [x] B5 (2026-12-02). Announced buyback programmes (his #4, second half): SEC full-text search of 8-K filings (efts.sec.gov is
   allowed) for each company that is buying back; the amount, the date and the filing link on its page.
+  BUILT: `scripts/sec/programmes.js` (rules P1-P7, committed before the first run; POST-HOC fixes listed in its header)
+  and `programmePanel` in `scripts/site/buybacks.js` (P8); the panel "Announced buyback programme" on every US filer's
+  page: what remains (the 10-Q/10-K table is the authority) as a share of market value, the latest authorisation with its
+  date and expiry, the share count's last fiscal year, each figure with its filing, accession and quoted line. Of 598 US
+  filers: a programme for 326, an amount remaining for 282. Not a signal, not backtested (AZIZVALUE-SITE.md, the section
+  of that name).
 - [ ] B6. The 12-month forward P/E (needs A2): the time-weighted blend of the year in progress and the year after;
   the page shows which one each number is. The forward line is drawn from `azfwd` once it holds 20 readings.
 - [ ] B7. A choice of starting date for the growth and risk lines (the verdict changes with it: the Nasdaq from

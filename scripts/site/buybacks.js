@@ -39,13 +39,13 @@ export function programmePanel(bp, q = {}) {
   if (bp.none) return { none: bp.none, filing }
   const cap = pos(q.market_cap_basic) ? q.market_cap_basic : null, r = bp.rem
   let rem = null, pct = null, remWhy = null
-  if (!r) remWhy = `Its ${filing.form} for the period ended ${filing.period} states no amount remaining`
+  if (!r) remWhy = `Its ${filing.form} states no amount remaining`
   else if (r.bad) remWhy = `In its ${filing.form}, ${r.bad}`
   else {
     const usd = r.unit === 'shares' ? (pos(q.close) ? r.shares * q.close : null) : r.usd
     pct = cap && usd != null ? usd / cap : null
     if (pct > 1) { remWhy = `Its ${filing.form} reads as more than the company's whole market value, so a unit was probably misread and it is not shown`; pct = null }
-    else rem = { usd, ...(r.unit === 'shares' ? { shares: r.shares } : {}), from: r.from, quote: r.quote, ...(r.xbrl ? { xbrl: r.xbrl } : {}) }
+    else rem = { usd, ...(r.unit === 'shares' ? { shares: r.shares } : {}), from: r.from, quote: r.quote, ...(r.xbrl ? { xbrl: r.xbrl } : {}), ...(r.unitFrom ? { unitFrom: r.unitFrom } : {}) }
   }
   const p = bp.prog
   return { filing, rem, remWhy, pct: pct == null ? null : +pct.toFixed(4), cap, prog: p ? { usd: p.usd, date: p.date, expiry: p.expiry ?? null, quote: p.quote, src: { form: p.src.form, accn: p.src.accn, filed: p.src.filed, url: p.src.url, ...(p.src.exhibit ? { exhibit: p.src.exhibit } : {}) } } : null }

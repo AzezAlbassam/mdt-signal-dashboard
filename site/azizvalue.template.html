@@ -591,6 +591,15 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       <div class="tiles" id="bbTiles"></div>
       <div class="src" id="bbCap"></div>
     </section>
+    <section class="panel s12" id="bpPanel" hidden>
+      <div class="keep">
+      <div class="eyebrow">Announced buyback programme</div>
+      <h2 class="claim" id="bpTitle"></h2>
+      <p class="sub" id="bpSub"></p>
+      </div>
+      <div class="tiles" id="bpTiles"></div>
+      <div class="src" id="bpSrc"></div>
+    </section>
     <section class="panel s12">
       <div class="keep">
       <div class="eyebrow">Key numbers</div>
@@ -959,7 +968,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       <p class="src">Typical miss: how far the value was from the share price a year later, for the middle stock-date of the test. ${k === 't' ? 'The talk and how each method is built: PROTOCOL-VALUATION-BACKTEST-ADDENDUM-1.md; its results: RESULTS-VALUATION-BACKTEST-ADDENDUM-1.md.' : 'The search and its results: PROTOCOL-VALUATION-BACKTEST-ADDENDUM-2.md and RESULTS-VALUATION-BACKTEST-ADDENDUM-2.md.'} Figures from the company's SEC filings as named; prices as of ${o.at ? day(o.at) : 'the last save'}. Not advice.</p>`
   }
   const paceSrc = (o) => `The scale is in equal steps of growth, so a doubling is the same height everywhere. The latest months use the last consumer-price level published. Consumer prices: ${SNAP.cpiSrc ?? 'no source saved'}${SNAP.marketAt ? `, fetched ${SNAP.marketAt}` : ''}. ${o.at ? `Price from ${day(o.at)}.` : ''}`
-  function drawDetail(o, d) { drawCt(o, d); drawTr(o, d); drawSc(o, d); drawLy(o, d); drawModels(o, d); drawSig(o, d); drawDebt(o, d); drawStudy(o, d); drawTg(o, d); drawSh(o, d); paceBlock($('paceBox'), d.pace, `$${o.s}`, paceSrc(o)); drawVal(o, d); drawDy(o, d); drawBb(o, d); drawKeys(o, d); drawYears(o, d) }
+  function drawDetail(o, d) { drawCt(o, d); drawTr(o, d); drawSc(o, d); drawLy(o, d); drawModels(o, d); drawSig(o, d); drawDebt(o, d); drawStudy(o, d); drawTg(o, d); drawSh(o, d); paceBlock($('paceBox'), d.pace, `$${o.s}`, paceSrc(o)); drawVal(o, d); drawDy(o, d); drawBb(o, d); drawBp(o, d); drawKeys(o, d); drawYears(o, d) }
 
   // ---- every model: the counted ones as bars against today's price, then all of them in a table, each with its value or its reason
   function drawModels(o, d) {
@@ -1923,7 +1932,37 @@ function pace(months, closes, cpi) {
     $('bbTiles').innerHTML = tilesHtml([[rate(b.total), `the change in its share count over all the saved years, since fiscal ${b.since}`],
       both ? [rate(b.eps), `a year: its profit per share over those ${b.span} years, against ${rate(b.ni)} a year for its profit`] : [null, `Its profit or its profit per share was not positive at both ends of those ${b.span} years, so no growth rate is read for them`],
       both ? (b.kind === 'buying' ? [`${(100 * (b.eps - b.ni)).toFixed(1)} points`, 'of that yearly growth per share came from having fewer shares'] : b.kind === 'issuing' ? [`${(100 * (b.ni - b.eps)).toFixed(1)} points`, 'a year were taken from each share by the new shares'] : [`${Math.abs(100 * (b.eps - b.ni)).toFixed(1)} points`, 'a year between the two: the share count changed little of it']) : null])
-    $('bbCap').textContent = `Orange: the fiscal years the yearly rate is measured over (${fromY} to ${lastY}); grey: the years before${b.now ? ' and the count today' : ''}. Falling bars mean the company is retiring shares, so each share left owns more of it. Not shown yet: buyback programmes it has announced for the future.`
+    $('bbCap').textContent = `Orange: the fiscal years the yearly rate is measured over (${fromY} to ${lastY}); grey: the years before${b.now ? ' and the count today' : ''}. Falling bars mean the company is retiring shares, so each share left owns more of it. What its board has authorised for the future is in the next panel.`
+  }
+  // ---- its announced buyback programme (the snapshot's `bp`; scripts/site/buybacks.js programmePanel, read from the
+  // filings by scripts/sec/programmes.js). One claim: how much of the authorisations remains, as a share of its market
+  // value. Every figure names its filing and quotes the line it was read from. Not a signal: nothing here is backtested.
+  function drawBp(o, d) {
+    const p = d.bp, S = `$${o.s}`, U = { cur: 'USD' }, usd = (x) => big(U, x), when = (iso) => (iso.length === 7 ? mon(iso) : dmy(iso)), isoDays = (t) => t.replace(/\b\d{4}-\d{2}-\d{2}\b/g, dmy)
+    const link = (src, label) => `<a href="${esc(src.url)}" target="_blank" rel="noopener">${esc(label)}</a>`, q = (t) => `“${esc(t.replace(/[.;]$/, ""))}”`
+    $('bpPanel').hidden = !p?.filing // a stock whose filings were not read (not a US 10-K or 10-Q filer): no panel
+    if (!p?.filing) return
+    if (p.none) {
+      $('bpTitle').textContent = `No buyback programme is stated in ${S}'s ${p.filing.form} for the period ended ${dmy(p.filing.period)}, nor in its 8-K press releases of the last five years`
+      $('bpSub').textContent = `${isoDays(p.none)}.`
+      $('bpTiles').innerHTML = ''; $('bpSrc').innerHTML = `Read: ${link(p.filing, `Form ${p.filing.form} filed ${dmy(p.filing.filed)}`)} (accession ${esc(p.filing.accn)}) and the 8-K press releases the SEC's full-text search finds for the last five years. Read from SEC filings only, never from news.`
+      return
+    }
+    const f = p.filing, r = p.rem, g = p.prog, asOf = dmy(f.period)
+    $('bpTitle').textContent = r && r.usd > 0 ? `${S} may still buy back ${usd(r.usd)} of its shares${p.pct != null ? `, ${(100 * p.pct).toFixed(1)}% of its market value` : ''}`
+      : r ? `${S} has no amount left under its buyback authorisation as of ${asOf}`
+      : g ? `${S}'s board authorised a ${usd(g.usd)} buyback${g.date ? ` ${g.date.length === 7 ? 'in' : 'on'} ${when(g.date)}` : ''}; its ${f.form} for the period ended ${asOf} gives no amount remaining that can be read`
+      : `${S}'s ${f.form} for the period ended ${asOf} gives no amount remaining that can be read, and no authorised amount is found`
+    $('bpSub').textContent = `What its board has authorised it to buy back and what its ${f.form} for the period ended ${asOf} says remains. A programme allows purchases; it does not oblige the company to make them.`
+    const b = d.bb, ys = b && !b.none ? b.years.slice(-2) : null
+    const exp = g?.expiry ? (g.expiry.none ? 'no expiry date' : `it expires ${when(g.expiry.date)}`) : 'no expiry stated'
+    $('bpTiles').innerHTML = tilesHtml([
+      r ? (p.pct != null ? [`${(100 * p.pct).toFixed(1)}%`, `of its market value (${usd(p.cap)}) is still authorised: ${usd(r.usd)}${r.shares ? ` (${r.shares.toLocaleString('en-US')} shares at today's price)` : ''} as of ${asOf}`] : [usd(r.usd), `still authorised as of ${asOf}; no market value is saved to compare it with`]) : [null, isoDays(p.remWhy ?? `Its ${f.form} states no amount remaining`)],
+      g ? [usd(g.usd), `its latest authorisation${g.date ? `, ${g.src.form === '8-K' ? 'announced' : 'dated'} ${when(g.date)}` : ''}; ${exp}`] : [null, `No authorised amount is stated in its ${f.form} or its 8-K press releases of the last five years`],
+      ys?.length === 2 ? [rate(ys[1][1] / ys[0][1] - 1), `its share count in fiscal ${ys[1][0]} against ${ys[0][0]} (the bars above): ${ys[1][1] < ys[0][1] ? 'what it actually retired, net of new shares' : 'it issued more shares than it retired'}`] : [null, b?.none ?? 'No share counts are saved to show what it actually bought']])
+    const rq = r ? `What remains: ${link(f, `Form ${f.form} for the period ended ${asOf}, filed ${dmy(f.filed)}`)} (accession ${esc(f.accn)}), ${r.from === 'table' ? 'the table of issuer purchases of equity securities' : 'the text of its repurchase item (it has no table this period)'}: ${q(r.quote)}.${r.unitFrom ? ` The table states no unit; its scale is the one that matches ${esc(r.unitFrom)}.` : ''}${r.xbrl ? ` The filing's XBRL tags ${esc(usd(r.xbrl))} remaining.` : ''}` : `What remains: ${link(f, `Form ${f.form} filed ${dmy(f.filed)}`)} (accession ${esc(f.accn)}): ${esc(p.remWhy ?? 'no amount stated')}.`
+    const gq = g ? ` The programme: ${link(g.src, `Form ${g.src.form}${g.src.exhibit ? ` ${g.src.exhibit}` : ''} filed ${dmy(g.src.filed)}`)} (accession ${esc(g.src.accn)}): ${q(g.quote)}${g.expiry?.quote && g.expiry.quote !== g.quote ? ` ${q(g.expiry.quote)}` : ''}.` : ''
+    $('bpSrc').innerHTML = `${rq}${gq} Market value: the saved quote's${o.at ? ` (${esc(day(o.at))})` : ''}. Read from SEC filings only, never from news. Not a signal and not backtested.`
   }
   function drawKeys(o, d) {
     const show = (r) => (r.unit === 'money' ? big(o, r.v) : r.unit === 'price' ? (r.v < 0 ? `−${money(o, -r.v)}` : money(o, r.v)) : r.unit === '%' ? `${r.v.toFixed(1).replace('-', '−')}%` : r.unit === 'years' ? `${r.v.toFixed(1)} years` : r.v.toFixed(r.v >= 100 ? 0 : 1).replace('-', '−'))

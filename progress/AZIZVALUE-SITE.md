@@ -393,6 +393,10 @@ threshold or reason is written a second time in `scripts/site/` or in the templa
    `<out>/stocks` (`<out>/foreign.json` lists them under `site: true`) so the site keeps TradingView's saves for them.
    Then `node scripts/sec/validate.js <scratchpad>/secstmt/out-foreign3 <scratchpad>/sdb` (read its summary: the golden companies
    must still match to the dollar).
+   Then the announced buyback programmes (plan B5, since 2026-12-02), on the same folder: `node scripts/sec/programmes.js
+   <scratchpad>/secstmt/out-foreign3 <scratchpad>/secstmt/cache` (SEC_USER_AGENT; it writes `<out>/buybacks.json`, which
+   compute.cjs reads; about 45 minutes the first time of a day, seconds from that day's cache). Without that file every
+   US filer's page says its filings have not been read for programmes yet. A new statements folder needs it run again.
    Then `node scripts/build-stocks-page.js`, then `NODE_PATH=$(npm root -g) node scripts/site/compute.cjs --statements
    <scratchpad>/secstmt/out-foreign3 <scratchpad>/sdb <scratchpad>/computed.json` (it prints how many stocks are on the SEC; the
    way back to TradingView's saved statements for every stock is `--statements none`; without the flag it stops), then `node scripts/site/sector.js <scratchpad>/computed.json <scratchpad>/sdb
@@ -743,3 +747,27 @@ says so beside the switch). The choice is the viewer's own, in localStorage (`az
   `cpi`). The list's signals still read from the first month.
 - Checks: test/site-dividend.test.js and test/site-pace-start.test.js (hand-worked), test/pages/azizvalue-check.cjs (the
   fixture stock NYSE:DIVZ; the panel, its tiles, source and signal; the menu on a stock and an index; 1280 and 390px).
+
+## Announced buyback programmes (2026-12-02, plan B5)
+
+- `scripts/sec/programmes.js` (rules P1-P7 in its header, committed in 54b9db8 before the first run on real filings; every
+  change after it is listed there as POST-HOC with the filing shape that caused it, and has a test in
+  `test/sec-programmes.test.js`). For each US 10-K/10-Q filer: its newest 10-Q or 10-K (P1); what remains of its
+  authorisations from the issuer-purchases table, the "approximate dollar value that may yet be purchased" column, which is
+  the authority (P2), else the sentence of that Item that states it (P3); a units check against the filing's own XBRL tag
+  (P4); the latest authorised programme, its amount, date and expiry, from its 8-K press releases (exhibits EX-99*, found
+  with the SEC's full-text search, efts.sec.gov, the last five years) and the 10-Q/10-K itself (P5, P6). Each figure keeps
+  its accession, its link and the quoted line. Nothing from news (P7).
+- `scripts/site/buybacks.js` `programmePanel` (P8): what remains as a share of the quote's market value (a count of shares
+  at the quote's close); more than the whole market value is not shown. What was actually bought is the share-count panel
+  above it (the last fiscal year against the one before). Not a signal and not backtested: no rule reads it.
+- The page: the panel "Announced buyback programme" after "Its own shares", only for US 10-K/10-Q filers; the claim is
+  computed (what remains and its share of market value; or the authorisation and why no remaining amount is read; or that
+  no programme is stated, with the filing read); three tiles; a source line with both filings' links, accessions and
+  quotes. `test/pages/azizvalue-check.cjs` checks it on the fixtures NYSE:DIVZ (full), NASDAQ:SECZ (nothing found),
+  NASDAQ:CHPZ (a unit refused) and a stock not read (no panel), at 1280 and 390px.
+- First reading (2026-12-02, 598 US filers): an authorised programme for 326, an amount remaining for 282 (253 from the
+  table, 29 from the Item's text), 11 refused for their units, nothing stated for 225 (no repurchase item and no 8-K).
+  Known limits: a programme authorised only in shares (a count, not dollars) has no dollar amount in P5; a programme whose
+  only statement is undated in the 10-Q loses to an older dated 8-K; the share count of each fiscal year, not a trailing
+  twelve months, stands for what was bought.

@@ -218,6 +218,9 @@ html = html.replace(HOOK, () => '  window.__az = { state, compute, putQuote, wea
     for (const s of out.stocks) s.vf = s.statements === 'sec' ? vf[s.sym] ?? null : null
     console.error(`views: SEC inputs for ${out.stocks.filter((s) => s.vf).length} stocks; company facts ${cfDir ? `from ${cfDir}` : 'not found beside the statements: banks get no price to tangible book'}`)
   }
+  // plan B5: announced buyback programmes, read from each US filer's filings by scripts/sec/programmes.js into
+  // <statements>/buybacks.json (it names the owner's stocks: scratchpad only); without that file, each says it was not read
+  if (SHADOW) { const f = path.join(STATEMENTS, 'buybacks.json'), B = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null; for (const s of out.stocks) s.bp = B ? B[s.sym] ?? null : s.statements === 'sec' ? { none: 'Its filings have not been read for buyback programmes yet' } : null }
   // fiscal years older than the 16 the page keeps (documents azdeep/<date>; scripts/site/zones.js fullHist), newest document last
   const deep = {}
   for (const k of Object.keys(store).filter((x) => x.startsWith('azdeep/')).sort()) Object.assign(deep, store[k].rows ?? {})

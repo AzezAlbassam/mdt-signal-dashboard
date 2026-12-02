@@ -40,6 +40,8 @@
 // 2026-12-01 (plan B7): each pace result carries `c`, the closes it was drawn from (6 significant digits), and the snapshot
 // `cpi` (consumer prices from 2000), so the page can redraw the growth and risk lines from a later starting month with
 // pace.js's own pace(), copied into the template word for word (test/site.test.js checks the copy).
+// 2026-12-02 (plan B5): `bp` in a stock's details, its announced buyback programme and what remains of it (scripts/site/buybacks.js
+// programmePanel, from scripts/sec/programmes.js through compute.cjs: s.bp), each figure with its filing and quoted line.
 // 2026-12-01 (plan B1): `izones`, the index zones tested on past years (scripts/site/zones-index.js,
 // PROTOCOL-INDEX-ZONES.md), from the public scripts/site/data/indexes.json; absent until that file is saved.
 // POST-HOC 2026-12-01 (the independent code review of that day, finding 4): the snapshot is valued at `asOf`, the newest
@@ -52,7 +54,7 @@ import fs from 'node:fs'
 import { azizValue } from './aziz.js'
 import { peerMedians } from './models.js'
 import { valuationChart } from './zones.js'
-import { buybacks } from './buybacks.js'
+import { buybacks, programmePanel } from './buybacks.js'
 import { signals, applying, shCode } from './signals.js'
 import { pace, ownSeries, race } from './pace.js'
 import { breadthPanel, rhPanel } from './breadth.js'
@@ -157,7 +159,7 @@ export function buildSnapshot(computed, now = asOfOf(computed), market = null) {
     stocks.push({ sym: s.sym, s: t, x, m: s.market, fav: !!s.fav, n: q.description ?? '', sec: q.sector ?? '', cur: q.currency ?? (s.market === 'sa' ? 'SAR' : 'USD'), c: fin(q.close), ch: Number.isFinite(q.change) ? +q.change.toFixed(2) : null,
       lg: /^[a-z0-9-]{1,80}$/.test(s.logo ?? '') ? s.logo : null, az: r4(a.az), u: a.used, nf: a.families.length, note: a.note ?? suspect(a.az, q.close), sus: !a.note && !!suspect(a.az, q.close), ...(a.profile ? { pr: a.profile } : {}), p: Number.isFinite(q.net_income_ttm) ? q.net_income_ttm > 0 : null, b: bb.year ?? null, sg: applying(sig), sh: shCode(s.shariah), ...forward(q), ...(ptb != null ? { ptb } : {}), at: s.quoteAt ? day(s.quoteAt) : null, ...(a.profile === 'L' ? { note: a.az > 0 ? L_NOTE : a.note, sus: a.az > 0 } : {}), ...(dl ? { az: null, u: 0, nf: 0, note: dl.short, sus: false, sg: {}, dl } : {}), ...(s.moved ? { mv: mvOf(s.moved) } : {}) })
     ;(details[bucketOf(s.sym)] ??= {})[s.sym] = { models: a.models.map((m) => ({ k: m.k, name: m.name, fam: m.fam, v: r4(m.v), used: m.used, why: m.why })), fams: a.families.map((x) => ({ k: x.k, name: x.name, v: r4(x.v), n: x.n })), profile: s.fair?.profile ?? null, blend: r4(s.fair?.blend), ind: q.industry ?? '',
-      src: statementsSource(s), val, bb, sig, shariah: s.shariah ?? null, pace: pc, ...(dy.steady ? { dy } : {}), ...(sig.debt.on === true ? { debt: debtPanel(s) } : {}), key: keyNumbers(s, tg), ...(tg ? { tg } : {}), years: s.years ?? [],
+      src: statementsSource(s), val, bb, bp: programmePanel(s.bp, q), sig, shariah: s.shariah ?? null, pace: pc, ...(dy.steady ? { dy } : {}), ...(sig.debt.on === true ? { debt: debtPanel(s) } : {}), key: keyNumbers(s, tg), ...(tg ? { tg } : {}), years: s.years ?? [],
       ...(s.change ? { ch: { kind: s.change.kind, from: s.change.from, was: s.change.was ?? null, src: s.change.src ?? null, months: monthsSince(s.change.from, s.quoteAt ?? now), cut: changeSentence(s.change, q.description, s.quoteAt ?? now), note: changeNote(s.change) } } : s.checked ? { checked: s.checked } : {}),
       ...(s.ai ? { ct: contractsPanel(s, members, s.quoteAt ?? now) } : {}), ...(s.treasury ? { tr: treasuryPanel(s) } : {}), ...(PIPELINE.includes(a.profile) ? { sc: cashPanel(s) } : {}), ...(a.profile === 'L' ? { ly: { ...s.sector, ...a.young } } : {}), ...(dl ? {} : { vw: views(s, peers, now) }), ...(s.study ? { study: s.study } : {}), score: Number.isFinite(s.score) ? +s.score.toFixed(1) : null, earn: fin(q.earnings_release_next_date), ...(dl ? { dl } : {}) }
   }
