@@ -32,6 +32,26 @@
 // C7 The title states that count and SPY's move ("At most N stocks made half of the S&P 500's x% rise this year"); a
 //    falling year says "fall" and counts the most negative contributions toward half of the fall. Coverage of the
 //    index's weight is always on the page; under 90% the panel says it shows the covered part only.
+//
+// POST-HOC 2026-12-02, written and committed before its first run (the first run under C1-C7 priced 215 of 503
+// members, 82.1% of the weight; C1-C7 stay as they are for the members on the site's lists):
+// C8 Members missing from the site's lists. Start price: SPY's N-PORT itself, value / shares on 31 Dec 2025 (accession
+//    0001410368-26-020131; `p` in spx-members.json). End price: their close from ONE TradingView
+//    mcp-tv-get-symbol-data-batch round (about 6 calls of 50 symbols; price columns only: close, 52-week high and low;
+//    the exchange from SEC's company_tickers_exchange). The close must be of the same session as the site's newest US
+//    quotes (azq): the round also asks AMEX:SPY and a few stocks saved in azq, and every one of them must equal its
+//    saved close of that session (SPY: spx-members.json's close of that day), else the round is not used. On a page
+//    whose end date is another session the round is not used (those members are "not on the site's lists" again).
+//    Split check: the N-PORT price must lie within 0.97 x the 52-week low .. 1.03 x the 52-week high of the round
+//    (TradingView's, split-adjusted; 31 Dec 2025 lies inside the 52 weeks to any session up to 30 Dec 2026), the stocks
+//    page's own pxDue test; otherwise left out ("split check failed"). A spin-off is not adjusted in the N-PORT price
+//    (known limit; the sum test shows it).
+// C9 The 12 holdings C2 left unmatched (renamed or bought since): each N-PORT CUSIP has a candidate SEC CIK in RENAMED,
+//    accepted only when SEC's submissions for that CIK give the holding's name as the company's current or a former
+//    name; its ticker is then the first of the submissions' tickers, or for Fox Corp's two classes the class SEC's 13F
+//    list (2025 Q4) gives each CUSIP (CL A: FOXA, CL B: FOX), which must be among those tickers. A company whose
+//    submissions list no ticker stays out with its Form 25 / 25-NSE date ("bought or delisted during 2026"); no deal
+//    price is used. A holding that cannot be matched stays out, with its reason.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
