@@ -92,3 +92,8 @@ fresh agent with this file, and let it stop and write its progress here.
   (about 18% above the final close). Rule for the next one: a constant ratio over every shared month that equals a
   stock dividend or split in the company's own filing = replace the whole series; anything else stays skipped. 140
   written in all, 1 skipped (it moved exchange).
+- 2026-12-02 (ninth run): 15 more written (the next US stocks of the list by market value; 15 TradingView calls), 0
+  skipped, 0 SAME, every overlap exact (0.000%); seven listed later than 2005-12 got their whole history. No constant-ratio
+  case arose, so no filing check was needed. 155 written in all, 1 skipped, 482 left (322 US, 160 Saudi). No TradingView
+  quota notice. Stopped after 15 of the planned 40 calls because the agent's context was growing large, not by a
+  refusal: the next run starts at the first line of A8-remaining.txt.
