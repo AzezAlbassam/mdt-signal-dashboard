@@ -1,0 +1,44 @@
+{
+ "kind": "story",
+ "logo": "berkshire-hathaway",
+ "tag": "وارن بافيت · <bdi>1930-2026</bdi>",
+ "title": {
+  "pre": "أهم درس تركه: اللي يبي يصير غني في يوم مكانه الكازينو.. ",
+  "em": "والثروة تجي من الصبر",
+  "post": ""
+ },
+ "sub": "سهم شركته <bdi>BRK.A</bdi> من يوليو <bdi>1979</bdi> لين <bdi>1</bdi> ديسمبر <bdi>2026</bdi>",
+ "hero": {
+  "value": "$2.8M",
+  "label": "لو حطيت <bdi>1,000</bdi> دولار في السهم سنة <bdi>1979</bdi>، كم صارت؟",
+  "tone": "up"
+ },
+ "rows": [
+  {
+   "t": "يوليو <bdi>1979</bdi>",
+   "name": "سعر السهم",
+   "chip": "إقفال الشهر",
+   "tone": "ink",
+   "big": "$305",
+   "note": "أقدم سعر متوفر للسهم"
+  },
+  {
+   "t": "<bdi>1</bdi> ديسمبر <bdi>2026</bdi>",
+   "name": "سعر السهم",
+   "chip": "آخر إقفال",
+   "tone": "up",
+   "big": "$859,800",
+   "note": "يعني تضاعف <bdi>2,819</bdi> مرة تقريبا"
+  },
+  {
+   "t": "",
+   "name": "الكازينو",
+   "chip": "بافيت لـ CNBC",
+   "tone": "down",
+   "big": "قمار",
+   "note": "عقود أوبشن تنتهي بنفس اليوم: مو استثمار ولا مضاربة"
+  }
+ ],
+ "foot": "إقفال <bdi>1</bdi> ديسمبر <bdi>2026</bdi> · مو توصية",
+ "source": "NYSE:BRK.A monthly bars, TradingView mcp-tv-get-ohlcv 1M (full history, first bar July 1979), fetched 2026-12-02: July 1979 close 305; the forming December 2026 bar's close 859,800.02 = the 2026-12-01 close. $1,000 x 859,800.02 / 305 = $2,819,016; 859,800.02 / 305 = 2,819.0x. Price only. Quote: CNBC (May 2026 interview), as reported by CNBC-TV18 on TradingView news 2026-12-02 ('Warren Buffett warned markets resembled a casino in his final interviews'). Born 1930 and died at 96: Seeking Alpha 2026-12-01 ('according to the company'), Reuters, dpa-AFX headlines."
+}
