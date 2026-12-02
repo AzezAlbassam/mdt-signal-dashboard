@@ -40,8 +40,10 @@ run's SEC filing documents; create it if missing). D = date and hour in Asia/Riy
    pages read, and how many companies have a new results filing (W/new.json `companies`: each with its tickers, its
    groups `dash` / `own` / `fund`, and each filing's form, accession, date and acceptance time), which are due
    (`due`: results date from 1 day before to 2 days after today, no filing yet) and overdue (`overdue`: the date passed
-   more than 2 days ago and SEC's own list of the company's filings, `checked`, shows none since).
-   No company: go to step 12 (settle without a refresh file).
+   more than 2 days ago and SEC's own list of the company's filings, `checked`, shows none since), and the results
+   filings (not 8-Ks) of stocks on the site that the site's statements do not hold yet (line "waiting for the site: N
+   filings", W/new.json `site`; POST-HOC 2026-12-02, below).
+   No company: go to step 11 when "waiting for the site" is above 0, else to step 12 (settle without a refresh file).
 5. The refresh. If any company in W/new.json has `own` tickers: `rm -rf X/secx` and list the collection `secx` of the
    same database (query {limit: 1000}, out_dir X); keep the version the listing shows for each document; X/secx must
    hold b0 … b7 (else stop: his stocks' inputs would be lost). Copy data/shariah/sec-inputs.json to
@@ -59,7 +61,7 @@ run's SEC filing documents; create it if missing). D = date and hour in Asia/Riy
    scripts/shariah/fund-load.js --reuse-week`, each must exit 0. Keep fund-load's last lines (each fund's state) and
    compare them with data/shariah/funds.json from git (`git show HEAD:data/shariah/funds.json`).
 7. Did anything change? `git status --porcelain -- data/shariah` prints something, or `secxDocs` is not empty. Nothing:
-   go to step 12. Else `node scripts/shariah/diff-inputs.mjs W/sec-inputs.prev.json data/shariah/sec-inputs.json` and
+   go to step 11 when W/new.json `site` is not empty, else to step 12. Else `node scripts/shariah/diff-inputs.mjs W/sec-inputs.prev.json data/shariah/sec-inputs.json` and
    keep its result for the report (new quarters, now fails, no longer fails, newly stale or unreadable, lost industry
    codes, debt moves, zero-coupon entries to read again: report them, do not edit the list unattended).
 8. Only when data/shariah changed: `node scripts/build-stocks-page.js && npm test`, then the browser check at both widths:
@@ -82,7 +84,7 @@ run's SEC filing documents; create it if missing). D = date and hour in Asia/Riy
     Then, when step 9 committed: publish with the Artifact tool: file_path /home/user/mdt-signal-dashboard/pages/stocks.html,
     url https://claude.ai/artifact/TUkdHCEyfRfBorus6K5MDa, label "Earnings watch D". (A change to secx alone needs no
     publish: the page reads secx at load.)
-11. The site, when step 7 found a change: progress/AZIZVALUE-SITE.md "First data, and every update", steps 2 to 4,
+11. The site, when step 7 found a change OR W/new.json `site` is not empty: progress/AZIZVALUE-SITE.md "First data, and every update", steps 2 to 4,
     as one heavy job (no other running): export the whole database to <scratchpad>/sdb (a subagent; the collections
     listed there and in progress/AZIZVALUE-HANDOFF.md, with `azdelist`), then the delisted check:
     `node scripts/site/delisted.js <scratchpad>/sdb <scratchpad>/delisted/cache <scratchpad>/delisted/work` (exit 0; the
@@ -91,13 +93,17 @@ run's SEC filing documents; create it if missing). D = date and hour in Asia/Riy
     it printed "list changes", set lists/us from <scratchpad>/delisted/work/us.json, each with the version the export
     listed (a conflict: stop and report; the weekly run retries), then copy that us.json over <scratchpad>/sdb/lists/us.json,
     and name the events in the reply. Then step 3 of AZIZVALUE-SITE.md exactly as written there
-    (since 2026-12-01 the SEC statements are the site's default: load-statements.js from its cache re-reads the
-    companies that filed, validate.js, build-stocks-page.js, `compute.cjs --statements` the folder named in AZIZVALUE-SITE.md step 3 today (its name changes with each foreign round: always copy it from there; foreign-statements.js, validate.js and programmes.js run on it after load-statements.js, as step 3 says, with its reader-error check),
+    (since 2026-12-01 the SEC statements are the site's default: load-statements.js and foreign-statements.js read each
+    company's submissions again when the cached record is over 3 hours old, and its company facts when they lack a
+    results filing with XBRL of the last 120 days, so the companies that filed are re-read; validate.js, build-stocks-page.js, `compute.cjs --statements` the folder named in AZIZVALUE-SITE.md step 3 today (its name changes with each foreign round: always copy it from there; foreign-statements.js, validate.js and programmes.js run on it after load-statements.js, as step 3 says, with its reader-error check),
     sector.js, snapshot.js with the azsector rows), the Shariah parity check with the same `--statements` flag
     (must end with "No difference"), `npm test` and `NODE_PATH=$(npm root -g) node test/pages/azizvalue-check.cjs`
     (all pass), then `node scripts/site/seal.js site/data/public-key.pem <scratchpad>/snapshot.json >
     site/data/snapshot.enc.json`, commit it alone ("Earnings watch D: site snapshot"), push (a refused push as in step 9),
     and wait for the "azizvalue" workflow on that commit to succeed (`gh api repos/{owner}/{repo}/commits/<sha>/check-runs`).
+    Then `node scripts/watch/new-filings.js site W/state.json <the statements folder of step 3>`: it drops from `site`
+    the filings the statements now hold and prints those still WAITING FOR THE SITE (SEC's company facts can lag a 10-Q
+    by hours: the next run rebuilds again) and SITE GAVE UP for one still missing after 10 days (report it).
     Any failure: `git checkout -- site/data`, do not push; report it (the stocks page from steps 9-10 stays published).
     The plain files (computed.json, snapshot.json, sdb) stay in the scratchpad.
 12. Settle the state, only after every step above passed: `node scripts/watch/new-filings.js settle W/state.json
@@ -108,7 +114,7 @@ run's SEC filing documents; create it if missing). D = date and hour in Asia/Riy
     list's are fine to name here, the reply is private), which got a new quarter (from → to), Shariah verdicts that
     changed (now fails / no longer fails), funds that changed state, the companies due in the next day (W/new.json
     `due`), those overdue and checked (date and days late: "the date passed and no filing"), anything kept, retried or
-    given up, and the links (stocks page; https://azizvalue.web.app when step 11 pushed). If nothing new: one line, with
+    given up, the filings still waiting for the site (and any SITE GAVE UP), and the links (stocks page; https://azizvalue.web.app when step 11 pushed). If nothing new: one line, with
     the due list if it is not empty.
 
 First runs (dry run 2026-12-01, nothing written to the repository or the database): the scan watched 1356 companies
@@ -121,3 +127,10 @@ facts did not carry it yet.
 Schedule (for whoever creates it): every 6 hours, at minute 41 of 03, 09, 15 and 21 Riyadh (00:41, 06:41, 12:41,
 18:41 UTC): 15:41 catches the US pre-market releases (7:00 ET) about an hour later, 03:41 the after-close ones (16:05
 ET). Bind it to the same session as the weekly Shariah refresh, so the two never run at once.
+
+POST-HOC 2026-12-02 (Job A): five 10-Qs and a 10-K of 30 Nov and 1 Dec, and a quarter's 6-K, never reached the site
+(the list is in the scratchpad, jobA/). Two causes: step 11 ran only when the Shariah inputs changed (step 7), and the statements loaders
+kept every company's SEC submissions and company facts from their first run for ever (scripts/sec/fetch.js had no age
+limit), so even a rebuild read the old records. Now: the scan keeps each results filing of a site stock in the state's
+`site` until the statements hold it (scripts/watch/new-filings.js header), steps 4, 7 and 11 rebuild the site while it
+is not empty, and the loaders re-read records older than 3 hours (scripts/sec/load-statements.js header).

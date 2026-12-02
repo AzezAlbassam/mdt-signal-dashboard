@@ -10,8 +10,12 @@
 // - get(url, json, { store: false }) reads the cache but does not write the answer to it (POST-HOC, 2026-12-01: the
 //   filings' own XBRL instances are megabytes each and the disk is nearly full; scripts/sec/xbrl.js caches its small
 //   extract of each instead).
+// - get(url, json, { maxAgeMs }) (POST-HOC 2026-12-02, Job A): an answer cached in <cache> more than maxAgeMs ago, or held
+//   only in one of the other caches (its age unknown), is read again from SEC and stored. Without it every answer was kept
+//   for ever, so the statements loaders read each company's submissions and company facts as on their first run and never
+//   saw a filing made after it (a 10-Q of 1 Dec 2026 missing from the site). Callers ask it for those two records only.
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -22,11 +26,14 @@ export function secGet(cacheDir, alsoRead = []) {
   mkdirSync(cacheDir, { recursive: true });
   let last = 0;
   const backoff = +(process.env.SEC_BACKOFF_MS ?? 30e3);
-  return (url, json = true, { store = true } = {}) => {
+  return (url, json = true, { store = true, maxAgeMs = null } = {}) => {
     const k = cacheKey(url);
     for (const d of [cacheDir, ...alsoRead]) {
       const p = join(d, k);
-      if (existsSync(p)) { const b = readFileSync(p, 'utf8'); return b === '__404__' ? null : json ? JSON.parse(b) : b; }
+      if (existsSync(p)) {
+        if (maxAgeMs != null && (d !== cacheDir || Date.now() - statSync(p).mtimeMs > maxAgeMs)) break;
+        const b = readFileSync(p, 'utf8'); return b === '__404__' ? null : json ? JSON.parse(b) : b;
+      }
     }
     if (!/(^|\.)sec\.gov$/.test(new URL(url).hostname)) throw new Error(`not a sec.gov host: ${url}`);
     const UA = process.env.SEC_USER_AGENT;

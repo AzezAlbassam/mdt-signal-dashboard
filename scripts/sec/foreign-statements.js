@@ -145,6 +145,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from 'node
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { secGet } from './fetch.js';
+import { factsFor, SUB_MAX_AGE_MS } from './load-statements.js';
 import { buildStatements, periodsOfTag, rowsOf, span, addDays, kindOf } from './statements.js';
 import { inject } from './xbrl.js';
 import { text, extract, merge, snap, adsRatio, unitCurrency } from './foreign.js';
@@ -1013,19 +1014,22 @@ function main() {
   const fx = fxRates(get), today = new Date().toISOString().slice(0, 10), at = new Date().toISOString();
   const index = JSON.parse(readFileSync(`${out}/index.json`, 'utf8'));
   for (const d of ['stocks', 'foreign']) mkdirSync(`${out}/${d}`, { recursive: true });
+  // POST-HOC 2026-12-02 (Job A): the submissions record read again when older than SUB_MAX_AGE_MS, the company facts when
+  // they lack a recent XBRL results filing (load-statements.js factsFor); before, both were kept for ever and a 6-K of
+  // results filed after the first run was never read. `src` goes into the company's files for the earnings watcher.
   const one = (cik) => {
-    const sub = sec(`https://data.sec.gov/submissions/CIK${cik}.json`);
-    const cf = sec(`https://data.sec.gov/api/xbrl/companyfacts/CIK${cik}.json`);
-    return foreignStatements(cik, sub, cf, { get, fx, today });
+    const sub = sec(`https://data.sec.gov/submissions/CIK${cik}.json`, true, { maxAgeMs: SUB_MAX_AGE_MS });
+    const { cf, src } = factsFor(cik, sub, sec, today);
+    return { ...foreignStatements(cik, sub, cf, { get, fx, today }), src };
   };
   const summary = {}, syms = Object.entries(index).filter(([, r]) => r.type === 'foreign');
   for (const [k, [sym, row]] of syms.entries()) {
     let r;
     try { r = one(row.cik); } catch (e) { if (/SEC (refused|did not answer)|FRED series|Command failed: curl/.test(e.message)) throw e; r = { freq: null, reason: `reader error: ${e.message}`, s: null }; }
     const file = sym.replace(/[^A-Za-z0-9._-]/g, '_') + '.json';
-    writeFileSync(`${out}/foreign/${file}`, JSON.stringify({ sym, at, freq: r.freq, reason: r.reason, ...(r.foreign ? { foreign: r.foreign } : {}), ...(r.s ?? {}) }));
+    writeFileSync(`${out}/foreign/${file}`, JSON.stringify({ sym, at, freq: r.freq, reason: r.reason, ...(r.foreign ? { foreign: r.foreign } : {}), ...(r.s ?? {}), ...(r.src ? { src: r.src } : {}) }));
     const site = (r.freq === 'quarterly' || r.freq === 'half-year') && !r.reason; // (POST-HOC 2026-12-02: half years too)
-    if (site) writeFileSync(`${out}/stocks/${file}`, JSON.stringify({ sym, at, ...r.s }));
+    if (site) writeFileSync(`${out}/stocks/${file}`, JSON.stringify({ sym, at, ...r.s, src: r.src }));
     else rmSync(`${out}/stocks/${file}`, { force: true }); // (one that passed last time and does not now)
     summary[sym] = { cik: row.cik, name: row.name, freq: r.freq, site, ...(r.reason ? { reason: r.reason } : {}), ...(r.s?.foreign ? { ccy: r.s.foreign.ccy, ads: r.s.foreign.ads, path: r.s.foreign.path } : {}) };
     process.stderr.write(`\r${k + 1}/${syms.length} ${sym}        `);

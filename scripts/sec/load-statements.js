@@ -34,11 +34,17 @@
 // POST-HOC (2026-12-01, fifth round, after the SEC accuracy study; statements.js header): the latest 10-K's balance-sheet
 // borrowing lines (xbrl.js debtFace) go to the statements as `face` (scripts/site/debt.js balanceAt), and its borrowing
 // lines filed per segment only are added up and put in for their dates (xbrl.js candidates, format 4; holdsFor).
+// POST-HOC (2026-12-02, Job A, after a fresh cache showed 10-Qs of 30 Nov and 1 Dec missing from the site): each company's
+// submissions record is read again when the cached one is older than SUB_MAX_AGE_MS (SEC_SUBMISSIONS_MAX_AGE_H, default 3
+// hours), and its company facts when they lack a results filing with XBRL of the last SRC_DAYS days (factsFor). Before,
+// fetch.js kept both for ever and the loader rebuilt every company from its first run's records. Each statements file
+// carries `src.filings`: the results filings of its submissions in that window, and for the XBRL originals whether company
+// facts hold them (`facts`), which the earnings watcher reads to know the site holds a filing (scripts/watch/new-filings.js).
 import { readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { secGet } from './fetch.js';
 import { join } from 'node:path';
-import { buildStatements, filerType, mergePredecessor, rowsOf, firstReport, releaseEps, releaseRows, applyReleases, TAGS, span } from './statements.js';
+import { buildStatements, filerType, mergePredecessor, rowsOf, firstReport, releaseEps, releaseRows, applyReleases, TAGS, span, addDays } from './statements.js';
 import { parseInstance, parseCalc, parseLabels, candidates, mapCandidates, inject, capexLines, capexSums, gainPlacement, statementRevenueTag, debtFace, needsMembers, DEBT_LINES } from './xbrl.js';
 import { balanceAt } from '../site/debt.js';
 
@@ -280,11 +286,31 @@ export function olderYears(s, rows, cf) {
 /** The hand-listed capex elements of one company (see the header): a Set of local element names */
 export const handFor = (doc, cik) => new Set((doc?.companies?.[String(cik).padStart(10, '0')]?.elements ?? []).map((e) => String(e.element).replace(/^[^:]*:/, '')));
 
+export const SUB_MAX_AGE_MS = +(process.env.SEC_SUBMISSIONS_MAX_AGE_H ?? 3) * 36e5, SRC_DAYS = 120;
+export const RESULTS_FORMS = /^(10-[QK]T?|20-F|40-F|6-K)(\/A)?$/;
+/** the results filings (10-Q, 10-K, 20-F, 40-F, 6-K and amendments) of a submissions record filed on or after `from`,
+ *  newest first: [{ form, accn, filed, xbrl }] */
+export function recentResults(sub, from) {
+  const r = sub?.filings?.recent ?? {}, out = [];
+  (r.form ?? []).forEach((f, i) => { if (RESULTS_FORMS.test(f) && r.filingDate[i] >= from) out.push({ form: f, accn: r.accessionNumber[i], filed: r.filingDate[i], xbrl: !!+(r.isXBRL?.[i] ?? 0) }); });
+  return out;
+}
+const accnsOf = (cf) => { const a = new Set(); for (const ns of Object.values(cf?.facts ?? {})) for (const t of Object.values(ns)) for (const rows of Object.values(t.units ?? {})) for (const x of rows) a.add(x.accn); return a; };
+/** The company facts for a submissions record (see the header): read again when they lack one of the record's original
+ *  XBRL results filings of the last SRC_DAYS days. { cf, src: { filings: [{ form, accn, filed, facts? }] } } */
+export function factsFor(cik, sub, get, today = new Date().toISOString().slice(0, 10)) {
+  const url = `https://data.sec.gov/api/xbrl/companyfacts/CIK${cik}.json`, recent = recentResults(sub, addDays(today, -SRC_DAYS));
+  const inFacts = (f) => f.xbrl && !f.form.endsWith('/A'); // ponytail: an amendment may tag its cover only; its numbers come with the next read
+  let cf = get(url), have = accnsOf(cf);
+  if (recent.some((f) => inFacts(f) && !have.has(f.accn))) { cf = get(url, true, { maxAgeMs: 0 }); have = accnsOf(cf); }
+  return { cf, src: { filings: recent.map((f) => ({ form: f.form, accn: f.accn, filed: f.filed, ...(inFacts(f) ? { facts: have.has(f.accn) } : {}) })) } };
+}
+
 export function loadOne(t, cik, get, years = 4, cacheDir = null, hand = new Set()) {
-  const sub = get(`https://data.sec.gov/submissions/CIK${cik}.json`);
+  const sub = get(`https://data.sec.gov/submissions/CIK${cik}.json`, true, { maxAgeMs: SUB_MAX_AGE_MS });
   const type = filerType(sub);
   if (type !== 'domestic') return { row: { cik, type, name: sub?.name ?? null } };
-  let cf = get(`https://data.sec.gov/api/xbrl/companyfacts/CIK${cik}.json`);
+  let { cf, src } = factsFor(cik, sub, get);
   if (!cf?.facts) return { row: { cik, type: 'no XBRL facts', name: sub?.name ?? null } };
   const old = predecessorOf(cf, get);
   if (old) cf = mergePredecessor(cf, old);
@@ -325,6 +351,7 @@ export function loadOne(t, cik, get, years = 4, cacheDir = null, hand = new Set(
   if (years) applyReleases(s, (s.releases = releasesFor(s, sub, get, years)));
   const bare = tenKsWithoutFacts(sub, cfNow, s.fin.ends.at(-1) ?? '');
   if (bare.length) { s.tenKNoXbrl = bare; s.notes.push(`10-K filed without XBRL data (not in company facts): ${bare.map((k) => `${k.accn} for the year ended ${k.period}, filed ${k.filed}`).join('; ')}`); }
+  s.src = src;
   return { row: { cik, type, name: s.name, sic: s.sic, kind: s.kind, quarters: s.fq.labels.length, years: s.fin.labels.length, ...(old ? { predecessor: s.predecessor.cik } : {}) }, s };
 }
 

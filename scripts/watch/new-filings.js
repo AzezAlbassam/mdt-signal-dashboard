@@ -28,6 +28,12 @@
 //   from the day before it on. "Overdue": later than that, up to 60 days (an older date is a stale quote). An overdue
 //   company's submissions are read (OVERDUE_CHECKS a run at most) before it is flagged: a filing found there is added
 //   as pending, so it is refreshed too.
+// - The site (POST-HOC 2026-12-02, Job A: the site rebuild ran only when the Shariah inputs changed, so 10-Qs of 30 Nov and
+//   1 Dec that left them unchanged never reached the site's statements): a results filing (not an 8-K) of a stock on the
+//   site (a US symbol of the owner's lists) is also kept in `site` until the site's statements hold it (`site` command:
+//   the loaders' `src.filings` in <statements dir> list it, and for a 10-Q, 10-K, 20-F or 40-F with XBRL, company facts
+//   hold it), and is given up after SITE_DAYS days (reported). The run book rebuilds the site while `site` is not empty.
+//   `site` lives outside the scan/settle cycle of `pending`: a filing settled for the Shariah inputs can still wait here.
 // - SEC: the contact header read here from SEC_USER_AGENT and handed to curl on stdin (sec-lib.js getter), sec.gov only,
 //   one request every 500 ms at most (2 a second).
 import { existsSync, readFileSync, writeFileSync, readdirSync, renameSync, unlinkSync } from 'node:fs';
@@ -35,7 +41,7 @@ import { fileURLToPath } from 'node:url';
 import { getter, companies, extraTickers } from '../shariah/sec-lib.js';
 
 const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-export const MIN_GAP_MS = 500, MAX_TRIES = 8, DUE_LATE_DAYS = 2, OVERDUE_CHECKS = 40, SEEN_DAYS = 40, FEED_PAGES = 10;
+export const SITE_DAYS = 10, MIN_GAP_MS = 500, MAX_TRIES = 8, DUE_LATE_DAYS = 2, OVERDUE_CHECKS = 40, SEEN_DAYS = 40, FEED_PAGES = 10;
 export const FEED_FORMS = ['10-Q', '10-K', '20-F', '40-F', '6-K', '8-K'];
 const day = (ms) => new Date(ms).toISOString().slice(0, 10);
 const addDays = (d, n) => day(Date.parse(d) + n * 864e5);
@@ -115,7 +121,7 @@ export function resultsSince(sub, from) {
 export function loadState(file, today, since = null) {
   const s = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
   // without a state (the first run, or a cleared scratchpad): the last 3 days, the weekly refresh covers what is older
-  return { lastIndexDay: since ? addDays(since, -1) : s.lastIndexDay ?? addDays(today, -4), seen: s.seen ?? {}, pending: s.pending ?? {}, last: s.last ?? {}, next: s.next ?? {} };
+  return { lastIndexDay: since ? addDays(since, -1) : s.lastIndexDay ?? addDays(today, -4), seen: s.seen ?? {}, pending: s.pending ?? {}, last: s.last ?? {}, next: s.next ?? {}, site: s.site ?? {} };
 }
 export function prune(state, today) {
   const from = addDays(today, -SEEN_DAYS);
@@ -138,6 +144,45 @@ export function settle(state, { settled = [], retry = [] } = {}) {
     if (++p.tries >= MAX_TRIES) { state.seen[a] = { date: p.date, cik: p.cik, gaveUp: true }; delete state.pending[a]; gaveUp.push({ acc: a, ...p }); }
   }
   return gaveUp;
+}
+
+/** The site's US symbols (the export's lists, as load-statements.js reads them) by CIK */
+export function siteSymbols(dir, cikOf) {
+  const by = {};
+  for (const f of existsSync(`${dir}/lists`) ? readdirSync(`${dir}/lists`).filter((x) => x.endsWith('.json')) : []) {
+    const d = JSON.parse(readFileSync(`${dir}/lists/${f}`, 'utf8'));
+    for (const sym of (d.data ?? d).symbols ?? []) {
+      if (!sym.includes(':') || sym.startsWith('TADAWUL:')) continue;
+      const t = sym.split(':')[1], cik = cikOf[t] ?? cikOf[t.replace(/\./g, '-')] ?? cikOf[t.replace('/', '-')];
+      if (cik && !(by[cik] ??= []).includes(sym)) by[cik].push(sym);
+    }
+  }
+  return by;
+}
+/** pending results filings (not 8-Ks) of site stocks go into state.site, once */
+export function siteAdd(state, pending, symsByCik) {
+  for (const [acc, p] of Object.entries(pending)) if (RESULTS_FORM.test(p.form) && symsByCik[p.cik]?.length && !state.site[acc])
+    state.site[acc] = { cik: p.cik, form: p.form, date: p.date, syms: symsByCik[p.cik] };
+}
+/** whether the statements folder holds a site filing for every symbol of it (see the header) */
+export function siteHeld(dir, f, acc) {
+  const index = JSON.parse(readFileSync(`${dir}/index.json`, 'utf8'));
+  return f.syms.every((sym) => {
+    if (!['domestic', 'foreign'].includes(index[sym]?.type)) return true;   // not read from the SEC (no CIK, no XBRL facts …)
+    const file = sym.replace(/[^A-Za-z0-9._-]/g, '_') + '.json', p = [`${dir}/foreign/${file}`, `${dir}/stocks/${file}`].find(existsSync);
+    const x = p ? JSON.parse(readFileSync(p, 'utf8')).src?.filings?.find((g) => g.accn === acc) : null;
+    return !!x && x.facts !== false;
+  });
+}
+/** drops the held filings and those older than SITE_DAYS from state.site: { held, gaveUp, waiting } (accessions) */
+export function siteCheck(state, dir, today) {
+  const out = { held: [], gaveUp: [], waiting: [] };
+  for (const [acc, f] of Object.entries(state.site)) {
+    const k = siteHeld(dir, f, acc) ? 'held' : f.date < addDays(today, -SITE_DAYS) ? 'gaveUp' : 'waiting';
+    out[k].push(acc);
+    if (k !== 'waiting') delete state.site[acc];
+  }
+  return out;
 }
 
 /** symbol -> {d: next results date (unix seconds), at} from an export's qsnap rows and azq documents, newest quote first */
@@ -230,6 +275,7 @@ function scan([stateFile, dir, outFile, ...rest]) {
   ({ due, overdue } = dueReport(state.next, state.last, now));
   overdue = overdue.map((o) => ({ ...o, checked: checked.has(o.cik) }));   // checked: SEC's own list of its filings has none since
 
+  siteAdd(state, state.pending, siteSymbols(dir, cikOf));
   const name = (cik) => entries.find((e) => e.cik === cik)?.name ?? null;
   const byCik = new Map();
   for (const [acc, p] of Object.entries(state.pending)) {
@@ -239,11 +285,26 @@ function scan([stateFile, dir, outFile, ...rest]) {
   }
   const label = (x) => ({ ...x, ticker: watch.get(x.cik)?.dash[0] ?? x.t ?? tickerOf[x.cik] });
   const out = { checkedAt: new Date(now).toISOString(), lastIndexDay: state.lastIndexDay, indexDays, feedPages, requests, watched: watch.size,
-    companies: [...byCik.values()], due: due.map(label), overdue: overdue.map(label), overdueUnchecked: overdue.filter((o) => !o.checked).length };
+    companies: [...byCik.values()], due: due.map(label), overdue: overdue.map(label), overdueUnchecked: overdue.filter((o) => !o.checked).length,
+    site: Object.entries(state.site).map(([acc, f]) => ({ acc, ...f })) };
   writeFileSync(outFile, JSON.stringify(out, null, 1));
   writeFileSync(`${stateFile}.next`, JSON.stringify(state));
   console.log(`watched ${watch.size} companies; indexes ${indexDays.join(' ') || 'none new'}; feed pages ${feedPages}; ${requests} requests`);
   console.log(`new results filings: ${out.companies.length} companies (${Object.keys(state.pending).length} filings); due ${due.length}; overdue ${overdue.length} (${out.overdueUnchecked} not checked yet)`);
+  console.log(`waiting for the site: ${out.site.length} filings${out.site.length ? ` (${out.site.map((f) => `${f.syms.join('/')} ${f.form} ${f.date}`).join(', ')})` : ''}`);
+}
+
+/** After the site's statements were rebuilt: `site <state.json> <statements dir>` (the run's <state>.next when a scan left one) */
+function siteCmd([stateFile, dir]) {
+  if (!stateFile || !dir) throw new Error('usage: new-filings.js site <state.json> <statements dir>');
+  const file = existsSync(`${stateFile}.next`) ? `${stateFile}.next` : stateFile, state = loadState(file, day(Date.now())), before = { ...state.site };
+  const r = siteCheck(state, dir, day(Date.now()));
+  writeFileSync(`${file}.tmp`, JSON.stringify(state));
+  renameSync(`${file}.tmp`, file);
+  const show = (accs, from) => accs.map((a) => { const f = from[a]; return f ? `${f.syms.join('/')} ${f.form} ${a} filed ${f.date}` : a; });
+  console.log(`site: held ${r.held.length}, still waiting ${r.waiting.length}, gave up ${r.gaveUp.length}`);
+  for (const x of show(r.waiting, before)) console.log(`WAITING FOR THE SITE: ${x}`);
+  for (const x of show(r.gaveUp, before)) console.log(`SITE GAVE UP after ${SITE_DAYS} days: ${x}`);
 }
 
 function settleCmd([stateFile, refreshFile]) {
@@ -263,5 +324,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [cmd, ...args] = process.argv.slice(2);
   if (cmd === 'scan') scan(args);
   else if (cmd === 'settle') settleCmd(args);
-  else { console.error('usage: new-filings.js scan|settle …'); process.exit(1); }
+  else if (cmd === 'site') siteCmd(args);
+  else { console.error('usage: new-filings.js scan|settle|site …'); process.exit(1); }
 }
