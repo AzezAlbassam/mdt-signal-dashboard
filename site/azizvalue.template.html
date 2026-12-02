@@ -126,6 +126,21 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{ou
 .row .gapc.why{white-space:normal;font-size:12.5px;max-width:min(46ch,48vw)}
 .row .sgl{grid-column:1/-1;font:400 12.5px/1.45 var(--f);color:var(--mut)}
 footer{font:400 12px/1.7 var(--f);color:var(--axt)}
+/* the sectors page: one row a sector, opened for its readings and its stocks */
+.slist{display:flex;flex-direction:column;margin-top:14px}
+.sect{border-bottom:1px solid var(--axis)}.sect:last-child{border-bottom:0}
+.sect>summary{display:grid;grid-template-columns:minmax(0,1fr) 86px minmax(96px,auto);gap:0 12px;align-items:baseline;padding:9px 0;cursor:pointer;list-style:none;font:400 13.5px var(--f);color:var(--mut);font-variant-numeric:tabular-nums}
+.sect>summary::-webkit-details-marker{display:none}
+.sect>summary:hover{background:color-mix(in srgb,var(--paper) 55%,transparent)}
+.sect>summary b{font:800 15px var(--f);color:var(--ink);min-width:0;overflow-wrap:anywhere}
+.sect[open]>summary b{text-decoration:underline;text-decoration-color:var(--acc);text-decoration-thickness:2px;text-underline-offset:4px}
+.sect>summary span{text-align:end}.sect>summary .lo{font-weight:800;color:var(--acc)}
+.sbody{padding:2px 0 16px}
+.sline{display:grid;grid-template-columns:150px minmax(0,1fr);gap:0 14px;padding:5px 0;font:400 13.5px/1.55 var(--f);color:var(--mut)}
+.sline>b{font:600 12.5px var(--f);color:var(--axt)}.sline a{color:var(--ink)}
+.rl{display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:0 14px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--axis);font:400 13.5px/1.55 var(--f);color:var(--mut)}
+.rl:last-child{border-bottom:0}.rl b{color:var(--ink)}.rl em{font-style:normal;text-align:end;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rl.on{background:color-mix(in srgb,var(--acc) 12%,transparent)}
 
 /* a stock's page: the tables under the charts */
 .models{display:flex;flex-direction:column;margin-top:14px}
@@ -258,13 +273,15 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   .frow .n{display:inline-block;margin-inline-end:12px}
   .frow .n::before{content:attr(data-l) ' ';color:var(--axt)}
   .calc .field input{width:160px}
+  .sect>summary{grid-template-columns:minmax(0,1fr) auto;gap:0 10px}.sect>summary .n{display:none}
+  .sline,.rl{grid-template-columns:minmax(0,1fr)}.rl em{text-align:start}
 }
 @media (prefers-reduced-motion:reduce){.tape .run{animation:none}}
 /* the whole page as a PDF: a stock's panels, one after the other, none split */
 @media print{
   @page{size:A4 landscape;margin:18mm 14mm 14mm;background:#F4EAD2}
   html,body,#stockView{background:var(--card)!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .bar,.tape,#listView,#idxView,#fundsView,.back,.btn,#foot,dialog,.vtip,.whatif summary,.calc input,.seg,.pstart{display:none!important}
+  .bar,.tape,#listView,#idxView,#secView,#fundsView,.back,.btn,#foot,dialog,.vtip,.whatif summary,.calc input,.seg,.pstart{display:none!important}
   .whatif{display:block!important}.whatif>*{display:block!important}
   #stockView{display:block!important}
   /* the cover */
@@ -294,6 +311,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     <a class="brand" href="#all">Aziz<i>Value</i></a>
     <nav class="tabs" aria-label="Pages">
       <a href="#all" id="tabAll">All stocks</a>
+      <a href="#sectors" id="tabSec">Sectors</a>
       <a href="#favourites" id="tabFav">Favourites</a>
       <a href="#indexes" id="tabIdx">Market</a>
       <a href="#funds" id="tabFunds">Funds</a>
@@ -422,6 +440,25 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       <p class="sub">Growth: has it grown 8% a year on top of consumer prices? Risk: how far is it under its highest point, that point carried up with consumer prices, and how long did it stay more than 40% under? The idea is Cory Cramer's "two most important metrics"; he reads them on a whole portfolio, here they are read on an index, and on each stock's own page.</p>
     </section>
     <div class="s12" id="idxList"></div>
+  </main>
+
+  <main id="secView" class="grid" hidden>
+    <section class="panel s12">
+      <div class="eyebrow">Sectors: price against Aziz Value</div>
+      <div id="secValBox"></div>
+    </section>
+    <section class="panel s12">
+      <div class="eyebrow">Sectors: P/E against its own history</div>
+      <div id="secPeBox"></div>
+    </section>
+    <section class="panel s12">
+      <div class="eyebrow">The sectors one by one</div>
+      <div id="secListBox"></div>
+    </section>
+    <section class="panel s12">
+      <div class="eyebrow">How each sector's stocks are valued</div>
+      <div id="secRuleBox"></div>
+    </section>
   </main>
 
   <main id="fundsView" class="grid" hidden>
@@ -779,11 +816,13 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     const q = view.q.trim().toLowerCase()
     return scope().filter((o) => (view.kind === 'all' || (view.kind === 'p' ? o.p === true : o.p === false)) && view.sig.every((k) => o.sg && k in o.sg) && (!q || o.s.toLowerCase().includes(q) || o.n.toLowerCase().includes(q))).sort(SORT[view.sort])
   }
+  // one row of the list (also a sector's stocks on the Sectors page)
+  const rowHtml = (o, sigs = view.sig) => `<a class="row" href="#s-${slug(o)}"><span class="t">${logoSlot(o)}$${esc(o.s)}</span><span class="pf">${esc(o.n)}${o.g == null ? '' : ` · ${money(o, o.c)} → ${money(o, o.az)}`}${view.sort === 'bb' && o.b != null && !view.sig.includes('bb') ? ` · shares ${rate(o.b)} a year` : ''}${view.sort === 'ptb' ? (o.ptb != null ? ` · price ${o.ptb.toFixed(2)}× tangible book` : ' · no positive tangible book') : ''}</span>${o.g == null ? `<span class="gapc why">${esc(o.note ?? 'no value')}</span>` : `<span class="gapc${low(o) ? ' lo' : ''}">${side(o)}</span>`}${sigs.length ? `<span class="sgl">${sigs.map((k) => esc(SIG[k].text(o.sg[k]))).join(' · ')}</span>` : ''}</a>`
   function drawRows() {
     const items = rowsNow(), n = items.length, ranked = items.filter((o) => o.g != null).length, k = view.sig.length
     $('tableTitle').textContent = k ? (n ? `${n} ${plural(n, 'stock meets', 'stocks meet')} the ${k === 1 ? 'ticked signal' : `${k} ticked signals`}` : `No stock meets the ${k === 1 ? 'ticked signal' : `${k} ticked signals`}`)
       : n ? `${n} ${scopeWord()} listed, ${ranked} of them with a ranked Aziz Value` : `No ${scopeWord()} match the search and the filters`
-    $('rows').innerHTML = items.slice(0, view.shown).map((o) => `<a class="row" href="#s-${slug(o)}"><span class="t">${logoSlot(o)}$${esc(o.s)}</span><span class="pf">${esc(o.n)}${o.g == null ? '' : ` · ${money(o, o.c)} → ${money(o, o.az)}`}${view.sort === 'bb' && o.b != null && !view.sig.includes('bb') ? ` · shares ${rate(o.b)} a year` : ''}${view.sort === 'ptb' ? (o.ptb != null ? ` · price ${o.ptb.toFixed(2)}× tangible book` : ' · no positive tangible book') : ''}</span>${o.g == null ? `<span class="gapc why">${esc(o.note ?? 'no value')}</span>` : `<span class="gapc${low(o) ? ' lo' : ''}">${side(o)}</span>`}${view.sig.length ? `<span class="sgl">${view.sig.map((k) => esc(SIG[k].text(o.sg[k]))).join(' · ')}</span>` : ''}</a>`).join('')
+    $('rows').innerHTML = items.slice(0, view.shown).map((o) => rowHtml(o)).join('')
     const shN = (cs) => scope().filter((o) => cs.includes(o.sh ?? '-')).length // what the Shariah box leaves out, by verdict
     $('rowsCap').textContent = (items.length ? `Showing ${Math.min(view.shown, items.length)} of ${items.length}. Each row: price → Aziz Value, and how far the price is below or above it.` : 'No stock matches. Clear the search or pick another filter.')
       + (view.sig.includes('sh') ? ` Shariah verdicts of all ${scope().length} ${scopeWord()}: ${shN('pm')} compliant, ${shN('x')} not compliant, ${shN('u')} cannot be judged, ${shN('-')} with no verdict.` : '')
@@ -1225,6 +1264,92 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     const c = openDetail?.shariah?.calc, n = Number(e.target.value)
     $('shOut').textContent = c && n > 0 && Number.isFinite(c.pps) ? `${c.floor ? 'At least ' : ''}$${fmtP(n * c.pps, 2)} to purify for this quarter` : ''
   })
+
+  // ---- the Sectors page (the snapshot's `sectors`, scripts/site/sectors.js rules R1-R7; `gp` on each stock row). The
+  // groups are the valuation backtest's 12, by each company's SEC industry code. Each section's title comes from the data.
+  const RULE_NAME = (k) => (k === '-' ? "Today's method" : `Rule ${k}`)
+  const QW = { leading: 'leading', weakening: 'weakening', lagging: 'lagging', improving: 'improving' }
+  let secDrawn = false
+  function showSectors(sub) {
+    if (!secDrawn) drawSectors()
+    drawSecCharts()
+    for (const el of $('secView').querySelectorAll('.rl.on')) el.classList.remove('on')
+    const rule = sub.startsWith('rule-') ? $(`rule-${sub.slice(5)}`) : null, grp = !rule && sub ? $('secListBox').querySelector(`details[data-g="${CSS.escape(sub)}"]`) : null
+    if (rule) { rule.classList.add('on'); rule.scrollIntoView({ block: 'center' }) } else if (grp) { grp.open = true; grp.scrollIntoView({ block: 'start' }) } else scrollTo(0, 0)
+  }
+  const gapWord = (x) => (Math.abs(x) < 0.005 ? 'at its Aziz Value' : `${pc0(x)} ${x < 0 ? 'below' : 'above'}`)
+  function drawSectors() {
+    const P = SNAP.sectors, none = (id, t, why) => { $(id).innerHTML = `<h2 class="claim">${esc(t)}</h2><p class="sub">${esc(why)}</p>` }
+    secDrawn = true
+    if (!P || !P.groups.length) { for (const id of ['secValBox', 'secPeBox', 'secListBox', 'secRuleBox']) none(id, 'No US stock is in a sector yet', 'The sectors come with the next update of the data.'); return }
+    const G = P.groups, valued = G.filter((g) => g.med != null).sort((a, b) => a.med - b.med), withPe = G.filter((g) => g.pe?.rank != null).sort((a, b) => a.pe.rank - b.pe.rank || (a.k < b.k ? -1 : 1))
+    const fv = valued[0], fh = withPe[0], first = P.peSrc ? P.peSrc.first.slice(0, 4) : '', mon = (m) => `${MONTHS[+m.slice(5, 7) - 1]} ${m.slice(0, 4)}`
+    // 1. price against Aziz Value
+    $('secValBox').innerHTML = `<h2 class="claim">${esc(P.titles.value)}</h2>
+      <p class="sub">Each sector's middle stock: how far its price sits below or above its Aziz Value. The sectors are the valuation backtest's 12 groups, read from each company's SEC industry code (SIC)</p>
+      ${valued.length ? `<svg class="chart" id="secValSvg" role="img" aria-label="The middle stock of each sector, priced below or above its Aziz Value"></svg>
+      <div class="tiles">${tilesHtml([[`${valued.filter((g) => g.med < 0).length} of ${valued.length}`, `sectors whose middle stock is priced below its Aziz Value`, valued.some((g) => g.med < 0)],
+        [Math.abs(P.all.med) < 0.005 ? '0%' : pct(P.all.med), `the middle of all ${P.all.ranked} ranked stocks in the sectors: the dashed line`],
+        [`${fv.below} of ${fv.ranked}`, `of ${fv.short}'s ranked stocks are priced below their Aziz Value and ${fv.above} above, so the middle is not one stock's reading`]])}</div>` : ''}
+      <div class="src">Price over Aziz Value, minus one, for the stocks with a ranked Aziz Value; a sector's middle value needs at least ${P.min} of them.${G.filter((g) => g.med == null).length ? ` No middle value: ${G.filter((g) => g.med == null).map((g) => `${g.short} (${g.medWhy.replace(/^./, (c) => c.toLowerCase())})`).join('; ')}.` : ''} ${P.out.sa + P.out.nosic ? `In no sector: ${[P.out.sa ? `${P.out.sa} Saudi ${plural(P.out.sa, 'stock')}` : '', P.out.nosic ? `${P.out.nosic} US ${plural(P.out.nosic, 'stock')} with no SEC company record` : ''].filter(Boolean).join(' and ')}, since the groups are read from the SEC industry code. ` : ''}${lastPrice ? `Prices as of ${day(lastPrice)}.` : ''}</div>`
+    // 2. P/E against its own history
+    $('secPeBox').innerHTML = `<h2 class="claim">${esc(P.titles.history)}</h2>
+      <p class="sub">The share of its months since ${esc(P.peSrc ? mon(P.peSrc.first) : '')} with a lower P/E than now, for each sector matched to a TradingView sector or industry. Under 50%: cheaper than its usual; the dashed line is the middle of its own history</p>
+      ${withPe.length ? `<svg class="chart" id="secPeSvg" role="img" aria-label="For each sector, the share of its past months with a lower P/E than now"></svg>
+      <div class="tiles">${tilesHtml([[`${fh.pe.now}×`, `${fh.short}'s P/E now (TradingView's ${fh.pe.kind} ${fh.pe.key}), against a middle of ${fh.pe.p50}× since ${first}`, fh.pe.rank < 0.5],
+        [`${withPe.filter((g) => g.pe.rank >= 0.9).length} of ${withPe.length}`, 'sectors in the dearest tenth of their own history; in the cheapest tenth: ' + withPe.filter((g) => g.pe.rank <= 0.1).length],
+        [`${withPe.length} of ${G.length}`, `sectors with one TradingView sector or industry holding at least half of their stocks; each other sector's card says why it has none`]])}</div>` : ''}
+      <div class="src">P/E: the total market value over the total profit of the profitable US companies in a TradingView sector or industry, month by month${P.peSrc ? ` from ${mon(P.peSrc.first)} to ${mon(P.peSrc.asOf)}, ${P.peSrc.stocks} of today's companies (so companies that left the market are missing)` : ''}: the stocks page's sector series (scripts/sector-pe.js). A sector takes the TradingView industry holding at least half of its stocks, else such a sector. Described, never tested as a signal: a sector can stay dear or cheap for years.</div>`
+    // 3. the sectors one by one
+    const fundLine = (g) => (g.funds.length ? g.funds.map((f) => `${f.k} ${f.name}: ${f.q ? `${QW[f.q]}, ${f.weeks} ${plural(f.weeks, 'week')} in it` : 'not in this week\'s graph'}`).join(' · ') + (P.week ? ` (the week of ${day(P.week)}, against SPY; <a href="#indexes">the graph</a>)` : '') : g.k === 'PIPE' ? 'No one fund: its companies come from every industry' : 'No one fund: its industries span several')
+    const peLine = (g) => (g.pe?.rank != null ? `${g.pe.now}× now, TradingView's ${esc(g.pe.kind)} ${esc(g.pe.key)} (${g.pe.held} of its ${g.pe.of} stocks); lower than now in ${pc0(g.pe.rank)} of its months since ${first}; middle ${g.pe.p50}×, cheapest tenth under ${g.pe.p10}×, dearest tenth over ${g.pe.p90}×` : `${esc(g.pe?.none ?? 'No P/E history')}`)
+    const body = (g) => `<div class="sbody">
+        <div class="sline"><b>Its stocks</b><span>${g.n} ${plural(g.n, 'stock')} (${esc(g.sic)}); ${g.ranked} with a ranked Aziz Value: ${g.below} priced below it, ${g.above} above${g.med != null ? `; the middle stock ${gapWord(g.med)}` : `. ${esc(g.medWhy)}`}</span></div>
+        <div class="sline"><b>Its P/E against its history</b><span>${peLine(g)}</span></div>
+        <div class="sline"><b>Rotation graph</b><span>${fundLine(g)}</span></div>
+        <div class="sline"><b>Valuation rule</b><span>${g.rules.map(([k, n]) => `<a href="#sectors-rule-${esc(k)}">${RULE_NAME(k)}</a> ${n}`).join(' · ')}</span></div>
+        <div class="sline"><b>Analysts' view</b><span>${g.view.kinds.length ? `${g.view.kinds.map(([m, n]) => `${esc(m)} (${n})`).join('; ')}. A value in that view for ${g.view.valued} of its ${g.view.offered} ${plural(g.view.offered, 'stock')} offered it. ` : 'Not offered for its stocks. '}${esc(g.view.test)}</span></div>
+        <div class="rows" data-rows></div></div>`
+    $('secListBox').innerHTML = `<h2 class="claim">${esc(P.titles.groups)}</h2>
+      <p class="sub">Tap a sector for its readings and its stocks, sorted as in the main list. The middle value is its middle stock's price against its Aziz Value</p>
+      <div class="slist">${G.map((g) => `<details class="sect" data-g="${esc(g.k)}"><summary><b>${esc(g.name)}</b><span class="n">${g.n} ${plural(g.n, 'stock')}</span><span${g.med != null && g.med < 0 ? ' class="lo"' : ''}>${g.med != null ? gapWord(g.med) : 'no middle value'}</span></summary>${body(g)}</details>`).join('')}</div>
+      <div class="src">Sectors: the valuation backtest's groups (PROTOCOL-VALUATION-BACKTEST.md §3) by each company's SEC industry code; companies before profits (rules B, D, N, M) form their own group, as in the backtest. The funds are the SPDR sector funds whose industries the sector's name covers; a single stock can sit in another fund.</div>`
+    // 4. the rules
+    const used = new Map(); for (const g of G) for (const [k, n] of g.rules) used.set(k, (used.get(k) ?? 0) + n)
+    const keys = Object.keys(P.rules).filter((k) => used.has(k))
+    $('secRuleBox').innerHTML = `<h2 class="claim">${esc(P.titles.rules)}</h2>
+      <p class="sub">Each rule in one line, with how many of the sectors' stocks it applies to. The rules are in scripts/site/sector.js, aziz.js and young.js, each written before its first run</p>
+      <div class="slist">${keys.map((k) => `<div class="rl" id="rule-${esc(k)}"><b>${RULE_NAME(k)}</b><span>${esc(P.rules[k])}.</span><em>${used.get(k)} ${plural(used.get(k), 'stock')}</em></div>`).join('')}</div>`
+  }
+  $('secListBox').addEventListener('toggle', (e) => {
+    const box = e.target.open ? e.target.querySelector('[data-rows]') : null; if (!box || box.dataset.done) return
+    box.dataset.done = '1'
+    const list = ALL.filter((o) => o.gp === e.target.dataset.g).sort(SORT[view.sort])
+    box.innerHTML = list.map((o) => rowHtml(o, [])).join('')
+  }, true)
+  // a sorted bar per sector, from zero; the focus (the title's sector) in the accent, a dashed benchmark
+  function secBars(svg, list, val, lab, bench, focus, ax, span = []) {
+    // on a phone each sector's name sits over its bar; wider, beside it. Room is kept on both ends for the focus bar's value
+    const small = (svg.clientWidth || 300) < 520, rh = small ? 38 : 26, H = list.length * rh + 34, W = box(svg, H), L = small ? 0 : 186, R = 50, P0 = L + 50
+    const vs = [...list.map(val), bench.v, 0, ...span], lo = Math.min(0, ...vs), hi = Math.max(0, ...vs), X = (v) => P0 + (W - P0 - R) * (v - lo) / (hi - lo || 1)
+    let s = ''
+    list.forEach((g, i) => {
+      const y = 6 + i * rh + (small ? 14 : 0), v = val(g), on = g === focus, x0 = X(Math.min(0, v)), w = Math.max(1.5, Math.abs(X(v) - X(0)))
+      s += (small ? T(0, y, on ? 'focus' : 'lab', g.short) : T(L - 8, y + 15, on ? 'focus' : 'lab', g.short, 'end')) + `<rect x="${f1(x0)}" y="${y + 4}" width="${f1(w)}" height="16" fill="${on ? C.acc : C.ctx}"/>`
+      if (on) s += T(v < 0 ? x0 - 6 : x0 + w + 6, y + 16, 'focus', lab(v), v < 0 ? 'end' : 'start')
+    })
+    const yb = list.length * rh + 6 + (small ? 4 : 0)
+    s += `<line x1="${f1(X(0))}" x2="${f1(X(0))}" y1="4" y2="${yb}" stroke="${C.axis}"/><line x1="${f1(X(bench.v))}" x2="${f1(X(bench.v))}" y1="2" y2="${yb}" stroke="${C.bench}" stroke-dasharray="4 4"/>`
+    s += T(Math.min(W - 4, Math.max(4, X(bench.v))), yb + 16, 'bench', bench.label, X(bench.v) > W - 70 ? 'end' : X(bench.v) < 70 ? 'start' : 'middle')
+    for (const v of ax.filter((v) => v >= lo && v <= hi && Math.abs(X(v) - X(bench.v)) > 36)) s += T(X(v), yb + 16, 'ax', lab(v), 'middle')
+    svg.innerHTML = s
+  }
+  function drawSecCharts() {
+    const P = SNAP.sectors; if (!P) return
+    const a = $('secValSvg'), b = $('secPeSvg')
+    if (a) { const list = P.groups.filter((g) => g.med != null).sort((x, y) => x.med - y.med); secBars(a, list, (g) => g.med, (v) => (Math.abs(v) < 0.005 ? '0%' : pct(v)), { v: P.all.med, label: `All: ${gapWord(P.all.med)}` }, list[0], [-0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3]) }
+    if (b) { const list = P.groups.filter((g) => g.pe?.rank != null).sort((x, y) => x.pe.rank - y.pe.rank || (x.k < y.k ? -1 : 1)); secBars(b, list, (g) => g.pe.rank, (v) => `${(100 * v).toFixed(0)}%`, { v: 0.5, label: 'Its middle: 50%' }, list[0], [0, 1], [0, 1]) }
+  }
 
   // ---- the funds (the snapshot's `funds`: each fund's card as the stocks page draws it, read by scripts/site/compute.cjs).
   // The companies inside a fund are screened by Al Rajhi's method; the fund's own verdict is the owner's rule.
@@ -2066,11 +2191,11 @@ function pace(months, closes, cpi) {
 
   // ---- pages: #all, #favourites, #indexes, #s-<stock>
   function route() {
-    const h = location.hash.slice(1), o = h.startsWith('s-') ? SLUG.get(h.slice(2)) : null, fnd = h === 'funds', idx = h === 'indexes' || fnd // the funds page behaves as the market page does
+    const h = location.hash.slice(1), o = h.startsWith('s-') ? SLUG.get(h.slice(2)) : null, fnd = h === 'funds', sec = /^sectors(-|$)/.test(h), idx = h === 'indexes' || fnd || sec // the funds and sectors pages behave as the market page does
     if ($('dlg').open) $('dlg').close()
-    $('listView').hidden = !!o || idx; $('stockView').hidden = !o; $('idxView').hidden = !idx || fnd; $('fundsView').hidden = !fnd
-    $('tabIdx').setAttribute('aria-current', idx && !fnd ? 'page' : 'false'); $('tabFunds').setAttribute('aria-current', fnd ? 'page' : 'false')
-    if (idx) { view.stock = null; view.wasIdx = true; for (const id of ['tabAll', 'tabFav']) $(id).setAttribute('aria-current', 'false'); fnd ? drawFunds() : drawIdx(); scrollTo(0, 0); return }
+    $('listView').hidden = !!o || idx; $('stockView').hidden = !o; $('idxView').hidden = !idx || fnd || sec; $('fundsView').hidden = !fnd; $('secView').hidden = !sec
+    $('tabIdx').setAttribute('aria-current', idx && !fnd && !sec ? 'page' : 'false'); $('tabFunds').setAttribute('aria-current', fnd ? 'page' : 'false'); $('tabSec').setAttribute('aria-current', sec ? 'page' : 'false')
+    if (idx) { view.stock = null; view.wasIdx = true; for (const id of ['tabAll', 'tabFav']) $(id).setAttribute('aria-current', 'false'); if (sec) { showSectors(h.slice(8)); return } fnd ? drawFunds() : drawIdx(); scrollTo(0, 0); return }
     if (o) { view.stock = o; drawStock(o); scrollTo(0, 0); return }
     const fav = h === 'favourites', had = view.stock || view.wasIdx
     view.wasIdx = false
@@ -2080,7 +2205,7 @@ function pace(months, closes, cpi) {
   addEventListener('hashchange', route)
   // every chart is drawn at the width it has, so a new width draws it again
   let rz = 0, lastW = 0
-  new ResizeObserver(([e]) => { const w = Math.round(e.contentRect.width); if (w === lastW) { if (!view.stock && !view.wasIdx) { layout(); frame() } return } lastW = w; clearTimeout(rz); rz = setTimeout(() => { if (view.stock) { const o = view.stock; drawCard(o); if (openDetail && openSym === o.sym) drawDetail(o, openDetail) } else if (view.wasIdx) { if (!$('idxView').hidden) drawIdx() } else { layout(); frame(); drawHist(); if (sel) drawGauge($('fv'), sel) } }, 150) }).observe(document.querySelector('.wrap'))
+  new ResizeObserver(([e]) => { const w = Math.round(e.contentRect.width); if (w === lastW) { if (!view.stock && !view.wasIdx) { layout(); frame() } return } lastW = w; clearTimeout(rz); rz = setTimeout(() => { if (view.stock) { const o = view.stock; drawCard(o); if (openDetail && openSym === o.sym) drawDetail(o, openDetail) } else if (view.wasIdx) { if (!$('idxView').hidden) drawIdx(); if (!$('secView').hidden) drawSecCharts() } else { layout(); frame(); drawHist(); if (sel) drawGauge($('fv'), sel) } }, 150) }).observe(document.querySelector('.wrap'))
 
   const start = () => { route(); if (!still) requestAnimationFrame(loop) }
   ;(document.fonts?.ready ?? Promise.resolve()).then(start, start)

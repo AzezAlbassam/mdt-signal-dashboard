@@ -3,7 +3,7 @@
 // plan, the history check and a dry run are in the scratchpad (sectors/: test-plan.txt, backtest.cjs,
 // backtest-output.txt, backtest-result.json, dryrun.cjs, dryrun.json); this file is the rules as decided.
 //   node scripts/site/sector.js <computed.json> <export dir> <hand.json> [work dir]
-// writes <export dir>/azsector/rows.json (it names stocks of the private list: saved as the artifact document
+// writes <export dir>/azsector/rows.json (`rows`, and `sic`: every US stock's SEC SIC for the Sectors page; it names stocks of the private list: saved as the artifact document
 // azsector/rows of the stocks database, never committed) and <work dir>/report.json. The hand file (quotes of the
 // companies' own descriptions) is the artifact document azsector/hand, never committed either.
 //   node scripts/site/snapshot.js <computed.json> <export dir>/azsector/rows.json   then carries the rows to the site.
@@ -365,7 +365,7 @@ async function main() {
     }
     return { acc: x.acc ?? acc, rep: x.rep ?? rep, filed: x.filed ?? r.filingDate[i], ...smTotal(x.facts, x.rep ?? rep) }
   }
-  const rows = {}, report = { rows: [], kept: [], errors: [], financial: [] }
+  const rows = {}, sic = {}, report = { rows: [], kept: [], errors: [], financial: [] } // sic: every US stock's SEC SIC (the Sectors page, sectors.js R1)
   // rule L (young.js): the hand file of figures read from prospectuses and the frozen peer lists (document azsec/listed)
   const LH = existsSync(`${dir}/azsec/listed.json`) ? JSON.parse(readFileSync(`${dir}/azsec/listed.json`, 'utf8')).stocks ?? {} : {}
   const bySym = Object.fromEntries(computed.stocks.map((x) => [x.sym, x]))
@@ -403,6 +403,7 @@ async function main() {
     if (!cik) { report.errors.push(`${T}: no SEC company number`); continue }
     try {
       const sub = get(`https://data.sec.gov/submissions/CIK${String(cik).padStart(10, '0')}.json`), c = +sub?.sic
+      if (c) sic[s.sym] = c
       if (financialSic(c) || s.q?.sector === 'Finance') report.financial.push({ T, sic: c, sicd: sub?.sicDescription ?? null, tv: s.q?.sector ?? null, financial: financialSic(c) })
       // rule L: fewer than 2 fiscal years (shadow.js secInfo `young`), or no SEC statements and figures in the hand file
       const young = s.sec?.young ?? (s.statements !== 'sec' && LH[s.sym] ? { fy: 0, before: 0, q: [] } : null)
@@ -450,7 +451,7 @@ async function main() {
     } catch (e) { report.errors.push(`${T}: ${e.message}`); if (/refused|did not answer/.test(e.message)) throw e }
   }
   mkdirSync(`${dir}/azsector`, { recursive: true })
-  writeFileSync(`${dir}/azsector/rows.json`, JSON.stringify({ at: Date.now(), rows }))
+  writeFileSync(`${dir}/azsector/rows.json`, JSON.stringify({ at: Date.now(), rows, sic }))
   writeFileSync(`${work}/report.json`, JSON.stringify(report, null, 1))
   const n = {}; for (const r of report.rows) n[r.rule] = (n[r.rule] ?? 0) + 1
   console.log(`${us.length} US stocks; ${net} SEC requests. Entered: ${JSON.stringify(n)}; looked at and kept on today's method ${report.kept.length}; errors ${report.errors.length}`)

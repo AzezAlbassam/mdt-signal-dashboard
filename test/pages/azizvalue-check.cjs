@@ -188,6 +188,11 @@ const mk = (i) => {
     market.spx = { nport: { fund: 'Test S&P 500 fund (SPY)', form: 'NPORT-P', accession: '0000000000-26-000001', filed: '2026-02-26', asOf: '2025-12-31', url: 'https://www.sec.gov/test' }, spySrc: 'test SPY closes', spy: { c: { '2025-12-31': 100, '2026-11-30': 110 } },
       members: [...spec.map(([i, w, , x]) => ({ n: `Test Co ${i}`, t: tk(x), w, p: +dec(x).toFixed(4) })), { n: 'Not Listed Inc', t: 'ZZZZ', w: 0.15, p: 10 }] }
     computed.usClose = { date: '2026-11-30', rows: Object.fromEntries(spec.map(([, , r, x]) => [x.sym, dec(x) * (1 + r)])) } }
+  // the Sectors page: each US stock without a SEC record of its own gets the SIC sector.js reads (s.sic), one SIC group per
+  // TradingView sector of the fixture (Tech: software, Health: medical devices, Energy: oil and gas), and the stocks
+  // page's sector P/E series for two of those sectors (pages/sector-pe.json's shape)
+  for (const x of computed.stocks) if (x.market === 'us' && !x.vf && !x.sector && x.q?.sector) x.sic = { Tech: 7372, Health: 3845, Energy: 1311 }[x.q.sector]
+  market.sectorPe = { asOf: '2026-10', first: '2011-05', stocks: 99, groups: [{ kind: 'sector', key: 'Tech', pe: [20, 31.5], p10: 14, p50: 22, p90: 30, rank: 0.93 }, { kind: 'sector', key: 'Health', pe: [30, 18.2], p10: 16, p50: 24, p90: 33, rank: 0.21 }] }
   const snap = buildSnapshot(computed, Date.UTC(2026, 10, 28), market)
   const docs = Object.fromEntries(documentsOf(snap))
   // the phone visit gets StockCharts' own $RHCOMPQ as compute.cjs passes it from the azrhcompq documents (scripts/site/pring.js
@@ -624,6 +629,30 @@ const mk = (i) => {
       check(`${tag}: a fund that cannot be judged keeps its reason and offers no amount it does not know`, /Cannot be judged: non-compliant 0\.7% and unknown 20\.0% together reach 5% or more\./.test(await page.textContent('details[data-fund="UNKF"]')) && (await page.textContent('details[data-fund="UNKF"] .fbody > .ar')) === FUNDS.list[2].why && (await page.locator('input[data-fq="UNKF"]').count()) === 0 && /the figures of only 16\.0% of the fund are known/.test(await page.textContent('details[data-fund="UNKF"]')))
       fp = await fv()
       check(`${tag}: nothing unformatted on the funds page, and no sideways scroll`, clean(fp.text) && !/\[object/.test(fp.text) && (await seen('fundsView')).claims.length === 1 && (await noScroll()), fp.text.slice(0, 200))
+      // the Sectors page (scripts/site/sectors.js R1-R7): four sections, each title computed from the data; a tapped sector
+      // lists its stocks with logos, sorted as the main list; a rule's link shows its one-line reason
+      { const P = snap.sectors, G = P.groups, valued = G.filter((g) => g.med != null), withPe = G.filter((g) => g.pe?.rank != null)
+        await page.click('#tabSec'); await page.waitForTimeout(400)
+        const sv = await seen('secView')
+        check(`${tag}: the Sectors page shows its four computed titles, its tab marked`, (await page.isVisible('#secView')) && !(await page.isVisible('#listView')) && !(await page.isVisible('#idxView')) && (await page.getAttribute('#tabSec', 'aria-current')) === 'page'
+          && sv.claims.join('|') === [P.titles.value, P.titles.history, P.titles.groups, P.titles.rules].join('|') && valued.length >= 2 && withPe.length >= 2, [sv.claims, P.titles])
+        const bars = (id) => page.evaluate((id) => { const r = [...document.querySelectorAll(`#${id} rect`)]; return { n: r.length, acc: r.filter((x) => x.getAttribute('fill') === getComputedStyle(document.documentElement).getPropertyValue('--acc').trim()).length, dash: document.querySelectorAll(`#${id} line[stroke-dasharray]`).length } }, id)
+        const vb = await bars('secValSvg'), pb = await bars('secPeSvg')
+        check(`${tag}: one bar per sector with a middle value and one per sector with a P/E history, the title's sector alone in the accent, a dashed benchmark each; three tiles each`, vb.n === valued.length && vb.acc === 1 && vb.dash === 1 && pb.n === withPe.length && pb.acc === 1 && pb.dash === 1
+          && (await page.locator('#secValBox .tile').count()) === 3 && (await page.locator('#secPeBox .tile').count()) === 3, [vb, pb, valued.length, withPe.length])
+        const g0 = [...G].sort((a, b) => b.n - a.n)[0]
+        await page.click(`details.sect[data-g="${g0.k}"] > summary`); await page.waitForTimeout(300)
+        const op = await page.evaluate((k) => { const d = document.querySelector(`details.sect[data-g="${k}"]`); return { lines: [...d.querySelectorAll('.sline b')].map((b) => b.textContent), rows: [...d.querySelectorAll('.row')].map((r) => r.getAttribute('href')), gaps: [...d.querySelectorAll('.row .gapc')].map((x) => x.textContent), logos: d.querySelectorAll('.row .lg').length, text: d.innerText } }, g0.k)
+        const want = snap.stocks.filter((o) => o.gp === g0.k)
+        check(`${tag}: a tapped sector shows its five readings and lists its ${want.length} stocks, each with its logo slot, cheapest against Aziz Value first`, op.lines.join('|') === 'Its stocks|Its P/E against its history|Rotation graph|Valuation rule|Analysts\' view' && op.rows.length === want.length && op.logos === want.length
+          && op.rows[0] === `#s-${[...want].filter((o) => o.az > 0 && o.c > 0 && !o.sus).sort((a, b) => a.c / a.az - b.c / b.az)[0].sym.replace(/[^A-Za-z0-9]/g, '-')}` && /In the 2010–2025 test/.test(op.text) && !/undefined|NaN|\bnull\b|\[object/.test(op.text), op)
+        const rk = g0.rules[0][0]
+        await page.click(`details.sect[data-g="${g0.k}"] a[href="#sectors-rule-${rk}"]`); await page.waitForTimeout(400)
+        const rl = await page.evaluate((k) => { const el = document.getElementById(`rule-${k}`); const r = el.getBoundingClientRect(); return { on: el.classList.contains('on'), inView: r.top >= 0 && r.bottom <= innerHeight, text: el.innerText, hash: location.hash, open: document.querySelectorAll('details.sect[open]').length } }, rk)
+        check(`${tag}: a rule's link brings its one-line reason into view, the sector list left as it was`, rl.on && rl.inView && rl.hash === `#sectors-rule-${rk}` && rl.text.includes(P.rules[rk]) && rl.open === 1, rl)
+        const all = await page.evaluate(() => document.getElementById('secView').innerText)
+        check(`${tag}: nothing unformatted on the Sectors page, and no sideways scroll`, !/undefined|NaN|\bnull\b|\[object|Infinity/.test(all) && (await seen('secView')).leak === null && (await noScroll()), all.match(/.{0,60}(undefined|NaN|\bnull\b|\[object|Infinity).{0,60}/)?.[0])
+        if (process.env.SHOT) { await page.evaluate(() => scrollTo(0, 0)); await page.screenshot({ path: `${process.env.SHOT}/sectors-${vp.width}.png`, fullPage: true }) } }
       // plan D4: the switch beside the card. Aziz Value by default; the sector analysts' view and, where the backtest found
       // one, a second option change the card's value, its claim and its gap; the choice is kept in this browser
       const vwOpen = async (sym) => { await open(snap.stocks.find((o) => o.sym === sym)); return page.evaluate(() => ({ bar: !document.getElementById('vwBar').hidden, btns: [...document.querySelectorAll('#vwSeg button')].map((b) => `${b.textContent}${b.getAttribute('aria-pressed') === 'true' ? '*' : ''}`), h2: document.querySelector('#sfv h2').textContent, eye: document.querySelector('#sfv .eyebrow').textContent, sfv: document.getElementById('sfv').innerText, det: document.getElementById('vwDet').hidden ? null : document.getElementById('vwDet').innerText, bench: document.querySelector('#sfv .gauge')?.textContent ?? null, ranks: document.getElementById('vwBar').innerText, store: (() => { try { return localStorage.getItem('azv.view') } catch { return 'blocked' } })() })) }

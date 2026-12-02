@@ -105,7 +105,7 @@ export function secondTestLine(g, table = SECOND) {
 
 // ---------------------------------------------------------------------------------------------------- the views
 const SECTOR = { bank: 'a traditional bank', reit: 'a property trust (REIT)', oil: 'an oil and gas producer', util: 'a utility', pe: 'a consumer, materials, energy or financial company', tech: 'a technology company', pe_ev: 'a communications, industrial or health-care company' }
-const SAID = { bank: 'P/E, and price to tangible book judged against the return on it', reit: 'FFO and AFFO (AFFO the most used)', oil: 'the oil and gas in the ground at a conservative, consistent oil price; P/E otherwise', util: 'P/E and dividend levels', pe: 'P/E', tech: 'P/E and EV/EBITDA; DCF for one without earnings', pe_ev: 'P/E and EV/EBITDA' }
+export const SAID = { bank: 'P/E, and price to tangible book judged against the return on it', reit: 'FFO and AFFO (AFFO the most used)', oil: 'the oil and gas in the ground at a conservative, consistent oil price; P/E otherwise', util: 'P/E and dividend levels', pe: 'P/E', tech: 'P/E and EV/EBITDA; DCF for one without earnings', pe_ev: 'P/E and EV/EBITDA' }
 const NA = {
   fpe: ['Forward P/E, one to two years out (the talk: the most used)', "the consensus saved is for the fiscal year in progress only, and no history of forecasts exists to test it; the stock's own-history P/E on the last 12 months stands in, as in the test"],
   affo: ['AFFO (the talk: the most used for property trusts)', 'it takes off maintenance capital spending, which the filings do not tag; FFO stands in, as in the test'],

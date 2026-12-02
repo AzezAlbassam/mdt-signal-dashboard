@@ -771,3 +771,24 @@ says so beside the switch). The choice is the viewer's own, in localStorage (`az
   Known limits: a programme authorised only in shares (a count, not dollars) has no dollar amount in P5; a programme whose
   only statement is undated in the 10-Q loses to an older dated 8-K; the share count of each fiscal year, not a trailing
   twelve months, stands for what was bought.
+
+## The Sectors page (2026-12-02)
+
+- The tab "Sectors" (`#sectors`), after "All stocks". Rules R1-R7 in the header of `scripts/site/sectors.js`, written
+  before its first run on the list. Groups: the valuation backtest's 12 (the 10 SIC groups, OTHER, and PIPE for the
+  companies rules B, D, N, M leave without a value), read from each company's SEC SIC; `sector.js` now writes every US
+  stock's SIC beside the rows (`rows.json` `sic`), so every US stock is grouped. Saudi stocks have no SIC and are in no
+  group; the page says so. Nothing is fetched: the stocks, the rotation graph (`rrg`) and the stocks page's sector P/E
+  series (`pages/sector-pe.json`, TradingView sectors and industries, to Oct 2026) are what the snapshot already holds.
+- Four sections, each titled from the data: the middle stock's price against Aziz Value per sector (a group needs 5
+  ranked stocks); each sector's P/E against its own history (a group takes the TradingView industry, else sector, holding
+  at least half of its stocks; 5 of 12 match); the sectors one by one (tap for the readings: its stocks, its P/E, its
+  SPDR fund(s) in the rotation graph, its valuation rules linked to their one-line reasons, the analysts' view and its
+  test line; then its stocks with logos, sorted as the main list); the rules, one line each (`#sectors-rule-<code>`).
+- Data: `gp` on each stock row, `sectors` in the snapshot and in the `site/snapshot` document (about 12 KB).
+- First reading (2 Dec 2026, prices of 1 Dec): Consumer is the cheapest sector against Aziz Value (middle stock 11%
+  below); every matched sector's P/E is above the middle of its history, Software lowest (higher than in 60% of its
+  months); 243 of the 704 US stocks are under a sector rule.
+- Checks: `test/site-sectors.test.js` (hand-worked panel and titles, neutral branches), `test/pages/azizvalue-check.cjs`
+  (titles, bars and accents, a tapped sector's rows and order, a rule's link, nothing unformatted, no sideways scroll, at
+  1280 and 390px).

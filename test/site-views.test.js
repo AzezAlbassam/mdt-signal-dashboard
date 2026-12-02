@@ -126,7 +126,8 @@ test('the snapshot carries the views in the details and leaves every Aziz Value 
   const plain = [stock({ sym: 'NYSE:AAA', vf: null }), stock({ sym: 'NYSE:BBB', values: { pe: 90, ev: 110, dcf: 95 } })]
   const withVf = plain.map((s) => ({ ...s, vf: vfOf(7372) }))
   const a = buildSnapshot({ stocks: plain }, NOW), b = buildSnapshot({ stocks: withVf }, NOW)
-  assert.deepEqual(b.stocks, a.stocks)
+  assert.deepEqual(b.stocks.map(({ gp, ...o }) => o), a.stocks) // gp: the Sectors page's group, read from the same SIC (2026-12-02)
+  assert.deepEqual(b.stocks.map((o) => o.gp), ['SW', 'SW'])
   const d = b.details[bucketOf('NYSE:BBB')]['NYSE:BBB']
   near(d.vw.t.v, (90 + 110) / 2)
   assert.equal(d.vw.x, undefined)

@@ -42,6 +42,9 @@
 // pace.js's own pace(), copied into the template word for word (test/site.test.js checks the copy).
 // 2026-12-02 (plan B5): `bp` in a stock's details, its announced buyback programme and what remains of it (scripts/site/buybacks.js
 // programmePanel, from scripts/sec/programmes.js through compute.cjs: s.bp), each figure with its filing and quoted line.
+// 2026-12-02 (the Sectors page): `gp` on each stock row, its backtest group, and `sectors`, the page's panel
+// (scripts/site/sectors.js, rules R1-R7), from the stocks themselves, the rotation graph and the public pages/sector-pe.json.
+// The CLI reads each US stock's SIC from the rows file's `sic` (sector.js writes it beside `rows`).
 // 2026-12-01 (plan B1): `izones`, the index zones tested on past years (scripts/site/zones-index.js,
 // PROTOCOL-INDEX-ZONES.md), from the public scripts/site/data/indexes.json; absent until that file is saved.
 // POST-HOC 2026-12-01 (the independent code review of that day, finding 4): the snapshot is valued at `asOf`, the newest
@@ -67,6 +70,7 @@ import { tangiblePanel, priceToTangible } from './tangible.js'
 import { L_NOTE } from './young.js'
 import { views } from './views.js'
 import { rrgPanel } from './rrg.js'
+import { sectorsPanel, groupKey, ruleCode } from './sectors.js'
 import { izonesPanel } from './zones-index.js'
 import { contribPanel } from './contrib.js'
 import { dividendPanel } from './dividend.js'
@@ -142,7 +146,7 @@ const forward = (q) => { const e = q.earnings_per_share_forecast_next_fy, c = q.
 /** The time the data is valued at: compute.cjs's asOf, else the newest quote's time, else the clock (no quote at all). */
 export const asOfOf = (computed) => computed.asOf ?? (Math.max(0, ...(computed.stocks ?? []).map((s) => s.quoteAt ?? 0)) || Date.now())
 export function buildSnapshot(computed, now = asOfOf(computed), market = null) {
-  const stocks = [], details = {}, peers = peerMedians(computed.stocks)
+  const stocks = [], details = {}, peers = peerMedians(computed.stocks), secRows = []
   // rule H (scripts/site/change.js): each stock from the month its present business started; rule P's members; rule T's NAV
   const members = computed.stocks.filter((s) => s.ai && s.q?.close > 0)
   for (const s0 of computed.stocks) {
@@ -156,13 +160,18 @@ export function buildSnapshot(computed, now = asOfOf(computed), market = null) {
       : !own ? { none: s.px?.t?.length ? 'Its saved monthly prices are more than a month older than its quote' : 'No monthly prices are saved for this stock' } : own.months.length < 13 ? { none: `Only ${own.months.length} months of its own prices are saved` } : { ...pace(own.months, own.closes, market.cpi), c: own.closes.map(r4) }
     const dy = dividendPanel(s, now), sig = signals(s, val, bb, pc, dy)
     const tg = s.market === 'us' ? tangiblePanel(s.tangFacts, q) : null, ptb = priceToTangible(tg), dl = s.delist ? dlOf(s.delist) : null
-    stocks.push({ sym: s.sym, s: t, x, m: s.market, fav: !!s.fav, n: q.description ?? '', sec: q.sector ?? '', cur: q.currency ?? (s.market === 'sa' ? 'SAR' : 'USD'), c: fin(q.close), ch: Number.isFinite(q.change) ? +q.change.toFixed(2) : null,
+    const vw = dl ? null : views(s, peers, now), rk = ruleCode(s0, a.profile), gp = groupKey(s0, rk)
+    stocks.push({ sym: s.sym, s: t, x, m: s.market, ...(gp ? { gp } : {}), fav: !!s.fav, n: q.description ?? '', sec: q.sector ?? '', cur: q.currency ?? (s.market === 'sa' ? 'SAR' : 'USD'), c: fin(q.close), ch: Number.isFinite(q.change) ? +q.change.toFixed(2) : null,
       lg: /^[a-z0-9-]{1,80}$/.test(s.logo ?? '') ? s.logo : null, az: r4(a.az), u: a.used, nf: a.families.length, note: a.note ?? suspect(a.az, q.close), sus: !a.note && !!suspect(a.az, q.close), ...(a.profile ? { pr: a.profile } : {}), p: Number.isFinite(q.net_income_ttm) ? q.net_income_ttm > 0 : null, b: bb.year ?? null, sg: applying(sig), sh: shCode(s.shariah), ...forward(q), ...(ptb != null ? { ptb } : {}), at: s.quoteAt ? day(s.quoteAt) : null, ...(a.profile === 'L' ? { note: a.az > 0 ? L_NOTE : a.note, sus: a.az > 0 } : {}), ...(dl ? { az: null, u: 0, nf: 0, note: dl.short, sus: false, sg: {}, dl } : {}), ...(s.moved ? { mv: mvOf(s.moved) } : {}) })
     ;(details[bucketOf(s.sym)] ??= {})[s.sym] = { models: a.models.map((m) => ({ k: m.k, name: m.name, fam: m.fam, v: r4(m.v), used: m.used, why: m.why })), fams: a.families.map((x) => ({ k: x.k, name: x.name, v: r4(x.v), n: x.n })), profile: s.fair?.profile ?? null, blend: r4(s.fair?.blend), ind: q.industry ?? '',
       src: statementsSource(s), val, bb, bp: programmePanel(s.bp, q), sig, shariah: s.shariah ?? null, pace: pc, ...(dy.steady ? { dy } : {}), ...(sig.debt.on === true ? { debt: debtPanel(s) } : {}), key: keyNumbers(s, tg), ...(tg ? { tg } : {}), years: s.years ?? [],
       ...(s.change ? { ch: { kind: s.change.kind, from: s.change.from, was: s.change.was ?? null, src: s.change.src ?? null, months: monthsSince(s.change.from, s.quoteAt ?? now), cut: changeSentence(s.change, q.description, s.quoteAt ?? now), note: changeNote(s.change) } } : s.checked ? { checked: s.checked } : {}),
-      ...(s.ai ? { ct: contractsPanel(s, members, s.quoteAt ?? now) } : {}), ...(s.treasury ? { tr: treasuryPanel(s) } : {}), ...(PIPELINE.includes(a.profile) ? { sc: cashPanel(s) } : {}), ...(a.profile === 'L' ? { ly: { ...s.sector, ...a.young } } : {}), ...(dl ? {} : { vw: views(s, peers, now) }), ...(s.study ? { study: s.study } : {}), score: Number.isFinite(s.score) ? +s.score.toFixed(1) : null, earn: fin(q.earnings_release_next_date), ...(dl ? { dl } : {}) }
+      ...(s.ai ? { ct: contractsPanel(s, members, s.quoteAt ?? now) } : {}), ...(s.treasury ? { tr: treasuryPanel(s) } : {}), ...(PIPELINE.includes(a.profile) ? { sc: cashPanel(s) } : {}), ...(a.profile === 'L' ? { ly: { ...s.sector, ...a.young } } : {}), ...(vw ? { vw } : {}), ...(s.study ? { study: s.study } : {}), score: Number.isFinite(s.score) ? +s.score.toFixed(1) : null, earn: fin(q.earnings_release_next_date), ...(dl ? { dl } : {}) }
+    const o = stocks.at(-1)
+    secRows.push({ m: o.m, gp: o.gp ?? null, d: o.az > 0 && o.c > 0 && !o.sus ? o.c / o.az - 1 : null, rk, tvs: q.sector ?? null, tvi: q.industry ?? null, kind: vw?.t?.kind ?? null, vv: vw?.t?.v > 0 })
   }
+  const rrg = market?.sectors ? rrgPanel(market.sectors) : null
+  const sectors = sectorsPanel(secRows, { rrg, pe: market?.sectorPe ?? null })
   // the same two lines for the indexes, from 2000 where the series reaches that far
   const idx = market?.idx ? Object.fromEntries(Object.entries(market.idx).map(([k, x]) => { const ms = Object.keys(x.c).filter((m) => m >= '2000-01').sort(); return [k, { name: x.name, src: x.src, ...pace(ms, ms.map((m) => x.c[m]), market.cpi), c: ms.map((m) => r4(x.c[m])) }] })) : null
   // plan B7: the consumer prices from 2000 (the earliest start of any line), so the page can redraw both lines from a later month
@@ -173,17 +182,17 @@ export function buildSnapshot(computed, now = asOfOf(computed), market = null) {
   const funds = computed.funds ? { ...computed.funds, list: computed.funds.list.map(({ bad, top, ...head }) => head) } : null
   for (const f of computed.funds?.list ?? []) (details[bucketOf(`fund:${f.sym}`)] ??= {})[`fund:${f.sym}`] = { bad: f.bad, top: f.top }
   const gone = (computed.gone ?? []).map((r) => { const [x, t] = r.sym.split(':'); return { sym: r.sym, s: t, x, m: 'us', n: r.was ?? r.name ?? '', note: r.short, dl: dlOf(r) } })
-  return { v: 2, builtAt: new Date(now).toISOString(), stocks, details, ...(gone.length ? { gone } : {}), ...(funds ? { funds, shAt: computed.shariahBuilt ?? null } : {}), ...(cpi ? { cpi } : {}), ...(idx ? { idx, cpiSrc: market.cpiSrc, marketAt: market.fetched, race: race(market.ytd) } : {}), ...(computed.rhcompq && !rhPanel(computed.rhcompq.rows).none ? { breadth: rhPanel(computed.rhcompq.rows) } : market?.breadth ? { breadth: { ...breadthPanel(market.breadth), src: market.breadth.src, fetched: market.breadth.fetched } } : {}), ...(market?.sectors ? { rrg: rrgPanel(market.sectors) } : {}), ...(market?.indexes ? { izones: izonesPanel(market.indexes) } : {}), ...(market?.spx && computed.usClose ? { contrib: contribPanel(market.spx, computed.stocks, computed.usClose) } : {}), ...(computed.pring ? { pring: { ...pringPanel(computed.pring.rows), err: computed.pring.meta?.d10err ?? null } } : {}) }
+  return { v: 2, builtAt: new Date(now).toISOString(), stocks, details, ...(gone.length ? { gone } : {}), ...(funds ? { funds, shAt: computed.shariahBuilt ?? null } : {}), ...(cpi ? { cpi } : {}), ...(idx ? { idx, cpiSrc: market.cpiSrc, marketAt: market.fetched, race: race(market.ytd) } : {}), ...(computed.rhcompq && !rhPanel(computed.rhcompq.rows).none ? { breadth: rhPanel(computed.rhcompq.rows) } : market?.breadth ? { breadth: { ...breadthPanel(market.breadth), src: market.breadth.src, fetched: market.breadth.fetched } } : {}), ...(rrg ? { rrg } : {}), sectors, ...(market?.indexes ? { izones: izonesPanel(market.indexes) } : {}), ...(market?.spx && computed.usClose ? { contrib: contribPanel(market.spx, computed.stocks, computed.usClose) } : {}), ...(computed.pring ? { pring: { ...pringPanel(computed.pring.rows), err: computed.pring.meta?.d10err ?? null } } : {}) }
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const [file, sectorFile] = process.argv.slice(2) // sectorFile: azsector/rows (scripts/site/sector.js), optional
   if (!file) { console.error('usage: node scripts/site/snapshot.js <computed.json> [azsector rows.json]'); process.exit(1) }
-  const computed = JSON.parse(fs.readFileSync(file, 'utf8')), sector = sectorFile ? JSON.parse(fs.readFileSync(sectorFile, 'utf8')).rows : {}
-  for (const s of computed.stocks) s.sector = sector[s.sym] ?? null
+  const computed = JSON.parse(fs.readFileSync(file, 'utf8')), rowsFile = sectorFile ? JSON.parse(fs.readFileSync(sectorFile, 'utf8')) : {}, sector = rowsFile.rows ?? {}, sics = rowsFile.sic ?? {}
+  for (const s of computed.stocks) { s.sector = sector[s.sym] ?? null; s.sic = sics[s.sym] ?? null } // sic: every US stock's SEC SIC, as sector.js read it (the Sectors page)
   const studies = JSON.parse(fs.readFileSync(new URL('./data/studies.json', import.meta.url), 'utf8'))
   for (const s of computed.stocks) if (studies[s.sym]) s.study = studies[s.sym]
-  const snap = buildSnapshot(computed, asOfOf(computed), { ...JSON.parse(fs.readFileSync(new URL('./data/market.json', import.meta.url), 'utf8')), ...(fs.existsSync(new URL('./data/breadth.json', import.meta.url)) ? { breadth: JSON.parse(fs.readFileSync(new URL('./data/breadth.json', import.meta.url), 'utf8')) } : {}), sectors: JSON.parse(fs.readFileSync(new URL('./data/sectors.json', import.meta.url), 'utf8')), ...(fs.existsSync(new URL('./data/spx-members.json', import.meta.url)) ? { spx: JSON.parse(fs.readFileSync(new URL('./data/spx-members.json', import.meta.url), 'utf8')) } : {}), ...(fs.existsSync(new URL('./data/indexes.json', import.meta.url)) ? { indexes: JSON.parse(fs.readFileSync(new URL('./data/indexes.json', import.meta.url), 'utf8')) } : {}) })
+  const snap = buildSnapshot(computed, asOfOf(computed), { ...JSON.parse(fs.readFileSync(new URL('./data/market.json', import.meta.url), 'utf8')), ...(fs.existsSync(new URL('./data/breadth.json', import.meta.url)) ? { breadth: JSON.parse(fs.readFileSync(new URL('./data/breadth.json', import.meta.url), 'utf8')) } : {}), sectors: JSON.parse(fs.readFileSync(new URL('./data/sectors.json', import.meta.url), 'utf8')), ...(fs.existsSync(new URL('../../pages/sector-pe.json', import.meta.url)) ? { sectorPe: JSON.parse(fs.readFileSync(new URL('../../pages/sector-pe.json', import.meta.url), 'utf8')) } : {}), ...(fs.existsSync(new URL('./data/spx-members.json', import.meta.url)) ? { spx: JSON.parse(fs.readFileSync(new URL('./data/spx-members.json', import.meta.url), 'utf8')) } : {}), ...(fs.existsSync(new URL('./data/indexes.json', import.meta.url)) ? { indexes: JSON.parse(fs.readFileSync(new URL('./data/indexes.json', import.meta.url), 'utf8')) } : {}) })
   const valued = snap.stocks.filter((o) => o.az > 0).length
   if (snap.stocks.length < 5 || !valued) { console.error(`only ${snap.stocks.length} stocks, ${valued} valued: the computation looks incomplete`); process.exit(1) }
   console.error(`${snap.stocks.length} stocks, ${valued} with an Aziz Value (${snap.stocks.filter((o) => o.sus).length} of them not ranked), ${snap.stocks.filter((o) => o.fav).length} favourites`)

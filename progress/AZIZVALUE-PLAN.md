@@ -178,6 +178,10 @@ then deploy and check the live page.
   the stocks page computes them (read them from the headless run in `compute.cjs`, do not re-implement the rules), a
   "Shariah" panel on the stock's page, a checkbox among the signals, the funds' verdicts, and every "ما ينحكم" kept as
   it is with its reason. Do it right after the debt panel, before any other Part B step.
+- [x] B13 (2026-12-02). A Sectors page after "All stocks": the backtest's 12 groups, each with its stocks, its middle
+  price against Aziz Value, its P/E against its own history where a TradingView series matches, its place in the
+  rotation graph, its valuation rules and the analysts' view; a computed title per section (AZIZVALUE-SITE.md "The
+  Sectors page").
 
 ## Part D: the owner's answers of 2026-12-01 evening (in this order; one heavy job at a time)
 
