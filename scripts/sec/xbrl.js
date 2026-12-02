@@ -76,6 +76,11 @@
 //                   part of what the line is; a company borrowing line filed per member only is added up as a us-gaap
 //                   one is (format 5; the same company's 2023-24 10-Qs file their non-current debt lines per debt type
 //                   only, so a quarter read its convertible notes alone, about 421M of 1.77B).
+// POST-HOC (2026-12-02, after Job B; test/sec-loader-1202b.test.js):
+//   fair value      a label's trailing measurement basis ("Convertible debt measured at fair value", "Ending Balance, Fair
+//                   Value") is left out before the borrowing tests, never the element's name: a lithium developer's 10-Q line
+//                   "Convertible debt measured at fair value (Note 9) | 98,859" (us-gaap:ConvertibleDebtNoncurrent) was never
+//                   read beside its "Convertible debt and conversion feature | 112,608" and "DOE Loan | 1,196,267".
 const NUM = /^-?\d+(\.\d+)?([eE][-+]?\d+)?$/;
 const local = (q) => q.slice(q.indexOf(':') + 1);
 const attr = (s, name) => { const m = new RegExp(`\\b${name.replace(':', '\\:')}="([^"]*)"`).exec(s); return m ? m[1] : null; };
@@ -162,6 +167,10 @@ const DEBT = /\b(debt|borrowings?|notes?( payable)?|term loans?|loans? payable|c
 // a trailing deduction in a label or an element name ("Full Recourse, Less Deferred Financing Costs") is no part of the line
 const LESS = /,?\s+less\s+(unamortized\s+)?(deferred|debt issuance|issuance|financing|discount)\b.*$/i;
 const lineText = (x) => String(x).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().replace(LESS, '');
+// (POST-HOC 2026-12-02) a label's trailing measurement basis ("Convertible debt measured at fair value", "Ending Balance, Fair
+// Value") says how the line is carried, not what it is: left out of a LABEL before the borrowing tests (never of the element's
+// name, so a us-gaap LongTermDebtFairValue disclosure stays out)
+const FV_BASIS = /,?\s+(?:(?:measured|carried|recorded|stated|reported)\s+)?(?:at\s+|under\s+(?:the\s+)?)?fair value(?:\s+option)?$/i;
 const NOT_DEBT = /cash|extinguishment|expense|costs?\b|gain|loss|other than|excluding (long-term )?debt|other liabilities|lease|interest|related part|warrant|derivative|preferred|contingent|tax|pension|due (to|from)|deferred|accrued|issuance cost|discount|receivable|payable to|asset|investment|fair value|securit|available.for.sale|held.to.maturity|loans? (and leases )?receivable|deposit/i;
 const CURRENT = /\bcurrent\b|short-term|commercial paper|within one year/i, NOT_CURRENT = /(net of|less|excluding)\s+(the\s+)?current|non-?current/i;
 const EPS_DILUTED = /diluted/i;
@@ -204,7 +213,7 @@ export function mapElements({ arcs, labels, facts }, readTags = new Set()) {
       out.push({ line: 'revenue_part', target: 'Revenues', element: el, label: t, parent: ps.find((p) => p.kind === 'income' && p.parent && p.weight === 1).parent, how: 'a revenue line added (+1) in the income statement calculation' });
     else if (us.has('USD') && (t = hit(CAPEX, NOT_CAPEX)) && !texts.some((x) => /\bof [A-Z]{2,}\b/.test(x)) && ps.some((p) => p.kind === 'cashflow' && p.weight === -1 && /investing/i.test(`${p.parent} ${lab(p.parent)}`)))
       out.push({ line: 'capex', target: 'PaymentsToAcquirePropertyPlantAndEquipment', element: el, label: t, how: 'subtracted in the cash-flow statement calculation, a purchase of property, plant or equipment' });
-    else if (us.has('USD') && (t = hit(DEBT, NOT_DEBT)) && !texts.some((x) => NOT_DEBT.test(x)) && ps.some((p) => p.kind === 'balance' && p.parent && /liabilit/i.test(`${p.parent} ${lab(p.parent)}`))) {
+    else if (us.has('USD') && !NOT_DEBT.test(words) && (t = (texts.map((x) => x.replace(FV_BASIS, '')).find((x) => DEBT.test(x) && !NOT_DEBT.test(x)))) && !texts.some((x) => NOT_DEBT.test(x.replace(FV_BASIS, ''))) && ps.some((p) => p.kind === 'balance' && p.parent && /liabilit/i.test(`${p.parent} ${lab(p.parent)}`))) {
       const parents = ps.filter((p) => p.kind === 'balance' && p.parent).map((p) => p.parent), plab = parents.map(lab).join(' ');
       const current = parents.includes('us-gaap:LiabilitiesNoncurrent') ? false : parents.includes('us-gaap:LiabilitiesCurrent') || /^(total )?current liabilities/i.test(plab) || (CURRENT.test(t) && !NOT_CURRENT.test(t));
       // a line under a debt total is part of it: skipped (the total stands for it)
