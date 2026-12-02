@@ -298,3 +298,14 @@ can take weeks; with the paid add-on (500 calls a day) all of Part A fits in two
      (e.g. percentiles instead of the extreme, or drop months with trough earnings), and extend the history further
      back; (c) why some stocks rest on one model only ($MU: semiconductors use gross profit against its own history,
      rule S): show the reason clearly on the page, and re-check the choice.
+- Tweets (the owner, 2026-12-02), for Sunday and after:
+  1. FIRST on Sunday: a tweet with a picture on dividend growth. (a) US companies that have raised their dividend 50
+     years or more, each streak taken from the company's OWN dividend release (its 8-K: "Nth consecutive annual
+     increase"), never from memory or a third-party list; (b) the ones on the way: 5 to 10 straight years of increases,
+     computed from the SEC statements' dividends a share (scripts/site/dividend.js data). For each: streak, yield,
+     payout ratio, and the site's own Shariah verdict. Two verifiers before saving, as the tweets page's rules say.
+  2. After the site is finished: company cards for tweets showing each stock's AzizValue against its price.
+  3. Quadrant scatter charts for tweets, in the style of two references he sent: a bold title, two crossing axes with
+     arrow labels at each end, a short grey caption in each corner quadrant, each point a small icon or round photo
+     with a label (name + figures), a one-line footnote on what the axes mean. Charts follow the five-c-charts skill
+     (CLAUDE.md); only the hand-drawn tweet cards keep their own look.
