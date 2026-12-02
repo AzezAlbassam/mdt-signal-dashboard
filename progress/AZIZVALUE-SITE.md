@@ -460,7 +460,7 @@ that). Next: fresh quotes in a daily run; the page's other analyses (projection,
 
 Every update and every fresh run, all in the repository folder that builds the snapshot (C4 counts, 25f8b86):
 - The golden checks: validate.js's line "golden: 30 stocks (30 all pass), 300 facts: 300 pass, 0 fail"; the foreign
-  line "golden: ..." of step 3 in full; `grep -c "reader error" <out>/foreign.json` = 0.
+  line "golden: ..." of step 3 in full; the line before it ends in "reader errors 0" (= `grep -c "reader error" <out>/foreign.json`).
 - The Shariah parity check of step 3: "No difference" (975 stocks, 486 stock calculators, 40 funds, 27 fund calculators).
 - `npm test` (1,069 tests), and `NODE_PATH=$(npm root -g) node test/pages/azizvalue-check.cjs` (370 checks, every line
   ending ": ok"; it builds its own fixture page, so it does not need the snapshot).

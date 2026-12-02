@@ -988,14 +988,17 @@ export function checkGolden(s, g) {
 }
 
 // ---- the run ----
-export function fredGetter() {
+export function fredGetter(
+  fetch = (url) => execFileSync('curl', ['-s', '--fail', '--max-time', '60', url], { maxBuffer: 1 << 26 }).toString(), // no contact header: it is SEC's
+  wait = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms),
+) {
   const memo = new Map();
   return (url) => {
     // 2026-12-02 (C4): a timeout used to read as one company's "reader error" and drop it from the site quietly; now three
-    // tries, then the whole run stops (the "FRED series" message is rethrown by main)
+    // tries, then the whole run stops (the "FRED series" message is rethrown by main; test/sec-foreign-fred.test.js)
     for (let i = 0; !memo.has(url); i++) {
-      try { memo.set(url, execFileSync('curl', ['-s', '--fail', '--max-time', '60', url], { maxBuffer: 1 << 26 }).toString()); } // no contact header: it is SEC's
-      catch (e) { if (i === 2) throw new Error(`FRED series ${url} did not answer after 3 tries: ${e.message.split('\n')[0]}`); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5000 * (i + 1)); }
+      try { memo.set(url, fetch(url)); }
+      catch (e) { if (i === 2) throw new Error(`FRED series ${url} did not answer after 3 tries: ${e.message.split('\n')[0]}`); wait(5000 * (i + 1)); }
     }
     return memo.get(url);
   };
@@ -1018,7 +1021,7 @@ function main() {
   const summary = {}, syms = Object.entries(index).filter(([, r]) => r.type === 'foreign');
   for (const [k, [sym, row]] of syms.entries()) {
     let r;
-    try { r = one(row.cik); } catch (e) { if (/SEC (refused|did not answer)|FRED series/.test(e.message)) throw e; r = { freq: null, reason: `reader error: ${e.message}`, s: null }; }
+    try { r = one(row.cik); } catch (e) { if (/SEC (refused|did not answer)|FRED series|Command failed: curl/.test(e.message)) throw e; r = { freq: null, reason: `reader error: ${e.message}`, s: null }; }
     const file = sym.replace(/[^A-Za-z0-9._-]/g, '_') + '.json';
     writeFileSync(`${out}/foreign/${file}`, JSON.stringify({ sym, at, freq: r.freq, reason: r.reason, ...(r.foreign ? { foreign: r.foreign } : {}), ...(r.s ?? {}) }));
     const site = (r.freq === 'quarterly' || r.freq === 'half-year') && !r.reason; // (POST-HOC 2026-12-02: half years too)
@@ -1033,7 +1036,7 @@ function main() {
   for (const [t, g] of Object.entries(golden)) { const r = one(g.cik); gOut[t] = r.s ? checkGolden(r.s, g) : [{ ok: false, why: r.reason }]; }
   writeFileSync(`${out}/golden-foreign.json`, JSON.stringify(gOut, null, 1));
   const n = (f) => Object.values(summary).filter(f).length;
-  console.error(`\n${syms.length} foreign filers: on the site (quarterly, every check passed) ${n((x) => x.site)}, quarterly not on the site ${n((x) => x.freq === 'quarterly' && !x.site)}, half-year ${n((x) => x.freq === 'half-year')}, none ${n((x) => !x.freq)}`);
+  console.error(`\n${syms.length} foreign filers: on the site (quarterly, every check passed) ${n((x) => x.site)}, quarterly not on the site ${n((x) => x.freq === 'quarterly' && !x.site)}, half-year ${n((x) => x.freq === 'half-year')}, none ${n((x) => !x.freq)}, reader errors ${n((x) => x.reason?.startsWith('reader error'))}`);
   console.error(`golden: ${Object.entries(gOut).map(([t, rs]) => `${t} ${rs.filter((x) => x.ok).length}/${rs.length}`).join(', ')}`);
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) main();
