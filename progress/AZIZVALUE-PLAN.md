@@ -309,3 +309,8 @@ can take weeks; with the paid add-on (500 calls a day) all of Part A fits in two
      arrow labels at each end, a short grey caption in each corner quadrant, each point a small icon or round photo
      with a label (name + figures), a one-line footnote on what the axes mean. Charts follow the five-c-charts skill
      (CLAUDE.md); only the hand-drawn tweet cards keep their own look.
+- Pring and $RHCOMPQ long history (the owner, 2026-12-02): he takes a StockCharts free trial, sends the longest history
+  of both charts (!PRBFISH and $RHCOMPQ), then cancels; the daily reading continues as now. Sunday: ingest it into
+  azpring / azrhcompq with its source named. A data download (CSV), if StockCharts offers one, is exact and preferred;
+  values read from screenshots are marked as read from the image, never mixed silently with exact readings, and checked
+  against the saved exact days where they overlap. Nothing estimated to fill a gap.
