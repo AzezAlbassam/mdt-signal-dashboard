@@ -2,8 +2,8 @@
 
 Protocol: `PROTOCOL-INDEX-ZONES.md`, committed in 3d2f880 (2026-12-01) before any result on real data. Code and tests:
 `scripts/site/zones-index.js`, `test/site-index-zones.test.js`, committed in f55027e and tested on synthetic data only.
-This is the first run on real data, 2026-12-02. Nothing in the protocol or the rules was changed after the results were
-seen: there is no POST-HOC change in this run.
+This is the first run on real data, 2026-12-02. Nothing in the protocol or the rules (Z1-Z8) was changed after the
+results were seen. One POST-HOC change to the page's wording, not to any number, is listed at the end.
 
 ## Data (read 2026-12-02)
 
@@ -24,11 +24,14 @@ The rule (section 3) is unchanged; only the guess of its first month was off. Te
 
 ## Today (the boxes of December 2026, from closes to November 2026)
 
-| Index | November 2026 close | Zone | Accumulation top | Deep accumulation top | Risk bottom | High risk bottom |
+| Index | November 2026 close | Zone | Accumulation top (close above it by) | Deep accumulation top | Risk bottom (above the close by) | High risk bottom |
 |---|---|---|---|---|---|---|
-| S&P 500 | 7,344.73 | between the zones | 6,210.5 (15.4% lower) | 4,657.9 | 9,100.2 (23.9% higher) | 10,920 |
-| Nasdaq-100 | 27,065.43 | between the zones | 24,579 (9.2% lower) | 18,434 | 36,384 (34.4% higher) | 43,661 |
-| Nasdaq Composite | 24,479.21 | between the zones | 21,804 (10.9% lower) | 16,353 | 31,573 (29.0% higher) | 37,887 |
+| S&P 500 | 7,344.73 | between the zones | 6,210.5 (18.3%) | 4,657.9 | 9,100.2 (23.9%) | 10,920 |
+| Nasdaq-100 | 27,065.43 | between the zones | 24,579 (10.1%) | 18,434 | 36,384 (34.4%) | 43,661 |
+| Nasdaq Composite | 24,479.21 | between the zones | 21,804 (12.3%) | 16,353 | 31,573 (29.0%) | 37,887 |
+
+The page's titles say the same, rounded: "The S&P 500 closed Nov 2026 between its zones, 18% above accumulation and 24% under
+risk"; the Nasdaq-100 10% and 34%; the Nasdaq Composite 12% and 29%.
 
 Readings in November 2026: S&P 500 5.1% under its real peak (7,736) and 1.9% over its 10-year growth path (7,204.6);
 Nasdaq-100 11.6% under (30,616) and 6.0% under the path (28,803); Nasdaq Composite 9.9% under (27,160) and 2.1% under
@@ -149,3 +152,11 @@ The full lines (close, box edge, both outcomes for every entry) are the output o
 As in section 7 of the protocol: prices without dividends; the current CPI vintage, not the one known at the time; the
 three indexes overlap; entries close in time share their outcomes; 24 readings. Not a forecast and not a
 recommendation: the page says how the zones behaved in the past.
+
+## POST-HOC changes (after the results were seen)
+
+1. 2026-12-02, the page only (`site/azizvalue.template.html`, the zones table): a zone that was never entered (high
+   risk on the S&P 500) showed "not yet" under 12 and 36 months, which reads as if entries were waiting for their
+   outcome. It now says "no entry"; "not yet" stays for entries whose 12 or 36 months have not passed. Found on the
+   first real-data screenshot; the synthetic data had no zone without an entry. No number, rule or reading changed.
+   A browser check was added (`test/pages/azizvalue-check.cjs`).

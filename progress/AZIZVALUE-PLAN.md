@@ -79,7 +79,7 @@ forward P/E line grows from our own daily record, `azfwd`).
 Each step: rules in the header first, unit tests with hand-worked numbers, the browser check, a look at real stocks,
 then deploy and check the live page.
 
-- [ ] B1. Index zones with their test on past years (his #10). Zones for the S&P 500, the Nasdaq-100 and the Nasdaq
+- [x] B1 (2026-12-02). Index zones with their test on past years (his #10). Zones for the S&P 500, the Nasdaq-100 and the Nasdaq
   Composite from two readings that need prices only: how far the index is under its inflation-adjusted peak, and how
   far it is from its own 10-year growth path. Each month's zone is computed ONLY from the months before it (no
   hindsight), drawn as large boxes on the chart, with a table: how many times price entered each zone, and what it did
@@ -97,6 +97,14 @@ then deploy and check the live page.
   tables, verdicts and entry lists for RESULTS-INDEX-ZONES.md (fixes after that are POST-HOC there); then the rebuild
   (snapshot.js picks up indexes.json), seal and push. The site/snapshot document was 626 KB on 2026-12-01; the zones
   add about 65 KB (limit 900 KB).
+  2026-12-02: RUN ON REAL DATA (RESULTS-INDEX-ZONES.md; protocol unchanged; one POST-HOC wording fix on the page, a
+  zone never entered said "not yet"). SP:SPX 1871-02.., NDX 1985-01.., IXIC 1971-02.. to 2026-11, FRED CPI to 2026-10,
+  in the public scripts/site/data/indexes.json. No zone passes "works" (2 of 3 indexes better at both horizons):
+  accumulation MIXED (S&P 500 better at 12 and 36 months, p 0.0375 and 0.0002; the Nasdaqs not), deep accumulation
+  DOES NOT WORK, risk and high risk MIXED (36-month passes from the 1999-2000 top only). Today all three are between
+  the zones (S&P 500 18% above accumulation, 24% under risk). The S&P 500 recount (28 entries, 178 months) matched a
+  separate script written from the protocol text, and the chart's 28 numbered dots. To refresh: the three calls again,
+  ingest, rebuild.
 - [ ] B2. The rotation graph of the sectors (needs A5). The JdK RS-Ratio and RS-Momentum formulas are StockCharts'
   own and unpublished: ours is an approximation, written on the page (relative strength against SPY, smoothed, set
   around 100; its rate of change, set around 100), with the four quadrants and a tail of weeks.
