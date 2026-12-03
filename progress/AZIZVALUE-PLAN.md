@@ -322,3 +322,11 @@ can take weeks; with the paid add-on (500 calls a day) all of Part A fits in two
   32.93. Fix on Sunday: (a) part A must store the screenshot byte-exact (one write, no re-encoding; check its size and
   CRC before writing), or (b) let B save a header reading without the image check, with the image kept for missed days
   only. Decide with evidence; part A re-reads missed days within 30 days, so nothing is lost meanwhile.
+- $SPMO (the owner, 2026-12-03; he calls it a dream fund, but the site marks it not compliant: many banks, 8% to purify):
+  1. Check the site's holdings of $SPMO against Invesco's own complete holdings file of 1 Dec 2026, saved in
+     data/inbox/spmo-holdings-2026-12-01.xlsx. Any difference is a fault in our fund data: find and fix the cause.
+  2. A table of every diversified ETF whose annualized return is close to $SPMO's or higher (10Y 19.18%, 5Y 17.37%,
+     3Y 35.34% at NAV per Invesco), beside SPY and QQQ: 3Y/5Y/10Y/since-inception annualized returns from each
+     issuer's own site read that day, fees, holdings count, and the site's Shariah verdict and purification for each.
+  3. Add every fund and stock of his watchlist screenshots that the site lacks (the names are in the private DB, doc
+     meta/sunday-1206, never in this public file).
