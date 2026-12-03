@@ -314,3 +314,11 @@ can take weeks; with the paid add-on (500 calls a day) all of Part A fits in two
   azpring / azrhcompq with its source named. A data download (CSV), if StockCharts offers one, is exact and preferred;
   values read from screenshots are marked as read from the image, never mixed silently with exact readings, and checked
   against the saved exact days where they overlap. Nothing estimated to fill a gap.
+- Pring fault found 2026-12-03 04:17 (Sunday, first): the Mac's readings arrive with the header figures right (1 Dec:
+  Pring −12.7, RHCOMPQ 32.93; 2 Dec: Pring −13.4, RHCOMPQ 40.98) but the images unusable: 1 Dec's two base64 PNGs fail
+  their CRC (a chunked write on the Mac side, 47 versions; 30 Nov's is broken the same way), and 2 Dec's are re-encoded
+  to a 64-colour palette, so pring.js finds no chart panel. Nothing was saved to azpring/azrhcompq; the documents are
+  marked ingested with the reasons. Also: 2 Dec's header gives RHCOMPQ's previous close as 36.96 against 1 Dec's own
+  32.93. Fix on Sunday: (a) part A must store the screenshot byte-exact (one write, no re-encoding; check its size and
+  CRC before writing), or (b) let B save a header reading without the image check, with the image kept for missed days
+  only. Decide with evidence; part A re-reads missed days within 30 days, so nothing is lost meanwhile.
