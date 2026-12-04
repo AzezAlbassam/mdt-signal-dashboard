@@ -1,0 +1,39 @@
+{
+ "kind": "bars",
+ "tag": "<bdi>SPMO</bdi> مع <bdi>22</bdi> صندوق مشهور",
+ "title": {
+  "pre": "في <bdi>5</bdi> سنين ما سبقه ",
+  "em": "إلا صناديق الرقائق",
+  "post": ""
+ },
+ "sub": "كم طلع سعر كل صندوق في <bdi>5</bdi> سنين · وفي <bdi>2022</bdi> لما طاحت التقنية نزل <bdi>SPMO</bdi> <bdi>12%</bdi> بس، و <bdi>QQQ</bdi> نزل <bdi>33%</bdi>",
+ "unit": "+",
+ "suffix": "%",
+ "bars": [
+  {
+   "label": "QQQ",
+   "value": 72
+  },
+  {
+   "label": "XLK",
+   "value": 98
+  },
+  {
+   "label": "SPMO",
+   "value": 105,
+   "hi": true
+  },
+  {
+   "label": "SOXX",
+   "value": 149
+  },
+  {
+   "label": "SMH",
+   "value": 206
+  }
+ ],
+ "foot": "إقفال <bdi>3</bdi> ديسمبر <bdi>2026</bdi> · بدون التوزيعات · مو توصية",
+ "source": "TradingView get_symbol_data_batch Perf.5Y fetched 2026-12-04 03:40 UTC (3 Dec 2026 closes), price return: QQQ 71.77, XLK 98.42, SPMO 105.29, SOXX 148.63, SMH 205.90. 2022 from TradingView 1M bars: SPMO 56.78/64.52-1 = -12.0%; QQQ 266.28/397.85-1 = -33.1%.",
+ "logo": "invesco",
+ "icon": "market"
+}
