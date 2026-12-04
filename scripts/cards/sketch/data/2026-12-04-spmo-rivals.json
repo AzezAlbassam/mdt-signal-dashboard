@@ -2,7 +2,7 @@
  "kind": "bars",
  "tag": "<bdi>SPMO</bdi> مع <bdi>22</bdi> صندوق مشهور",
  "title": {
-  "pre": "في <bdi>5</bdi> سنين ما سبقه ",
+  "pre": "في <bdi>5</bdi> سنين ما سبقه بوضوح ",
   "em": "إلا صناديق الرقائق",
   "post": ""
  },
@@ -12,28 +12,28 @@
  "bars": [
   {
    "label": "QQQ",
-   "value": 72
+   "value": 75
   },
   {
    "label": "XLK",
-   "value": 98
+   "value": 102
   },
   {
    "label": "SPMO",
-   "value": 105,
+   "value": 108,
    "hi": true
   },
   {
    "label": "SOXX",
-   "value": 149
+   "value": 153
   },
   {
    "label": "SMH",
-   "value": 206
+   "value": 212
   }
  ],
- "foot": "إقفال <bdi>3</bdi> ديسمبر <bdi>2026</bdi> · بدون التوزيعات · مو توصية",
- "source": "TradingView get_symbol_data_batch Perf.5Y fetched 2026-12-04 03:40 UTC (3 Dec 2026 closes), price return: QQQ 71.77, XLK 98.42, SPMO 105.29, SOXX 148.63, SMH 205.90. 2022 from TradingView 1M bars: SPMO 56.78/64.52-1 = -12.0%; QQQ 266.28/397.85-1 = -33.1%.",
+ "foot": "إقفال <bdi>3</bdi> ديسمبر <bdi>2021</bdi> و<bdi>2026</bdi> · بدون التوزيعات · مو توصية",
+ "source": "Close to close, 3 Dec 2021 to 3 Dec 2026, price only, TradingView 1W/1D bars re-fetched by verifier A on 2026-12-04: QQQ 383.13->672.16 (+75.4%), XLK 82.565->167.09 (+102.4%), SPMO 62.9198->130.73 (+107.8%), SOXX 58.271->147.30 (+152.8%), SMH 150.575->469.17 (+211.6%); IGM 70.3685->146.16 (+107.7%, level with SPMO). (TradingView Perf.5Y, first used, measures from the 3 Dec 2021 OPEN.) 2022 from TradingView 1M bars: SPMO 56.78/64.52-1 = -12.0%; QQQ 266.28/397.85-1 = -33.1% (both verifiers).",
  "logo": "invesco",
  "icon": "market"
 }
