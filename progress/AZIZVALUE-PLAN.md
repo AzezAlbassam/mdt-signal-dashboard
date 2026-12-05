@@ -330,3 +330,11 @@ can take weeks; with the paid add-on (500 calls a day) all of Part A fits in two
      issuer's own site read that day, fees, holdings count, and the site's Shariah verdict and purification for each.
   3. Add every fund and stock of his watchlist screenshots that the site lacks (the names are in the private DB, doc
      meta/sunday-1206, never in this public file).
+- Pring, more evidence for Sunday (checked 2026-12-05 15:58 UTC; this session's scheduled runs of 4-5 Dec were delayed
+  by worker restarts and handled together): 3 Dec arrived with a VALID Pring image (CRC ok, 256-colour palette) but
+  pring.js refused it: "month gridlines do not sit on their first trading days when the last dash is 2026-12-03 (3.3 px
+  off)". 3 Dec has no RHCOMPQ image. 4 Dec (Friday) has no reading at all (the Mac's Saturday runs did not write).
+  RHCOMPQ figures disagree across days: 2 Dec doc close 40.98 with prev 36.96; 3 Dec doc close 36.96 with prev 44.36:
+  the Mac may be reading the wrong day (off by one) on $RHCOMPQ. Header figures: 3 Dec Pring −13.3, RSI 20.98.
+- Missed while paused, to run on Sunday: the weekly Shariah refresh (fired Fri 22:17 UTC, not run: heavy), and the
+  investor-portfolio check of 4 Dec (13F season is quiet; the daily run on Sunday covers it).
