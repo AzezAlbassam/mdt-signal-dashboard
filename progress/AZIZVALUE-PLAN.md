@@ -338,3 +338,15 @@ can take weeks; with the paid add-on (500 calls a day) all of Part A fits in two
   the Mac may be reading the wrong day (off by one) on $RHCOMPQ. Header figures: 3 Dec Pring −13.3, RSI 20.98.
 - Missed while paused, to run on Sunday: the weekly Shariah refresh (fired Fri 22:17 UTC, not run: heavy), and the
   investor-portfolio check of 4 Dec (13F season is quiet; the daily run on Sunday covers it).
+- New site features the owner asked for (2026-12-05), from screenshots of another app he likes:
+  1. A stock card like "Earnings Hub": logo, name, rank, price and change (and after-hours), a one-letter score
+     box, a row of key figures (market value, P/E, forward P/E, P/S, revenue TTM with growth, EPS TTM with growth),
+     tabs (Earnings, Info, Feed, Risk, Analysts, News), and a quarterly bar chart of revenue or EPS, actual beside the
+     estimate, estimates shaded for the coming quarters, with 4Y / 10Y / Max and "hide estimates" switches. Our version
+     uses our own data (SEC statements, our Aziz Value) and follows the five-c-charts skill; estimates only from a
+     source read that day (TradingView), labelled as estimates.
+  2. A "Market cap" list: every company ranked by market value, logo, ticker, name and value in $T/$B, with a
+     "view more" button; private companies the site already values ($SPCX, $ANT) shown and marked as such.
+  3. More stocks and funds for his list (names in the private DB, meta/sunday-1206).
+- Sunday order (the owner, 2026-12-05): start at 04:01 Riyadh and do not stop; Opus does the work, then the owner
+  switches to Fable for a full review of the site.
