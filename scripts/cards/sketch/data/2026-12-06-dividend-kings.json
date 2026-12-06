@@ -1,0 +1,90 @@
+{
+ "kind": "story",
+ "dense": true,
+ "tag": "ملوك التوزيعات",
+ "title": {
+  "pre": "ترفع توزيعها كل سنة ",
+  "em": "من <bdi>50</bdi> سنة وفوق",
+  "post": ""
+ },
+ "sub": "كم سنة ورا بعض رفعت توزيعها، وكم تعطيك اليوم",
+ "hero": {
+  "value": "70",
+  "label": "سنة و <bdi>PG</bdi> ترفع توزيعها، ولا وقفت ولا سنة",
+  "tone": "up"
+ },
+ "rows": [
+  {
+   "t": "PG",
+   "name": "",
+   "logo": "procter-and-gamble",
+   "chip": "جائز بالتطهير",
+   "tone": "up",
+   "big": "70",
+   "bl": "سنة",
+   "note": "العائد <bdi>2.4%</bdi> · توزع <bdi>65%</bdi> من أرباحها"
+  },
+  {
+   "t": "KO",
+   "name": "",
+   "logo": "coca-cola",
+   "chip": "جائز بالتطهير",
+   "tone": "up",
+   "big": "64",
+   "bl": "سنة",
+   "note": "العائد <bdi>2.2%</bdi> · توزع <bdi>62%</bdi> من أرباحها"
+  },
+  {
+   "t": "JNJ",
+   "name": "",
+   "logo": "johnson-and-johnson",
+   "chip": "جائز بالتطهير",
+   "tone": "up",
+   "big": "64",
+   "bl": "سنة",
+   "note": "العائد <bdi>2.0%</bdi> · توزع <bdi>80%</bdi> من أرباحها *"
+  },
+  {
+   "t": "PEP",
+   "name": "",
+   "logo": "pepsico",
+   "chip": "جائز بالتطهير",
+   "tone": "up",
+   "big": "54",
+   "bl": "سنة",
+   "note": "العائد <bdi>4.2%</bdi> · توزع <bdi>73%</bdi> من أرباحها"
+  },
+  {
+   "t": "ABT",
+   "name": "",
+   "logo": "abbott",
+   "chip": "جائز بالتطهير",
+   "tone": "up",
+   "big": "54",
+   "bl": "سنة",
+   "note": "العائد <bdi>2.4%</bdi> · توزع <bdi>94%</bdi> من أرباحها *"
+  },
+  {
+   "t": "KMB",
+   "name": "",
+   "logo": "kimberly-clark",
+   "chip": "ما ينحكم",
+   "tone": "ink",
+   "big": "54",
+   "bl": "سنة",
+   "note": "العائد <bdi>4.6%</bdi> · توزع <bdi>51%</bdi> من أرباحها *"
+  },
+  {
+   "t": "NUE",
+   "name": "",
+   "logo": "nucor",
+   "chip": "جائز بالتطهير",
+   "tone": "up",
+   "big": "53",
+   "bl": "سنة",
+   "note": "العائد <bdi>0.8%</bdi> · توزع <bdi>14%</bdi> من أرباحها"
+  }
+ ],
+ "foot": "إقفال <bdi>4</bdi> ديسمبر <bdi>2026</bdi> · مو توصية · * أرباحها الأخيرة فيها بند لمرة وحدة",
+ "source": "Streak: each company's own SEC filing (8-K EX-99 press releases; KO from its 10-K filed 2026-02-20). Yield: last 4 quarters' dividends a share (SEC 10-K/10-Q, the site's statements out-6) / TradingView close 4 Dec 2026. Payout: same dividends / last 4 quarters' diluted EPS (SEC). Shariah: AzizValue snapshot (shAt 2026-12-01). See the tweet doc's facts. | Verifiers A and B 2026-12-06: streaks confirmed from the companies' own filings; KMB yield 4.65% -> 4.6%; JNJ, KMB, ABT payout distorted by one-off items (marked *)."
+}
