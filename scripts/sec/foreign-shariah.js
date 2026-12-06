@@ -523,7 +523,7 @@ export function foreignInputs(cik, sub, cf, { get, fx, avgYield, today = new Dat
   if (fxFlow == null || fxBs == null) return { ...base, foreignError: `no ${ccy} rate on FRED for ${start} to ${endReported}` };
   // interest: a line some document prints in its income statement or its notes, never in a cash-flow statement (where
   // interest income is an adjustment: a table that also holds operating cash flow or capital expenditure)
-  const CF = new Set(['ocf', 'capex', 'capex_intangible']);
+  const CF = new Set(['ocf', 'capex', 'capex_all', 'capex_software', 'capex_intangible']); // (the capex lines of POST-HOC 2026-12-06 too)
   const inPL = (f) => f && docs.some((d) => d.facts.some((y) => y.concept === f.concept && snap(y.end) === f.end && (f.derived ? y.months > 3 : y.months === f.months)
     && !d.facts.some((z) => z.table === y.table && CF.has(z.concept))));
   const pick = (c) => { const f = at(c); return inPL(f) && f.value >= 0 ? f : null; };

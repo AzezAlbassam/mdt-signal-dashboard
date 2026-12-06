@@ -199,7 +199,9 @@
         { "field": "net_income", "period": "H1 2026", "end": "2026-06-30", "value": 6664000000, "unit": 1000000, "where": "the same statement | '– attributable to owners of Rio Tinto (net earnings) 6,664 4,528' | 2026" },
         { "field": "eps", "period": "H1 2026", "end": "2026-06-30", "value": 4.063, "where": "the same statement | 'Diluted earnings per share 406.3 c 276.5 c' (cents) | 2026" },
         { "field": "net_income", "period": "H2 2025", "end": "2025-12-31", "value": 5438000000, "unit": 1000000, "where": "the 20-F for 2025 (accession 0001628280-26-009531), ifrs-full:ProfitLossAttributableToOwnersOfParent 9,966 (US$m) less H1 2025's 4,528 in the H1 2026 statement above" },
-        { "field": "eps", "period": "H2 2025", "end": "2025-12-31", "value": 3.319, "where": "the same 20-F's diluted EPS 6.084 (608.4 c) less H1 2025's 2.765 above (the half's count is its own, so 0.0051 allows it)" }
+        { "field": "eps", "period": "H2 2025", "end": "2025-12-31", "value": 3.319, "where": "the same 20-F's diluted EPS 6.084 (608.4 c) less H1 2025's 2.765 above (the half's count is its own, so 0.0051 allows it)" },
+        { "field": "cfo", "period": "H1 2026", "end": "2026-06-30", "value": 9173000000, "unit": 1e6, "where": "https://www.sec.gov/Archives/edgar/data/863064/000162828026050377/rio-20260630_d2.htm | consolidated cash flow statement, US$m | 'Net cash generated from operating activities 9,173 6,924' (added 2026-12-06)" },
+        { "field": "capex", "period": "H1 2026", "end": "2026-06-30", "value": 5947000000, "unit": 1e6, "where": "the same statement | 'Purchases of property, plant and equipment and intangible assets (b) ( 5,947 ) ( 4,734 )'" }
       ]
     },
     "GFS": {
@@ -210,7 +212,10 @@
         { "field": "eps", "period": "Q3 2026", "end": "2026-09-30", "value": -0.49, "where": "the same statement | 'Diluted $ ( 0.49 ) $ 0.44 $ — $ 1.23'" },
         { "field": "diluted_shares", "period": "Q3 2026", "end": "2026-09-30", "value": 551000000, "unit": 1000000, "where": "the same statement | 'Weighted average ordinary shares outstanding: ... Diluted 551 559 552 557'" },
         { "field": "eps", "period": "Q2 2026", "end": "2026-06-30", "value": 0.3, "where": "https://www.sec.gov/Archives/edgar/data/1709048/000170904826000219/gfs-20260630_d2.htm | the same statement for Q2 | 'Diluted $ 0.30 $ 0.41 $ 0.48 $ 0.79'" },
-        { "field": "diluted_shares", "period": "Q2 2026", "end": "2026-06-30", "value": 556000000, "unit": 1000000, "where": "the same Q2 statement | 'Diluted 556 557 558 557'" }
+        { "field": "diluted_shares", "period": "Q2 2026", "end": "2026-06-30", "value": 556000000, "unit": 1000000, "where": "the same Q2 statement | 'Diluted 556 557 558 557'" },
+        { "field": "cfo", "period": "Q3 2026", "end": "2026-09-30", "value": 341000000, "unit": 1e6, "where": "https://www.sec.gov/Archives/edgar/data/1709048/000170904826000259/globalfoundries3q2026earni.htm | condensed consolidated statements of cash flows, in millions | 'Net cash provided by operating activities $ 341 $ 595' (added 2026-12-06, the 6-K capex round)" },
+        { "field": "capex", "period": "Q3 2026", "end": "2026-09-30", "value": 301000000, "unit": 1e6, "where": "the same statement | 'Purchases of property, plant and equipment and intangible assets $ (301) $ (189)'" },
+        { "field": "capex", "period": "Q2 2026", "end": "2026-06-30", "value": 411000000, "unit": 1e6, "where": "https://www.sec.gov/Archives/edgar/data/1709048/000170904826000218/globalfoundries2q2026earni.htm | condensed consolidated statements of cash flows | 'Purchases of property, plant and equipment and intangible assets $ (411) $ (159)'" }
       ]
     },
     "EQX": {
@@ -243,7 +248,80 @@
         { "field": "eps", "period": "Q3 2026", "end": "2026-09-30", "value": -0.32, "where": "the same statement | 'Diluted net income (loss) per share $ (0.32) $ (0.01) $ (3.13) $ 1.55'" },
         { "field": "diluted_shares", "period": "Q3 2026", "end": "2026-09-30", "value": 42324613, "where": "the same statement | 'Diluted weighted-average shares used to compute net income (loss) per share 42,324,613 55,651,271 47,165,694 58,686,501'" },
         { "field": "net_income", "period": "Q4 2025", "end": "2025-12-31", "value": -40234000, "unit": 1000, "where": "https://www.sec.gov/Archives/edgar/data/1576789/000162828026014406/fourthquarterandfullyear20.htm | the Q4 2025 statement | 'Net income (loss) $ (40,234) $ 48,024 $ 50,646 $ 138,322'" },
-        { "field": "eps", "period": "Q4 2025", "end": "2025-12-31", "value": -0.73, "where": "the same statement | 'Diluted net income (loss) per share $ (0.73) $ 0.80 $ 0.88 $ 2.36'" }
+        { "field": "eps", "period": "Q4 2025", "end": "2025-12-31", "value": -0.73, "where": "the same statement | 'Diluted net income (loss) per share $ (0.73) $ 0.80 $ 0.88 $ 2.36'" },
+        { "field": "cfo", "period": "Q3 2026", "end": "2026-09-30", "value": 78282000, "unit": 1e3, "where": "https://www.sec.gov/Archives/edgar/data/1576789/000162828026072477/thirdquarter2026results.htm | condensed consolidated statements of cash flows, in thousands | 'Net cash provided by operating activities 78,282 128,699 212,372 424,525' (added 2026-12-06, the 6-K capex round)" },
+        { "field": "capex", "period": "Q3 2026", "end": "2026-09-30", "value": 3811000, "unit": 1e3, "where": "the same statement | 'Purchase of property and equipment and lease prepayment (3,560)' plus 'Capitalization of internal use of software (251)'" }
+      ]
+    },
+    "BIDU": {
+      "cik": "0001329099", "ccy": "CNY", "ads": 8,
+      "values": [
+        { "field": "cfo", "period": "Q3 2026", "end": "2026-09-30", "value": 2778000000, "unit": 1e6, "where": "https://www.sec.gov/Archives/edgar/data/1329099/000119312526462286/d767848dex991.htm | condensed consolidated statements of cash flows, RMB millions, the 'Baidu, Inc.' column (beside 'Baidu excl. iQIYI' and 'iQIYI') | 'Net cash provided by (used in) operating activities 1,523 (267) 1,256 3,096 340 3,436 2,613 165 2,778 389 25 414' (added 2026-12-06)" },
+        { "field": "capex", "period": "Q3 2026", "end": "2026-09-30", "value": 7349000000, "unit": 1e6, "where": "the same table | 'Less: Capital expenditures (3,378) (23) (3,401) (11,370) (20) (11,390) (7,307) (42) (7,349) ...'" }
+      ]
+    },
+    "AEM": {
+      "cik": "0000002809", "ccy": "USD", "ads": 1,
+      "values": [
+        { "field": "cfo", "period": "Q3 2026", "end": "2026-09-30", "value": 1755015000, "unit": 1e3, "where": "https://www.sec.gov/Archives/edgar/data/2809/000110465926121185/tm2628539d1_ex99-1.htm | free cash flow reconciliation, in thousands | 'Cash provided by operating activities $ 1,755,015 $ 1,815,875 $ 5,245,003 $ 4,705,609' (added 2026-12-06)" },
+        { "field": "capex", "period": "Q3 2026", "end": "2026-09-30", "value": 902801000, "unit": 1e3, "where": "the same table | 'Additions to property, plant and mine development (902,801) (626,330) (2,325,805) (1,616,930)'" }
+      ]
+    },
+    "AGI": {
+      "cik": "0001178819", "ccy": "USD", "ads": 1,
+      "values": [
+        { "field": "capex", "period": "Q3 2026", "end": "2026-09-30", "value": 226900000, "unit": 1e5, "where": "https://www.sec.gov/Archives/edgar/data/1178819/000117881926000094/ex99309302026quarterlyfs.htm | condensed interim consolidated statements of cash flows, US$ millions | investing: 'Mineral property, plant and equipment (226.9) (135.0) (591.0) (349.6)' (added 2026-12-06)" },
+        { "field": "cfo", "period": "Q3 2026", "end": "2026-09-30", "value": 216300000, "unit": 1e5, "where": "https://www.sec.gov/Archives/edgar/data/1178819/000117881926000094/ex99209302026mda.htm | highlight summary | 'Cash provided by operating activities $216.3 $265.3 $690.6 $544.4'" }
+      ]
+    },
+    "CSIQ": {
+      "cik": "0001375877", "ccy": "USD", "ads": 1,
+      "values": [
+        { "field": "cfo", "period": "Q3 2026", "end": "2026-09-30", "value": -46314000, "unit": 1e3, "where": "https://www.sec.gov/Archives/edgar/data/1375877/000110465926134061/tm2630991d1_ex99-1.htm | unaudited condensed statements of cash flows, in thousands | 'Net cash used in operating activities (46,314) (180,761) (112,060) (435,733) (187,707)' (added 2026-12-06)" },
+        { "field": "capex", "period": "Q3 2026", "end": "2026-09-30", "value": 232886000, "unit": 1e3, "where": "the same table | 'Purchase of property, plant and equipment and intangible assets, and deposits of equipment (232,886) (171,840) (266,768) (577,936) (695,877)'" }
+      ]
+    },
+    "NBIS": {
+      "cik": "0001513845", "ccy": "USD", "ads": 1,
+      "values": [
+        { "field": "cfo", "period": "Q3 2026", "end": "2026-09-30", "value": -273000000, "unit": 1e5, "where": "https://www.sec.gov/Archives/edgar/data/1513845/000110465926126008/tm2629571d1_ex99-1.htm | cash flow summary, US$ millions | 'Net cash provided by / (used in) operating activities – continuing operations (80.6) (273.0) 239 % (432.4) 4,231.1' (added 2026-12-06)" },
+        { "field": "capex", "period": "Q3 2026", "end": "2026-09-30", "value": 7300400000, "unit": 1e5, "where": "the same table | 'Purchases of property and equipment and intangible assets (955.5) (7,300.4) 664 % (2,010.0) (15,430.7)'" }
+      ]
+    },
+    "NXE": {
+      "cik": "0001698535", "ccy": "CAD", "ads": 1,
+      "values": [
+        { "field": "net_income", "period": "Q2 2026", "end": "2026-06-30", "value": 74545000, "unit": 1e3, "where": "https://www.sec.gov/Archives/edgar/data/1698535/000106299326004014/exhibit99-1.htm | condensed interim consolidated statements of net income (loss), thousands of CAD | 'Net income (loss) 74,545 (86,693) (81,486) (137,628)' (added 2026-12-06: rule A, the diluted figure removes 'Mark-to-market gain (loss) on convertible debentures 96,465')" },
+        { "field": "eps", "period": "Q2 2026", "end": "2026-06-30", "value": -0.02, "where": "the same statement | 'Diluted loss per share $ (0.02) $ (0.14) $ (0.12) $ (0.23)'" },
+        { "field": "diluted_shares", "period": "Q2 2026", "end": "2026-06-30", "value": 705270006, "where": "the same statement | 'Diluted 705,270,006 570,022,148 663,232,253 569,559,568'" }
+      ]
+    },
+    "VNET": {
+      "cik": "0001508475", "ccy": "CNY", "ads": 6,
+      "values": [
+        { "field": "revenue", "period": "Q4 2025", "end": "2025-12-31", "value": 2687089000, "unit": 1e3, "where": "https://www.sec.gov/Archives/edgar/data/1508475/000110465926065937/tm2615608d1_ex99-1.htm | unaudited condensed consolidated statements of operations, RMB thousands | 'Net revenues 2,246,220 2,687,089 2,691,136 390,133' (added 2026-12-06: rule A, 'Changes in the fair value of financial instruments ... 287,384')" },
+        { "field": "net_income", "period": "Q4 2025", "end": "2025-12-31", "value": 304673000, "unit": 1e3, "where": "the same statement | 'Net (loss) income attributable to the VNET Group, Inc. (237,558) 304,673 (531,841) (77,100)'" },
+        { "field": "eps", "period": "Q4 2025", "end": "2025-12-31", "value": 0, "where": "the same statement | per share 'Diluted (0.15) (0.00) (1.36) (0.20)'" },
+        { "field": "diluted_shares", "period": "Q4 2025", "end": "2025-12-31", "value": 1762607179, "where": "the same statement | 'Diluted* 1,608,799,842 1,762,607,179 1,644,810,699 1,644,810,699'" }
+      ]
+    },
+    "GDS": {
+      "cik": "0001526125", "ccy": "CNY", "ads": 8,
+      "values": [
+        { "field": "revenue", "period": "Q3 2026", "end": "2026-09-30", "value": 3180062000, "unit": 1e3, "where": "https://www.sec.gov/Archives/edgar/data/1526125/000110465926131909/tm2630647d1_ex99-1.htm | condensed consolidated statements of operations, RMB thousands | 'Total net revenue 2,887,126 3,087,950 3,180,062 474,318' (added 2026-12-06)" },
+        { "field": "net_income", "period": "Q3 2026", "end": "2026-09-30", "value": 26606000, "unit": 1e3, "where": "the same statement | 'Net income attributable to GDS Holdings Limited shareholders 725,975 835,214 26,606 3,968'" },
+        { "field": "eps", "period": "Q3 2026", "end": "2026-09-30", "value": -0.005, "where": "the same statement | per ordinary share 'Diluted 0.40 0.44 (0.005) (0.001)' (after 'Cumulative dividend on redeemable preferred shares (32,072)')" },
+        { "field": "diluted_shares", "period": "Q3 2026", "end": "2026-09-30", "value": 1562509483, "where": "the same statement | 'Diluted 1,984,256,384 2,075,789,317 1,562,509,483 1,562,509,483'" }
+      ]
+    },
+    "STNE": {
+      "cik": "0001745431", "ccy": "BRL", "ads": 1,
+      "values": [
+        { "field": "revenue", "period": "Q3 2026", "end": "2026-09-30", "value": 3686056000, "unit": 1e3, "where": "https://www.sec.gov/Archives/edgar/data/1745431/000207097926000291/stoneco_09x2026.htm | interim statement of profit or loss, R$ thousands | 'Total revenue and income from continuing operations 10,851,463 10,428,510 3,686,056 3,566,790' (added 2026-12-06)" },
+        { "field": "net_income", "period": "Q3 2026", "end": "2026-09-30", "value": 523282000, "unit": 1e3, "where": "the same statement | 'Controlling shareholders from continuing operations 2,743,338 1,754,847 523,282 660,074'" },
+        { "field": "eps", "period": "Q3 2026", "end": "2026-09-30", "value": 2.24, "where": "the same statement | 'Diluted earnings per share ... 14.2 11.24 6.32 2.24 2.43'" },
+        { "field": "diluted_shares", "period": "Q3 2026", "end": "2026-09-30", "value": 233993832, "where": "note, 'Denominator of diluted EPS from continuing 244,008,720 277,560,724 233,993,832 272,000,407'" },
+        { "field": "net_income", "period": "Q1 2023", "end": "2023-03-31", "value": 226639000, "unit": 1e3, "where": "https://www.sec.gov/Archives/edgar/data/1745431/000095010324006599/dp211026_ex9901.htm | Q1 2024 statement of profit or loss, its 2023 column | 'Controlling shareholders 372,981 226,639' (the Q1 2025 notes head 514,458 | 372,981 as '2024 | 2023')" }
       ]
     }
   }

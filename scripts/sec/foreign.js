@@ -275,7 +275,7 @@ export function unitCurrency(t) {
 // 'Shareholders of the parent'; PDD: 'Earnings per ADS (4 ordinary shares equals 1 ADS):' + '-Diluted').
 export const clean = (l) => l.replace(/\s*(?:\.{3,}|…+)[\s\d,]*$/, '').replace(/\(notes? [^)]*\)/gi, '').replace(/^[-–—•\s]+/, '') // (dot leaders and the note numbers after them: POST-HOC 2026-12-06)
   .replace(/\s*\/?\s*\((loss|losses|income|gain|unaudited)\)\s*|\s*\/\s*(loss|income)\b/gi, ' ') // 'Net income/(loss)', 'Profit/loss'
-  .replace(/[:\s]+$/, '').replace(/\s+\d$|\s*\(\d{1,2}\)$/, '').trim(); // (POST-HOC 2026-12-02: and '(3)', a footnote: 'Weighted number of outstanding shares(3)')
+  .replace(/[:\s]+$/, '').replace(/\s+\d$|\s*\(\d{1,2}\)$|\s*\([a-z]\)$/, '').trim(); // (POST-HOC 2026-12-02: and '(3)', a footnote: 'Weighted number of outstanding shares(3)')
 // ponytail: English label patterns, first statement in a document wins; a company whose lines read otherwise (no
 // revenue total, 'Net loss and comprehensive loss') yields nothing for that line rather than a guess. Add patterns as
 // the coverage run finds them; a per-company label map only if patterns stop being enough.
@@ -340,7 +340,9 @@ export function concept(heading, label) {
   // 'Diluted | (0.44)' above the total's '(0.48)': an AI cloud company's two-class note)
   if (/^diluted?$/i.test(l) && epsLike.test(heading) && !count.test(heading) && /\b(dis)?continu(ing|ed) operations\b/i.test(heading) && !/continuing and discontinued/i.test(heading))
     return /\bcontinuing operations\b/i.test(heading) ? (/\bAD[SR]s?\b|ADR unit/i.test(ctx) ? 'eps_cont_diluted_ads' : 'eps_cont_diluted') : null;
-  if (/dilut/i.test(l) && !count.test(l) && !/used in|computation|continuing operations|discontinued/i.test(l) && (epsLike.test(l) || ((/^diluted?\b/i.test(l) || /^basic (and|&) diluted$/i.test(l)) && epsLike.test(heading) && !count.test(heading))))
+  // (POST-HOC 2026-12-06, decided by the main session) a line that names the numerator of EPS is an amount, not an EPS: a payments company's
+  // EPS note prints 'Numerator of diluted EPS | 514,458 | 372,981' (thousands of reais), read as a diluted EPS of 372,981 for Q1 2023
+  if (/dilut/i.test(l) && !count.test(l) && !/used in|computation|continuing operations|discontinued|numerator/i.test(l) && (epsLike.test(l) || ((/^diluted?\b/i.test(l) || /^basic (and|&) diluted$/i.test(l)) && epsLike.test(heading) && !count.test(heading))))
     return /\bAD[SR]s?\b|ADR unit/i.test(ctx) ? 'eps_diluted_ads' : 'eps_diluted';
   // (POST-HOC 2026-12-02: not the dilutive shares added to the basic count, 'Add: Dilutive impact of common shares related to the
   // RSU plan ...' 547 thousand: a gold miner)
@@ -365,6 +367,13 @@ export function concept(heading, label) {
   // (POST-HOC 2026-12-06, sixth round: '... attributable to the Company’s ordinary shareholders', a data-centre operator's line after the accretion
   // of its redeemable minority interests, -2,229,467 against -531,841 to the group in its Q1 2026: its EPS -1.36 was refused)
   if (/^net( \((loss|income|profit)\))? (income|earnings|profit|loss)( \(loss\))? attributable to (the (company|group)['’]s )?(ordinary|common) (shareholders|stockholders)( of [A-Z][\w.,&' -]*)?$/i.test(l)) return 'net_income_common';
+  // (POST-HOC 2026-12-06, the 6-K capex round) 'Net income (loss) available to GDS Holdings Limited ordinary shareholders', after a cumulative
+  // dividend on redeemable preferred shares (a data-centre operator's Q3 2026: -5,466 against 26,606 to its shareholders)
+  if (/^net( \((loss|income|profit)\))? (income|earnings|profit|loss)( \(loss\))? (attributable|available) to [A-Z][\w.,&' -]* (ordinary|common) (shareholders|stockholders)$/i.test(l) && !/non-?controlling|minority|preferred/i.test(l)) return 'net_income_common';
+  // (POST-HOC 2026-12-06, decided by the main session: foreign-statements.js epsCorroborated) a fair-value or mark-to-market gain on
+  // convertibles, derivatives or other financial instruments, and preferred dividends: what a diluted EPS's numerator takes out
+  if (/fair value|mark[- ]to[- ]market/i.test(l) && /convertible|debentures?|\bnotes\b|financial (instruments?|liabilities)|derivatives?|warrants?/i.test(l) && !/comprehensive|credit risk|per share/i.test(ctx)) return 'fv_gain';
+  if (/^(cumulative )?dividends? (on|to|of) (the )?(redeemable )?(convertible )?preferred (shares|stock)( holders)?$|^preferred (share|stock) dividends?$/i.test(l)) return 'pref_div';
   // (not a 'Basic' / 'Diluted' row under an EPS heading that names the shareholders: GlobalFoundries' share counts)
   // (POST-HOC 2026-12-02: the row's own label may start with 'Profit' under another heading: Himax's 'Profit attributable to
   // Himax Technologies, Inc. stockholders' below 'Revenues')
@@ -379,21 +388,49 @@ export function concept(heading, label) {
   if (/^net (income|earnings|profit|loss)( \(loss\))? attributable to (?!non-?controlling|minority|redeemable|preferred)/i.test(l)) return 'net_income_parent';
   // (POST-HOC 2026-12-02, third round: 'Profit for the year / period, net', an oil producer's statements of four columns, years and quarters)
   if (/^net (income|earnings|profit|loss)( for the (period|year))?$|^(profit|loss) for the (period|year)( ?\/ ?(period|year))?(,? net)?$/i.test(l)) return 'net_income';
-  if (/^net cash\b.*\b(operating activities|operations)$|^cash (generated|provided) (by|from)( \(used in\))? operating activities$|^(net )?cash flows? (from|provided by|generated (from|by))( \(used in\))? operating activities$|^(net )?cash (in|out)flows?( ?\/ ?\(?(in|out)flows?\)?)? from operating activities$/i.test(l)) return 'ocf'; // ('Cash inflow from operating activities': a shoe maker, POST-HOC 2026-12-02)
+  if (/^net cash\b.*\b(operating activities|operations)$|^cash (generated|provided|used) (by|from|in)( \(used in\))? operating activities$|^cash from( \(used in\))? operating activities$|^(net )?cash flows? (from|provided by|used in|generated (from|by|in))( \(used in\))? operating activities$|^(net )?cash (in|out)flows?( ?\/ ?\(?(in|out)flows?\)?)? from operating activities$/i.test(l)) return 'ocf'; // ('Cash inflow from operating activities': a shoe maker, POST-HOC 2026-12-02; 'Cash generated in operating activities', a silver miner, and 'Cash flows used in operating activities', a photonics company: POST-HOC 2026-12-06, the 6-K capex round)
   const ppe = /^(property,? plant,? and equipment|property and equipment|fixed assets)$/i;
   // (POST-HOC 2026-12-02: 'Purchase of tangible assets', a shoe maker's nine months)
-  if (/^(purchases?|acquisitions?|additions?|payments?)( for| of| to)?( (the )?(purchase|acquisition)s? of)? (property,? plant,? and equipment|property and equipment|fixed assets|tangible assets)$/i.test(l)
-    || (ppe.test(l) && /^(purchases?|acquisitions?|payments? for)( of)?:?$/i.test(heading.trim()))) return 'capex'; // TSM: 'Acquisitions of:' / 'Property, plant and equipment'
-  if (/^(purchases?|acquisitions?|additions?|payments? for)( of| to)? (other )?intangible assets$/i.test(l) || (/^(other )?intangible assets$/i.test(l) && /^(purchases?|acquisitions?|payments? for)( of)?:?$/i.test(heading.trim()))) return 'capex_intangible';
+  // (POST-HOC 2026-12-06, the 6-K capex round, test/sec-foreign-capex.test.js: the investing lines of the 6-K cash flows that were not
+  // read, so 42 of the 67 foreign filers on the site had no 12-month free cash flow; each form from a filing's own line)
+  //   PP&E      more verbs ('Expenditures on', 'Investments in', 'Payments for acquisitions of') and the miners', shippers' and makers'
+  //             names of their PP&E: 'mineral properties, plant and equipment', 'property, plant and mine development', 'mining assets',
+  //             'mining interests', 'newbuildings, vessels and equipment', 'equipment'; a line that adds a lease prepayment or
+  //             biological assets to it is still the PP&E line (an e-commerce platform's 'Purchase of property and equipment and lease
+  //             prepayment', an oil producer's '... and biological assets'); a bare 'Mineral property, plant and equipment' under the
+  //             investing heading (a gold miner's statement)
+  //   PP&E and intangibles in one line ('Purchases of property, plant and equipment and intangible assets': a miner, a foundry, a
+  //             cloud company; 'Expenditure on property, plant and equipment, intangible and other assets': an oil major) is
+  //             'capex_all', the US GAAP aggregate PaymentsToAcquireProductiveAssets ('property, plant and equipment ... software, and
+  //             other intangible assets'), never added to a separate intangibles line
+  //   software  'Capitalization of internal use of software', 'Capitalized software development costs': 'capex_software'
+  //             (statements.js capex_software, the owner's software rule of 2026-12-01)
+  //   intangible more forms: 'Purchases and development of intangible assets', 'Investments in intangible assets', 'Payments for
+  //             acquisitions of other intangible assets', 'Development expenditure' (capitalised development, IAS 38), 'Purchase of
+  //             patents and licenses'
+  //   NOT read  a line that nets proceeds ('Capital expenditures, net of related sales proceeds', 'Investments in property and
+  //             equipment, net'), that mixes in investments ('... and interest in investees'), a free-cash-flow bridge's line with
+  //             exclusions ('(excluding land use rights and ...)'), exploration and evaluation assets (IFRS 6 lets a company hold them
+  //             as tangible or intangible: not decided here), purchases of exploration or mineral properties (acquisitions), solar
+  //             or storage systems bought for resale or projects, deposits for non-current assets.
+  const VERB = '(purchases?|acquisitions?|additions?|payments?|expenditures?|investments?)( for| of| to| on| in)?( (the )?(purchase|acquisition)s? of)?';
+  const OBJ = '(property,? plant,? (and|&) equipment|property and equipment|pp&e|fixed assets|tangible assets|equipment|(mineral |mining )?propert(y|ies),? plant,? and (equipment|mine development)|mining (assets|interests)|newbuildings,? vessels and equipment)';
+  if (new RegExp(`^${VERB} ${OBJ}((,| and) (other )?intangibles?( assets)?( and other assets)?)(,? and deposits (of|for) equipment)?$`, 'i').test(l)) return 'capex_all';
+  if (new RegExp(`^${VERB} ${OBJ}( and (lease prepayments?|biological assets))?$`, 'i').test(l)
+    || (ppe.test(l) && /^(purchases?|acquisitions?|payments? for)( of)?:?$/i.test(heading.trim()))
+    || (/^mineral propert(y|ies),? plant,? and equipment$/i.test(l) && /^(cash flows? (from|used in) )?investing activities:?$/i.test(clean(heading)))) return 'capex'; // TSM: 'Acquisitions of:' / 'Property, plant and equipment'
+  if (/^(capitali[sz]ation of internal[- ]use (of )?software|capitali[sz]ed (internal[- ]use )?software( development)?( costs)?)$/i.test(l)) return 'capex_software';
+  if (/^(purchases?|acquisitions?|additions?|payments? for)( of| to)? (other )?intangible assets$/i.test(l) || (/^(other )?intangible assets$/i.test(l) && /^(purchases?|acquisitions?|payments? for)( of)?:?$/i.test(heading.trim()))
+    || /^(purchases? and development of|investments? in|payments? for acquisitions? of) (other )?intangible assets$|^development expenditures?$|^purchases? of patents and licen[cs]es$/i.test(l)) return 'capex_intangible';
   // (POST-HOC 2026-12-06) a streamer's payments for stream and royalty interests, in the investing section only (the balance
   // sheet's 'Mineral stream interests' is the asset): 'Mineral stream interests', 'Early deposit mineral stream interests',
   // 'Mineral royalty interests' (Wheaton), 'Acquisition of royalty, stream and working interests' (Franco-Nevada); capex only
   // at a company on statements.js STREAMERS. The lines of one table are summed (extract).
   if (/investing/i.test(heading) && STREAM.test(l)) return 'capex_stream';
-  if (/^capital expenditures?$/i.test(l)) return 'capex_other'; // an MD&A or free-cash-flow line, often not the statement's PP&E purchases (Cameco, Spotify)
+  if (/^(less:? )?capital expenditures?$/i.test(l)) return 'capex_other'; // an MD&A or free-cash-flow line, often not the statement's PP&E purchases (Cameco, Spotify)
   return null;
 }
-const MONEY = new Set(['revenue_party', 'da', 'da_part', 'net_income_diluted', 'disc_ops', 'net_income_common', 'revenue', 'cost_of_revenue', 'gross_profit', 'operating_income', 'net_income_parent', 'net_income', 'ocf', 'capex', 'capex_intangible', 'capex_other', 'capex_stream', 'interest_income', 'finance_income', 'interest_net']);
+const MONEY = new Set(['fv_gain', 'pref_div', 'revenue_party', 'da', 'da_part', 'net_income_diluted', 'disc_ops', 'net_income_common', 'revenue', 'cost_of_revenue', 'gross_profit', 'operating_income', 'net_income_parent', 'net_income', 'ocf', 'capex', 'capex_all', 'capex_software', 'capex_intangible', 'capex_other', 'capex_stream', 'interest_income', 'finance_income', 'interest_net']);
 
 // A row's label and its numbers, each with the grid columns it sits in. '(1,234' + ')' is one negative number.
 export function rowValues(cells) {
@@ -507,8 +544,13 @@ export function extract(html, { fyeMonth = 12, ccy = null } = {}) {
     if ((SEGMENT_TITLE.test(hdr.flat().map((c) => c.t).join(' ')) || SEGMENT_OF.test(titleOf(tb.pre))) && !STATEMENT_TITLE.test(title)) { last = null; continue; }
     const over = headerOver(cont ? prev.tb : tb, hdr);
     // a header row of segment names beside a total column: only that column is the company's (POST-HOC 2026-12-06)
-    const segRow = hdr.find((r) => { const ts = r.map((c) => c.t.trim()).filter(Boolean); return ts.some((t) => TOTAL_COL.test(t)) && ts.filter((t) => !TOTAL_COL.test(t) && !DATED_COL.test(t) && !period(t, fyeMonth).months && !period(t, fyeMonth).end && !/^(%|percent|change|notes?|\$)/i.test(t)).length >= 2; });
+    // (POST-HOC 2026-12-06, the 6-K capex round) 'Baidu excl. iQIYI | iQIYI | Baidu, Inc.': a search company's cash flows with its
+    // listed subsidiary shown apart; the column that is neither the 'X excl. Y' nor the 'Y' is the company's (its operating cash flow
+    // and capital expenditures had been read from 'Baidu excl. iQIYI')
+    const exclTotal = (r) => { const ts = r.map((c) => c.t.trim()).filter(Boolean), x = ts.map((t) => t.match(/^(.+?) excl(?:\.|uding) (.+)$/i)).find(Boolean); const rest = x && ts.includes(x[2].trim()) ? ts.filter((t) => t !== x[0] && t !== x[2].trim()) : []; return new Set(rest).size === 1 ? rest[0] : null; };
+    const segRow = hdr.find((r) => { const ts = r.map((c) => c.t.trim()).filter(Boolean); return exclTotal(r) || ts.some((t) => TOTAL_COL.test(t)) && ts.filter((t) => !TOTAL_COL.test(t) && !DATED_COL.test(t) && !period(t, fyeMonth).months && !period(t, fyeMonth).end && !/^(%|percent|change|notes?|\$)/i.test(t)).length >= 2; });
     const segOver = segRow ? headerOver(cont ? prev.tb : tb, [segRow]) : null;
+    const segTotal = segRow && exclTotal(segRow), isTotal = (t) => TOTAL_COL.test(t) || t === segTotal;
     // (POST-HOC 2026-12-02, third round) a summary of quarters: three or more columns headed by a date alone, each three months
     // after the one beside it ('December 31, 2025 | September 30, 2025 | June 30, 2025 | March 31, 2025', a gold miner's and an
     // oil sands company's MD&A tables) are quarters, whatever duration the text above names ('twelve months ended' read them as
@@ -598,7 +640,7 @@ export function extract(html, { fyeMonth = 12, ccy = null } = {}) {
         if (inOrder && !pos) continue;
         const hs = pos ? (pos.includes(v) ? [inOrder.head(pos.indexOf(v))] : []) : over(v), header = hs.join(' ');
         if (!hs.length || /^(%|percent|change|inc(rease)?\b|dec(rease)?\b(?![\s.]*\d)|yoy|qoq|note)/i.test(hs.at(-1))) continue; // ratio, change and note columns
-        if (segOver && !TOTAL_COL.test(segOver(v).join(' ').trim())) continue; // a segment's column
+        if (segOver && !isTotal(segOver(v).join(' ').trim())) continue; // a segment's column
         // (POST-HOC 2026-12-02, third round) a pro forma column or table is not the company's own figures (an oil producer's 6-K of
         // pro forma statements after an acquisition: 'Year ended December 31, 2024 Pro forma' 2,924,137 read as its 2024 revenue)
         if (/pro[- ]?forma/i.test(`${header} ${titleOf(tb.pre)}`)) continue;
@@ -691,9 +733,10 @@ export function extract(html, { fyeMonth = 12, ccy = null } = {}) {
       const isConv = !!(p.ccy && ccy && p.ccy !== ccy), key = `${c}|${p.months}|${p.end}`;
       // a revenue total below its parts in the same table wins over them (STMicro: 'Net sales' 3,748 + 'Other revenues' 9 =
       // 'NET REVENUES' 3,757)
-      const part = (c === 'revenue' || c === 'da' || c === 'da_part' || c === 'revenue_party' || c === 'capex_stream') && (isConv ? conv : facts).find((x) => x.table === tb.n && x.concept === c && x.months === p.months && x.end === p.end);
-      if (part && (c === 'revenue_party' || c === 'capex_stream')) { if (!part.rows.includes(r)) { part.rows.push(r); Object.assign(part, { value: +(part.value + f.value).toPrecision(15), label: `${part.label} + ${label}` }); } continue; }
-      if (c === 'revenue_party' || c === 'capex_stream') f.rows = [r];
+      const SUM = c === 'revenue_party' || c === 'capex_stream' || c === 'capex' || c === 'capex_intangible'; // (POST-HOC 2026-12-06, capex round: a table's PP&E lines, and its intangibles lines, summed: a silver miner prints 'Expenditures on mining interests' and 'Acquisition of property, plant and equipment')
+      const part = (c === 'revenue' || c === 'da' || c === 'da_part' || SUM) && (isConv ? conv : facts).find((x) => x.table === tb.n && x.concept === c && x.months === p.months && x.end === p.end);
+      if (part && SUM) { if (!part.rows.includes(r) && !(/^capex(_intangible)?$/.test(c) && part.lines.includes(clean(label)))) { part.rows.push(r); part.lines.push(clean(label)); Object.assign(part, { value: +(part.value + f.value).toPrecision(15), label: `${part.label} + ${label}` }); } continue; }
+      if (SUM) Object.assign(f, { rows: [r], lines: [clean(label)] }); // (the same line printed twice in one table, a free-cash-flow bridge's '(902,801)' and '902,801', is one line)
       if (part && c === 'revenue' && f.value > part.value) { Object.assign(part, f); if (!isConv) known.set(key, f.value); continue; }
       // ponytail: D&A lines of one table are summed by distinct figure; two functional lines of the same amount count once
       if (part && (c === 'da' || c === 'da_part')) {
@@ -727,7 +770,13 @@ export function extract(html, { fyeMonth = 12, ccy = null } = {}) {
   for (const list of [facts, conv]) for (const x of list.filter((y) => y.concept === 'da_part' && /depreciat/i.test(y.label) && /amorti/i.test(y.label))) {
     if (!list.some((y) => y.concept === 'da' && y.months === x.months && y.end === x.end)) list.push({ ...x, concept: 'da', label: `${x.label} (its parts: no depreciation and amortisation line printed)` });
   }
-  const own = (x) => x.concept !== 'revenue_party' && x.concept !== 'da_part';
+  // (POST-HOC 2026-12-06, STNE) a note headed by the wrong years: a payments company's Q1 2025 interim notes head its net income
+  // 'Three months ended March 31, 2024 | 2023' over 514,458 | 372,981 (its EPS note below heads the same figures 2025 | 2024), so
+  // Q1 2024's 372,981 was read as Q1 2023's (226,639). A figure of the same line printed in the same document at another period
+  // end, from another table, is a mislabelled copy: dropped where its period end is the rarer one in the document
+  const n = new Map(); for (const x of facts) n.set(x.end, (n.get(x.end) ?? 0) + 1);
+  const copy = (x) => MONEY.has(x.concept) && Math.abs(x.value) >= 1e5 && facts.some((y) => y !== x && y.concept === x.concept && y.months === x.months && y.end !== x.end && y.table !== x.table && y.value === x.value && n.get(y.end) > n.get(x.end));
+  const own = (x) => x.concept !== 'revenue_party' && x.concept !== 'da_part' && !copy(x);
   return { facts: facts.filter(own), conv: conv.filter(own), noUnit, classes: classes.map(({ v, own: o, ...x }) => x) };
 }
 

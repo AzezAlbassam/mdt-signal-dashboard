@@ -323,6 +323,11 @@
 //                 split dated by that 8-K's filing date (buildStatements `announced`). A ledger split of the same ratio
 //                 whose window holds that date, or dated by a filing up to 100 days before it (a 10-Q already on the new
 //                 basis, the 8-K filed after it), is the same split: not added again.
+//
+// POST-HOC 2026-12-06, the 6-K capex round (test in test/sec-foreign-capex.test.js): a weighted count worked out by subtraction
+// (Q4 = FY - 9M, day-weighted) is refused when it is not positive, or more than 2.5 times the largest or under 0.4 times the
+// smallest of the filed quarters just before and after it (countBounds): a microcap's 10-K re-filed its 2023 count unadjusted for
+// its 1-for-5 reverse split of 2024, so the year less the nine months mixed two share bases (-5.8 million and 10.0 million shares).
 import { balanceAt } from '../site/debt.js';
 import { GAIN_TAGS } from './xbrl.js';
 
@@ -772,7 +777,30 @@ export function flowField(cf, tags, unit, splits, starts, avg = false, { sane = 
   // tag never "added up", and lumpy years were refused: an energy-storage maker's 2024, Q4 $33.5M of $46.2M, its four
   // quarters adding up to the year across two revenue tags; a solar maker's first revenue, all in Q4 2024)
   if (sane) refuseQuarters({ q, y }, tags[0], refused);
+  if (avg) countBounds(q, refused);
   return { q, y };
+}
+
+/** POST-HOC 2026-12-06 (the quarterly P/E job's flag, checked against the filings): a weighted share count worked out by
+ *  subtraction (FY - 9M, day-weighted) is refused when it is not positive, or when it is over 2.5 times the larger, or under 0.4
+ *  times the smaller, of the counts FILED for the quarters right before and right after it: a weighted count moves between two
+ *  quarters' counts that way only through a split, which the split ledger puts on one basis. A holding company's 10-K of 2025-04-15
+ *  re-filed its 2023 count (2,891,144) and EPS (-23.63) as first reported, unadjusted for its 1-for-5 reverse split of November 2024,
+ *  beside its 10-Q of 2024-11-14 that re-based the 2023 nine months (483,146; first 2,415,732): Q4 2023 came out at 10.0 million
+ *  between 696,852 and 1,369,177. Its 2022 (a 10-K count of 313,072 against nine months of 10,249,464 in a 10-Q) gave -5.8 million.
+ *  A real jump passes (its Q4 2025, 200.7 million between 44.7 and 240.6 million after a share placement). */
+export function countBounds(q, refused = []) {
+  const filed = [...q.values()].filter((x) => !x.derived && x.value > 0).sort((a, b) => a.end.localeCompare(b.end));
+  for (const [e, x] of q) {
+    if (!x.derived || x.value == null) continue;
+    const prev = filed.filter((f) => f.end < x.start && span(f.end, x.start) <= 10).at(-1), next = filed.find((f) => f.start > x.end && span(x.end, f.start) <= 10);
+    const why = !(x.value > 0) ? `the weighted count worked out as ${x.derived} is ${Math.round(x.value)}: the two filed counts are not on one basis`
+      : prev && next && (x.value > 2.5 * Math.max(prev.value, next.value) || x.value < 0.4 * Math.min(prev.value, next.value))
+        ? `the weighted count worked out as ${x.derived} (${Math.round(x.value)}) is far outside the counts filed for the quarters around it (${prev.value}, ${next.value}): the year and the nine months are not on one share basis` : null;
+    if (!why) continue;
+    q.set(e, { value: null, tag: x.tag, start: x.start, end: x.end, refused: why, was: x.value, derived: x.derived, from: x.from });
+    refused.push({ tag: x.tag, period: `${x.start}..${x.end}`, value: x.value, accn: null, reason: why });
+  }
 }
 
 /** D&A per period (POST-HOC, fifth round): the LARGEST of the D&A tags (each de-cumulated on its own) and of

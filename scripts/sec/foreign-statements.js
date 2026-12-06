@@ -180,6 +180,31 @@
 //                  its own (software and other intangibles both), so `intangibles` here is the default.
 //   Diluted EPS stays the site's EPS for every stock, also where diluted EPS only removes a derivative's fair-value gain (a
 //   ride-hailing company's convertible notes): the owner's standard, noted in progress/AZIZVALUE-SITE.md.
+//
+// POST-HOC 2026-12-06, the 6-K capex round (each with its test in test/sec-foreign-capex.test.js, from a trimmed real filing; 47 of the
+// 67 foreign filers on the site had no 12-month free cash flow, so the DCF model dropped out of their Aziz Value):
+//   45 capex       (foreign.js concept) the 6-K cash flows' investing lines: more verbs and the miners', shippers' and makers' names
+//                  of PP&E; PP&E and intangibles in one line is PaymentsToAcquireProductiveAssets (capex_all, also IFRS's aggregate
+//                  element); capitalised software is PaymentsToDevelopSoftware; a table's PP&E lines, and its intangibles lines, are
+//                  summed (one line printed twice counts once). Net-of-proceeds lines, lines that mix in investments, exploration
+//                  and evaluation assets and a free-cash-flow bridge's line with exclusions are not read.
+//   46 quarters    (capexChecks) a capex part worked out by subtraction is refused, with its capex and free cash flow, when it is not
+//                  positive or its year comes from an annual report whose figure is not the 6-K's line for the year (more than 2%
+//                  apart; a release's bare 'Capital expenditures' total is not compared). A half's H2 capex that is not positive too.
+//   47 OCF lines   'Cash generated in', 'Cash flows used in', 'Cash from (used in) operating activities'.
+//   48 segments    (foreign.js) beside an 'X excl. Y' and a 'Y' column, the third is the company total (a search company's cash
+//                  flows had been read from its 'excl.' column).
+//   49 copies      (foreign.js) a note headed by the wrong years: a figure printed in the same document at another period end, from
+//                  another table, is dropped where its end is the rarer one (a payments company's Q1 2024 net income read as Q1 2023's);
+//                  'Numerator of diluted EPS' is an amount, not an EPS.
+//   50 rule A      (epsCorroborated; decided by the main session, reported to the owner) a printed diluted EPS that differs from net
+//                  income / diluted shares stands when it is printed alike in two or more documents and the quarter's fair-value
+//                  gain on convertible notes, debentures or derivatives, or its preferred dividends, explain the gap (between half
+//                  and twice it). Net income 'available to <company> ordinary shareholders' is net income to common.
+//   51 rule B      (h1LessQ2; decided by the main session, reported to the owner) a company with no annual report yet: Q1 = H1 - Q2
+//                  (a memory maker's first year of 6-Ks).
+//   52 counts      (statements.js countBounds) a weighted count worked out by subtraction that is not positive, or far outside its
+//                  neighbours, is refused (two share bases across a reverse split).
 import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -209,6 +234,9 @@ export const IFRS_TAGS = {
   // (POST-HOC 2026-12-02, fourth round: one EPS printed as basic and diluted, a Brazilian oil major's 2015-2020; intangible purchases in capex)
   BasicAndDilutedEarningsLossPerShare: 'EarningsPerShareBasicAndDiluted', BasicAndDilutedEarningsLossPerShareFromContinuingOperations: 'IncomeLossFromContinuingOperationsPerBasicAndDilutedShare',
   PurchaseOfIntangibleAssetsClassifiedAsInvestingActivities: 'PaymentsToAcquireIntangibleAssets',
+  // (POST-HOC 2026-12-06, the 6-K capex round) the IFRS line of PP&E, intangibles and other non-current assets in one (a miner's 'Purchases
+  // of property, plant and equipment and intangible assets'): the US GAAP aggregate, as its 6-K line (foreign.js 'capex_all')
+  PurchaseOfPropertyPlantAndEquipmentIntangibleAssetsOtherThanGoodwillInvestmentPropertyAndOtherNoncurrentAssets: 'PaymentsToAcquireProductiveAssets',
   Assets: 'Assets', Liabilities: 'Liabilities', EquityAndLiabilities: 'LiabilitiesAndStockholdersEquity',
   Equity: 'StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest', EquityAttributableToOwnersOfParent: 'StockholdersEquity',
   CashAndCashEquivalents: 'CashAndCashEquivalentsAtCarryingValue',
@@ -369,7 +397,9 @@ export const HTML_TAGS = { revenue: 'Revenues', cost_of_revenue: 'CostOfRevenue'
   ocf: 'NetCashProvidedByUsedInOperatingActivities', capex: 'PaymentsToAcquirePropertyPlantAndEquipment', da: 'DepreciationDepletionAndAmortization',
   net_income_diluted: 'NetIncomeLossAvailableToCommonStockholdersDiluted', disc_ops: 'IncomeLossFromDiscontinuedOperationsNetOfTax', eps_cont_diluted: 'IncomeLossFromContinuingOperationsPerDilutedShare',
   capex_intangible: 'PaymentsToAcquireIntangibleAssets', // (POST-HOC 2026-12-02, item 28)
-  capex_stream: 'PaymentsToAcquireRoyaltyInterestsInMiningProperties' }; // (POST-HOC 2026-12-06: capex at statements.js STREAMERS only)
+  capex_stream: 'PaymentsToAcquireRoyaltyInterestsInMiningProperties', // (POST-HOC 2026-12-06: capex at statements.js STREAMERS only)
+  // (POST-HOC 2026-12-06, the 6-K capex round, foreign.js concept) PP&E and intangibles in one line; capitalised software
+  capex_all: 'PaymentsToAcquireProductiveAssets', capex_software: 'PaymentsToDevelopSoftware' };
 const accnOf = (doc) => { const m = /\/(\d{10})(\d{2})(\d{6})\//.exec(doc); return m ? `${m[1]}-${m[2]}-${m[3]}` : doc; };
 const lastOfMonth = (d) => new Date(Date.parse(d) + 864e5).getUTCDate() === 1;
 const monthsBack = (end, m) => { const d = new Date(`${end}T00:00:00Z`); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - m + 1); return d.toISOString().slice(0, 10); };
@@ -393,7 +423,7 @@ export function htmlExtracts(merged, { ads = null, starts = [] } = {}) {
   for (const x of merged) if (x.months === 12) yearStarts.add(addDays(x.endReported ?? x.end, 1));
   const qEnds = [...new Set(merged.filter((x) => x.months === 3).map((x) => x.endReported ?? x.end))];
   const by = new Map(), has = (c) => new Set(merged.filter((x) => x.concept === c).map((x) => `${x.months}|${x.end}`));
-  const hasEps = has('eps_diluted'), hasCont = has('eps_cont_diluted'), hasParent = has('net_income_parent'), hasCapex = has('capex');
+  const hasEps = has('eps_diluted'), hasCont = has('eps_cont_diluted'), hasParent = has('net_income_parent'), hasCapex = new Set([...has('capex'), ...has('capex_all')]); // (POST-HOC 2026-12-06, capex round: or the PP&E-and-intangibles line)
   // the common shareholders' line is the parent's net income where the 6-K prints no other
   for (const x of merged.filter((m) => m.concept === 'net_income_common' && !hasParent.has(`${m.months}|${m.end}`))) merged = [...merged, { ...x, concept: 'net_income_parent' }];
   // (POST-HOC 2026-12-01) a share count printed a thousand times off net income / diluted EPS of its period is put back
@@ -711,7 +741,7 @@ export function overlayBalances(st, bals) {
 
 // ---- half years ----
 const HALF_FIELDS = { revenue: ['Revenues', 'RevenueFromContractWithCustomerExcludingAssessedTax'], gross_profit: ['GrossProfit'], operating_income: ['OperatingIncomeLoss'],
-  net_income: ['NetIncomeLoss', 'ProfitLoss'], cfo: ['NetCashProvidedByUsedInOperatingActivities'], capex: ['PaymentsToAcquirePropertyPlantAndEquipment'], eps: ['EarningsPerShareDiluted'],
+  net_income: ['NetIncomeLoss', 'ProfitLoss'], cfo: ['NetCashProvidedByUsedInOperatingActivities'], capex: ['PaymentsToAcquirePropertyPlantAndEquipment', 'PaymentsToAcquireProductiveAssets'], eps: ['EarningsPerShareDiluted'],
   diluted_shares: ['WeightedAverageNumberOfDilutedSharesOutstanding'] };
 /** Half years from the facts (`cf` in localFacts' shape, 6-K figures injected): H1 = a filed six-month period starting a
  *  fiscal year, H2 = the year less H1 (flagged derived; EPS: net income / diluted shares, never subtracted; shares
@@ -730,6 +760,8 @@ export function halfYears(cf) {
         if (!y || f === 'eps' || per[f].has(y.end)) continue;
         const d1 = span(h1.start, h1.end) + 1, d2 = span(h1.end, y.end);
         per[f].set(y.end, { value: f === 'diluted_shares' ? (y.value * (d1 + d2) - h1.value * d1) / d2 : y.value - h1.value, tag, start: addDays(h1.end, 1), end: y.end, derived: 'FY - H1', from: [{ value: y.value, accn: y.accn ?? null }, { value: h1.value, accn: h1.accn ?? null }] });
+        // (POST-HOC 2026-12-06, the 6-K capex round: an H2 capex that is not positive is two different lines, as capexChecks)
+        if (f === 'capex' && !(y.value - h1.value > 0)) per[f].set(y.end, { value: null, start: addDays(h1.end, 1), end: y.end, refused: `the year's ${y.value} less H1's ${h1.value} is not positive: not the same line`, was: y.value - h1.value });
       }
       if (per[f]?.size) break;
     }
@@ -916,10 +948,23 @@ export function epsCorroborated(x, u, merged, ads = 1) {
   // printed alike in two documents, stands: the diluted numerator removes the convertible notes' fair-value gain, a
   // ride-hailing company's Q1 2026 'Diluted $ (0.01)' beside 'Basic $ 0.03' on a profit of $136 million)
   const flip = Math.abs(x.value) <= 0.05 && Math.abs(x.value - u) <= 0.05 && m.agree >= 1;
-  if (!(x.value === 0 || Math.sign(x.value) === Math.sign(u) || flip)) return null;
-  if (!((r >= 0.6 && r <= 1.6) || Math.abs(x.value - u) <= 0.05)) return null;
   if (k !== 1 && [k, 1 / k].some((f) => Math.abs(r / f - 1) <= 0.1)) return null;
   if (merged.some((y) => /^eps_diluted/.test(y.concept) && y.months > 3 && y.end === e && near(y.concept === 'eps_diluted_ads' ? y.value / k : y.value, x.value))) return null;
+  // (POST-HOC 2026-12-06, decided by the main session, reported to the owner) a printed diluted EPS far from net income / diluted shares
+  // stands when it is printed alike in two documents or more AND the quarter's statement prints a fair-value or mark-to-market gain on
+  // convertibles, derivatives or financial instruments, or preferred dividends (foreign.js 'fv_gain', 'pref_div'), that explains the
+  // gap: IAS 33.59 / ASC 260-10-45 take such a gain out of the diluted numerator (and add the shares), so the gap (net income less
+  // diluted EPS x diluted shares) is within half and twice the gain plus the dividends. A uranium developer's Q2 2026: 'Diluted loss per
+  // share (0.02)' on a profit of 74,545 thousand, 'Mark-to-market gain (loss) on convertible debentures 96,465' (its EPS note: diluted
+  // net loss (13,838)); a data-centre operator's Q4 2025: diluted (0.00) on 299,834 to its ordinary shareholders, 'Changes in the fair
+  // value of financial instruments 287,384'.
+  const sh = merged.find((y) => y.concept === 'shares_diluted' && y.months === 3 && y.end === e)?.value;
+  const at = (c) => merged.find((y) => y.concept === c && y.months === 3 && y.end === e && y.doc === m.doc) ?? merged.find((y) => y.concept === c && y.months === 3 && y.end === e);
+  const g = at('fv_gain'), pd = at('pref_div'), gap = sh > 0 ? (u - x.value) * sh : null, take = (g?.value > 0 ? g.value : 0) + Math.abs(pd?.value ?? 0);
+  if (m.agree >= 1 && gap > 0 && take > 0 && take >= 0.5 * gap && take <= 2 * gap)
+    return `printed alike in ${m.agree + 1} documents, and the quarter's ${[g?.value > 0 && `'${g.label}' ${g.value}`, pd && `'${pd.label}' ${Math.abs(pd.value)}`].filter(Boolean).join(' and ')} explain(s) the gap of ${Math.round(gap)} between net income and diluted EPS x diluted shares: diluted EPS takes such a gain (or preferred dividends) out of its numerator`;
+  if (!(x.value === 0 || Math.sign(x.value) === Math.sign(u) || flip)) return null;
+  if (!((r >= 0.6 && r <= 1.6) || Math.abs(x.value - u) <= 0.05)) return null;
   if (share && adsRow && k !== 1 && share.doc === adsRow.doc && Math.abs(adsRow.value - k * share.value) <= 0.0051 * (k + 1)) return `printed per share (${share.value}) and per ADS (${adsRow.value} = ${k} x) in the same document`;
   if (m.agree >= 1) return `printed alike in ${m.agree + 1} documents`;
   // (POST-HOC 2026-12-02, third round) a fourth quarter printed once is confirmed by the year's printed EPS less the nine
@@ -1009,6 +1054,57 @@ export function q4Checks(st, local) {
   return st;
 }
 
+/** POST-HOC 2026-12-06 (rule B, decided by the main session, reported to the owner): a company with no annual report yet (listed on its
+ *  6-Ks alone: a Korean chip maker's ADSs) has no fiscal year to take its first quarter from; its second-quarter report prints the six
+ *  months and the three months to June, so Q1 = H1 - Q2 for each line printed for both (a weighted share count day-weighted: (H1 x
+ *  its days - Q2 x its days) / Q1's days; EPS never subtracted: net income / that count), where no Q1 is printed. Only until its first
+ *  annual report (the caller checks). Each such figure is marked `h1LessQ2` with the two it came from. */
+export function h1LessQ2(merged) {
+  const out = [...merged], has = new Set(merged.filter((x) => x.months === 3).map((x) => `${x.concept}|${x.end}`));
+  for (const h of merged) {
+    if (h.months !== 6 || /^eps/.test(h.concept)) continue;
+    const q2 = merged.find((x) => x.concept === h.concept && x.months === 3 && x.end === h.end), end = addDays(monthsBack(h.end, 3), -1);
+    if (!q2 || has.has(`${h.concept}|${end}`) || q2.ccy !== h.ccy) continue;
+    const dH = span(monthsBack(h.end, 6), h.end) + 1, dQ2 = span(monthsBack(h.end, 3), h.end) + 1, dQ1 = dH - dQ2;
+    const value = /^shares_/.test(h.concept) ? (h.value * dH - q2.value * dQ2) / dQ1 : +(h.value - q2.value).toPrecision(15);
+    out.push({ ...h, months: 3, end, endReported: end, value, agree: 0, disagree: [], label: `${h.label} (six months ${h.value} less three months ${q2.value}: no annual report yet)`, h1LessQ2: [h.value, q2.value] });
+    has.add(`${h.concept}|${end}`);
+  }
+  return out;
+}
+
+/** POST-HOC 2026-12-06 (the 6-K capex round, decided by the main session): a quarter's capex worked out by subtraction (9M - H1,
+ *  FY - 9M: cash-flow statements are printed year to date) is kept only where the two figures are the same line. statements.js
+ *  subtracts within one tag and one fiscal year, in the reporting currency (the 6-K figures are read in it, inUsd translates
+ *  after); what it cannot see is a 6-K line and an annual-report element under one tag that hold different things: a silver
+ *  miner's 6-K prints 'Expenditures on mining interests' and 'Acquisition of property, plant and equipment' (163.2 million for
+ *  the nine months of 2025), its 40-F tags only the second (62.1 million for the year), so its fourth quarter came out at -101.1.
+ *  A part of capex (PP&E, intangibles, software) worked out by subtraction is refused, with the quarter's capex and free cash
+ *  flow, when it is not positive, or when its year comes from the annual report and a 6-K prints the same line for that year
+ *  differently (beyond 2% and its rounding). The cells keep the reason (`refused`) and the value refused (`was`). */
+export function capexChecks(st, merged) {
+  const q = st.fq, PARTS = ['capex_ppe', 'capex_intangible', 'capex_software'];
+  const tagOf = (x) => (x.concept === 'capex_other' ? 'PaymentsToAcquirePropertyPlantAndEquipment' : HTML_TAGS[x.concept]);
+  q.ends.forEach((e, i) => {
+    const why = [];
+    for (const f of PARTS) {
+      const c = q.series[f]?.[i];
+      if (!c?.derived || c.value == null) continue;
+      if (!(c.value > 0)) { why.push(`${c.tag} ${c.derived} = ${c.value} (${(c.from ?? []).map((p) => p?.value).join(' less ')}): not positive, so the two are not the same line`); continue; }
+      const y = (c.from ?? []).find((p) => p?.start && span(p.start, p.end) >= 350);
+      if (!y || /^6-K /.test(y.element ?? '')) continue;
+      // (a release's bare 'Capital expenditures' total is not compared with the PP&E part: a car maker's 943 million is its PP&E 485 plus intangibles 458)
+      const six = merged.find((x) => x.months === 12 && x.concept !== 'capex_other' && tagOf(x) === y.tag && Math.abs(span(snap(x.endReported ?? x.end), snap(y.end))) < 8);
+      const tol = 0.02 * Math.abs(y.value) + 0.5001 * (six?.scale ?? 1);
+      if (six && Math.abs(Math.abs(six.value) - y.value) > tol) why.push(`${c.tag} for the year to ${y.end}: ${y.value} in the annual report, ${Math.abs(six.value)} on the 6-K line '${six.label}' (${six.doc}): not the same line, so the year less the ${c.derived.split(' - ')[1]} is not the quarter`);
+    }
+    if (!why.length) return;
+    const refuse = (f) => { const c = q.series[f]?.[i]; if (c?.value != null) q.series[f][i] = { value: null, start: c.start, end: c.end, refused: `no capex for the quarter: ${why.join('; ')}`, was: c.value }; };
+    for (const f of [...PARTS, 'capex', 'fcf', 'fcf_continuing']) refuse(f);
+  });
+  return st;
+}
+
 /** POST-HOC 2026-12-02 (third round, item 16): a company with no minority shareholders files its year under NetIncomeLoss
  *  while its 6-Ks print only the group line ('Net loss for the period'): that line is its net income for each period
  *  with no parent line, so Q4 = the year less the nine months can be made under one tag (a drone maker's Q4 2025 net
@@ -1055,6 +1151,7 @@ export function foreignStatements(cik, sub, cf, { get, fx, today = new Date().to
     // its other releases print for the six months), and a trailing-twelve-month column would de-cumulate as a year
     anchorUnits(docs, fye);
     merged = fiscalYearsOnly(parentFollowsGroup(represented(arbitrate(merge(docs)))), fye);
+    if (!annualOf(sub)) merged = h1LessQ2(merged); // (rule B, POST-HOC 2026-12-06: until the first annual report)
     const tc = twoClass(docs, merged); // (POST-HOC 2026-12-02, item 29)
     if (tc.k) { merged = tc.merged; notes.push(`share counts in Class A equivalents: ${tc.how}`); }
     // the ADS ratio: the 20-F cover, the 6-K text, the EPS printed per share and per ADS, the 8-A12B (adsFor)
@@ -1076,7 +1173,7 @@ export function foreignStatements(cik, sub, cf, { get, fx, today = new Date().to
     bals = htmlBalances(docs);
   } else ads = adsFor(cik, sub, get, today)();
   if (!ads.k) return none('the US-listed security is an ADS whose ratio to the ordinary shares is not stated in the 20-F cover, the 6-Ks or the 8-A12B');
-  const st = q4Checks(epsChecks(overlayBalances(buildStatements(local, { sic, annual: annualReports(sub, get), fyFacts: cf }), bals), merged, ads.k), local); // (intangibles in capex: the rule for every filer, POST-HOC 2026-12-06)
+  const st = capexChecks(q4Checks(epsChecks(overlayBalances(buildStatements(local, { sic, annual: annualReports(sub, get), fyFacts: cf }), bals), merged, ads.k), local), merged); // (capexChecks: POST-HOC 2026-12-06) // (intangibles in capex: the rule for every filer, POST-HOC 2026-12-06)
   // the inputs of a derived value (Q3 = 9M - H1) keep the exhibit and line they were read from too, and every figure
   // its own form's name again (6-K, 20-F / 40-F: the site names the latest filing read)
   const annualForm = annualOf(sub)?.form ?? '20-F', own = (x) => { if (x && typeof x === 'object' && x.form) x.form = /^10-Q/.test(x.form) ? x.form.replace('10-Q', '6-K') : x.form.replace('10-K', annualForm); };
