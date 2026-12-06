@@ -265,7 +265,8 @@ test('the 12-month figure steps at each annual report (end + 75 days without qua
 test('a company that came through a shell starts at its own listing: by its SEC record, else by a price that sat still', () => {
   const spac = [9.95, 10.1, 10.4, 10.2, 11.8, 10.5, 10, 10.9, 10.2, 10.0, 16, 14, 16, 12, ...Array.from({ length: 59 }, (_, i) => 5 + i)] // 73 months: nine as a shell, with an announcement jump
   const s = charted(spac, { q: { ...charted(spac).q, earnings_per_share_diluted_ttm: -1 }, peNow: null })
-  assert.equal(listing(s).kind, 'first') // the price alone cannot tell (the jump at the announcement breaks the still run)
+  assert.equal(listing(s).i, 0) // the price alone cannot tell (the jump at the announcement breaks the still run); since C2 F2
+  // (POST-HOC 2026-12-06) 73 months read as a 72-month window grown by the daily run, so the kind is 'window', still no cut
   const sub = { name: 'Rocket Co', formerNames: [{ name: 'Vector Acquisition Corp', from: '2020-08-07T00:00:00.000Z', to: '2021-07-30T00:00:00.000Z' }],
     filings: { recent: { form: ['10-K', '8-K', '8-K'], items: ['', '1.01,2.01,5.06,9.01', '7.01'], filingDate: ['2026-02-20', '2021-07-31', '2020-10-01'] } } }
   const first = new Date(s.px.t[0] * 1000).toISOString().slice(0, 10)

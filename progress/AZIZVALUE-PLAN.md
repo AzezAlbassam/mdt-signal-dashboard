@@ -337,8 +337,21 @@ then deploy and check the live page.
   2026-12-06, the owner chose the quarterly history («نعتمد الربعية مدامها الاصح»): zones.js rule "history, quarterly"
   (POST-HOC to the zones protocol; AZIZVALUE-SITE.md "Quarterly history"), TTM as filed by each month's end; one
   company's fiscal years before its first 10-K dropped (azdeep/2026-12-06-r4, with `replaces`). Rebuilt and sealed.
-- [ ] C2. An independent review of `scripts/site/*.js` by reviewers who did not write it, each trying to refute one
+- [x] C2. An independent review of `scripts/site/*.js` by reviewers who did not write it, each trying to refute one
   rule (zones, listing dates, signals, pace, buybacks); confirmed findings fixed with a test first.
+  2026-12-06 (POST-HOC fixes, each with a failing test first, test/site-c2-review.test.js): two reviewers, 14 findings,
+  all reproduced. zones.js F1 (a twelve-month count straddling the listing is 365 days, not 91: shadow.js now says which),
+  F2 (a 72/120-month window grown by the daily run's months is still a window, for 12 months; 252+ always), F3 (the
+  "basis" gap judged on the saved counts, order-free), F4 (older azdeep years need a shared year with EPS in both), F5
+  (a listing month after every saved one leaves no month); signals.js F6 (no next date and no quarter end: not read),
+  F7 (growth over the last 10 years by date), F8 (momentum's 12 months ago by date); pace.js P1 (calendar months: years,
+  the 8% line, the stay under the risk line; `off` carried when a month is missing) and the page's copy and labels (P2);
+  buybacks.js B1-B3 (the 30% check before the middle-count filter, per year across gaps; the 5 years by date; the total
+  from the last break). Effect on the 6 Dec data (same computed file, old vs new snapshot): valuation of 187 stocks
+  (e.g. $SOFI's P/S median 3.5 -> 5.17: its 2021 counts mixed in the SPAC's months; $BP and $V lose the older years their
+  own statements cannot cross-check), the "interesting" signal unread for 100 Saudi stocks whose last saved quarter is
+  Q2 2026 with no dates saved, 32 more buyback refusals (reverse splits), 5 stocks' growth lines (missing months).
+  Not changed: the review's note that only falls of the share count are guarded (no real case found).
 - [ ] C3. The owner's own checks on his phone: sign-in, the image card, the PDF, every checkbox.
 - [x] C4 (2026-12-02). A fresh full run from an empty scratchpad following `AZIZVALUE-SITE.md` only, to prove the steps are complete.
   2026-12-02: the run as written did not reproduce the site (the export list lacked `azchange` and `azlogo`); with the
@@ -478,7 +491,7 @@ Done and deployed, each with its checks (npm test, azizvalue-check, Shariah pari
   the other capex leftovers do not print gross capex. Next: one ADR's count.
 - $RIO's tangible-book panel (AZIZVALUE-SITE.md "RIO'S SHARE COUNT", last lines): the cover reader adds a dual listing's second
   company (1,256.0M + 371.2M = 1,627.2M): tangible book $33.20 a share (was $43.01, withheld since); aztang re-saved.
-Left: 24 quarter averages (next quota day); recent-bars refresh moved to Mon 06:23 UTC; A8 to Tue 13:47 UTC; Pine tests
+Left: (24 quarter averages: done 6 Dec evening, 8e5b26d; 3 still on the price band); recent-bars refresh moved to Mon 06:23 UTC; A8 to Tue 13:47 UTC; Pine tests
 today 09:17 UTC; Saudi market values (TradingView and FMP refuse: next week with the Saudi work); B9; the Fable review
 of the whole site (the owner switches the model; prompt in the disabled scheduled task "Sunday review of the whole site").
 

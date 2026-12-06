@@ -21,19 +21,22 @@ export function pace(months, closes, cpi) {
   // a month with no published level (the newest ones, and October 2025, which was never published) takes the last one before it
   const known = Object.keys(cpi).sort(), level = (m) => { if (cpi[m] != null) return cpi[m]; let last = null; for (const k of known) { if (k > m) break; last = cpi[k] } return last }
   if (level(months[0]) == null) return { none: `No consumer-price level is saved for ${months[0]}, its first month` }
+  // C2 P1 (POST-HOC 2026-12-06): time is counted in calendar months (off: each row's months since the first), so a
+  // missing month no longer shortens the years, the 8% line or a stay under the risk line
+  const idx = (m) => +m.slice(0, 4) * 12 + +m.slice(5, 7), off = months.map((m) => idx(m) - idx(months[0]))
   const ret = [], base = [], floor = [], dd = []
   let peak = closes[0], under = 0, longest = 0
   for (let i = 0; i < n; i += 1) {
     const infl = level(months[i]) / level(months[0])
     if (i) peak *= level(months[i]) / level(months[i - 1]) // yesterday's peak in today's money
     peak = Math.max(peak, closes[i])
-    ret.push(r3(closes[i] / closes[0] - 1)); base.push(r3(1.08 ** (i / 12) * infl - 1)); floor.push(r3(0.6 * peak / closes[0] - 1)); dd.push(closes[i] / peak - 1)
-    under = dd[i] <= -0.4 ? under + 1 : 0; longest = Math.max(longest, under)
+    ret.push(r3(closes[i] / closes[0] - 1)); base.push(r3(1.08 ** (off[i] / 12) * infl - 1)); floor.push(r3(0.6 * peak / closes[0] - 1)); dd.push(closes[i] / peak - 1)
+    under = dd[i] <= -0.4 ? (under ? under + off[i] - off[i - 1] : 1) : 0; longest = Math.max(longest, under)
   }
-  const years = (n - 1) / 12, infl = level(months[n - 1]) / level(months[0])
+  const years = off[n - 1] / 12, infl = level(months[n - 1]) / level(months[0])
   return { from: months[0], to: months[n - 1], years: +years.toFixed(2), ret, base, floor,
     cagr: +((closes[n - 1] / closes[0]) ** (1 / years) - 1).toFixed(4), real: +((closes[n - 1] / closes[0] / infl) ** (1 / years) - 1).toFixed(4), beat: ret[n - 1] >= base[n - 1],
-    dd: +dd[n - 1].toFixed(4), worst: +Math.min(...dd).toFixed(4), under, longest, broke: longest > 36 }
+    dd: +dd[n - 1].toFixed(4), worst: +Math.min(...dd).toFixed(4), under, longest, broke: longest > 36, ...(off[n - 1] !== n - 1 ? { off } : {}) }
 }
 
 /** This year so far, every series set to 100 at last year's final close: { key: { name, src, from, last, p: [['MM-DD', level], ...] } } */

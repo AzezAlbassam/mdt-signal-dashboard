@@ -19,8 +19,17 @@ export function buybacks(s) {
   const sane = rows.filter((r) => r.shares <= 5 * mid && r.shares >= mid / 5)
   const ok = sane.filter((r, i) => { const a = sane[i - 1]?.shares, b = sane[i + 1]?.shares; return !(a && b && Math.abs(a / b - 1) <= 0.25 && Math.abs(r.shares / ((a + b) / 2) - 1) > 0.4) })
   if (ok.length < 4) return { none: 'Its saved share counts jump too much from year to year to read a direction' }
-  const last = ok.at(-1), n = Math.min(5, ok.length - 1), from = ok.at(-1 - n), first = ok[0]
-  if (ok.slice(-1 - n).some((r, i, w) => i && r.shares / w[i - 1].shares < 0.7)) return { none: 'Its share count fell by more than 30% in a single year: a reverse split or a restructuring is likelier than a buyback, so no direction is read' }
+  // C2 B1-B3 (POST-HOC 2026-12-06): the 30% check reads every year with a count BEFORE the middle-count filter (which
+  // dropped the years after a reverse split, hiding it), per year of the gap (not per row); the window is the last 5
+  // years by date; the total starts after the last break of the whole record
+  // every year with a count, less only a single year far from two neighbours that agree (EPS near zero, a loss year)
+  const all = rows.filter((r, i) => { const a = rows[i - 1]?.shares, b = rows[i + 1]?.shares; return !(a && b && Math.abs(a / b - 1) <= 0.25 && Math.abs(r.shares / ((a + b) / 2) - 1) > 0.4) })
+  const fell = (w) => w.some((r, i) => i && (r.shares / w[i - 1].shares) ** (1 / Math.max(1, r.y - w[i - 1].y)) < 0.7)
+  const last = ok.at(-1), from = ok.find((r) => r.y >= last.y - 5)
+  if (fell(all.filter((r, i, w) => r.y >= all.at(-1).y - 5 || w[i + 1]?.y > all.at(-1).y - 5))) return { none: 'Its share count fell by more than 30% in a single year: a reverse split or a restructuring is likelier than a buyback, so no direction is read' }
+  if (last.y !== all.at(-1).y) return { none: `Its latest share count (${all.at(-1).y}) is more than 5 times, or under a fifth of, its middle count: a change of share basis is likelier than a buyback, so no direction is read` }
+  if (from === last) return { none: `No usable share count is saved for the 5 years before ${last.y}` }
+  const cut = all.findLastIndex((r, i) => i && fell([all[i - 1], r])), first = ok.find((r) => cut < 0 || r.y >= all[cut].y)
   const year = cagr(from.shares, last.shares, last.y - from.y), q = s.q ?? {}
   const today = pos(q.market_cap_basic) && pos(q.close) ? q.market_cap_basic / q.close : null, now = today && Math.abs(today / last.shares - 1) <= 0.25 ? Math.round(today) : null
   return { years: ok.map((r) => [r.y, Math.round(r.shares)]), now, span: last.y - from.y, year: +year.toFixed(4), total: +(last.shares / first.shares - 1).toFixed(4), since: first.y,

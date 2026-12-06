@@ -233,8 +233,10 @@ export function ttmSteps(sec) {
     const t = secTtm(sub, free)
     if (!t.secTtm) continue
     const j = sub.labels.lastIndexOf(t.secTtm.to), c = cell('diluted_shares', sub.series, j, free), ni = t.net_income_ttm, e = t.earnings_per_share_diluted_ttm
-    const n = ni && Math.abs(e) >= 0.05 && ni / e > 0 ? ni / e : c.value > 0 && !c.notEpsBasis && epsValue(sub.series.eps?.[j]) != null ? c.value : null
-    const x = { d, end: t.secTtm.end, pe: e, ps: t.total_revenue_ttm, pfcf: t.free_cash_flow_ttm, n }
+    const year = !!(ni && Math.abs(e) >= 0.05 && ni / e > 0)
+    const n = year ? ni / e : c.value > 0 && !c.notEpsBasis && epsValue(sub.series.eps?.[j]) != null ? c.value : null
+    // p: the days the count covers (C2 F1, POST-HOC 2026-12-06): twelve months' net income over EPS, or one quarter's count
+    const x = { d, end: t.secTtm.end, pe: e, ps: t.total_revenue_ttm, pfcf: t.free_cash_flow_ttm, n, p: year ? 365 : 91 }
     const p = out.at(-1)
     if (p && p.end === x.end && ['pe', 'ps', 'pfcf', 'n'].every((k) => p[k] === x[k])) continue // a later filing that changed nothing
     out.push(x)

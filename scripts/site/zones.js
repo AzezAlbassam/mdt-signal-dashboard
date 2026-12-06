@@ -94,9 +94,14 @@ export const flatRun = (c, max = 0.04) => { let n = 1; while (n < c.length && Ma
  *        first: the series starts at its first trade;  window: the series only starts where the saved prices do. */
 export function listing(s) {
   const px = s.px, months = px.t.map(ym)
-  if (s.change?.from && !(s.listed?.from > s.change.from)) { const i = Math.max(0, months.findIndex((m) => m >= s.change.from)); return { i, from: s.change.from, kind: 'change', was: s.change.was ?? null, src: s.change.src ?? null, note: changeNote(s.change) } }
-  if (s.listed?.from) { const i = Math.max(0, months.findIndex((m) => m >= s.listed.from)); return { i, from: months[i], kind: 'sec', was: s.listed.was ?? null, src: s.listed.src ?? null } }
-  const whole = WINDOWS.has(px.t.length), n = !whole && px.c[0] >= 9.5 && px.c[0] <= 10.7 ? flatRun(px.c) : 0
+  // C2 F5 (POST-HOC 2026-12-06): a month after every saved one leaves no month (findIndex -1 used to become 0: all the shell's)
+  const at = (from) => { const i = months.findIndex((m) => m >= from); return i < 0 ? months.length : i }
+  if (s.change?.from && !(s.listed?.from > s.change.from)) { const i = at(s.change.from); return { i, from: s.change.from, kind: 'change', was: s.change.was ?? null, src: s.change.src ?? null, note: changeNote(s.change) } }
+  if (s.listed?.from) { const i = at(s.listed.from); return { i, from: months[i] ?? s.listed.from, kind: 'sec', was: s.listed.was ?? null, src: s.listed.src ?? null } }
+  // C2 F2 (POST-HOC 2026-12-06): the daily run adds a month to every saved series (quotes.js fillMonths), so a 72- or
+  // 120-month window is one for 12 months after (until plan A8 fetches it whole); 252 or more is always the window
+  // ponytail: a stock listed 73-84 or 121-132 months ago with no SEC listing record reads as a window too (no shell cut)
+  const len = px.t.length, whole = [...WINDOWS].some((w) => len >= w && len <= (w === 252 ? Infinity : w + 12)), n = !whole && px.c[0] >= 9.5 && px.c[0] <= 10.7 ? flatRun(px.c) : 0
   if (n && n < px.t.length) return { i: n, from: months[n], kind: 'flat', was: null, src: null }
   return { i: 0, from: months[0], kind: whole ? 'window' : 'first', was: null, src: null }
 }
@@ -114,7 +119,9 @@ export function fullHist(s) {
   if (!deep || !hist.length) return hist
   const near = (a, b) => a == null || b == null || Math.abs(a - b) <= 0.02 * Math.max(Math.abs(a), Math.abs(b), 1e-9)
   const both = hist.filter((r) => deep[r.y])
-  if (!both.length || !both.every((r) => near(r.rev, deep[r.y][0]) && near(r.eps, deep[r.y][2]))) return hist
+  // C2 F4 (POST-HOC 2026-12-06): a missing figure passes no check, so at least one shared year must hold EPS in both
+  if (!both.some((r) => r.eps != null && deep[r.y][2] != null)) return hist
+  if (!both.every((r) => near(r.rev, deep[r.y][0]) && near(r.eps, deep[r.y][2]))) return hist
   const older = Object.keys(deep).map(Number).filter((y) => y < hist[0].y).sort((a, b) => a - b)
     .map((y) => { const [rev, ni, eps, fcf] = deep[y]; return { y, rev: rev ?? null, ni: ni ?? null, eps: eps ?? null, fcf: fcf ?? null, shares: pos(ni / eps) ? ni / eps : null } })
   return [...older, ...hist]
@@ -129,17 +136,16 @@ export function steps(s, k) {
   const hist = fullHist(s)
   if (!hist.length) return []
   const last = hist.at(-1).y, end = (y) => (s.fyEnd ?? Date.UTC(last, 11, 31) / 1000) - (last - y) * YEAR, near = (a, b) => Math.abs(a - b) < 20 * DAY
-  const q = (s.ttmq ?? []).map((x) => ({ t: unix(x.d), end: unix(x.end), key: unix(x.end), v: x[k], n: pos(x.n) ? x.n : null, p: 91 })).filter((x) => x.end >= end(hist[0].y) - 20 * DAY)
+  const q = (s.ttmq ?? []).map((x) => ({ t: unix(x.d), end: unix(x.end), key: unix(x.end), v: x[k], n: pos(x.n) ? x.n : null, p: x.p ?? 365 })).filter((x) => x.end >= end(hist[0].y) - 20 * DAY)
   // a fiscal year is public from end + 75 days, or from its annual report's day where the quarters know it (their last
   // quarter's first filing); it orders 10 days before its end, so the quarters' twelve months to the same day win
   const a = hist.map((r) => ({ t: q.find((x) => near(x.end, end(r.y)))?.t ?? end(r.y) + 75 * DAY, end: end(r.y), key: end(r.y) - 10 * DAY, v: r[FIELD[k]], n: pos(r.shares) ? r.shares : null, p: 365 }))
   // basis (POST-HOC 2026-12-06): a count under a fifth of the nearest counts on both sides (one side at an end) is
   // another per-share basis; the step is kept as a gap (v and n null) so that no older figure stands in for it
   const all = [...a, ...q].sort((x, y) => x.key - y.key), ns = all.filter((x) => x.n)
-  ns.forEach((x, i) => {
-    const near = [ns[i - 1]?.n, ns[i + 1]?.n].filter(Boolean)
-    if (near.length && x.n < Math.min(...near) / 5) Object.assign(x, { v: null, n: null, bad: true })
-  })
+  // C2 F3 (POST-HOC 2026-12-06): judged on the counts as saved, then marked (marking inside the loop hid a neighbour)
+  const bad = ns.filter((x, i) => { const near = [ns[i - 1]?.n, ns[i + 1]?.n].filter(Boolean); return near.length && x.n < Math.min(...near) / 5 })
+  for (const x of bad) Object.assign(x, { v: null, n: null, bad: true })
   return all
 }
 // the step public at T with the latest period, not older than STALE (null when none: see "stale" in the header)

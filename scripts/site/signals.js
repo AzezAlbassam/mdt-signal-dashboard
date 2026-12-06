@@ -63,6 +63,8 @@ export function interesting(s) {
   if (at && next && next * 1000 <= at) return { on: null, why: `It reported again on ${new Date(next * 1000).toISOString().slice(0, 10)}, after its last saved quarter (${Q.labels.at(-1)}): the newer results are not saved yet` }
   const lastRep = q.earnings_release_date
   if (lastRep && Q.fetched && lastRep * 1000 > Q.fetched) return { on: null, why: `It reported on ${new Date(lastRep * 1000).toISOString().slice(0, 10)}, after its quarterly results were saved (${new Date(Q.fetched).toISOString().slice(0, 10)}): the newer quarter is not saved yet` }
+  // C2 F6 (POST-HOC 2026-12-06): with no next date the quarter's end must be known; an unknown end is not taken as fresh
+  if (at && !next && !endMs) return { on: null, why: `No next report date and no end date of its last saved quarter (${Q.labels.at(-1)}) are saved, so it cannot be told whether newer results exist` }
   if (at && !next && endMs && at - endMs > 100 * 864e5) return { on: null, why: `Its last saved quarter (${Q.labels.at(-1)}) ended more than 100 days before the price date, and no next report date is saved` }
   const hi = q.price_52_week_high
   if (!(hi > 0)) return { on: null, why: 'Its 52-week high is not saved' }
@@ -113,8 +115,11 @@ export function signals(s, val, bb, pc = null, dy = null) {
   else if (!series) set('mom', null, null, c.length ? 'Its saved monthly prices are more than a month older than its quote, too stale to read a trend' : 'No monthly prices are saved for this stock')
   else if (series.length < 13) set('mom', null, null, `Only ${series.length} monthly closes are saved: 13 are needed to look back 12 months`)
   else {
-    const now = q.close, ago = series.at(-13), avg = series.slice(-10).reduce((a, b) => a + b, 0) / 10
-    set('mom', now > ago && now > avg, { r: r4(now / ago - 1), a: r4(now / avg - 1) })
+    // C2 F8 (POST-HOC 2026-12-06): 12 months ago found by its date, as review finding 3 did in interesting()
+    const last = mi(s.px.t.at(-1) * 1000) + gap, k = s.px.t.findIndex((x) => mi(x * 1000) === last - 12)
+    const now = q.close, ago = k >= 0 ? c[k] : null, avg = series.slice(-10).reduce((a, b) => a + b, 0) / 10
+    if (!pos(ago)) set('mom', null, null, 'The close of the month 12 months before is not saved')
+    else set('mom', now > ago && now > avg, { r: r4(now / ago - 1), a: r4(now / avg - 1) })
   }
 
   // ---- heavy debt
@@ -144,7 +149,8 @@ export function signals(s, val, bb, pc = null, dy = null) {
   if (!bb || bb.none) set('bb', null, null, bb?.none ?? 'No share counts are saved for this stock'); else set('bb', bb.kind === 'buying', { y: bb.year, n: bb.span })
 
   // ---- expected 10-year return
-  const ni = fullHist(s).filter((r) => Number.isFinite(r.ni)).slice(-11)
+  // C2 F7 (POST-HOC 2026-12-06): the last 10 years by date, not the last 11 saved entries (missing years made it longer)
+  const ni0 = fullHist(s).filter((r) => Number.isFinite(r.ni)), ni = ni0.filter((r) => r.y >= (ni0.at(-1)?.y ?? 0) - 10)
   if (!val || val.none || val.k !== 'pe') set('ret', null, null, val?.k && val.k !== 'pe' ? `It is read on its ${val.name}, not its P/E, so its earnings cannot carry this estimate` : 'It needs a P/E today and at least 36 months of P/E history')
   else if (val.median > 40) set('ret', null, null, `The middle P/E of its history is ${val.median}: a level that comes from years of thin earnings, not one to count on returning to, so no estimate is made`)
   else if (ni.length < 6 || !pos(ni[0].ni) || !pos(ni.at(-1).ni)) set('ret', null, null, ni.length < 6 ? `Only ${ni.length} fiscal years of net income are saved: 6 are needed for a 5-year growth rate` : 'Its net income was not positive at both ends of the saved years, so no growth rate can be read')

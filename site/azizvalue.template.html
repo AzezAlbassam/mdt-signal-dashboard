@@ -2286,36 +2286,40 @@ function pace(months, closes, cpi) {
   // a month with no published level (the newest ones, and October 2025, which was never published) takes the last one before it
   const known = Object.keys(cpi).sort(), level = (m) => { if (cpi[m] != null) return cpi[m]; let last = null; for (const k of known) { if (k > m) break; last = cpi[k] } return last }
   if (level(months[0]) == null) return { none: `No consumer-price level is saved for ${months[0]}, its first month` }
+  // C2 P1 (POST-HOC 2026-12-06): time is counted in calendar months (off: each row's months since the first), so a
+  // missing month no longer shortens the years, the 8% line or a stay under the risk line
+  const idx = (m) => +m.slice(0, 4) * 12 + +m.slice(5, 7), off = months.map((m) => idx(m) - idx(months[0]))
   const ret = [], base = [], floor = [], dd = []
   let peak = closes[0], under = 0, longest = 0
   for (let i = 0; i < n; i += 1) {
     const infl = level(months[i]) / level(months[0])
     if (i) peak *= level(months[i]) / level(months[i - 1]) // yesterday's peak in today's money
     peak = Math.max(peak, closes[i])
-    ret.push(r3(closes[i] / closes[0] - 1)); base.push(r3(1.08 ** (i / 12) * infl - 1)); floor.push(r3(0.6 * peak / closes[0] - 1)); dd.push(closes[i] / peak - 1)
-    under = dd[i] <= -0.4 ? under + 1 : 0; longest = Math.max(longest, under)
+    ret.push(r3(closes[i] / closes[0] - 1)); base.push(r3(1.08 ** (off[i] / 12) * infl - 1)); floor.push(r3(0.6 * peak / closes[0] - 1)); dd.push(closes[i] / peak - 1)
+    under = dd[i] <= -0.4 ? (under ? under + off[i] - off[i - 1] : 1) : 0; longest = Math.max(longest, under)
   }
-  const years = (n - 1) / 12, infl = level(months[n - 1]) / level(months[0])
+  const years = off[n - 1] / 12, infl = level(months[n - 1]) / level(months[0])
   return { from: months[0], to: months[n - 1], years: +years.toFixed(2), ret, base, floor,
     cagr: +((closes[n - 1] / closes[0]) ** (1 / years) - 1).toFixed(4), real: +((closes[n - 1] / closes[0] / infl) ** (1 / years) - 1).toFixed(4), beat: ret[n - 1] >= base[n - 1],
-    dd: +dd[n - 1].toFixed(4), worst: +Math.min(...dd).toFixed(4), under, longest, broke: longest > 36 }
+    dd: +dd[n - 1].toFixed(4), worst: +Math.min(...dd).toFixed(4), under, longest, broke: longest > 36, ...(off[n - 1] !== n - 1 ? { off } : {}) }
 }
   function paceBlock(el, p0, what, src, k = 0) {
     const name = what.replace(/^The /, '')
-    const can = p0 && !p0.none && p0.c?.length === p0.ret.length && SNAP.cpi, ym = (i) => { const m = idxOf(p0.from) + i; return `${Math.floor(m / 12)}-${String(m % 12 + 1).padStart(2, '0')}` }
+    const can = p0 && !p0.none && p0.c?.length === p0.ret.length && SNAP.cpi, ym = (i) => { const m = idxOf(p0.from) + (p0.off?.[i] ?? i); return `${Math.floor(m / 12)}-${String(m % 12 + 1).padStart(2, '0')}` }
     const p = can && k ? pace(p0.c.slice(k).map((_, i) => ym(k + i)), p0.c.slice(k), SNAP.cpi) : p0
     // the choices: its first month, then each January that leaves 13 months or more
     const starts = can ? [0, ...p0.c.map((_, i) => i).filter((i) => i > 0 && ym(i).endsWith('-01') && p0.ret.length - i >= 13)] : []
     const pick = starts.length > 1 ? `<label class="field pstart"><span>Start both lines from</span><select aria-label="Start both lines from">${starts.map((i) => `<option value="${i}"${i === k ? ' selected' : ''}>${i ? mon(ym(i)) : `${mon(ym(0))}, its first month`}</option>`).join('')}</select></label>` : ''
     if (!p || p.none) { el.innerHTML = `<h2 class="claim">The growth and risk lines are not drawn for ${esc(name)}</h2><p class="sub">${esc(p?.none ?? 'No monthly prices are saved yet')}.</p>`; return }
-    const n = p.ret.length, m0 = idxOf(p.from), mOf = (i) => { const m = m0 + i; return `${Math.floor(m / 12)}-${String(m % 12 + 1).padStart(2, '0')}` }
+    const n = p.ret.length, m0 = idxOf(p.from), mOf = (i) => { const m = m0 + (p.off?.[i] ?? i); return `${Math.floor(m / 12)}-${String(m % 12 + 1).padStart(2, '0')}` }
     const full = (x) => `${x >= 0 ? '+' : '−'}${Math.abs(100 * x).toFixed(0)}%`
-    const target = (1 + p.base[n - 1]) ** (12 / Math.max(1, n - 1)) - 1 // what 8% a year plus inflation came to, a year
-    const short = n - 1 < 24, tot = p.ret[n - 1], realTot = (1 + p.real) ** p.years - 1 // under 24 months: the total change, not a yearly rate
-    el.innerHTML = `<h2 class="claim">${esc(short ? `${what} ${tot >= 0 ? 'rose' : 'fell'} ${yr(tot)} since ${mon(p.from)}, ${p.beat ? 'ahead of' : 'behind'} 8% a year plus inflation over the same ${n - 1} months` : `${what} ${p.cagr >= 0 ? 'grew' : 'fell'} ${yr(p.cagr)} a year since ${mon(p.from)}, ${Math.abs(p.cagr - target) < 0.005 ? 'in line with' : p.beat ? 'ahead of' : 'behind'} 8% plus inflation`)}</h2>
-      <p class="sub">${short ? `Price change since ${mon(p.from)} (no dividends), ${n - 1} months: too short a time for a yearly rate to mean much, so the total is given. 8% a year on top of US consumer prices came to ${yr(p.base[n - 1])} over those months` : `Price growth since ${mon(p.from)} (no dividends) against 8% a year on top of US consumer prices, which came to ${yr(target)} a year`}</p>${pick}
+    const mo = Math.round(p.years * 12) // calendar months (C2 P2: rows skip a missing month)
+    const target = (1 + p.base[n - 1]) ** (12 / Math.max(1, mo)) - 1 // what 8% a year plus inflation came to, a year
+    const short = mo < 24, tot = p.ret[n - 1], realTot = (1 + p.real) ** p.years - 1 // under 24 months: the total change, not a yearly rate
+    el.innerHTML = `<h2 class="claim">${esc(short ? `${what} ${tot >= 0 ? 'rose' : 'fell'} ${yr(tot)} since ${mon(p.from)}, ${p.beat ? 'ahead of' : 'behind'} 8% a year plus inflation over the same ${mo} months` : `${what} ${p.cagr >= 0 ? 'grew' : 'fell'} ${yr(p.cagr)} a year since ${mon(p.from)}, ${Math.abs(p.cagr - target) < 0.005 ? 'in line with' : p.beat ? 'ahead of' : 'behind'} 8% plus inflation`)}</h2>
+      <p class="sub">${short ? `Price change since ${mon(p.from)} (no dividends), ${mo} months: too short a time for a yearly rate to mean much, so the total is given. 8% a year on top of US consumer prices came to ${yr(p.base[n - 1])} over those months` : `Price growth since ${mon(p.from)} (no dividends) against 8% a year on top of US consumer prices, which came to ${yr(target)} a year`}</p>${pick}
       <div class="vwrap"><svg role="img" aria-label="Price, the 8% plus inflation line and the 40% under the real peak line"></svg><div class="vtip" hidden></div></div>
-      <div class="tiles">${tilesHtml([short ? [rate(realTot), `after inflation, over ${n - 1} months`] : [rate(p.real), 'a year after inflation'], [p.dd >= -0.005 ? 'At its peak' : rate(p.dd), `against its inflation-adjusted peak today; its deepest was ${rate(p.worst)}`],
+      <div class="tiles">${tilesHtml([short ? [rate(realTot), `after inflation, over ${mo} months`] : [rate(p.real), 'a year after inflation'], [p.dd >= -0.005 ? 'At its peak' : rate(p.dd), `against its inflation-adjusted peak today; its deepest was ${rate(p.worst)}`],
         [`${p.longest} ${plural(p.longest, 'month')}`, `its longest stay more than 40% under that peak${p.longest > 36 ? ', over the 36-month limit' : p.longest ? ', within the 36-month limit' : ''}${p.under ? `; it is there now, for ${p.under} ${plural(p.under, 'month')}` : ''}`]])}</div>
       <div class="src">${k ? `Drawn from ${esc(mon(p.from))}, the month picked above; the verdict changes with the starting month. Its first month is ${esc(mon(p0.from))}${what.startsWith('$') ? ', which the signals in the list read from' : ''}. ` : ''}${esc(src)}</div>`
     el.querySelector('.pstart select')?.addEventListener('change', (e) => paceBlock(el, p0, what, src, +e.target.value))
