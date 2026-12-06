@@ -20,7 +20,7 @@ import { pathToFileURL } from 'node:url'
 
 // The method, written out again without reusing the engine.
 const REF = { pctAdv: 0.10, pctOi: 0.05, maxSpread: 0.15, minSessions: 5, prior: 0.02, legs: 6, dMin: 0.2, dMax: 0.85 }
-const REF_BUCKETS = [[20, 90], [90, 180], [180, 365], [365, 730], [730, 1300]]
+const REF_BUCKETS = [[20, 90], [90, 180], [180, 365], [365, 730], [730, 1095], [1095, Infinity]]
 const E = 1e-9 // prices are in cents: a ratio or product exactly on a line may float a hair past it
 
 function refContract(c) {

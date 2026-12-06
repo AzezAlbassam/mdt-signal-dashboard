@@ -1,7 +1,7 @@
 // Pull option chains from MarketData for every ticker on the watchlist, fold each session's
 // volume into a rolling 20-session history, and write one compact snapshot per ticker.
 //
-//   node options/snapshot.js <dataDir> [--add MSTR,HOOD] [--remove XYZ] [--only MSTR] [--resummarize]
+//   node options/snapshot.js <dataDir> [--add MSTR,HOOD] [--remove XYZ] [--only MSTR] [--sync us.json,funds.json] [--resummarize]
 //
 // <dataDir> holds watchlist.json, removed.json, history/<T>.json and receives <T>.json + index.json.
 // Runs once a trading day from a scheduled task (options/daily.sh); the page reads the
@@ -34,6 +34,16 @@ const readJson = async (p, fallback) => {
 
 const cleanTickers = (s) =>
   (s ?? '').split(/[,\s]+/).map((t) => t.trim().toUpperCase().replace(/^\$/, '')).filter((t) => /^[A-Z.]{1,6}$/.test(t))
+
+/**
+ * The tickers on the owner's site lists, to keep the engine in step with them: the stocks page's
+ * list document ({ symbols: ['NASDAQ:MSTR', ...] }) and the funds list ({ funds: [{ sym }] }).
+ * Tadawul's numeric codes have no US options and fall out with any other malformed symbol.
+ */
+export const siteTickers = (docs) => cleanTickers(docs.flatMap((d) => [
+  ...(d?.symbols ?? []).map((s) => String(s).split(':').pop()),
+  ...(d?.funds ?? []).map((f) => f?.sym ?? ''),
+]).join(','))
 
 // NYSE 13:00 early closes (the full-day holidays are in engine.js).
 // ponytail: a hand list through 2028 (from the exchange rules); add the next years before then.
@@ -257,12 +267,12 @@ export function fromMarketData(j, deltas = chainDeltas) {
 /**
  * A session's end-of-day chain, asked for by its date: priced per 1,000 symbols, where an
  * undated request is priced per symbol (SPY alone cost 5,029 credits). Expiries a week to
- * 1,300 days out: the rest is never sized. `check` asks only for the calls of MarketData's
+ * 2,200 days out (SPX lists five Decembers ahead). `check` asks only for the calls of MarketData's
  * default expiration (the next monthly after the date): a few hundred symbols, 1 credit.
  */
 async function fetchChain(ticker, now = new Date(), check = false) {
   const day = rolledSession(now)
-  const which = check ? 'side=call' : `expiration=all&from=${addDays(day, 7)}&to=${addDays(day, 1300)}`
+  const which = check ? 'side=call' : `expiration=all&from=${addDays(day, 7)}&to=${addDays(day, 2200)}`
   const url = `${MARKETDATA}/${encodeURIComponent(ticker)}/?date=${day}&${which}`
   let status = 0
   for (let attempt = 1; attempt <= 3; attempt += 1) {
@@ -422,7 +432,7 @@ export async function main() {
     console.log(p.action === 'wait' ? `wait ${p.seconds}` : p.action)
     return
   }
-  if (!dataDir) throw new Error('usage: node options/snapshot.js <dataDir> [--add T,..] [--remove T,..] [--only T,..] [--resummarize]')
+  if (!dataDir) throw new Error('usage: node options/snapshot.js <dataDir> [--add T,..] [--remove T,..] [--only T,..] [--sync list.json,..] [--resummarize]')
   if (rest.includes('--resummarize')) {
     const index = await readJson(join(dataDir, 'index.json'), null)
     if (!index?.tickers) throw new Error(`no index.json in ${dataDir}`)
@@ -452,7 +462,9 @@ export async function main() {
     removed.add(t)
     await rm(join(dataDir, `${t}.json`), { force: true }) // the page must not find it and show it as current
   }
-  const watchlist = [...new Set([...seed, ...stored, ...add])].filter((t) => !removed.has(t))
+  // --sync a.json,b.json: every ticker on the site's lists joins, except one removed by hand.
+  const synced = siteTickers(await Promise.all(arg('--sync').split(',').filter(Boolean).map((f) => readFile(f, 'utf8').then(JSON.parse))))
+  const watchlist = [...new Set([...seed, ...stored, ...add, ...synced])].filter((t) => !removed.has(t))
   await writeFile(join(dataDir, 'watchlist.json'), JSON.stringify(watchlist))
   await writeFile(join(dataDir, 'removed.json'), JSON.stringify([...removed]))
 

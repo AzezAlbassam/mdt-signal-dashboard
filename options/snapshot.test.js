@@ -26,6 +26,7 @@ let skew = 0
 Date.now = () => realNow() + skew
 
 const { main, plan, quoteWindow, marketOpen, staleAfter, missDay, fromMarketData, credits, rolledSession } = await import('./snapshot.js')
+const { BUCKETS } = await import('./engine.js')
 const { nyDate } = await import('./engine.js')
 
 const TICKERS = ['AAA', 'BBB', 'CCC', 'DDD', 'EEE', 'FFF', 'GGG', 'HHH', 'III', 'JJJ', 'KKK', 'LLL']
@@ -238,7 +239,7 @@ test('--resummarize recomputes ADV from the history and redates a stale chain, w
   assert.equal(snap.quotesIntraday, false)
   const idx = JSON.parse(readFileSync(join(d, 'index.json'), 'utf8'))
   assert.equal(idx.tickers.ZZZ.historySessions, 5)
-  assert.ok(idx.tickers.ZZZ.caps.C.length === 5)
+  assert.equal(idx.tickers.ZZZ.caps.C.length, BUCKETS.length)
   assert.deepEqual(idx.tickers.GONE, { noOptions: true })
   assert.equal(idx.staleAfter, '2026-11-23T19:00:00.000Z', 'Saturday data is due by Monday 14:00 New York')
 })
@@ -260,6 +261,20 @@ test('a removed ticker leaves no snapshot behind, and a new one that fails stays
   assert.equal(idx.tickers.AAA, undefined)
   assert.equal(idx.tickers.NEWX.pending, true)
   assert.match(idx.tickers.NEWX.error, /503/)
+  process.exitCode = 0
+})
+
+test("--sync adds the site's US stocks and funds, but not a ticker removed by hand", async () => {
+  await runMain('--remove', 'SYNB')
+  const us = join(dir, 'us.json')
+  const funds = join(dir, 'funds.json')
+  writeFileSync(us, JSON.stringify({ symbols: ['NASDAQ:SYNA', 'TADAWUL:2222', 'NYSE:SYNB', 'NYSE:BRK.A'] }))
+  writeFileSync(funds, JSON.stringify({ funds: [{ sym: 'SYNF', from: 'owner' }] }))
+  await runMain('--sync', `${us},${funds}`)
+  const list = JSON.parse(readFileSync(join(dir, 'watchlist.json'), 'utf8'))
+  for (const t of ['SYNA', 'BRK.A', 'SYNF']) assert.ok(list.includes(t), t)
+  assert.ok(!list.includes('SYNB'), 'removed by hand stays removed')
+  assert.ok(!list.some((t) => /\d/.test(t)), 'no Tadawul code')
   process.exitCode = 0
 })
 

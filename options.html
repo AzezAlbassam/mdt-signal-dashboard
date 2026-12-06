@@ -152,7 +152,7 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);font-si
       <div class="chips" id="durChips"></div>
     </div>
     <div>
-      <div class="lbl">أو اختر تاريخ انتهاء محدد <span class="count" id="datesNote"></span></div>
+      <div class="lbl">أو اختر تاريخًا من هذي المدة <span class="count" id="datesNote"></span></div>
       <div class="chips dates" id="dateChips"></div>
     </div>
   </div>
@@ -291,7 +291,7 @@ const amountOf = () => Math.round(parseAmount($('amount').value))
 const cleanT = (s) => String(s).trim().toUpperCase().replace(/[^A-Z.]/g, '')
 const TIER = { A: ['ممتازة', 'dA'], B: ['جيدة', 'dB'], C: ['ضعيفة — بحذر', 'dC'], D: ['تجنّبه', 'dD'], N: ['ما له عقود', 'dN'], P: ['بانتظار البيانات', 'dN'] }
 const GRADE_TXT = { A: 'ممتاز', B: 'جيد', C: 'مقبول', D: 'سبريد عالي' }
-const BUCKET_TXT = { m1: '1–3 شهور', m3: '3–6 شهور', m6: '6–12 شهر', y1: '1–2 سنة', y2: 'أكثر من سنتين' }
+const BUCKET_TXT = { m1: '1–3 شهور', m3: '3–6 شهور', m6: '6–12 شهر', y1: '1–2 سنة', y2: '2–3 سنوات', y3: '3–5 سنوات' }
 const contractsTxt = (n) => n === 1 ? 'عقد واحد' : n === 2 ? 'عقدين' : n <= 10 ? `${n} عقود` : `${fmtN(n)} عقد`
 const sessionsTxt = (n) => n === 1 ? 'جلسة وحدة' : n === 2 ? 'جلستين' : n <= 10 ? `${n} جلسات` : `${n} جلسة`
 const daysTxt = (n) => n === 1 ? 'يوم' : n === 2 ? 'يومين' : n <= 10 ? `${n} أيام` : `${n} يوم`
@@ -438,18 +438,22 @@ function renderPickers() {
   const ofType = current ? current.contracts.filter((c) => c.type === type) : []
   const expiries = [...new Set(ofType.map((c) => c.expiry))].sort().filter(tradable)
   document.querySelectorAll('#typeChips button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.type === type)))
-  $('durChips').innerHTML = BUCKETS.map((b) => {
+  const bi = bucketIdx()
+  $('durChips').innerHTML = BUCKETS.map((b, i) => {
     const ex = expiriesInRange(expiries, day, b.lo, b.hi)
     const cap = current ? Math.round(comfortableFor(current.contracts, ex)) : null
     const sub = !current ? '' : ex.length === 0 ? 'ما فيه عقود مناسبة' : `يتحمّل ${short$(cap)}`
-    return `<button type="button" data-bucket="${b.key}" aria-pressed="${sel.bucket === b.key}">${BUCKET_TXT[b.key]}${sub ? `<small>${sub}</small>` : ''}</button>`
+    return `<button type="button" data-bucket="${b.key}" aria-pressed="${i === bi}">${BUCKET_TXT[b.key]}${sub ? `<small>${sub}</small>` : ''}</button>`
   }).join('')
-  $('dateChips').innerHTML = expiries.map((e) => {
+  // Only the dates of the duration in view (the first also takes the last weeks before it), so an
+  // index's fifty dates do not bury the few that matter.
+  const shown = expiriesInRange(expiries, day, bi === 0 ? 0 : BUCKETS[bi].lo, BUCKETS[bi].hi)
+  $('dateChips').innerHTML = shown.map((e) => {
     const cap = Math.round(comfortableFor(current.contracts, [e]))
     const dot = cap >= amount && cap > 0 ? 'dA' : cap > 0 ? 'dC' : 'dD'
     return `<button type="button" data-expiry="${e}" aria-pressed="${sel.expiry === e}"><span class="dot ${dot}"></span><bdi class="m">${fmtExpShort(e)}</bdi><small>${daysLeft(e)} يوم${isMonthly(e, expiries) ? ' · شهري' : ''} · ${short$(cap)}</small></button>`
   }).join('')
-  $('datesNote').textContent = expiries.length ? `(🟢 يتحمّل مبلغك كامل · 🟡 أقل منه · 🔴 ما يتحمّل)` : ''
+  $('datesNote').textContent = shown.length ? `(🟢 يتحمّل مبلغك كامل · 🟡 أقل منه · 🔴 ما يتحمّل)` : current ? '— ما فيه تواريخ في هذي المدة' : ''
 }
 
 async function render() {
@@ -526,7 +530,7 @@ async function render() {
     // sees them, so a duration the market lists can still come out empty here.
     head = `ما فيه عقود ${typeName} مناسبة لـ ${esc(t)} بهذه المدة`
     body = `إما إن السوق ما فيه تواريخ انتهاء بهذه المدة، أو فيه بس عقودها كلها بعيدة جدًا عن سعر السهم (عميقة داخل أو خارج السعر)، وهذي ما نحسبها لأن محد يبني عليها مركز.`
-    if (far && bucket && daysToExpiry(far, day) < bucket.lo) body += ` أبعد تاريخ متاح: <b class="mono">${fmtExp(far)}</b> (${daysLeft(far)} يوم). عقود الأسهم الأمريكية ما تتجاوز تقريبًا سنتين ونص إلى ثلاث سنوات.`
+    if (far && bucket && daysToExpiry(far, day) < bucket.lo) body += ` أبعد تاريخ متاح: <b class="mono">${fmtExp(far)}</b> (${daysLeft(far)} يوم). عقود الأسهم والصناديق الأمريكية ما تتجاوز تقريبًا سنتين ونص إلى ثلاث سنوات؛ الأطول (إلى 5 سنوات) في المؤشرات مثل SPX وNDX.`
   } else if (comfortable === 0) {
     const quoted = cands.map((c) => contractMetrics(c, o)).filter((m) => m.spreadPct != null)
     const best = quoted.length ? Math.min(...quoted.map((m) => m.spreadPct)) : null

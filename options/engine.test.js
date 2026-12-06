@@ -391,10 +391,10 @@ test('tickerSummary grades a whole chain on long-dated near-the-money calls', ()
 
 test('bucketCapacities sizes each duration and type separately', () => {
   const c = (expiry, type, over = {}) => ({ expiry, type, strike: 100, bid: 9.9, ask: 10, bidSize: 0, oi: 20000, adv: 1000, sessions: 10, delta: type === 'C' ? 0.5 : -0.5, ...over })
-  const caps = bucketCapacities([c('2026-11-20', 'C'), c('2027-06-17', 'C'), c('2027-06-17', 'P'), c('2028-01-21', 'C')], '2026-10-05')
-  // each contract: min(100, 1000) = 100 contracts × $1000
-  assert.deepEqual(caps.C, [100000, 0, 100000, 100000, 0])
-  assert.deepEqual(caps.P, [0, 0, 100000, 0, 0])
+  const caps = bucketCapacities([c('2026-11-20', 'C'), c('2027-06-17', 'C'), c('2027-06-17', 'P'), c('2028-01-21', 'C'), c('2031-12-19', 'P')], '2026-10-05')
+  // each contract: min(100, 1000) = 100 contracts × $1000; an index's five-year put lands in 3-5 years
+  assert.deepEqual(caps.C, [100000, 0, 100000, 100000, 0, 0])
+  assert.deepEqual(caps.P, [0, 0, 100000, 0, 0, 100000])
 })
 
 describe('crypto contracts: fractional lots, one coin per unit', () => {
@@ -541,5 +541,16 @@ describe('chainDeltas (chains without Greeks)', () => {
     assert.ok(p < -0.2866 && p > -0.31, `put ${p}`) // a little past the European -0.2866: early exercise
     assert.deepEqual(chainDeltas([leg('C', 110, 1, null)], 100), [null])
     assert.deepEqual(chainDeltas([leg('C', 110, 1, 1)], null), [null])
+  })
+
+  test('a cash-settled index option is European: a deep put keeps its Black-Scholes delta, no early exercise', () => {
+    const S = 100
+    const chain = (root) => [['P', 80], ['P', 90], ['P', 100], ['C', 100], ['C', 110], ['C', 120], ['P', 130]].map(([type, K]) => {
+      const m = euro(S, K, 2, 0.2, 0, type)
+      return quote(type, K, 2, m * 0.99, m * 1.01, root)
+    })
+    const deep = (root) => chainDeltas(chain(root), S)[6]
+    assert.ok(Math.abs(deep('SPXW') + 0.6926) < 0.01, `SPXW 130 put ${deep('SPXW')}`) // N(d1) - 1 at 20%
+    assert.ok(deep('X') < deep('SPXW') - 0.05, `a stock's 130 put is pulled towards -1 by early exercise: ${deep('X')}`)
   })
 })

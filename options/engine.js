@@ -138,7 +138,7 @@ const spreadOf = (o) => (o.bid > 0 && o.ask >= o.bid ? (2 * (o.ask - o.bid)) / (
  * hard-to-borrow stock's skewed quotes) and at most half of S; below, to −5% a year (a market
  * rate over the flat one).
  */
-function dividends(list, S) {
+function dividends(list, S, european = false) {
   const puts = new Map(list.filter((o) => o.type === 'P').map((o) => [o.strike, o]))
   const away = (o) => Math.abs(Math.log(o.strike / S))
   const pairs = list
@@ -152,6 +152,7 @@ function dividends(list, S) {
   const bound = (d) => Math.min(S * Math.min(0.5, 0.02 + 0.1 * T), Math.max(-0.05 * S * T, d))
   const parity = ([c, p]) => S - c.strike * Math.exp(-R * c.T) - (c.mid - p.mid)
   const D = bound(median(pairs.map(parity).sort((a, b) => a - b)))
+  if (european) return D // no early exercise, so parity reads the dividends (an index's yield) as they are
   const premium = (o, v) => american(S - D, D, o.strike, o.T, v, o.type).value - american(S - D, D, o.strike, o.T, v, o.type, false).value
   const read = pairs.map(([c, p]) => {
     const o = c.strike >= S ? c : p
@@ -218,6 +219,9 @@ function volAt(smile, x) {
  * margin, 150 to 94); strikes where delta turns the wrong way by over 0.02 from 5,956 to 2.
  * ponytail: one flat rate, dividends spread evenly to expiry (a dividend calendar would place them).
  */
+// Cash-settled index options exercise only at expiry: no tree, no early-exercise premium.
+export const EUROPEAN = new Set(['SPX', 'SPXW', 'XSP', 'NDX', 'NDXP', 'XND', 'RUT', 'RUTW', 'MRUT', 'DJX', 'VIX', 'VIXW'])
+
 export function chainDeltas(options, S) {
   if (!(S > 0)) return options.map(() => null)
   const byExpiry = new Map()
@@ -227,8 +231,10 @@ export function chainDeltas(options, S) {
     byExpiry.get(k).push(o)
   }
   const books = [...byExpiry.values()].map((list) => {
-    const D = dividends(list, S)
-    return { list, root: list[0].root ?? '', T: list[0].T, D, smile: smileOf(list, S, S - D) }
+    const root = list[0].root ?? ''
+    const european = EUROPEAN.has(root)
+    const D = dividends(list, S, european)
+    return { list, root, european, T: list[0].T, D, smile: smileOf(list, S, S - D) }
   })
   const deltas = new Map()
   for (const b of books) {
@@ -239,7 +245,9 @@ export function chainDeltas(options, S) {
       else if (!(o.T > 0 && o.strike > 0) || o.price == null) deltas.set(o, null) // no quote, no trade: nothing to read
       else {
         const v = own.get(o) ?? volAt(src.smile, Math.log(o.strike / S))
-        deltas.set(o, o.type === 'P' || b.D > 0 ? american(S - b.D, b.D, o.strike, o.T, v, o.type).delta : ncdf(bsD1(S - b.D, o.strike, o.T, v)))
+        const call = ncdf(bsD1(S - b.D, o.strike, o.T, v))
+        deltas.set(o, b.european ? (o.type === 'C' ? call : call - 1)
+          : o.type === 'P' || b.D > 0 ? american(S - b.D, b.D, o.strike, o.T, v, o.type).delta : call)
       }
     }
     // Delta only falls as the strike rises, calls and puts alike. Walking out from the money, a
@@ -524,7 +532,8 @@ export const BUCKETS = [
   { key: 'm3', lo: 90, hi: 180 },
   { key: 'm6', lo: 180, hi: 365 },
   { key: 'y1', lo: 365, hi: 730 },
-  { key: 'y2', lo: 730, hi: 1300 },
+  { key: 'y2', lo: 730, hi: 1095 },
+  { key: 'y3', lo: 1095, hi: Infinity }, // index LEAPS: SPX lists five Decembers out
 ]
 
 export function expiriesInRange(expiries, today, lo, hi) {
