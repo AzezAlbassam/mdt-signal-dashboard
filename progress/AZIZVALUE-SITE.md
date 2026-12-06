@@ -740,6 +740,16 @@ filing, a decided definition, or a value missing in the SEC data that the page n
   (at the quote's own ratio price). First run: 10 of the 62 foreign filers on the SEC statements print such a count; 4
   move over 1% (+7.8%, +2.5%, +1.5%, −1.0%), the rest by under 0.5%; the other 52 print none in a form read and keep
   TradingView's (`sharesNowWhy` in the file).
+- Fiscal-year ends (POST-HOC 2026-12-06; `fiscalYearEnds()` and `annualReports()` in `scripts/sec/statements.js`, header
+  note there; tests `test/sec-fiscal-year-end.test.js`, written failing first): a column is a fiscal year only if it ends
+  (within 8 days, for 52/53-week years) on a fiscal-year end the company itself states: the period of report of each of
+  its 10-K/20-F/40-F filings in the SEC filing index (recent list and older pages), else its annual XBRL; a 10-KT, or an
+  annual report whose year-end day differs from the one before and has no 12-month statement figure, is a transition
+  period, not a year; the year before a year-end change (from the 12-month comparative columns) and a first year from
+  inception stay. Before it, 12-month facts on another day of the year in 10-Ks became duplicate years. Measured on all
+  US stocks of out-6: 11 lose such columns (all removals; no kept year's figure, no quarter changes), each checked
+  against its 10-K covers; three real two-basis cases stay (a 10-KT pair and two reverse acquisitions' old and new
+  years). One Aziz Value moved over 1% (+2.7%); Shariah verdicts unchanged.
 - Share counts (POST-HOC 2026-12-02): a fiscal year's shares are the filed weighted diluted count (`diluted_shares`), a twelve months' the mean of its four quarters' filed counts (when within 2x of each other); net income / EPS only as the fallback (TradingView's saves, a year's count over 3x from every neighbouring year's, or a count shadow.js marks as not the filed EPS's denominator, e.g. one class's count of a two-class company); engine/fairvalue.js, test/filed-shares.test.js.
 
 
@@ -1119,9 +1129,11 @@ worked by hand); browser check "the growth block and the 2008-2009 block" in `te
   replaced row under `replaces`; compute.cjs and sector-pe.js merge azdeep documents by id, this one last): that favourite
   (its 2008 and 2009 now the fiscal years of its 10-Ks; its record now reads "held up") and one A7 stock whose 2009 was a 12-month column with a
   stray date (31 Dec against its March year end). The 9 other A7 stocks whose statements had trailing-twelve-month columns
-  re-derive identically. OPEN (loader): a few US filers' 10-Ks carry 12-month facts dated on another day of the year
-  (e.g. a June year end with December columns), which the C1 rule of 8006223 still lets in as duplicate fiscal years;
-  names and evidence in the scratchpad (deepfix/). The retail sector's P/E from 2007 to 2010 moves with the restored years.
+  re-derive identically. The loader fault left open here (10-K 12-month facts dated on another day of the year, e.g. a
+  June year end with December columns, let in as duplicate fiscal years) was FIXED the same day (POST-HOC 2026-12-06,
+  section "Statements from the SEC", bullet "Fiscal-year ends"); that A7 stock's 2010 row then re-derived to its fiscal
+  year ended March 2011 and is saved as a NEW document, `azdeep/2026-12-06-r3` (the only row of the A1/A7/r2 documents
+  that changed; the site's numbers did not move with it). The retail sector's P/E from 2007 to 2010 moves with the restored years.
 - Checks of that build: npm test (all pass), azizvalue-check 426 ok (1280 and 390px), Shariah parity "No difference",
   golden 30/30, the foreign golden line in full, reader errors 0; real-data screenshots of three favourites' panels.
 

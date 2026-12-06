@@ -1050,11 +1050,70 @@ export function partialCost(out, r) {
   return gap > 0.1 * rev && gap > 0.5 * gp ? `revenue - ${tag} gives a ${(100 * gp / rev).toFixed(1)}% gross margin, but gross profit less operating income exceeds the operating expenses the company tags by ${gap} (${(100 * gap / rev).toFixed(1)}% of revenue): the cost tag holds only part of the cost of revenue` : null;
 }
 
-/** the ends of every 12-month period filed in a 10-K (10-K, 10-KT and amendments), any tag (POST-HOC 2026-12-06, C1) */
-export function tenKYearEnds(cf) {
-  const out = new Set();
-  for (const ns of Object.values(cf?.facts ?? {})) for (const t of Object.values(ns)) for (const rows of Object.values(t.units ?? {})) for (const x of rows) if (x.start && /^10-K/.test(x.form ?? '') && isY(x.start, x.end)) out.add(x.end);
-  return [...out];
+/** POST-HOC 2026-12-06 (the second fix of C1; tests in test/sec-fiscal-year-end.test.js): the company's fiscal-year ends, from its
+ *  own annual reports. `annual`: [{ accn, form, period }] of its filing index (annualReports). Each annual report (10-K, 10-K405,
+ *  10-KSB, 10-KT, 20-F, 40-F, amendments) gives
+ *    (a) its period: the index's report date (one that is not within 8 days of a month end is not a period end: a gold miner's
+ *        40-F for 2016 is dated 17 March 2017 there; such a report's period is the latest end on or before that date on the day
+ *        of the year of the company's nearest other annual report); for an accession of company facts the index does not list
+ *        (a predecessor's) the latest 12-month end it tagged on or before its filing date. Unless it is a TRANSITION period: a
+ *        10-KT, or a report whose own XBRL has no 12-month period ending on that date while that date is not on the day of the
+ *        year of the company's previous annual report (an 11-month 20-F to a new December year end; a first year from
+ *        inception, on the same day as before, is a fiscal year); a report with no XBRL counts only on a day of the year on which
+ *        some annual report's XBRL closes a 12-month statement line (a shell's June years before a December reverse merger);
+ *    (b) the comparative years it presents on its own fiscal-year day (k years back, within 8 days, for 52/53-week years) with a
+ *        statement line (revenue, net income, operating cash flow, EPS; US GAAP or IFRS names): a game publisher's "fiscal year
+ *        ended March 31, 2010" after its change from October years, an acquirer's own years after a reverse acquisition.
+ *    (c) a period that no annual report tags as 12 months (transition, or first from inception): the day before its longest
+ *        tagged period begins (the last year on the old year end, where only a later report's XBRL shows it).
+ *  Not a fiscal-year end: any other 12-month figure an annual report tags (one calendar-year line in each June 10-K of a
+ *  payroll company, calendar-year net income in a March 10-K's restatement note, a July 10-K's year tagged with June dates,
+ *  an investee's year to 30 November in a uranium miner's 40-F), and 12-month figures of the 10-Qs and 6-Ks. [] when none is
+ *  known (every year is then kept, as before). */
+const ANNUAL = /^(10-K|20-F|40-F)/;
+const STATEMENT_TAGS = new Set([...TAGS.revenue, 'NetIncomeLoss', 'ProfitLoss', 'NetCashProvidedByUsedInOperatingActivities', 'NetCashProvidedByUsedInOperatingActivitiesContinuingOperations',
+  'EarningsPerShareDiluted', 'EarningsPerShareBasic', 'EarningsPerShareBasicAndDiluted',
+  'Revenue', 'ProfitLossAttributableToOwnersOfParent', 'CashFlowsFromUsedInOperatingActivities', 'DilutedEarningsLossPerShare', 'BasicEarningsLossPerShare', 'BasicAndDilutedEarningsLossPerShare']);
+const sameDay = (a, b) => { const d = span(a, b), k = Math.round(d / 365.25); return Math.abs(d - 365.25 * k) < 8; }; // same day of the year (52/53 weeks)
+const nearMonthEnd = (d) => { const t = new Date(Date.parse(d)), y = t.getUTCFullYear(), m = t.getUTCMonth(); return Math.min(Math.abs(Date.UTC(y, m + 1, 0) - t), Math.abs(t - Date.UTC(y, m, 0))) / DAY <= 8; };
+export function fiscalYearEnds(cf, annual = []) {
+  const facts = new Map(); // accn -> { filed, rows }
+  for (const ns of Object.values(cf?.facts ?? {})) for (const [tag, t] of Object.entries(ns)) for (const rows of Object.values(t.units ?? {})) for (const x of rows)
+    if (x.start && ANNUAL.test(x.form ?? '')) (facts.get(x.accn) ?? facts.set(x.accn, { filed: x.filed, rows: [] }).get(x.accn)).rows.push({ start: x.start, end: x.end, tag });
+  const listed = annual.filter((a) => ANNUAL.test(a.form ?? '') && a.period), reports = new Map(listed.filter((a) => nearMonthEnd(a.period)).map((a) => [a.accn, a]));
+  for (const [accn, o] of facts) if (!reports.has(accn) || !o.rows.some((r) => Math.abs(span(r.end, reports.get(accn).period)) < 8)) { // (or an index date none of its periods ends on)
+    const ys = o.rows.filter((r) => isY(r.start, r.end)).map((r) => r.end).sort(), own = ys.filter((e) => !o.filed || e <= o.filed).at(-1) ?? ys.at(-1);
+    if (own) reports.set(accn, { accn, form: reports.get(accn)?.form ?? '10-K', period: own });
+  }
+  const good = [...reports.values()];
+  for (const a of listed) if (!reports.has(a.accn) && good.length) { // a report date that is not a period end
+    const g = good.reduce((b, x) => (Math.abs(span(x.period, a.period)) < Math.abs(span(b.period, a.period)) ? x : b)), k = Math.ceil(span(g.period, a.period) / 365.25);
+    const at = (n) => `${+g.period.slice(0, 4) + n}${g.period.slice(4)}`, E = [k, k - 1, k - 2].map(at).find((e) => !Number.isNaN(Date.parse(e)) && e <= a.period);
+    if (E) reports.set(a.accn, { ...a, period: E });
+  }
+  const byEnd = [...reports.values()].sort((x, y) => x.period.localeCompare(y.period)), out = new Set();
+  // the days of the year on which the annual reports' XBRL closes a 12-month statement line: a report with no XBRL counts only
+  // on one of them (a biologics company's June years were those of the shell it merged into, read from the shell's 10-Qs)
+  const xbrlDays = [...facts.values()].flatMap((o) => o.rows).filter((r) => isY(r.start, r.end) && STATEMENT_TAGS.has(r.tag)).map((r) => r.end);
+  for (const a of byEnd) {
+    const rows = facts.get(a.accn)?.rows ?? [], E = a.period, at = rows.filter((r) => Math.abs(span(r.end, E)) < 8), own12 = at.some((r) => isY(r.start, r.end));
+    const prev = byEnd.filter((x) => span(x.period, E) >= 8).at(-1);
+    if (!own12 && (/^10-KT/.test(a.form) || (at.length && prev && !sameDay(prev.period, E)))) continue; // a transition period
+    if (!rows.length && xbrlDays.length && !xbrlDays.some((e) => sameDay(e, E))) continue; // no XBRL, on a day the XBRL never uses
+    out.add(E);
+    for (const r of rows) if (span(r.end, E) >= 300 && sameDay(r.end, E) && isY(r.start, r.end) && STATEMENT_TAGS.has(r.tag)) out.add(r.end);
+  }
+  // (c) a report period that no annual report tags as 12 months (a transition period, or a first period from inception): the
+  // day before its longest period begins ends the fiscal year before it (a food company's year to 31 March 2015, before its
+  // nine months to 31 December 2015, both only in a later 20-F's XBRL)
+  const all = [...facts.values()].flatMap((o) => o.rows).filter((r) => STATEMENT_TAGS.has(r.tag));
+  for (const { period: E } of byEnd) {
+    const at = all.filter((r) => Math.abs(span(r.end, E)) < 8);
+    if (!at.length || at.some((r) => isY(r.start, r.end))) continue;
+    const longest = at.reduce((b, r) => (span(r.start, r.end) > span(b.start, b.end) ? r : b));
+    if (span(longest.start, longest.end) >= 28) out.add(addDays(longest.start, -1));
+  }
+  return [...out].sort();
 }
 
 /** period ends seen in the fields, ends less than 8 days apart taken as one (the end most fields use) */
@@ -1096,7 +1155,7 @@ export function fiscalQuarterOf(cf, end) {
 
 /** The statements of one company: { cik, name, kind, splits, fq, fin, meta, notes }. sic: from its submissions; ipo: the
  *  period end of its first 10-Q/10-K as a public company (earlier periods are flagged preIpo). */
-export function buildStatements(cf0, { sic = null, ipo = null, listed = null, gains = null, revenueTag = null, face = null, intangibles = true, announced = [] } = {}) {
+export function buildStatements(cf0, { sic = null, ipo = null, listed = null, gains = null, revenueTag = null, face = null, intangibles = true, announced = [], annual = [], fyFacts = null } = {}) {
   const kind = kindOf(sic), notes = [], refused = [];
   const { cf, fixed: scaled } = fixShareScale(cf0);
   if (scaled.length) notes.push(`share counts tagged at the wrong scale (thousands, millions, or 1,000 times too big), put back: ${scaled.length} facts (x ${[...new Set(scaled.map((x) => x.factor))].join(', ')})`);
@@ -1144,12 +1203,14 @@ export function buildStatements(cf0, { sic = null, ipo = null, listed = null, ga
   });
   // fiscal years before the company's first 10-K are not kept (POST-HOC, the owner's decision of 2026-12-01: the site values
   // a company as listed; the prospectus years of its first 10-K's comparative columns are not used)
-  // POST-HOC 2026-12-06 (C1, the outside check): a fiscal year ends on the day of the year (within 8 days) on which some 10-K
-  // (a 20-F/40-F for the foreign reader) closes a 12-month period. Any other 12-month figure is a trailing-twelve-month
-  // figure at a quarter's end (some filers tag trailing net income and cash flows in every 10-Q): before, each
-  // became a "fiscal year" (one filer: 71 columns for 17 years), the last one ending on the latest quarter, which moved every
-  // fiscal-year date the site reads from them (zones.js fyEnd). A company with no such 10-K period keeps every year.
-  const fyEnds = tenKYearEnds(cf), fyDay = (end) => !fyEnds.length || fyEnds.some((e) => [-1, 0, 1].some((k) => Math.abs(span(`${+end.slice(0, 4) + k}${e.slice(4)}`, end)) < 8));
+  // POST-HOC 2026-12-06 (C1, the outside check): a 12-month figure at a quarter's end is not a fiscal year (some filers tag
+  // trailing net income and cash flows in every 10-Q: one filer had 71 "years" for 17, the last ending on the latest quarter,
+  // which moved every fiscal-year date the site reads, zones.js fyEnd). The first fix (8006223) took as a fiscal-year day any
+  // day on which some 10-K tagged ANY 12-month figure, which one stray calendar-year line per 10-K defeated. Second fix, same
+  // day: a year is kept only when it ends within 8 days of one of the company's fiscal-year ends (fiscalYearEnds: its annual
+  // reports' own periods and the comparative years they present; transition periods excluded). None known: every year kept.
+  // (fyFacts: the foreign reader's company facts as filed, every currency: its own facts keep the reporting currency only)
+  const fyEnds = fiscalYearEnds(fyFacts ?? cf, annual), fyDay = (end) => !fyEnds.length || fyEnds.some((e) => Math.abs(span(e, end)) < 8);
   const qRows = build('q'), yAll = build('y').filter((x) => fyDay(x.end)), yRows = listed ? yAll.filter((x) => x.end >= addDays(listed, -7)) : yAll;
   if (yRows.length < yAll.length) notes.push(`${yAll.length - yRows.length} fiscal year(s) ending before its first 10-K (for the year ended ${listed}) left out`);
   const fq = shape(qRows, qLabel), fin = shape(yRows, yLabel);
@@ -1272,6 +1333,16 @@ export function fiscalYearOf(cf, end) {
 export function filerType(sub) {
   const last = (sub?.filings?.recent?.form ?? []).find((f) => /^(10-K|10-Q|20-F|40-F|6-K)/.test(f)); // newest first
   return !last ? 'none' : /^10-/.test(last) ? 'domestic' : 'foreign';
+}
+
+/** The annual reports in a company's filing index (POST-HOC 2026-12-06, fiscalYearEnds): [{ accn, form, period }] for every
+ *  10-K, 10-K405, 10-KSB, 10-KT, 20-F and 40-F (amendments too) with a report date, from the recent list and every older page
+ *  filed up to 2009 or later (XBRL facts start in 2009). get(url): a page of the index (the loaders' cached secGet). */
+export function annualReports(sub, get = () => null) {
+  const out = [], scan = (r) => r?.form?.forEach((f, i) => { if (ANNUAL.test(f) && r.reportDate?.[i]) out.push({ accn: r.accessionNumber[i], form: f, period: r.reportDate[i] }); });
+  scan(sub?.filings?.recent);
+  for (const p of sub?.filings?.files ?? []) if ((p.filingTo ?? '9') >= FROM) scan(get(`https://data.sec.gov/submissions/${p.name}`));
+  return out;
 }
 
 /** The period end of the company's first 10-Q/10-K as a public company, when its submissions reach back to its first

@@ -61,7 +61,7 @@ import { readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync } from 
 import { fileURLToPath } from 'node:url';
 import { secGet } from './fetch.js';
 import { join } from 'node:path';
-import { buildStatements, filerType, mergePredecessor, rowsOf, firstReport, releaseEps, releaseRows, applyReleases, TAGS, span, addDays, announcedSplit, intangiblesWhyNot } from './statements.js';
+import { buildStatements, filerType, mergePredecessor, rowsOf, firstReport, annualReports, releaseEps, releaseRows, applyReleases, TAGS, span, addDays, announcedSplit, intangiblesWhyNot } from './statements.js';
 import { parseInstance, parseCalc, parseLabels, candidates, mapCandidates, inject, capexLines, capexSums, gainPlacement, statementRevenueTag, debtFace, needsMembers, DEBT_LINES } from './xbrl.js';
 import { balanceAt } from '../site/debt.js';
 
@@ -387,7 +387,7 @@ export function loadOne(t, cik, get, years = 4, cacheDir = null, hand = new Set(
   if (!cf?.facts) return { row: { cik, type: 'no XBRL facts', name: sub?.name ?? null } };
   const old = predecessorOf(cf, get);
   if (old) cf = mergePredecessor(cf, old);
-  const listed = firstTenK(sub, get)?.period ?? null, opts = { sic: sub?.sic ?? null, ipo: firstReport(sub), listed, announced: splitEightKs(cik, sub, get) };
+  const listed = firstTenK(sub, get)?.period ?? null, opts = { sic: sub?.sic ?? null, ipo: firstReport(sub), listed, announced: splitEightKs(cik, sub, get), annual: annualReports(sub, get) }; // (fiscal-year ends, POST-HOC 2026-12-06)
   // the latest 10-K's own XBRL (POST-HOC, second round): where its gains on disposals sit, and its capex lines
   const k10 = process.env.XBRL !== '0' ? latestTenK(sub) : null, c10 = k10 ? filingCandidates(cik, k10, get, cacheDir) : null;
   // payables under a Tax Receivable Agreement tagged as notes payable (POST-HOC 2026-12-06): out, and not put back from an extract

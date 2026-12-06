@@ -322,8 +322,9 @@ then deploy and check the live page.
   pick's azdeep row (its 2008 "year" is a trailing figure).
   2026-12-06, DONE (rebuilt and sealed twice: B8, then the follow-ups): the azdeep rows re-derived without a TradingView call
   (new document azdeep/2026-12-06-r2, pine-build.mjs rule R7, AZIZVALUE-SITE.md B8 section) and the foreign filers' share
-  counts taken from their 6-Ks when newer (AZIZVALUE-SITE.md "A foreign filer's share count today"). Open: a few US
-  filers' stray-dated 12-month 10-K facts still make duplicate fiscal years in the loader.
+  counts taken from their 6-Ks when newer (AZIZVALUE-SITE.md "A foreign filer's share count today"). The US filers'
+  stray-dated 12-month 10-K facts (duplicate fiscal years) FIXED 2026-12-06 (POST-HOC; fiscal-year ends from the
+  company's own filing index; AZIZVALUE-SITE.md "Fiscal-year ends"; azdeep/2026-12-06-r3); rebuilt and sealed.
 - [ ] C2. An independent review of `scripts/site/*.js` by reviewers who did not write it, each trying to refute one
   rule (zones, listing dates, signals, pace, buybacks); confirmed findings fixed with a test first.
 - [ ] C3. The owner's own checks on his phone: sign-in, the image card, the PDF, every checkbox.

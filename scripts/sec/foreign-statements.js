@@ -169,7 +169,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { secGet } from './fetch.js';
 import { factsFor, SUB_MAX_AGE_MS } from './load-statements.js';
-import { buildStatements, periodsOfTag, rowsOf, span, addDays, kindOf } from './statements.js';
+import { buildStatements, annualReports, periodsOfTag, rowsOf, span, addDays, kindOf } from './statements.js';
 import { inject } from './xbrl.js';
 import { text, extract, merge, snap, adsRatio, unitCurrency } from './foreign.js';
 import { H10, fxRates, reportingCcy, statedCcy, balanceSheets, readBalance, adsFor, annualOf, epsAdsRatio } from './foreign-shariah.js';
@@ -1025,7 +1025,7 @@ export function foreignStatements(cik, sub, cf, { get, fx, today = new Date().to
     bals = htmlBalances(docs);
   } else ads = adsFor(cik, sub, get, today)();
   if (!ads.k) return none('the US-listed security is an ADS whose ratio to the ordinary shares is not stated in the 20-F cover, the 6-Ks or the 8-A12B');
-  const st = q4Checks(epsChecks(overlayBalances(buildStatements(local, { sic }), bals), merged, ads.k), local); // (intangibles in capex: the rule for every filer, POST-HOC 2026-12-06)
+  const st = q4Checks(epsChecks(overlayBalances(buildStatements(local, { sic, annual: annualReports(sub, get), fyFacts: cf }), bals), merged, ads.k), local); // (intangibles in capex: the rule for every filer, POST-HOC 2026-12-06)
   // the inputs of a derived value (Q3 = 9M - H1) keep the exhibit and line they were read from too, and every figure
   // its own form's name again (6-K, 20-F / 40-F: the site names the latest filing read)
   const annualForm = annualOf(sub)?.form ?? '20-F', own = (x) => { if (x && typeof x === 'object' && x.form) x.form = /^10-Q/.test(x.form) ? x.form.replace('10-Q', '6-K') : x.form.replace('10-K', annualForm); };
