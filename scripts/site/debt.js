@@ -143,14 +143,18 @@ export function balanceAt(cf, end, face = null, notes = false) {
   // (POST-HOC 2026-12-02, Job B) a DebtCurrent the loader mapped from a filing's own current borrowing lines (its element
   // names them, not us-gaap:DebtCurrent) is one line of the balance sheet, not its whole current debt: a utility's 10-Q
   // line of credit of 0, mapped so, dropped "Securities due within one year | 2,399" and "Short-term debt | 3,308"
-  const lineOnly = !!within?.element && within.element !== 'us-gaap:DebtCurrent', inWithin = (x) => lineOnly && String(within.element).split(' + ').includes(`us-gaap:${x.tag}`)
+  // (and a line company facts tag at the mapped line's own figure is that line, tagged twice: a company's
+  // OtherNotesPayableCurrent 125,341 mapped, beside NotesPayableCurrent 125,341)
+  const lineOnly = !!within?.element && within.element !== 'us-gaap:DebtCurrent', inWithin = (x) => lineOnly && x !== within && (String(within.element).split(' + ').includes(`us-gaap:${x.tag}`) || Math.abs(x.v - within.v) <= 0.001 * Math.max(Math.abs(within.v), 1))
   const lines = after ? (within && !lineOnly ? [after, within] : [...all(after, within, maturing), ...short].filter((x) => !inWithin(x))) : null, whole1 = face && !face.ext
   let debt = null
   if (comb && !(lines && sum(lines) > comb.v)) debt = { how: 'its own total of long- and short-term debt', parts: [comb] }
   else if (after && !within && !maturing && total && total.v > after.v) debt = { how: 'all long-term debt plus short-term borrowings', parts: [total, ...short] }
   else if (after) debt = { how: 'debt due after a year plus debt due within a year', parts: lines }
   else if (total) debt = { how: 'all long-term debt plus short-term borrowings', parts: [total, ...short] }
-  else if (whole1 && (within || maturing || short.length)) debt = { how: 'debt due within a year (its balance sheet shows no other borrowing line)', parts: within ? [within] : [...all(maturing), ...short] }
+  // (POST-HOC 2026-12-02: a DebtCurrent mapped from one current line is one line here too: a medical-device maker's
+  // "Convertible senior notes and loans payable at fair value | 2,627" beside "Promissory notes and other | 399")
+  else if (whole1 && (within || maturing || short.length)) debt = { how: 'debt due within a year (its balance sheet shows no other borrowing line)', parts: within && !lineOnly ? [within] : [...all(within, maturing), ...short].filter((x) => !inWithin(x)) }
   if (face?.lines?.length) {
     const used = debt?.parts ?? [], same = (x) => used.some((p) => Math.abs(p.v - x.v) <= 0.001 * Math.max(Math.abs(p.v), 1))
     const siblings = used.every((p) => face.lines.includes(p.tag))

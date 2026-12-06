@@ -164,4 +164,11 @@ test('R10 on the site: until the new symbol has saves of its own, the old symbol
   // once the new symbol has its own saves, nothing is carried
   const t = { ...store(), 'cache/NASDAQ:TSTM': { fin: [9] } }
   assert.deepEqual(carryMoves(t, bucketOf), []); assert.deepEqual(t['cache/NASDAQ:TSTM'], { fin: [9] }); assert.equal(t['q/NASDAQ:TSTM'], undefined)
+  // POST-HOC 2026-12-06: its own save with prices only (`missing`) keeps its prices and takes the rest from the old symbol
+  const u = { ...store(), 'cache/NASDAQ:TSTM': { sym: 'NASDAQ:TSTM', missing: true, px: { t: [1, 2], c: [2, 3] }, pxAt: 7 } }
+  u[`qsnap/${bn}`] = { rows: { ...(u[`qsnap/${bn}`]?.rows ?? {}), NASDAQ_TSTM: { sym: 'NASDAQ:TSTM', at: 9, row: { close: 90, beta: 1 } } } }
+  assert.deepEqual(carryMoves(u, bucketOf), ['NYSE:TSTM -> NASDAQ:TSTM'])
+  assert.deepEqual(u[`qsnap/${bn}`].rows.NASDAQ_TSTM, { sym: 'NASDAQ:TSTM', at: 9, row: { close: 90, beta: 1 } })
+  assert.deepEqual(u['cache/NASDAQ:TSTM'], { fin: [1], px: { t: [1, 2], c: [2, 3] }, pxAt: 7 }); assert.equal(u['q/NASDAQ:TSTM'].sym, 'NASDAQ:TSTM')
+  assert.deepEqual(u['azdebt/b01'].rows['NASDAQ:TSTM'], { at: 'd' })
 })

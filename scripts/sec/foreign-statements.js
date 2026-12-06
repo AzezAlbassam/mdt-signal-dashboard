@@ -141,6 +141,9 @@
 //   32 PBR, VALE   ifrs-full:BasicAndDilutedEarningsLossPerShare is the diluted EPS (EarningsPerShareBasicAndDiluted); ifrs-full:
 //                  WeightedAverageShares is also the diluted count of a company that tags no adjusted (diluted) count and whose
 //                  basic and diluted EPS are equal wherever both are tagged (no dilution, IAS 33).
+//   33 older     (POST-HOC 2026-12-02, after Job B; htmlDocs, verifyExtra, test/sec-loader-1202b.test.js) the four quarters'
+//                releases before the eight are read as `extra` documents that only fill, each verified against a newer release
+//                (see verifyExtra's note).
 //   Diluted EPS stays the site's EPS for every stock, also where diluted EPS only removes a derivative's fair-value gain (a
 //   ride-hailing company's convertible notes): the owner's standard, noted in progress/AZIZVALUE-SITE.md.
 import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
@@ -531,14 +534,19 @@ export function htmlDocs(cik, sub, get, { ccy, fyeMonth = 12, since, minSize = 6
   const r = sub?.filings?.recent ?? {}, docs = [], ends = new Set(), own = new Set(), skipped = [];
   docs.skipped = skipped;
   let newest = null; // { months, end } of the newest period a document reports as its own
-  const covered = () => {
+  const covered = (q) => {
     if (!newest) return false;
-    const n = newest.months === 6 ? 4 : 8;
+    const n = newest.months === 6 ? q / 2 : q;
     return Array.from({ length: n }, (_, k) => snap(monthsBack(newest.end, k * newest.months + 1).replace(/-01$/, '-28'))).every((e) => own.has(`${newest.months}|${e}`));
   };
   const picks = (r.form ?? []).map((f, i) => i).filter((i) => /^6-K/.test(r.form[i]) && r.filingDate[i] >= since && r.size[i] >= minSize).slice(0, maxFilings);
+  // (POST-HOC 2026-12-02) past the eight quarters, the four before them are read as `extra` documents: verifyExtra keeps them
+  // only to fill what the newer releases do not print
+  let extra = false;
   for (const i of picks) {
-    if (ends.size >= want && (covered() || (newest && r.filingDate[i] < addDays(newest.end, -800)))) break;
+    const stop = (q, days) => ends.size >= want && (covered(q) || (newest && r.filingDate[i] < addDays(newest.end, -days)));
+    if (stop(8, 800)) extra = true;
+    if (stop(EXTRA_Q, 1100)) break;
     const dir = `https://www.sec.gov/Archives/edgar/data/${+cik}/${r.accessionNumber[i].replace(/-/g, '')}/`, filed = r.filingDate[i];
     for (const it of get(`${dir}index.json`)?.directory?.item ?? []) {
       if (!/\.htm$/i.test(it.name) || /index|^R\d+\.htm$/i.test(it.name) || +it.size > 12e6) continue;
@@ -561,7 +569,7 @@ export function htmlDocs(cik, sub, get, { ccy, fyeMonth = 12, since, minSize = 6
       const fs = facts.filter((f) => f.end <= filed);
       if (!fs.length && !noUnit.length && !Object.keys(bs).length) continue;
       const t = text(html);
-      docs.push({ doc: dir + it.name, accession: r.accessionNumber[i], filed, facts: fs, noUnit: noUnit.filter((f) => f.end <= filed), classes: classes.filter((f) => f.end <= filed), bs, ccy: statedCcy(t.slice(0, 200000)), ads: adsRatio(t),
+      docs.push({ doc: dir + it.name, accession: r.accessionNumber[i], filed, ...(extra ? { extra: true } : {}), facts: fs, noUnit: noUnit.filter((f) => f.end <= filed), classes: classes.filter((f) => f.end <= filed), bs, ccy: statedCcy(t.slice(0, 200000)), ads: adsRatio(t),
         epsAds: /per (ADR unit|ADS|ADR)\b/i.test(t) ? t.match(/.{0,300}per (ADR unit|ADS|ADR)\b.{0,50}/i)?.[0] ?? '' : '' });
       for (const f of fs) if ((f.months === 3 || f.months === 6) && /^(revenue|net_income)/.test(f.concept)) ends.add(`${f.months}|${snap(f.end)}`);
       const mine = fs.filter((f) => (f.months === 3 || f.months === 6) && /^(revenue|net_income)/.test(f.concept)).sort((a, b) => b.end.localeCompare(a.end) || a.months - b.months)[0];
@@ -569,6 +577,42 @@ export function htmlDocs(cik, sub, get, { ccy, fyeMonth = 12, since, minSize = 6
     }
   }
   return docs;
+}
+
+// POST-HOC 2026-12-02 (after Job B; test/sec-loader-1202b.test.js). A Chinese carmaker's Q3 2026 6-K moved its newest quarter
+// on, so the eight-quarter stop above left its 2024 releases unread: its Q1-Q3 2023 quarters (their year-earlier columns) and
+// its Q1-Q3 2024 balance sheets dropped from the site. Reading twelve quarters for everything (6740586, reverted) moved about
+// 40 companies' figures, because the older releases are on an older basis or in another currency and their figures then
+// voted with, or stood in for, the newer ones: a Dutch AI-cloud company's 2023 releases, from before its restructuring, print
+// its revenue in roubles (refused: 6-K FY2022 revenue 521,699,000,000 against the annual report's 13,500,000); a telecom
+// maker's FY2022 revenue re-presented for discontinued operations (23,761 then 24,911 in the older release); a data-centre
+// operator's 2024 quarters before its deconsolidation (no longer adding up to the year); an older release's balance sheet
+// replacing a cash figure the XBRL gives at that date; and a shoe maker's FY2023-25 EPS lost. So the four quarters before
+// the eight are `extra` documents, and verifyExtra keeps one only when every quarter's revenue and net income it prints that
+// a newer release prints too agrees with that newer print (the newer release's year-earlier column is the check: at least
+// one such figure is needed); a kept one only fills: three-month figures no newer release prints, from a table in which a
+// figure agreed (no cumulative period: a nine months read from another table made a solar maker's FY2022 revenue 821,525
+// for 7,468,610), and balance sheets at dates no newer document prints; overlayBalances then puts them in only where the
+// statements hold no cash and no borrowings at that date.
+export const EXTRA_Q = 12;
+const FILL_CHECK = /^(revenue|net_income)$/;
+/** the `extra` documents of htmlDocs checked against the others (see above): [docs] with the extra ones verified and trimmed,
+ *  and `rejected` [{ doc, why }] */
+export function verifyExtra(docs) {
+  const key = (f) => `${f.concept}|${f.months}|${snap(f.end)}`, newer = docs.filter((d) => !d.extra), at = new Map(), dates = new Set();
+  for (const d of newer) { for (const f of d.facts) (at.get(key(f)) ?? at.set(key(f), []).get(key(f))).push(f); for (const e of Object.keys(d.bs ?? {})) dates.add(snap(e)); }
+  const out = [...newer], rejected = [];
+  for (const d of docs.filter((x) => x.extra)) {
+    const both = d.facts.filter((f) => f.months === 3 && FILL_CHECK.test(f.concept) && at.has(key(f)));
+    const off = both.find((f) => at.get(key(f)).some((g) => Math.abs(g.value - f.value) > 0.5001 * Math.max(f.scale ?? 1, g.scale ?? 1) + 1e-9 * Math.abs(g.value)));
+    if (!both.length || off) { rejected.push({ doc: d.doc, why: off ? `its ${off.concept} for the quarter to ${off.end} (${off.value}) differs from a newer release's` : 'it prints no quarter a newer release prints too' }); continue; }
+    // (only quarters, and only from a table in which a figure agreed: a solar maker's older release also read a segment
+    // table's "Net revenues | 100,925" as the group's Q3 2022, and its nine months as part of a year)
+    const tables = new Set(both.map((f) => f.table)), fill = (fs) => fs.filter((f) => f.months === 3 && tables.has(f.table) && !at.has(key(f)));
+    out.push({ ...d, facts: fill(d.facts), noUnit: fill(d.noUnit ?? []), classes: fill(d.classes ?? []), bs: Object.fromEntries(Object.entries(d.bs ?? {}).filter(([e]) => !dates.has(snap(e)))) });
+  }
+  out.rejected = rejected; out.skipped = docs.skipped;
+  return out;
 }
 
 /** The balance sheets the 6-Ks print, one per date: the finest unit, the latest document among equals, every check ok.
@@ -579,7 +623,7 @@ export function htmlBalances(docs) {
     const b = readBalance(bs);
     if (!b || Object.values(b.checks).some((x) => x !== 'ok')) continue;
     const k = snap(e), o = out[k];
-    if (!o || bs.scale < o.scale || (bs.scale === o.scale && d.filed > o.filed)) out[k] = { b, doc: d.doc, filed: d.filed, date: e, scale: bs.scale, ccy: bs.ccy };
+    if (!o || bs.scale < o.scale || (bs.scale === o.scale && d.filed > o.filed)) out[k] = { b, doc: d.doc, filed: d.filed, date: e, scale: bs.scale, ccy: bs.ccy, ...(d.extra ? { extra: true } : {}) };
   }
   return out;
 }
@@ -592,6 +636,8 @@ export function overlayBalances(st, bals) {
   for (const h of [st.fq, st.fin]) h.ends.forEach((end, i) => {
     const x = bals[snap(end)];
     if (!x) return;
+    // (POST-HOC 2026-12-02: an older `extra` release's balance sheet only where the statements hold no cash and no borrowings)
+    if (x.extra && (h.series.cash_sti[i]?.value != null || h.series.total_debt[i]?.value != null)) return;
     const src = (rows) => rows.map((r) => `${x.doc} | table ${r.table} | ${r.label} | ${r.header} | ${r.raw}`);
     h.series.total_debt[i] = { value: x.b.debt, end, tag: '6-K balance sheet', how: 'the borrowing rows of its balance sheet', element: src(x.b.rows.debt).join(' ; ') || `${x.doc} (no borrowing row)`, xbrl: h.series.total_debt[i]?.value ?? null };
     h.series.leases[i] = { value: x.b.leases, end, tag: '6-K balance sheet', element: src(x.b.rows.lease).join(' ; ') || `${x.doc} (no lease row)` };
@@ -922,7 +968,8 @@ export function foreignStatements(cik, sub, cf, { get, fx, today = new Date().to
   let docs = [], merged = [], bals = {};
   const where = new Map(); // a 6-K figure's exhibit, table, row and column, for the derived values' inputs
   if (!xbrlQ) {
-    docs = htmlDocs(cik, sub, get, { ccy, fyeMonth: fye, since: addDays(today, -3 * 365 - 90) });
+    docs = verifyExtra(htmlDocs(cik, sub, get, { ccy, fyeMonth: fye, since: addDays(today, -3 * 365 - 90) }));
+    if (docs.rejected.length) notes.push(`${docs.rejected.length} older 6-K document(s) not read, their figures differing from a newer release's (another basis or currency): ${docs.rejected.slice(0, 3).map((x) => `${x.doc} (${x.why})`).join('; ')}`);
     if (docs.skipped?.length) notes.push(`${docs.skipped.length} 6-K document(s) not read, in another currency than the reporting one: ${docs.skipped.slice(0, 3).join('; ')}`);
     ccy ??= docs.map((d) => Object.values(d.bs).map((b) => b.ccy).find(Boolean) ?? d.ccy).find(Boolean) ?? null;
     if (!cf) local = localFacts({ facts: {} }, ccy);
