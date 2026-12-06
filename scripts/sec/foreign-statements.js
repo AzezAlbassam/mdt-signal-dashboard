@@ -50,6 +50,8 @@
 //                  expenditures' is the capex of a period whose 6-K prints no purchases of PP&E (foreign.js).
 //   4 depletion    'Depletion' and 'Depreciation and depletion' are D&A (Wheaton). Mineral stream purchases are NOT read
 //                  as capex: whether a streamer's stream purchases are capital expenditure is the owner's decision.
+//                  (POST-HOC 2026-12-06, the owner left it to us: they ARE capex at a streaming or royalty company; foreign.js
+//                  'capex_stream' -> PaymentsToAcquireRoyaltyInterestsInMiningProperties, rule and evidence in statements.js.)
 //   5 revenue      tables titled 'Managerial' or non-GAAP / non-IFRS give no revenue (Nu's Managerial P&L).
 //   6 currency     the rule above is replaced: flows and per-share figures at FRED H.10's AVERAGE daily rate over their
 //                  period (a quarter's for a quarter, the year's for a fiscal year), balance-sheet items at the closing
@@ -329,7 +331,8 @@ export const HTML_TAGS = { revenue: 'Revenues', cost_of_revenue: 'CostOfRevenue'
   net_income: 'ProfitLoss', net_income_common: 'NetIncomeLossAvailableToCommonStockholdersBasic', eps_diluted: 'EarningsPerShareDiluted', shares_diluted: 'WeightedAverageNumberOfDilutedSharesOutstanding', shares_basic: 'WeightedAverageNumberOfSharesOutstandingBasic',
   ocf: 'NetCashProvidedByUsedInOperatingActivities', capex: 'PaymentsToAcquirePropertyPlantAndEquipment', da: 'DepreciationDepletionAndAmortization',
   net_income_diluted: 'NetIncomeLossAvailableToCommonStockholdersDiluted', disc_ops: 'IncomeLossFromDiscontinuedOperationsNetOfTax', eps_cont_diluted: 'IncomeLossFromContinuingOperationsPerDilutedShare',
-  capex_intangible: 'PaymentsToAcquireIntangibleAssets' }; // (POST-HOC 2026-12-02, item 28)
+  capex_intangible: 'PaymentsToAcquireIntangibleAssets', // (POST-HOC 2026-12-02, item 28)
+  capex_stream: 'PaymentsToAcquireRoyaltyInterestsInMiningProperties' }; // (POST-HOC 2026-12-06: capex at statements.js STREAMERS only)
 const accnOf = (doc) => { const m = /\/(\d{10})(\d{2})(\d{6})\//.exec(doc); return m ? `${m[1]}-${m[2]}-${m[3]}` : doc; };
 const lastOfMonth = (d) => new Date(Date.parse(d) + 864e5).getUTCDate() === 1;
 const monthsBack = (end, m) => { const d = new Date(`${end}T00:00:00Z`); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - m + 1); return d.toISOString().slice(0, 10); };

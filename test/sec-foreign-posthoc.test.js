@@ -161,7 +161,8 @@ test('fix 3: D&A of one reconciliation summed across its lines (12,675 + 25,192)
 test('fix 4: "Depletion" and "Depreciation and depletion" are D&A; mineral stream purchases are not capex', () => {
   assert.equal(concept('Cost of sales', 'Depletion'), 'da');
   assert.equal(concept('Operating activities', 'Depreciation and depletion'), 'da');
-  assert.equal(concept('Investing activities', 'Mineral stream interests'), null);
+  // (POST-HOC 2026-12-06: they are now, the owner having left it to us: 'capex_stream', test/sec-streams.test.js)
+  assert.equal(concept('Investing activities', 'Mineral stream interests'), 'capex_stream');
 });
 
 // ---- 5. Nu's "Managerial P&L" ----
