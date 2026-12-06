@@ -238,7 +238,12 @@ then deploy and check the live page.
   2026-12-06: can start for the 19 favourites in `azdeep/2026-12-06` (2008 and 2009 from Pine or SEC); the other US stocks
   wait for A7 and A8.
 - [ ] B9. Saudi stocks: a consumer-price series for the kingdom, so the two lines and their signals can be read there.
-- [ ] B10. The whole-stock presentation (he will send examples): one designed page per topic, exported as a PDF.
+- [x] B10. The whole-stock presentation (he will send examples): one designed page per topic, exported as a PDF.
+  DONE 2026-12-06: after he saw the five-page sample ("ممتاز العرض") he asked for Arabic and English, the purification
+  ratio plain on every stock, and no numbered contents line. Each stock's page now has two buttons under "Save the card
+  as an image" that print the stock file (cover, valuation, growth, 2008-2009, Shariah and debt) as a 5-page PDF in
+  Arabic (right to left) or English, from the numbers the page already holds; a page with no data says why in the
+  site's words. How it is built: AZIZVALUE-SITE.md, "The stock file".
 
 - [ ] B11. Oracle ($ORCL), asked for on 2026-11-29 to start the next day: he calls it one of the most important stocks
   to measure because its debt is very large, people fear it cannot meet its contracts, and its CDS keeps making new
@@ -325,6 +330,9 @@ then deploy and check the live page.
   counts taken from their 6-Ks when newer (AZIZVALUE-SITE.md "A foreign filer's share count today"). The US filers'
   stray-dated 12-month 10-K facts (duplicate fiscal years) FIXED 2026-12-06 (POST-HOC; fiscal-year ends from the
   company's own filing index; AZIZVALUE-SITE.md "Fiscal-year ends"; azdeep/2026-12-06-r3); rebuilt and sealed.
+  2026-12-06, the owner chose the quarterly history («نعتمد الربعية مدامها الاصح»): zones.js rule "history, quarterly"
+  (POST-HOC to the zones protocol; AZIZVALUE-SITE.md "Quarterly history"), TTM as filed by each month's end; one
+  company's fiscal years before its first 10-K dropped (azdeep/2026-12-06-r4, with `replaces`). Rebuilt and sealed.
 - [ ] C2. An independent review of `scripts/site/*.js` by reviewers who did not write it, each trying to refute one
   rule (zones, listing dates, signals, pace, buybacks); confirmed findings fixed with a test first.
 - [ ] C3. The owner's own checks on his phone: sign-in, the image card, the PDF, every checkbox.
@@ -351,7 +359,8 @@ can take weeks; with the paid add-on (500 calls a day) all of Part A fits in two
   streaming and royalty companies (AZIZVALUE-SITE.md, 'DECIDED 2026-12-06').
 - $ORCL CDS: the owner will send the site people use; dropped if we have no access.
 - C1: the owner picked five stocks (names kept out of this public file; in the Sunday reminder).
-- B10: the owner did not follow it; to explain in one line and ask whether to keep it.
+- B10: the owner did not follow it; to explain in one line and ask whether to keep it. Answered 2026-12-06: he saw a
+  sample and kept it (done, see B10).
 - B2: the owner did not like the rotation graph. Instead: extend the sector valuation cards (sector P/E history, now
   from 2011) back as far as the data honestly allows, ideally 2000, as a long benchmark.
   DONE 2026-12-06: the graph removed; the history from May 2009/2010 (SEC fiscal 2008-2009), each card naming its start

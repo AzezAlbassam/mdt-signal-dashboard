@@ -110,9 +110,36 @@ The owner's most wanted panel: a chart of the multiple that fits each stock, wit
 and never history from before the company itself was listed (his test: RKLB).
 
 - `scripts/site/zones.js` (the rules are in its header): P/S for a loss-maker, P/E otherwise, falling back to P/FCF
-  then P/S under 36 usable months; one point a month (close over the 12-month figure at that time, read between the
-  annual reports); the zones are fifths of those points, shown as prices on today's figure. The snapshot carries it as
+  then P/S under 36 usable months; one point a month (close over the 12-month figure AS FILED by the month's end, below);
+  the zones are fifths of those points, shown as prices on today's figure.
+- Quarterly history (the owner's decision of 2026-12-06, «نعتمد الربعية مدامها الاصح»; POST-HOC to the zones protocol,
+  rule "history, quarterly" in zones.js): each month's close over the trailing twelve months of the latest 10-Q / 10-K
+  (20-F, 40-F, 6-K) FILED on or before the month's last day: the sum of the last four quarters (Q4 = the year less Q1-Q3),
+  the same `secTtm` (shadow.js) as today's twelve months, stepped by `ttmSteps` into computed.json as `ttmq` (not in the
+  snapshot: zones.js runs in snapshot.js). A quarter's filing day is the earliest results filing holding a figure for it
+  (statements.js `firstFiled`, written by load-statements.js / foreign-statements.js as `fq.filed` and `fin.filed`); with
+  none, its end + 45 days (+ 75 for a fiscal year's last quarter). Where only annual figures exist (the older Pine years in
+  `azdeep`, half-year reporters, TradingView's saves, the Saudi stocks) each fiscal year is a STEP from its end + 75 days.
+  P/S and P/FCF take the share count the same way (a quarter's diluted count, a year's average). Today's month (not ended)
+  keeps today's figure. It replaced the straight line between fiscal-year figures, which used part of a fiscal year not
+  yet published and smoothed quarterly jumps (C1: up to 16-23% from TradingView's quarterly P/E on some months).
+  Tests: test/zones-quarterly.test.js (a hand-worked quarterly jump, the no-look-ahead month, the fallbacks). A
+  statements folder built before 2026-12-06 has no `fq.filed`: every quarter then falls back to end + 45 / + 75, so
+  re-run load-statements.js and foreign-statements.js before compute.cjs. The snapshot carries it as
   `val` in each stock's details; the page draws it (`drawVal`).
+  Two clauses added after the first run on the list, POST-HOC in the header: (a) a figure whose period ended over 15
+  months (456 days) before the month's end is a gap, not carried (one company's 2008 EPS was read to 2020 across years
+  whose EPS is refused); (b) a period's share count is its twelve months' net income / EPS when the EPS is 0.05 or more
+  (a few filers tag quarterly diluted counts in thousands), the diluted count only when that quarter has an EPS.
+  After the review of that list, two more (POST-HOC, header "basis" and "metric"): (c) a step whose share count is
+  under a fifth of the nearest counts on both sides is another per-share basis (an ADS ratio or a split not restated,
+  a misread 6-K EPS) and is a gap until the next step; (d) today's multiple over 200 is no reading, as a month over
+  200 is a gap: the next measure is read, or no chart with the reason. 21 stocks moved with (c) and (d) (four large
+  ones off a P/E over 200 onto P/S or P/FCF; one foreign filer to "too few months").
+  First build (2026-12-06, 981 stocks): 137 changed zone (54 cheaper, 73 dearer, 10 gained or lost a chart); median
+  shift of the middle value 5.7%; no letter grade and no Aziz Value moved (they do not read zones.js). Hand check
+  against the 10-Q TTM on three large filers at seven dates: within 0.31%; against TradingView's figure for the quarter
+  filed by then, within 0.2% (TradingView's own bars date a quarter from its end, not its filing).
 - Two rules were changed the same day after the first run on the real list, and are marked POST-HOC in the header: the
   zone no longer mixes a forecast P/E with trailing history, and the 12-month figure is no longer held flat for a year
   (that made 39% of stocks "very cheap").
@@ -1158,3 +1185,38 @@ worked by hand); browser check "the growth block and the 2008-2009 block" in `te
 - Checks of that build: npm test (all pass), azizvalue-check 426 ok (1280 and 390px), Shariah parity "No difference",
   golden 30/30, the foreign golden line in full, reader errors 0; real-data screenshots of three favourites' panels.
 
+
+## The stock file: five pages as a PDF, Arabic or English (2026-12-06, plan B10)
+
+- What the owner sees: on every stock's page, under "Save the card as an image", "The stock file, five pages, as a PDF:"
+  with two buttons, «عربي» and "English". A tap opens the browser's print dialog with the file laid out as five 16:9
+  slides; "Save as PDF" (computer) or Share > Save to Files (phone) keeps it. Hidden on a delisted stock's page. Funds
+  have no stock page (they live in the Funds tab), so there is no fund file.
+- The pages: 1 cover (ticker and name, the claim: price against Aziz Value, the zone and the Shariah verdict verbatim;
+  cards for price, Aziz Value, grade, zone and Shariah with the purification line; the A-F scale); 2 valuation (the
+  P/E or P/S history with its zones and today's what-if prices, or the reason and the measures); 3 growth (5 and 10
+  year rates, B8); 4 the 2008-2009 recession (B8, with the recession buy price when there is one); 5 Shariah and debt
+  (activity, the two ratios against their limits, the purification box). A footer on each: source line and
+  "Page i of 5". No numbered contents line (the owner did not follow it).
+- Everything comes from what the stock's page already holds (the snapshot row and its details document); nothing is
+  computed afresh. The Shariah verdict, its sentence and the purification are the stocks page's own: the amount is
+  the `pur` row's value, and the ratio is the "% من سعر السهم" read from that row's own Arabic line. The big orange
+  amount and ratio appear only on a compliant verdict («مختلط جائز»); «حلال (نقي)» says no purification is needed;
+  «غير جائز» says purification does not make it permissible (the quarter's amount as a plain line, with Al Rajhi's
+  sell rule); «ما ينحكم» stays «ما ينحكم» and any amount is "for reference". A page with no data says why in the
+  site's words. English reasons with no Arabic wording yet (`AR_WHY` in the template) are shown in English in the
+  Arabic file, marked «(بالإنجليزي كما في الموقع)».
+- How: `printFile(lang)` in `site/azizvalue.template.html` writes the five `section.sfp` into `#sfile`, sets its `dir`,
+  swaps the `@page` rule to 1280x720 with no margin, adds `html.sfile` (print shows only `#sfile`) and calls
+  `window.print()`; `afterprint` puts the page back (the card's own print keeps its own `@page`). Arabic uses Playpen
+  Sans Arabic (Google Fonts); Latin numbers and tickers inside Arabic sit in `<bdi dir="ltr">`. The charts follow the
+  owner's five-c-charts rule (one orange accent, grey context, dashed benchmark, direct labels, claim titles computed
+  from the data, three tiles, a source line).
+- Limits: iPhone Safari ignores the `@page` size and fits the slides onto its paper size (still five pages, smaller).
+  New reasons added to the site in English read in English in the Arabic file until `AR_WHY` gets their wording.
+- Checks: `test/pages/azizvalue-check.cjs` prints the file of five fixture stocks (a full one, a Saudi one, one with no
+  2008-2009 record, one not permissible, a foreign filer on a 6-K) in both languages at 1280 and 390 px: five pages of
+  1280x720, the right direction, no text out of its page or cut by its box, nothing unformatted, price, Aziz Value,
+  purification amount and ratio, recession buy price and what-if price equal to the stock's page, a real 5-page PDF
+  from Chromium, the page put back after printing, no page error. A scratchpad harness did the same on the real
+  snapshot for eight varied stocks and the pages were looked at.

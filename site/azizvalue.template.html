@@ -1,6 +1,6 @@
 <title>AzizValue</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playpen+Sans:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playpen+Sans:wght@400;500;600;700;800&family=Playpen+Sans+Arabic:wght@400;600;700;800&display=swap">
 <style>
 /* The look the owner approved on 2026-11-29 (progress/FIVE-C-CHARTS.md): a cream page, flat off-white cards, and every
    chart under his five Cs: a small-caps eyebrow, the claim as the title, the metric definition under it, a bare chart
@@ -69,6 +69,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{ou
 .btn:disabled{opacity:.45;cursor:default}
 .btn.sm{font-size:13px;padding:5px 12px;background:transparent;color:var(--ink);border-color:var(--bench)}
 .btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.sfbtns{align-items:center;margin-top:10px}.sfl{font:600 13px var(--f);color:var(--mut)}
 .back,.open,.more{font:600 13.5px var(--f);color:var(--ink);text-decoration:underline;text-decoration-color:var(--acc);text-decoration-thickness:2px;text-underline-offset:4px}
 .more{all:unset;cursor:pointer;font:600 13.5px var(--f);margin-top:10px;text-decoration:underline;text-decoration-color:var(--acc);text-decoration-thickness:2px;text-underline-offset:4px}
 .open{display:inline-block;margin-top:10px}
@@ -342,6 +343,61 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   #stockView .claim{font-size:24px}
 }
 .pcover{display:none}
+/* B10, the stock file: five 1280×720 pages, printed alone (html.sfile) on a page of their own size */
+#sfile{display:none;--fa:'Playpen Sans Arabic','Playpen Sans','Segoe UI',Tahoma,sans-serif}
+#sfile *{font-family:var(--fa)}
+#sfile bdi{unicode-bidi:isolate}
+.sfp{width:1280px;height:720px;position:relative;overflow:hidden;padding:30px 56px 14px;display:flex;flex-direction:column;background:var(--paper);color:var(--ink);font:400 15px/1.55 var(--fa);break-after:page;page-break-after:always}
+.sfp:last-child{break-after:auto;page-break-after:auto}
+.sfeye{font:700 13px var(--fa);letter-spacing:.04em;color:var(--acc)}
+.sfp h1{margin:6px 0 4px;font:800 26px/1.4 var(--fa)}
+.sfsub{margin:0 0 10px;color:var(--mut);font-size:15.5px}
+.sfmain{flex:1;min-height:0;overflow:hidden;padding-top:6px}
+.sfp .two{display:flex;gap:34px;align-items:flex-start}.sfp .two.s .chart{flex:1 1 0;min-width:0}.sfp .two.s .side{flex:0 0 400px}.sfp .two .chart{flex:none}.sfp .two .side{flex:1;min-width:0}
+.sfp .side h3{margin:2px 0 10px;font:700 17px var(--fa)}
+.sfp .cap{margin:4px 0 0;font-size:12.5px;color:var(--axt)}
+.sfp .para{margin:0 0 10px;font-size:15px}.sfp .para.strong{font-weight:700}
+.sfp svg{display:block;overflow:visible;direction:ltr}.sfp svg text{font-family:var(--fa)}
+.sfp .ax{font-size:12px;fill:var(--axt)}
+.sfp .zn{font-size:13px;color:var(--axt);text-align:right;line-height:20px;white-space:nowrap}.sfp .zn.on{font-weight:700;color:var(--acc)}
+.sfp .cat{font:700 15px/26px var(--fa)}
+.sfp .el{font-size:12.5px;line-height:19px;color:var(--axt);white-space:nowrap}.sfp .el.focus{font-weight:700;font-size:15px;color:var(--acc)}.sfp .el.bench{font-weight:600;color:var(--bench)}
+.sfp .bl{font-size:14px;color:var(--axt);white-space:nowrap;line-height:26px}.sfp .bl.e{text-align:right}.sfp .bl.s{text-align:left}.sfp .bl.focus{font-weight:700;color:var(--acc)}.sfp .bl.sfw{white-space:normal;line-height:1.3;font-size:13px}
+.sfp .bt{font:700 16px/38px var(--fa);text-align:center}
+.sfp .bv{text-align:center;display:flex;flex-direction:column;font-size:12.5px;color:var(--axt);line-height:1.35}.sfp .bv b{font:800 22px var(--fa);color:var(--mut)}.sfp .bv.focus b{color:var(--acc)}
+.sftiles{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin:8px 0 10px}
+.sftile{display:flex;flex-direction:column;border-top:1.5px solid var(--axis);padding-top:6px}.sftile b{font:800 25px/1.35 var(--fa)}.sftile span{font-size:13px;color:var(--mut)}
+.sfp footer{display:flex;justify-content:space-between;gap:20px;font-size:11px;color:var(--axt)}.sfpn{white-space:nowrap}
+.sfp .wt{display:flex;flex-direction:column;border-top:1px solid var(--axis)}
+.sfp .wr{display:grid;grid-template-columns:1fr 56px 92px 70px;gap:8px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--axis);font-size:14px}
+.sfp .wr em,.sfp .wr i{font-style:normal;color:var(--axt)}.sfp .wr i{color:var(--mut)}
+.sfp .wr.on,.sfp .wr.on em,.sfp .wr.on i{color:var(--acc);font-weight:800}
+.sfp.cover .who{display:flex;align-items:baseline;gap:16px}.sfp.cover .tk{font:800 50px/1.1 var(--fa);color:var(--acc)}.sfp.cover .nm{font-size:18px;font-weight:400;color:var(--mut)}
+.sfp.cover h1{margin:12px 0 0}.sfp.cover .cl{font:800 30px/1.4 var(--fa);margin:10px 0 26px}
+.cgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
+.ck{background:var(--card);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;min-height:150px;min-width:0}
+.ck>span{font-size:13px;color:var(--axt)}.ck b{font:800 28px/1.3 var(--fa)}.ck b.sm{font-size:20px}.ck b.acc{color:var(--acc);font-size:36px}.ck em{font-style:normal;font-size:12.5px;color:var(--mut);overflow-wrap:anywhere}
+.sfp .scale{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:26px}
+.sfp .scale div{border-top:5px solid var(--ctx);padding-top:6px;display:flex;gap:8px;align-items:baseline;font-size:12.5px;color:var(--axt)}
+.sfp .scale div b{font-size:16px;color:var(--mut)}.sfp .scale .on{border-top-color:var(--acc);color:var(--acc);font-weight:700}.sfp .scale .on b{color:var(--acc)}
+.sfnote{font-size:13px;color:var(--mut);margin:10px 0 0}
+.sfnone{max-width:900px;margin:6px 0 18px;padding:14px 18px;border-radius:10px;background:var(--card)}.sfnone b{font:700 17px var(--fa)}.sfnone p{margin:4px 0 0;font-size:15px}.sfnone small{color:var(--axt)}
+.sfrows{display:flex;flex-direction:column;border-top:1px solid var(--axis);max-width:1000px}
+.sfrows>div{display:grid;grid-template-columns:150px 1fr 1fr;gap:16px;padding:8px 0;border-bottom:1px solid var(--axis);font-size:14px}.sfrows .th{font-size:12.5px;color:var(--axt)}
+.sfp .sfcalc{display:flex;flex-direction:column;border-top:1px solid var(--axis)}
+.sfp .sfcalc div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--axis);font-size:15px}.sfp .sfcalc b{font-weight:700;white-space:nowrap}
+.sfp .sfcalc .tot{color:var(--acc);font-weight:800;font-size:18px;border-bottom:2px solid var(--acc)}
+.sfp .warn{margin-top:14px;padding:10px 14px;background:color-mix(in srgb,var(--acc) 12%,transparent);border:1px solid var(--acc);border-radius:8px;font-size:14px}
+.sfp .sfact{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;margin:4px 0 6px;font-size:15px}.sfp .sfact>span{color:var(--axt)}.sfp .sfact b.acc{color:var(--acc)}.sfp .sfact em{font-style:normal;font-size:12.5px;color:var(--axt)}
+.sfp .meter{margin-top:22px}.sfp .mh{display:flex;gap:12px;align-items:baseline;margin-bottom:4px}.sfp .mh span{font-weight:700}.sfp .mh b{color:var(--acc);font-size:22px}.sfp .mh b.bad{color:var(--ink)}.sfp .mh em{font-style:normal;color:var(--axt);font-size:13px}
+.sfp .pur>b{display:block;font:800 38px/1.3 var(--fa);color:var(--acc)}.sfp .pur>span{font-size:14px;color:var(--mut)}
+.sfp .ratio{display:flex;gap:10px;align-items:baseline;margin:10px 0 12px;padding:8px 0;border-block:1px solid var(--axis)}.sfp .ratio span{font-weight:700}.sfp .ratio b{font:800 26px var(--fa);color:var(--acc)}.sfp .ratio em{font-style:normal;color:var(--mut);font-size:14px}
+.sfp [dir=rtl] .cap,.sfp .cap[dir=rtl]{text-align:start}
+@media print{
+  html.sfile,html.sfile body{background:var(--paper)!important;margin:0!important;padding:0!important}
+  html.sfile body>:not(#sfile){display:none!important}
+  html.sfile #sfile{display:block!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
 </style>
 
 <div class="wrap" lang="en">
@@ -537,6 +593,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
         <button class="btn" id="shot" type="button">Save the card as an image</button>
         <button class="btn sm" id="deck" type="button">Save the whole page as a PDF</button>
       </div>
+      <div class="btns sfbtns" id="sfBtns"><span class="sfl">The stock file, five pages, as a PDF:</span><button class="btn sm" id="sfAr" type="button" lang="ar">عربي</button><button class="btn sm" id="sfEn" type="button">English</button></div>
     </section>
     <section class="panel s12" id="ctPanel" hidden>
       <div class="keep">
@@ -715,6 +772,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
 
   <footer id="foot"></footer>
 </div>
+<div id="sfile"></div>
 
 <dialog id="dlg" aria-label="Save the card as an image">
   <canvas id="shotCv" width="1080" height="1350"></canvas>
@@ -1041,6 +1099,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     const whys = [...(o.fb ?? []).map((f) => `<b>${f.k === 'V1' ? 'Far from its price' : f.k === 'V2' ? 'Why the general method' : f.k === 'V3' ? 'Why on its sales alone' : 'Why its industry'}.</b> ${esc(f.line)}.`)].filter(Boolean)
     $('whyLine').hidden = !whys.length; $('whyLine').innerHTML = whys.map((x) => `<p>${x}</p>`).join('')
     $('shot').hidden = o.g == null
+    $('sfBtns').hidden = !!o.dl // a company that no longer trades has its explanation only
     $('shot').disabled = true // until its models are loaded, which the image lists
     for (const id of ['modelsCap', 'modelsTiles', 'models', 'modelsSrc', 'sigTitle', 'sigTiles', 'sigList', 'shTitle', 'shSub', 'shWhy', 'shRows', 'shCalc', 'shSrc', 'shNotes', 'debtTitle', 'debtSub', 'debtTiles', 'debtSrc', 'stEye', 'stTitle', 'stSub', 'stTiles', 'stCds', 'stSrc', 'tgTitle', 'tgSub', 'tgTiles', 'tgTable', 'tgSrc', 'ctTitle', 'ctSub', 'ctTiles', 'ctPeers', 'ctSrc', 'trTitle', 'trSub', 'trTiles', 'trSrc', 'lyTitle', 'lySub', 'lyDisc', 'lyTiles', 'lyPeers', 'lySrc', 'paceBox', 'valTitle', 'valSub', 'valTiles', 'zbar', 'valCap', 'valTable', 'dyTitle', 'dySub', 'dyTiles', 'dySrc', 'bbTitle', 'bbSub', 'bbTiles', 'bbCap', 'keysTitle', 'keys', 'yearsTitle', 'yearsSub', 'yearsTiles', 'yearsCap']) $(id).innerHTML = ''
     for (const id of ['modelsSvg', 'debtSvg', 'stSvg', 'ctSvg', 'trSvg', 'val', 'dy', 'bb', 'years']) off($(id))
@@ -1459,14 +1518,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       $('shSrc').textContent = `Source: the Shariah screen of the stocks page.${at}`
       return
     }
-    const row = (id) => h.rows.find((r) => r.id === id), val = (id) => lat(row(id)?.v), has = (id) => /^\d/.test(val(id)), lim = (id) => lat(row(id)?.lim).replace('الحد', '').trim()
-    const j = h.judge, code = shLab(h.state, 0), act = h.activityName ? ` (${h.activityName})` : ''
-    const because = code === 'x' ? (j?.failed?.length ? j.failed : ['R1']).map((r) => (r === 'R1' ? `its activity is prohibited${act}` : r === 'R2' ? `its interest-bearing debt is ${has('debt') ? `${j.bound === 'min' ? 'at least ' : ''}${val('debt')} of its market value, ` : ''}over the ${lim('debt')} limit` : r === 'R3' ? `its interest income is ${has('int') ? `${val('int')} of its revenue, ` : ''}over the ${lim('int')} limit` : `it fails the test ${r}`)).join('; ')
-      : code === 'm' ? `its interest-bearing debt is ${j?.bound === 'max' ? 'at most ' : ''}${val('debt')} of its market value against a ${lim('debt')} limit, and its interest income ${val('int')} of its revenue against ${lim('int')}`
-      : code === 'p' ? 'its statements show no interest-bearing debt and no interest income'
-      : !j ? (o.m === 'sa' ? 'no source of Saudi company statements gives interest income and debt yet' : 'no quarter of its figures could be read from its SEC filings')
-      : j.missing.length ? `the screen lacks ${SH_MISS[j.missing[0]] ?? 'a figure it needs'}${j.missing.length > 1 ? `; ${j.missing.length - 1} more ${plural(j.missing.length - 1, 'figure is', 'figures are')} missing` : ''}${j.activity === 'review' ? '; its activity also needs review' : ''}`
-      : 'its activity needs review: it may earn revenue from a prohibited activity'
+    const row = (id) => h.rows.find((r) => r.id === id), lim = (id) => lat(row(id)?.lim).replace('الحد', '').trim(), j = h.judge, because = shBecause(o, h)
     $('shTitle').innerHTML = `${esc(S)} ${shLab(h.state, 1)} (<bdi lang="ar">${esc(h.state)}</bdi>): ${esc(because)}`
     $('shSub').textContent = 'The stocks page’s Shariah screen: Al Rajhi Capital’s method applied to the company’s SEC filings. A permissible activity, interest-bearing debt (leases left out) at most 30% of the quarter’s average market value, and interest income at most 5% of revenue'
     $('shWhy').innerHTML = arp(h.why) + (h.sell ? '<p class="sub">Al Rajhi’s rule: when a share you hold stops complying, it is sold as soon as possible, within 90 days of knowing at most.</p>' : '')
@@ -1492,6 +1544,267 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     const c = openDetail?.shariah?.calc, n = Number(e.target.value)
     $('shOut').textContent = c && n > 0 && Number.isFinite(c.pps) ? `${c.floor ? 'At least ' : ''}$${fmtP(n * c.pps, 2)} to purify for this quarter` : ''
   })
+
+  // ---- B10, the stock file (the owner, 2026-12-06, on the $MSFT sample: «ممتاز العرض بس خله يمديني اطلعه عربي وانجليزي»):
+  // five pages for one stock, in Arabic (right to left) or English, saved through the browser's own print as a PDF. Each
+  // page is drawn from the numbers this page already holds (the snapshot's row and the stock's details) with the site's own
+  // formatting; nothing is computed that the panels above do not show, and a page whose data is missing says why. Charts
+  // under the five Cs (one orange accent, the rest grey, labels on the marks, no legend, no gridlines).
+  // ponytail: window.print with a print-only view; a PDF library would add weight for the same file.
+  const AMON = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر']
+  const SF_ZONE = { ar: ['رخيص جدًا لتاريخه', 'رخيص لتاريخه', 'في نطاقه المعتاد', 'غالي لتاريخه', 'غالي جدًا لتاريخه'], en: ZONE_WORD }
+  const SF_ZSHORT = { ar: ['رخيص جدًا', 'رخيص', 'المعتاد', 'غالي', 'غالي جدًا'], en: ['Very cheap', 'Cheap', 'Usual', 'Expensive', 'Very expensive'] }
+  const SF_FIG = { ar: { pe: 'مكرر الربحية', ps: 'مكرر المبيعات', pfcf: 'مكرر التدفق النقدي الحر' }, en: { pe: 'P/E', ps: 'P/S', pfcf: 'P/FCF' } }
+  const SF_GRADE = { ar: { A: '30% أو أكثر تحت العزيز فاليو', B: '10% إلى 30% تحت', C: 'ضمن 10% فوق أو تحت', D: '10% إلى 30% فوق', F: '30% أو أكثر فوق' }, en: { A: '30% or more below its Aziz Value', B: '10% to 30% below', C: 'within 10% either side', D: '10% to 30% above', F: '30% or more above' } }
+  const SF_TGT = { ar: { b0: 'حد الرخيص جدًا', b1: 'أسفل المعتاد', mid: 'المتوسط', b2: 'أعلى المعتاد', b3: 'بداية الغالي جدًا' }, en: { b0: 'Edge of very cheap', b1: 'Bottom of its usual range', mid: 'Its middle value', b2: 'Top of its usual range', b3: 'Start of very expensive' } }
+  const amon = (m) => `${AMON[+m.slice(5, 7) - 1]} ${m.slice(0, 4)}`
+  // the site's reasons, in Arabic where the sentence is one of the common ones; any other stays in the site's English
+  const AR_WHY = [
+    [/^Its saved monthly prices start in (\d{4}-\d{2}), and its closes from January (\d{4}) are needed: either it was not listed then, or deeper prices have not been fetched for it yet \(plan A8\)$/, (m) => `أسعاره الشهرية المحفوظة تبدأ ${amon(m[1])}، ويلزم إغلاقاته من يناير ${m[2]}: إما إنه ما كان مدرج وقتها، أو أسعاره الأقدم ما انجلبت للحين`],
+    [/^The recession read here is the US one of 2008-2009 \(NBER dates\); no such record is kept for this market$/, () => 'الركود المقروء هنا هو ركود أمريكا 2008-2009 (تواريخ NBER)، وما فيه سجل مثله لهذا السوق'],
+    [/^It has no (P\/E|P\/S|P\/FCF) today to place on its history$/, (m) => `ما له ${m[1]} اليوم نحطه على تاريخه`],
+    [/^Neither its sales nor its EPS of fiscal (\d{4}) and (\d{4}) are both saved$/, (m) => `مبيعاته وربح سهمه ما هم محفوظين للسنتين الماليتين ${m[1]} و${m[2]}`],
+    [/^Its saved fiscal years start with (\d{4}) \(ended (\d{4}-\d{2})\): a fiscal year ending in (\d{4}) is needed\. The SEC's structured data starts in (\d{4}), and the older years fetched through TradingView were not saved for it, or did not agree with the SEC's within (\d+)%$/, (m) => `سنواته المالية المحفوظة تبدأ بسنة ${m[1]} (انتهت ${amon(m[2])})، ويلزم سنة مالية تنتهي في ${m[3]}. بيانات SEC المنظّمة تبدأ ${m[4]}، والسنوات الأقدم من TradingView ما انحفظت له أو ما طابقت أرقام SEC ضمن ${m[5]}%`],
+    [/^Its present business started in (\d{4}-\d{2}), after the 2008-2009 recession$/, (m) => `نشاطه الحالي بدأ ${amon(m[1])}، بعد ركود 2008-2009`],
+    [/^Only (\d+) months with a usable (P\/E|P\/S|P\/FCF)(?: since it began trading as itself \((\d{4}-\d{2})\))?: too few to know its usual range \((\d+) are needed\)$/, (m) => `${m[1]} شهر بس فيها ${m[2]} صالح${m[3] ? ` من بدأ يتداول باسمه (${amon(m[3])})` : ''}: قليلة نعرف منها نطاقه المعتاد (يلزم ${m[4]})`],
+    [/^It has no sales yet, so no price multiple means anything for it$/, () => 'ما عنده مبيعات للحين، فما فيه مكرر سعر له معنى'],
+    [/^It has no sales yet, so there is nothing to value$/, () => 'ما عنده مبيعات للحين، فما فيه شي ينقيّم'],
+    [/^Its EPS did not fall from fiscal (\d{4}) to its low year: under the (\d+)% that makes a recession price meaningful$/, (m) => `ربح سهمه ما نزل من السنة المالية ${m[1]} إلى أدنى سنة بعدها: أقل من ${m[2]}% اللي يخلّي سعر الركود له معنى`],
+    [/^Its EPS fell only (\d+)% from fiscal (\d{4}) to its low year: under the (\d+)% that makes a recession price meaningful$/, (m) => `ربح سهمه نزل ${m[1]}% بس من السنة المالية ${m[2]} إلى أدنى سنة: أقل من ${m[3]}% اللي يخلّي سعر الركود له معنى`],
+    [/^It began trading as itself in (\d{4}-\d{2}), after January 2007, so it has no record of the 2008-2009 recession$/, (m) => `بدأ يتداول باسمه ${amon(m[1])}، بعد يناير 2007، فما له سجل في ركود 2008-2009`],
+    [/^No yearly statements are saved for this stock$/, () => 'ما فيه قوائم سنوية محفوظة لهذا السهم'],
+    [/^Its EPS was not above zero before the recession \(fiscal (\d{4})\), so no fall can be measured$/, (m) => `ربح سهمه ما كان فوق الصفر قبل الركود (السنة المالية ${m[1]})، فما ينقاس نزول`],
+    [/^No annual financial statements are saved for this stock, so its multiples have no history$/, () => 'ما فيه قوائم مالية سنوية محفوظة لهذا السهم، فمكرراته ما لها تاريخ'],
+    [/^No monthly prices are saved for this stock$/, () => 'ما فيه أسعار شهرية محفوظة لهذا السهم'],
+    [/^Its fiscal year (\d{4}) has no (EPS|sales) saved$/, (m) => `سنته المالية ${m[1]} ما لها ${m[2] === 'EPS' ? 'ربح سهم' : 'مبيعات'} محفوظة`],
+    [/^fiscal (\d{4}) not saved$/, (m) => `السنة المالية ${m[1]} مو محفوظة`],
+    [/^fiscal (\d{4}) at or under zero$/, (m) => `السنة المالية ${m[1]} عند الصفر أو تحته`],
+    [/^No valuation model gives a value for it$/, () => 'ما فيه نموذج تقييم يعطيه قيمة'],
+    [/^No detailed numbers are saved for this stock yet$/, () => 'ما فيه أرقام تفصيلية محفوظة لهذا السهم للحين'],
+    [/^No valuation history is saved for this stock yet$/, () => 'ما فيه تاريخ تقييم محفوظ لهذا السهم للحين'],
+    [/^It has no sales yet$/, () => 'ما عنده مبيعات للحين'],
+    [/^(Earnings|Free cash flow) (?:is|are) not reported$/, (m) => `${m[1] === 'Earnings' ? 'الأرباح' : 'التدفق النقدي الحر'} ما ينشر`],
+    [/^No analyst forecast of this fiscal year's (sales|earnings)$/, (m) => `ما فيه توقع محللين ${m[1] === 'sales' ? 'لمبيعات' : 'لأرباح'} السنة المالية الجارية`],
+    [/^No forecast of free cash flow is saved$/, () => 'ما فيه توقع محفوظ للتدفق النقدي الحر'],
+  ]
+  function sfHtml(o, d, lang) {
+    const ar = lang === 'ar', t = (a, e) => (ar ? a : e), S = `$${o.s}`
+    const L = (s) => (ar ? `<bdi dir="ltr">${esc(s)}</bdi>` : esc(s)) // a ticker, figure or Latin word inside Arabic text
+    const SS = L(S), M = (x) => L(money(o, x)), mo = (m) => (ar ? amon(m) : mon(m)), dd = (iso) => (ar ? `${+iso.slice(8, 10)} ${amon(iso)}` : dmy(iso))
+    const why = (s) => { s = String(s ?? '').replace(/\.$/, ''); if (!ar) return esc(s); for (const [re, f] of AR_WHY) { const m = re.exec(s); if (m) return esc(f(m)) } return `<span dir="ltr" lang="en">${esc(s)}</span> <small>(${'بالإنجليزي كما في الموقع'})</small>` }
+    const none = (s) => `<div class="sfnone"><b>${t('ما ينقرأ', 'Cannot be read')}</b><p>${why(s)}.</p></div>`
+    const tiles = (list) => `<div class="sftiles">${list.map(([b, s]) => (b == null ? `<div class="sftile"><span>${s}</span></div>` : `<div class="sftile"><b>${b}</b><span>${s}</span></div>`)).join('')}</div>`
+    const built = SNAP.builtAt ? new Date(SNAP.builtAt).toISOString().slice(0, 10) : null, src = d.src
+    const stm = src?.form && src?.end ? t(`القوائم: ${L(src.form)} للربع المنتهي ${dd(src.end)}`, `statements: Form ${src.form} for the quarter ended ${dmy(src.end)}`) : t(`القوائم: المحفوظة من ${L('TradingView')}`, "statements: TradingView's saved figures")
+    const SRC = `${t('المصدر', 'Source')}: AzizValue${built ? t(`، بيانات ${dd(built)}`, `, data of ${dmy(built)}`) : ''}${o.at ? t(` · السعر ${dd(o.at)}`, ` · price of ${dmy(o.at)}`) : ''} · ${stm}`
+    const page = (cls, eye, h1, sub, body, tl, extra = '', i) => `<section class="sfp ${cls}"><div class="sfeye">${eye}</div><h1>${h1}</h1>${sub ? `<p class="sfsub">${sub}</p>` : ''}<div class="sfmain">${body}</div>${tl ?? ''}<footer><span>${SRC}${extra ? ` · ${extra}` : ''}</span><span class="sfpn">${t(`صفحة ${L(i)} من ${L(5)}`, `Page ${i} of 5`)}</span></footer></section>`
+    const fo = (x, y, w, h, cls, html) => `<foreignObject x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}"><div class="${cls}" dir="${ar ? 'rtl' : 'ltr'}">${html}</div></foreignObject>`
+    const v = d.val && !d.val.none && d.val.points?.length ? d.val : null, g = d.gw, r = d.rc, h = d.shariah
+    const FIGN = (k) => SF_FIG[lang][k] ?? k
+
+    // ---- the purification, exactly as the Shariah block gives it: the amount a share for the quarter and its share of
+    // the price (the stocks page's own row), or what stands in its way
+    const code = h ? shLab(h.state, 0) : null, pr = h?.rows?.find((x) => x.id === 'pur'), floor = !!h?.calc?.floor
+    const ratioM = /([\d.]+)\s*[%٪]\s*من سعر السهم/.exec(pr?.det ?? ''), ratio = ratioM ? `${ratioM[1]}%` : null
+    const amt = pr?.v && /\d/.test(pr.v) ? `${floor ? t('على الأقل ', 'at least ') : ''}${L(lat(pr.v))}` : null
+    const verdict = h ? (ar ? `«${esc(h.state)}»` : `${shLab(h.state, 2)} (<bdi lang="ar">${esc(h.state)}</bdi>)`) : t('ما فيه حكم', 'No verdict')
+    const purLine = !h ? t('صفحة الأسهم ما تعطي حكم لهذا السهم، وعدم الحكم مو إجازة', 'The stocks page gives no verdict for it; no verdict is not a pass')
+      : code === 'p' ? t('ما يحتاج تطهير: قوائمه ما فيها إيراد فوائد', 'No purification needed: its statements show no interest income')
+      : code === 'x' ? t('غير جائز، والتطهير ما يجعله جائز', 'Not compliant: purification does not make it permissible')
+      : amt ? `${t('التطهير', 'Purify')} ${amt} ${t('لكل سهم عن الربع', 'a share for the quarter')}${ratio ? t(`، نسبة التطهير ${L(ratio)} من سعر السهم`, `, ${ratio} of the share price`) : ''}`
+      : `${t('مبلغ التطهير ما ينحسب', 'No purification amount')}: ${ar ? esc(h.why) : `${esc(shBecause(o, h))}.`}`
+
+    // ================= page 1: the cover
+    const z = v ? v.zone : null, gapOk = o.g != null
+    const valPart = early(o) ? t(`${SS} سعره ${Math.abs(o.c / o.az - 1) < 0.005 ? 'عند' : `${o.c < o.az ? 'أقل' : 'أعلى'} ${L(pc0(o.c / o.az - 1))} من`} قيمته المبكرة ${M(o.az)}`, esc(cardClaim(o)))
+      : !gapOk ? t(o.sus ? `${SS} ما يدخل الترتيب مقابل العزيز فاليو` : `${SS} ما له عزيز فاليو`, esc(cardClaim(o)))
+      : t(Math.abs(o.d) < 0.005 ? `${SS} سعره عند العزيز فاليو ${M(o.az)}` : `${SS} سعره ${o.d < 0 ? 'أقل' : 'أعلى'} ${L(pc0(o.d))} من العزيز فاليو ${M(o.az)}`, esc(cardClaim(o)))
+    const claim1 = [valPart, z != null ? esc(SF_ZONE[lang][z]) : null, h ? t(`والحكم الشرعي ${verdict}`, `and ${shLab(h.state, 1)}`) : null].filter(Boolean).join(t('، ', ', '))
+    const ck = (k, label, b, em, cls = '') => `<div class="ck" data-k="${k}"><span>${label}</span><b class="${cls}">${b}</b><em>${em}</em></div>`
+    const azEm = o.az > 0 ? (early(o) ? t('تقييم مبكر مقابل شركات مدرجة، ما يدخل الترتيب', 'an early valuation against listed peers, not ranked') : o.sus ? why(o.note ?? '') : t(`متوسط ${L(o.u)} نموذج تقييم`, `the average of ${o.u} valuation models`)) : why(o.note ?? 'No valuation model gives a value for it')
+    const cover = page('cover', t('AzizValue · ملف السهم', 'AzizValue · Stock file'), `<span class="who"><span class="tk">${SS}</span><span class="nm">${L(o.n)} · ${L(o.x)}</span></span>`, null,
+      `<h2 class="cl">${claim1}</h2>
+      <div class="cgrid">
+        ${ck('price', t('سعر اليوم', "Today's price"), o.c > 0 ? M(o.c) : t('ما فيه سعر', 'No price'), o.at ? t(`إغلاق ${dd(o.at)}`, `close of ${dmy(o.at)}`) : t('ما فيه سعر محفوظ', 'no price is saved'))}
+        ${ck('az', t('العزيز فاليو', 'Aziz Value'), o.az > 0 ? M(o.az) : t('ما له قيمة', 'No value'), azEm, o.az > 0 ? '' : 'sm')}
+        ${ck('grade', t('الحرف', 'Letter'), o.gr ? L(o.gr) : t('ما له حرف', 'No letter'), o.gr ? `${esc(SF_GRADE[lang][o.gr])}${'BCDF'.includes(o.gr) ? t(' العزيز فاليو', '') : ''}` : t('ما له عزيز فاليو مرتّب', 'it has no ranked Aziz Value'), o.gr ? 'acc' : 'sm')}
+        ${ck('zone', t('المنطقة', 'Zone'), v ? esc(SF_ZONE[lang][z]) : t('ما تنقرأ', 'Cannot be read'), v ? t(`${esc(FIGN(v.k))} ${L(times(v.now))}، والمتوسط ${L(times(v.median))}`, `${FIGN(v.k)} ${times(v.now)} against a middle value of ${times(v.median)}`) : why(d.val?.none ?? 'No valuation history is saved for this stock yet'), 'sm')}
+        ${ck('sh', t('الحكم الشرعي', 'Shariah'), ar ? (h ? esc(h.state) : 'ما فيه حكم') : h ? esc(shLab(h.state, 2)) : 'No verdict', `${h && !ar ? `<bdi lang="ar">${esc(h.state)}</bdi> · ` : ''}${purLine}`, 'sm')}
+      </div>
+      ${o.gr ? `<div class="scale">${['A', 'B', 'C', 'D', 'F'].map((x) => `<div class="${x === o.gr ? 'on' : ''}"><b>${L(x)}</b><span>${esc(SF_GRADE[lang][x])}</span></div>`).join('')}</div>
+      <p class="sfnote">${t(`الحرف يقول وين السعر من العزيز فاليو: ${L('A')} أبعد شي تحته، و${L('F')} أبعد شي فوقه. قراءة تقييم، مو توقع للسعر.`, 'The letter says where the price sits against its Aziz Value: A furthest below it, F furthest above. A valuation reading, not a forecast.')}</p>` : ''}`, null, '', 1)
+
+    // ================= page 2: valuation against its own history
+    let p2
+    if (!v) {
+      const tb = d.val?.table
+      p2 = page('', t('التقييم', 'Valuation'), t(`ما فيه تاريخ تقييم مرسوم لـ ${SS}`, `No valuation history is charted for ${S}`), null,
+        `${none(d.val?.none ?? (d.val ? 'No valuation history is saved for this stock yet' : 'No detailed numbers are saved for this stock yet'))}${tb ? `<div class="sfrows vt"><div class="th"><span>${t('المقياس', 'Measure')}</span><span>${t('اليوم، على آخر 12 شهر', 'Today, on the last 12 months')}</span><span>${t('على توقع السنة المالية الجارية', 'On the forecast for the fiscal year in progress')}</span></div>${tb.map((x) => `<div><span>${esc(FIGN(x.k))}</span><span>${x.trail != null ? L(times(x.trail)) : why(x.whyTrail)}</span><span>${x.fwd != null ? L(times(x.fwd)) : why(x.whyFwd)}</span></div>`).join('')}</div>` : ''}`, null, '', 2)
+    } else {
+      const n = v.points.length, sorted = v.points.map((p) => p[1]).sort((a, b) => a - b), hi = Math.max(sorted[Math.floor((n - 1) * 0.98)], v.now, v.median) * 1.06
+      const W = 780, H = 360, Lm = 150, R = 190, T0 = 14, B = H - 30, m0 = idxOf(v.points[0][0]), m1 = Math.max(idxOf(v.points[n - 1][0]), o.at ? idxOf(o.at.slice(0, 7)) : 0)
+      const X = (m) => Lm + (W - Lm - R) * (m - m0) / Math.max(1, m1 - m0), Y = (x) => T0 + (B - T0) * (hi - Math.min(hi, x)) / hi
+      const edges = [0, ...v.bands, hi]
+      let s = `<rect x="${Lm}" y="${f1(Y(edges[z + 1]))}" width="${W - Lm - R}" height="${f1(Math.max(0, Y(edges[z]) - Y(edges[z + 1])))}" fill="${C.acc}" fill-opacity="0.14"/>`
+      v.bands.forEach((b) => { if (b < hi) s += `<line x1="${Lm}" x2="${W - R}" y1="${f1(Y(b))}" y2="${f1(Y(b))}" stroke="${C.axis}"/>${T(Lm - 8, Y(b) + 4, 'ax', times(b), 'end')}` })
+      s += SF_ZSHORT[lang].map((w, i) => { const y = (Y(edges[i]) + Y(Math.min(hi, edges[i + 1]))) / 2; return edges[i] < hi ? fo(0, y - 10, Lm - 56, 20, `zn${i === z ? ' on' : ''}`, esc(w)) : '' }).join('')
+      s += `<line x1="${Lm}" x2="${W - R}" y1="${Y(0)}" y2="${Y(0)}" stroke="${C.axis}"/><line x1="${Lm}" x2="${W - R}" y1="${f1(Y(v.median))}" y2="${f1(Y(v.median))}" stroke="${C.bench}" stroke-dasharray="5 5"/>`
+      let seg = []
+      const flush = () => { if (seg.length > 1) s += `<path d="${P(seg)}" fill="none" stroke="${C.ctx}" stroke-width="1.6" stroke-linejoin="round"/>`; else if (seg.length) s += `<circle cx="${f1(seg[0][0])}" cy="${f1(seg[0][1])}" r="1.6" fill="${C.ctx}"/>`; seg = [] }
+      v.points.forEach((p, i) => { if (i && idxOf(p[0]) - idxOf(v.points[i - 1][0]) > 1) flush(); seg.push([X(idxOf(p[0])), Y(p[1])]) }); flush()
+      s += yearTicks(m0, m1, X, W - Lm - R, H - 8) + `<circle cx="${f1(X(m1))}" cy="${f1(Y(v.now))}" r="6" fill="${C.acc}"/>`
+      const per = o.c / v.now, top3 = v.hl?.hi ?? v.points.reduce((b, p) => (p[1] > b.m ? { m: p[1], at: p[0] } : b), { m: -1 }), low3 = v.hl?.lo ?? v.points.reduce((b, p) => (p[1] < b.m ? { m: p[1], at: p[0] } : b), { m: Infinity })
+      const hl = (p, w) => [`${w} ${L(times(p.m))} (${mo(p.at)})`, p.trough ? t('أرباح في قاعها، ما تنقاس على اليوم', 'a trough, not priced on today') : t(`= ${L(mR(o, p.m * per))} على أرباح اليوم`, `= ${mR(o, p.m * per)} on today's figure`)]
+      const labs = [{ y: Y(v.now), cls: 'focus', l: [t(`اليوم ${L(times(v.now))}`, `Today ${times(v.now)}`)] }, { y: Y(v.median), cls: 'bench', l: [t(`المتوسط ${L(times(v.median))}`, `Middle value ${times(v.median)}`)] }, { y: Y(Math.min(hi, top3.m)), cls: 'ctxl', l: hl(top3, t('أعلى', 'Its high')) }, { y: Y(low3.m), cls: 'ctxl', l: hl(low3, t('أدنى', 'Its low')) }]
+      labs.sort((a, b) => a.y - b.y)
+      labs.forEach((e, i) => { e.ly = Math.max(e.y, T0 + 10, i ? labs[i - 1].ly + labs[i - 1].l.length * 19 + 4 : -Infinity) })
+      for (let i = labs.length - 1; i >= 0; i--) labs[i].ly = Math.min(labs[i].ly, i < labs.length - 1 ? labs[i + 1].ly - labs[i].l.length * 19 - 4 : B - labs[i].l.length * 19 + 8)
+      s += labs.map((e) => fo(W - R + 12, e.ly - 10, R - 12, e.l.length * 19 + 4, `el ${e.cls}`, e.l.join('<br>'))).join('')
+      const cheaper = v.points.filter((p) => p[1] < v.now).length, back = z <= 1 ? v.levels[1] : z >= 3 ? v.levels[2] : null, tg = v.targets ?? []
+      const chg = (c) => (Math.abs(c) < 0.0005 ? t('نفس سعر اليوم', 'the same as today') : L(Math.abs(c) < 0.1 ? rate(c) : pct(c)))
+      const r1 = v.now / v.median, near = Math.abs(r1 - 1) < 0.05
+      p2 = page('', t('التقييم', 'Valuation'), t(`${SS} يتداول ب${esc(FIGN(v.k))} ${L(times(v.now))}، ${near ? 'قريب من' : r1 < 1 ? `أقل ${L(pc0(r1 - 1))} من` : `أعلى ${L(pc0(r1 - 1))} من`} متوسط تاريخه ${L(times(v.median))}: ${esc(SF_ZONE[lang][z])}`, `${S} trades at ${times(v.now)} ${FIG[v.k]}, ${against(r1)} its middle value of ${times(v.median)}: ${ZONE_WORD[z]}`),
+        t(`السعر ÷ ${v.k === 'pe' ? 'أرباح' : v.k === 'ps' ? 'مبيعات' : 'التدفق النقدي الحر في'} آخر 12 شهر، نقطة لكل شهر من ${mo(v.points[0][0])} إلى ${mo(v.points[n - 1][0])}. كل منطقة فيها خُمس الأشهر: الخُمس الأرخص جهة التجميع، والأغلى جهة البيع.`, `Price over the ${FIG[v.k]} of the 12 months to each date, one point a month, ${mon(v.points[0][0])} to ${mon(v.points[n - 1][0])}. Each zone holds a fifth of its months: the lowest fifth is the accumulation side, the highest the selling side.`),
+        `<div class="two"><div class="chart"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${s}</svg>
+          <p class="cap">${t(`الخط المتقطع = المتوسط (نص الأشهر فوقه ونصها تحته).${sorted[n - 1] > hi ? ` الأشهر فوق ${L(times(hi))} مرسومة عند الحافة العليا.` : ''}`, `The dashed line is its middle value: half its months were above it, half below.${sorted[n - 1] > hi ? ` Months above ${times(hi)} are drawn at the top edge.` : ''}`)}</p></div>
+          ${tg.length ? `<div class="side"><h3>${t('لو رجع المكرر لحدود مناطقه، كم يصير السعر؟', 'What if it goes back: the price at each edge')}</h3><div class="wt">${tg.map((x) => `<div class="wr${x.k === 'mid' ? ' on' : ''}" data-k="t-${x.k}"><span>${esc(SF_TGT[lang][x.k])}</span><em>${L(times(x.m))}</em><b>${M(x.p)}</b><i>${chg(x.c)}</i></div>`).join('')}</div>
+          <p class="cap">${t(`على ${v.k === 'pe' ? 'أرباح' : v.k === 'ps' ? 'مبيعات' : 'تدفق'} آخر 12 شهر كما هي: المكرر × رقم السهم اليوم. ما يقول متى ولا هل يوصل السعر.`, `On today's ${FIG[v.k]} of the last 12 months, if they stay as they are. It says nothing about when, or whether, the price gets there.`)}</p></div>` : ''}</div>`,
+        tiles([[L(`${Math.round(100 * cheaper / n)}%`), t(`من ${L(n)} شهر كان فيها أرخص من اليوم`, `of its ${n} months were cheaper than today`)],
+          [L(`${money(o, v.levels[1])} – ${money(o, v.levels[2])}`), t(`نطاقه المعتاد بالسعر على أرقام اليوم${z === 2 ? `، والسعر ${M(o.c)} داخله` : ''}`, `its usual range as a price on today's figure${z === 2 ? `; today's ${money(o, o.c)} is inside it` : ''}`)],
+          back ? [M(back), t(`وين يرجع لنطاقه المعتاد: ${L(pct(back / o.c - 1))} من سعر اليوم ${M(o.c)}`, `where it is back in its usual range, ${pct(back / o.c - 1)} from today's ${money(o, o.c)}`)] : [L(`${n}`), t('شهر من التاريخ في الرسم', 'months of history in the chart')]]),
+        t(`المكرر من الإغلاق الشهري وقوائم الشركة`, 'multiples from month-end closes and the company\'s statements'), 2)
+    }
+
+    // ================= page 3: the growth of the business (plan B8, G1-G4)
+    let p3
+    if (!g || g.none || !(g.rows ?? []).length) p3 = page('', t('النمو', 'Growth'), t(`نمو أعمال ${SS} ما ينقرأ`, `The growth of ${S}'s business cannot be read`), null, none(g?.none ?? 'No detailed numbers are saved for this stock yet'), null, '', 3)
+    else {
+      const rows = g.rows, NAME = { rev: t('المبيعات', 'Sales'), eps: t('ربح السهم', 'EPS'), fps: t('التدفق النقدي الحر للسهم', 'Free cash flow a share') }
+      const rs = rows.flatMap((x) => [x.y5.r, x.y10.r]).filter((x) => x != null), mx = Math.max(0, ...rs), mn = Math.min(0, ...rs), W = 660, room = 230
+      const pos = mx > 0 ? room : 4, neg = mn < 0 ? room : 4, sc = (W - pos - neg) / Math.max(0.2, mx - mn), zx = ar ? W - neg + mn * sc : neg - mn * sc // where zero sits: rises grow to the reading side, each with room for its label
+      let s = '', y = 4
+      const cellTxt = (x) => (x.r != null ? t(`${L(rate(x.r))} سنويًا`, `${rate(x.r)} a year`) : `${x.d == null ? t('ما انقرأ', 'Not read') : x.d > 0 ? t('صاعد', 'Up') : x.d < 0 ? t('نازل', 'Down') : t('ثابت', 'Flat')}: ${why(x.why)}`)
+      for (const x of rows) {
+        s += fo(0, y, W, 26, 'cat', esc(NAME[x.k] ?? x.name)); y += 30
+        for (const [p, lab, fill, cls] of [[x.y5, t('5 سنوات', '5 years'), C.acc, 'focus'], [x.y10, t('10 سنوات', '10 years'), C.ctx, 'ctxl']]) {
+          if (p.r != null) {
+            const w = Math.abs(p.r) * sc, out = ar ? p.r >= 0 : p.r < 0, x0 = ar ? (p.r >= 0 ? zx - w : zx) : (p.r >= 0 ? zx : zx - w) // `out`: the label goes to the left of the bar
+            s += `<rect x="${f1(x0)}" y="${y}" width="${f1(Math.max(1, w))}" height="26" fill="${fill}"/><line x1="${f1(zx)}" x2="${f1(zx)}" y1="${y - 3}" y2="${y + 29}" stroke="${C.axis}"/>`
+            s += out ? fo(x0 - room + 10, y, room - 16, 26, `bl ${cls} e`, `${cellTxt(p)} · ${lab}`) : fo(x0 + w + 6, y, room - 16, 26, `bl ${cls} s`, `${cellTxt(p)} · ${lab}`)
+          } else s += fo(0, y, W, 26, `bl ctxl ${ar ? 'e' : 's'} sfw`, `${lab}: ${cellTxt(p)}`) // no rate: the direction and its reason, across the chart
+          y += 32
+        }
+        y += 14
+      }
+      const sales = rows[0]?.y5, eps = rows[1]?.y5, part = (x, n) => (x?.r != null ? t(`${n} ${L(rate(x.r))} سنويًا`, `${n} ${rate(x.r)} a year`) : x?.d != null ? `${n} ${x.d > 0 ? t('صاعد', 'up') : x.d < 0 ? t('نازل', 'down') : t('ثابت', 'flat')}` : null)
+      const KIND = { growing: t('تنمو', 'growing'), shrinking: t('تصغر', 'shrinking'), mixed: t('مختلطة', 'mixed') }
+      const title = !g.kind ? t(`نمو أعمال ${SS} ما ينقرأ على 5 سنوات`, `The growth of ${S}'s business cannot be read over 5 years`) : t(`أعمال ${SS} ${KIND[g.kind]} في 5 سنوات: ${[part(sales, 'المبيعات'), part(eps, 'ربح السهم')].filter(Boolean).join(' و')}`, `${S}'s business is ${g.kind} over 5 years: ${[part(sales, 'sales'), part(eps, 'EPS')].filter(Boolean).join(', ')}`)
+      const sub = !g.kind ? `${why(g.why)}.` : z == null ? t('منطقة تقييمه ما تنقرأ، فما نجمع الاثنين.', 'Its valuation zone cannot be read, so the two are not put together.')
+        : z <= 1 ? (g.kind === 'growing' ? t('رخيص مقابل تاريخه وأعماله تنمو: المكرر المنخفض مو جاي من أعمال تصغر.', 'Cheap against its own history while the business grows: the low multiple is not coming from a business that is getting smaller.') : g.kind === 'shrinking' ? t('رخيص مقابل تاريخه، بس أعماله أصغر من قبل 5 سنوات: الرجوع لمكرره المعتاد ما يكفي نعتمد عليه والرقم تحته ينزل.', 'Cheap against its own history, but the business is smaller than 5 years ago: a return to its usual multiple is not enough to count on when the figure under it keeps falling.') : t('رخيص مقابل تاريخه وسجله مختلط: شوف أي واحد من المبيعات وربح السهم ينزل قبل ما تعتمد على رجوع مكرره المعتاد.', 'Cheap against its own history, with a mixed record: check which of sales and EPS is falling before counting on a return to its usual multiple.'))
+        : z >= 3 ? (g.kind === 'growing' ? t('غالي مقابل تاريخه وأعماله تنمو: النمو يشيل جزء من الفرق، بس المنطقة تقول إنه أغلى من المعتاد.', 'Expensive against its own history while the business grows: growth can carry part of the gap, but the zone still says it costs more than usual.') : t('غالي مقابل تاريخه وأعماله ما تنمو في الاثنين: لا المكرر ولا الأرقام تحته تسند السعر.', 'Expensive against its own history, and the business is not growing on both counts: neither the multiple nor the figures under it support the price.'))
+        : t(`في نطاقه المعتاد مقابل تاريخه، وأعماله ${KIND[g.kind]}.`, `In its usual range against its own history; its business is ${g.kind === 'mixed' ? 'mixed' : g.kind}.`)
+      const yrs = (d.years ?? []).filter((x) => x.rev != null), y0 = yrs[0], yN = yrs.at(-1)
+      p3 = page('', t('النمو', 'Growth'), title, sub,
+        `<div class="two"><div class="chart"><svg viewBox="0 0 ${W} ${y}" width="${W}" height="${y}">${s}</svg>
+          <p class="cap">${t(`معدل سنوي مركّب من السنة المالية ${L(g.last - 5)} و${L(g.last - 10)} إلى ${L(g.last)}. البرتقالي: 5 سنوات. الرمادي: 10 سنوات.`, `Compound rate a year from fiscal ${g.last - 5} and ${g.last - 10} to ${g.last}. Orange: 5 years. Grey: 10 years.`)}</p></div>
+          <div class="side"><h3>${t('كيف ينقرأ', 'How it is read')}</h3><p class="para">${t('المعدل السنوي يحتاج الطرفين فوق الصفر، وإلا ينعطى الاتجاه بس.', 'A rate a year needs both ends above zero; otherwise only the direction is given.')}</p><p class="para">${t('التدفق النقدي الحر للسهم = تدفق السنة الحر ÷ عدد الأسهم المخفّف.', "Free cash flow a share is that year's free cash flow over its diluted share count.")}</p><p class="para">${t('سجل، مو توقع.', 'The record, not a forecast.')}</p></div></div>`,
+        y0 && yN && y0 !== yN ? tiles([[L(big(o, yN.rev)), t(`مبيعاته في السنة المالية ${L(yN.y)}، من ${L(big(o, y0.rev))} في ${L(y0.y)}`, `its sales in fiscal ${yN.y}, from ${big(o, y0.rev)} in ${y0.y}`)],
+          yN.ni != null ? [L(big(o, yN.ni)), yN.ni < 0 ? t(`خسارته في السنة المالية ${L(yN.y)}`, `its loss in fiscal ${yN.y}`) : t(`ربحه في السنة المالية ${L(yN.y)}${yN.rev > 0 ? `، ${L(pc0(yN.ni / yN.rev))} من مبيعاته` : ''}`, `its profit in fiscal ${yN.y}${yN.rev > 0 ? `, ${pc0(yN.ni / yN.rev)} of its sales` : ''}`)] : [null, t('ربح آخر سنة مالية مو محفوظ', 'its last fiscal year has no profit saved')],
+          [t(`${L(yrs.filter((x) => x.ni < 0).length)} من ${L(yrs.length)}`, `${yrs.filter((x) => x.ni < 0).length} of ${yrs.length}`), t(`سنوات مالية محفوظة (${L(`${y0.y}-${yN.y}`)}) انتهت بخسارة`, `saved fiscal years (${y0.y}-${yN.y}) ended in a loss`)]]) : null,
+        t('سنواته المالية من SEC (والأقدم من TradingView عبر Pine)', 'its fiscal years from the SEC (older ones from TradingView through Pine)'), 3)
+    }
+
+    // ================= page 4: the 2008-2009 recession (plan B8, RC1-RC8)
+    let p4
+    const RC = t('ركود 2008-2009', 'The 2008-2009 recession'), nb = t('تواريخ الركود من NBER: ديسمبر 2007 إلى يونيو 2009 (FRED USREC)', "the recession: the NBER's dates, December 2007 to June 2009 (FRED USREC)")
+    if (!r || r.none) p4 = page('', RC, t(`سجل ${SS} في ركود 2008-2009 ما ينقرأ`, `${S}'s record in the 2008-2009 recession cannot be read`), null, none(r?.none ?? 'No detailed numbers are saved for this stock yet'), null, '', 4)
+    else {
+      const e = r.eps, px = r.px, b = r.buy, N = r.k === 'pe' ? t('مكرر الربحية', 'P/E') : t('مكرر المبيعات', 'P/S')
+      const vals = [e.c, px.c], top = Math.max(0, ...vals), bot = Math.min(0, ...vals), W = 430, H = 330, T0 = 44, Bt = H - 90, base = T0 + (Bt - T0) * top / Math.max(1e-9, top - bot), Yb = (x) => base - (Bt - T0) * x / Math.max(1e-9, top - bot)
+      let s = `<line x1="20" x2="${W - 20}" y1="${f1(base)}" y2="${f1(base)}" stroke="${C.axis}"/>`
+      ;[[e.c, t('ربح السهم', 'EPS'), `${M(e.peak.v)} ${ar ? '←' : '→'} ${M(e.low.v)}`, t(`السنة المالية ${L(e.peak.y)} إلى ${L(e.low.y)}`, `fiscal ${e.peak.y} to ${e.low.y}`), C.ctx, 'ctxl'], [px.c, t('السعر', 'Price'), `${M(px.hi.c)} ${ar ? '←' : '→'} ${M(px.lo.c)}`, `${mo(px.hi.m)} ${t('إلى', 'to')} ${mo(px.lo.m)}`, C.acc, 'focus']].forEach(([c, name, vv, when, fill, cls], i) => {
+        const x = ar ? 250 - i * 190 : 60 + i * 190, y = Yb(c), y1 = Math.min(y, base), hh = Math.abs(y - base)
+        s += `<rect x="${x}" y="${f1(y1)}" width="120" height="${f1(Math.max(1, hh))}" fill="${fill}"/>` + fo(x - 30, 0, 180, T0 - 6, 'bt', name)
+        s += fo(x - 30, (c < 0 ? y : base) + 6, 180, 80, `bv ${cls}`, `<b>${L(pct(c))}</b><span>${vv}</span><span>${when}</span>`)
+      })
+      const title = b ? t(`سعر الشراء وقت الركود لـ ${SS} هو ${M(b.p)}، يعني ${L(pct(b.chg))} من سعر اليوم ${M(o.c)}`, `${S}'s recession buy price is ${money(o, b.p)}, ${pct(b.chg)} from today's ${money(o, o.c)}`)
+        : r.fell ? t(`ربح سهم ${SS} نزل ${L(pc0(e.c))} في 2008-2009، بس ما ينحط له سعر شراء وقت الركود`, `${S}'s EPS fell ${pc0(e.c)} in 2008-2009, but no recession buy price can be set`)
+        : t(`أرباح ${SS} صمدت في 2008-2009: ربح السهم ${L(pct(e.c))} من السنة المالية ${L(e.peak.y)} إلى أدنى سنة بعدها`, `${S}'s earnings held up in 2008-2009: EPS ${pct(e.c)} from fiscal ${e.peak.y} to its lowest year after it`)
+      const side = b ? `<h3>${t('كيف ينحسب سعر الشراء', 'How the buy price is worked out')}</h3><div class="sfcalc">
+          <div><span>${t(`${r.k === 'pe' ? 'ربح السهم' : 'مبيعات السهم'} اليوم (آخر 12 شهر)`, `Today's ${r.k === 'pe' ? 'EPS' : 'sales a share'} (last 12 months)`)}</span><b>${M(b.per)}</b></div>
+          <div><span>${b.cut < 0 ? t('مقصوص بنفس نزول 2008-2009', 'cut by the same fall as in 2008-2009') : t('ما نزلت مبيعاته وقتها، فما ينقص', 'its sales did not fall then, so not cut')}</span><b>${b.cut < 0 ? L(pct(b.cut)) : '0%'}</b></div>
+          <div><span>${t(`× ${esc(N)} المتوسط على ${L(b.n)} شهر`, `× its middle ${N} over ${b.n} months`)}</span><b>${L(times(b.mid))}</b></div>
+          <div class="tot" data-k="buy"><span>${t('سعر الشراء وقت الركود', 'Recession buy price')}</span><b>${M(b.p)}</b></div></div>
+          <div class="warn"><b>${t('هذا مو توقع.', 'Not a forecast.')}</b> ${t(`يفترض إن الركود الجاي يقص ${r.k === 'pe' ? 'أرباحه' : 'مبيعاته'} بنفس النسبة، والسوق وقتها يدفع مكرره المعتاد. ما يقول متى ولا هل بيصير ركود، وما انختبر على الماضي.`, `It assumes the next recession cuts its ${r.k === 'pe' ? 'earnings' : 'sales'} as much and the market then pays its usual ${N}; it says nothing about when, or whether. Not backtested.`)}</div>`
+        : `<h3>${t('ليش ما فيه سعر شراء', 'Why there is no buy price')}</h3><p class="para">${why(r.why)}.</p><p class="para">${t('سعر الشراء ينحط بس إذا نزل ربح السهم 10% أو أكثر.', 'A buy price is set only when EPS fell 10% or more.')}</p>`
+      p4 = page('', RC, title, t(`في ركود 2008-2009 ربح السهم ${L(pct(e.c))} والسعر ${L(pct(px.c))}.`, `In 2008-2009 its EPS moved ${pct(e.c)} and its price ${pct(px.c)}.`),
+        `<div class="two"><div class="chart"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${s}</svg></div><div class="side">${side}</div></div>`,
+        tiles([r.at?.x != null ? [L(times(r.at.x)), t(`${esc(N)} عند قاع السعر، ${mo(r.at.m)}${v ? `، مقابل متوسطه اليوم ${L(times(v.median))}` : ''}`, `its ${N} at the price low, ${mon(r.at.m)}, on the 12 months to then${v ? `, against its middle value of ${times(v.median)} today` : ''}`)] : [null, `${esc(N)}: ${why(r.at?.why)}`],
+          [L(pct(px.c)), t(`السعر من ${mo(px.hi.m)} إلى ${mo(px.lo.m)} (إغلاق شهري معدّل للتجزئة)`, `price, ${mon(px.hi.m)} to ${mon(px.lo.m)} (month-end closes, split-adjusted)`)],
+          b ? [L(pct(b.chg)), t(`من سعر اليوم ${M(o.c)} إلى سعر الشراء ${M(b.p)}`, `from today's ${money(o, o.c)} to the buy price ${money(o, b.p)}`)] : [L(pct(e.c)), t(`ربح السهم، السنة المالية ${L(e.peak.y)} إلى ${L(e.low.y)}`, `EPS, fiscal ${e.peak.y} to fiscal ${e.low.y}`)]]),
+        nb, 4)
+    }
+
+    // ================= page 5: Shariah and debt, the stocks page's own screen (nothing screened here)
+    const row = (id) => h?.rows?.find((x) => x.id === id), J = h?.judge?.numbers ?? {}
+    const meter = (k, val, lim, label, vt, lt) => { const W = 560, top = Math.max(lim, val), wl = W * lim / top, w = Math.max(3, W * val / top), over = val > lim
+      return `<div class="meter" data-k="${k}"><div class="mh"><span>${label}</span><b class="${over ? 'bad' : ''}">${L(vt)}</b><em>${t(`الحد ${L(lt)}`, `limit ${lt}`)}${over ? t(' · فوق الحد', ' · over the limit') : ''}</em></div>
+      <svg viewBox="0 0 ${W} 22" width="${W}" height="22" style="transform:scaleX(${ar ? -1 : 1})"><rect x="0" y="4" width="${W}" height="14" fill="${C.ctx}" fill-opacity="0.35"/><rect x="0" y="4" width="${f1(w)}" height="14" fill="${over ? C.bench : C.acc}"/><line x1="${f1(wl)}" x2="${f1(wl)}" y1="0" y2="22" stroke="${C.ink}" stroke-width="1.5"/></svg></div>` }
+    let body5, title5, sub5 = null
+    if (!h) { title5 = t(`ما فيه حكم شرعي محفوظ لـ ${SS}`, `No Shariah verdict is saved for ${S}`); body5 = `<div class="sfnone"><p>${t('صفحة الأسهم ما تعرض حكم له: مو من الشركات اللي يقرأ الفحص قوائمها في SEC. عدم الحكم مو إجازة.', 'The stocks page shows no verdict for it: it is not among the companies whose SEC filings the screen has read. No verdict is not a pass.')}</p></div>` }
+    else {
+      title5 = ar ? `${SS}: «${esc(h.state)}»` : `${S} ${shLab(h.state, 1)} (<bdi lang="ar">${esc(h.state)}</bdi>): ${esc(shBecause(o, h))}`
+      sub5 = ar ? esc(h.why) : 'The stocks page’s Shariah screen: Al Rajhi Capital’s method applied to the company’s SEC filings.'
+      const act = row('act'), dr = row('debt'), ir = row('int'), lim = (x) => lat(x?.lim).replace('الحد', '').trim(), rv = (x) => (ar ? String(x?.v ?? '').replace(/٪/g, '%') : lat(x?.v))
+      const left = h.rows.length ? `${act ? `<div class="sfact"><span>${t('النشاط', 'Activity')}</span><b class="${act.mark === '✓' ? 'acc' : ''}">${ar ? esc(act.x) : (SH_ACT[act.mark] ?? ['not settled'])[0]}</b><em>${ar ? esc(act.det ?? '') : h.activityName ? `its SEC industry: ${esc(h.activityName)}` : ''}</em></div>` : ''}
+          ${dr && Number.isFinite(J.debtRatio) ? meter('debt', J.debtRatio, 0.30, t('الديون الربوية ÷ القيمة السوقية', 'Interest-bearing debt ÷ market value'), rv(dr), lim(dr)) : dr ? `<div class="mh"><span>${t('الديون الربوية ÷ القيمة السوقية', 'Interest-bearing debt ÷ market value')}</span><b>${L(rv(dr))}</b></div>` : ''}
+          ${dr?.det ? `<p class="cap" dir="rtl" lang="ar">${esc(dr.det)}</p>` : ''}
+          ${ir && Number.isFinite(J.illicitShare) ? meter('int', J.illicitShare, 0.05, t('إيراد الفوائد ÷ الإيرادات', 'Interest income ÷ revenue'), rv(ir), lim(ir)) : ir ? `<div class="mh"><span>${t('إيراد الفوائد ÷ الإيرادات', 'Interest income ÷ revenue')}</span><b>${L(rv(ir))}</b></div>` : ''}
+          ${ir?.det ? `<p class="cap" dir="rtl" lang="ar">${esc(ir.det)}</p>` : ''}`
+        : `<div class="sfnone"><p dir="rtl" lang="ar">${esc(h.why)}</p></div>`
+      const purBox = `<div class="pur" data-k="pur">${amt && code === 'm' ? `<b>${amt}</b><span>${t('لكل سهم عن الربع', 'a share for the quarter')}</span>` : ''}
+          ${ratio && code === 'm' ? `<div class="ratio" data-k="ratio"><span>${t('نسبة التطهير', 'Purification ratio')}</span><b>${L(ratio)}</b><em>${t('من سعر السهم', 'of the share price')}</em></div>` : ''}
+          ${code === 'm' && amt ? '' : `<p class="para strong">${amt || code === 'p' || code === 'x' ? purLine : t('مبلغ التطهير ما ينحسب لهذا السهم، والسبب فوق', 'No purification amount can be worked out; the reason is above')}</p>`}
+          ${code === 'm' && amt ? `<p class="para">${t(`أسهمك × ${L(lat(pr.v))}. يلزم اللي يملك السهم وقت صدور القوائم، وزّعت الشركة أرباح أو لا، ويُصرف في وجوه الخير، وما ينحسب من الزكاة.`, `Your shares × ${lat(pr.v)}. It is owed by whoever holds the share when the statements are issued, dividend or not, and is given to charity; it does not count as zakat or tax.`)}</p>` : ''}
+          ${code === 'x' && h.sell ? `<p class="para">${ar ? esc(h.sell) : 'Al Rajhi’s rule: when a share you hold stops complying, it is sold as soon as possible, within 90 days of knowing at most.'}</p>` : ''}
+          ${code === 'x' && amt ? `<p class="para">${t(`مبلغ صفحة الأسهم عن الربع: ${amt} للسهم${ratio ? ` (${L(ratio)} من سعر السهم)` : ''}، لمن ملكه وقت صدور القوائم.`, `The stocks page's amount for the quarter: ${amt} a share${ratio ? ` (${ratio} of the share price)` : ''}, for whoever held it when the statements were issued.`)}</p>` : ''}
+          ${code === 'u' && amt ? `<p class="para">${t('الحكم ما ينحكم، فالمبلغ من صفحة الأسهم للعلم.', 'The verdict cannot be given, so the stocks page\'s amount is for reference.')}</p>` : ''}</div>`
+      body5 = `<div class="two s"><div class="chart">${left}</div><div class="side"><h3>${t('التطهير', 'Purification')}</h3>${purBox}</div></div>`
+    }
+    const j = h?.judge, p = h?.period, de = (d.key ?? []).find((x) => x.k === 'de')
+    const p5 = page('', t('الحكم الشرعي والديون', 'Shariah and debt'), title5, sub5, body5,
+      tiles([j?.avgClose ? [L(`$${fmtP(j.avgClose, 2)}`), t(`متوسط السعر في الربع${j.days ? ` (${L(j.days)} يوم تداول)` : ''}`, `average price in the quarter${j.days ? `, over ${j.days} trading days` : ''}`)] : j?.band ? [L(`$${fmtP(j.band[0], 2)} – $${fmtP(j.band[1], 2)}`), t('ما فيه متوسط سعر للربع: الحكم على أدنى وأعلى سعر في 52 أسبوع', 'no average price of the quarter: the verdict rests on the 52-week low and high')] : [null, t('ما فيه متوسط سعر للربع', 'no average price of the quarter is at hand')],
+        p ? [L(dd(p.end)), t(`نهاية الربع المقروء (${L(p.form)}، نُشر ${dd(p.filed)})`, `end of the quarter read (Form ${p.form}, filed ${dmy(p.filed)})`)] : [null, t('ما فيه ربع مقروء من قوائمه', 'no quarter of its statements was read')],
+        de?.v != null ? [L(de.v.toFixed(de.v >= 100 ? 0 : 2)), t('الدين إلى حقوق المساهمين (من الأرقام الأساسية في الموقع)', 'debt to equity (from the site\'s key numbers)')] : [null, `${t('الدين إلى حقوق المساهمين', 'Debt to equity')}: ${why(de?.why ?? t('مو محفوظ', 'not saved'))}`]]),
+      t('فحص صفحة الأسهم بطريقة الراجحي', "the stocks page's screen, Al Rajhi Capital's method"), 5)
+
+    return cover + p2 + p3 + p4 + p5
+  }
+  // the reading that decided a verdict, in English (the Shariah panel's title and the file's page 5 say it the same way)
+  function shBecause(o, h) {
+    const row = (id) => h.rows.find((r) => r.id === id), val = (id) => lat(row(id)?.v), has = (id) => /^\d/.test(val(id)), lim = (id) => lat(row(id)?.lim).replace('الحد', '').trim()
+    const j = h.judge, code = shLab(h.state, 0), act = h.activityName ? ` (${h.activityName})` : ''
+    return code === 'x' ? (j?.failed?.length ? j.failed : ['R1']).map((r) => (r === 'R1' ? `its activity is prohibited${act}` : r === 'R2' ? `its interest-bearing debt is ${has('debt') ? `${j.bound === 'min' ? 'at least ' : ''}${val('debt')} of its market value, ` : ''}over the ${lim('debt')} limit` : r === 'R3' ? `its interest income is ${has('int') ? `${val('int')} of its revenue, ` : ''}over the ${lim('int')} limit` : `it fails the test ${r}`)).join('; ')
+      : code === 'm' ? `its interest-bearing debt is ${j?.bound === 'max' ? 'at most ' : ''}${val('debt')} of its market value against a ${lim('debt')} limit, and its interest income ${val('int')} of its revenue against ${lim('int')}`
+      : code === 'p' ? 'its statements show no interest-bearing debt and no interest income'
+      : !j ? (o.m === 'sa' ? 'no source of Saudi company statements gives interest income and debt yet' : 'no quarter of its figures could be read from its SEC filings')
+      : j.missing.length ? `the screen lacks ${SH_MISS[j.missing[0]] ?? 'a figure it needs'}${j.missing.length > 1 ? `; ${j.missing.length - 1} more ${plural(j.missing.length - 1, 'figure is', 'figures are')} missing` : ''}${j.activity === 'review' ? '; its activity also needs review' : ''}`
+      : 'its activity needs review: it may earn revenue from a prohibited activity'
+  }
+  // print it: the file's own page size, every other part of the page hidden, the page restored after the print dialog
+  async function printFile(lang) {
+    const o = BY.get(openSym); if (!o) return
+    const box = $('sfile'), was = $('pageCss').textContent
+    box.innerHTML = sfHtml(o, openDetail ?? {}, lang); box.lang = lang; box.dir = lang === 'ar' ? 'rtl' : 'ltr'
+    $('pageCss').textContent = '@media print{@page{size:1280px 720px;margin:0}}'
+    document.documentElement.classList.add('sfile')
+    const title = document.title; document.title = `AzizValue-${o.s}-${lang}` // the PDF's suggested file name
+    addEventListener('afterprint', () => { document.documentElement.classList.remove('sfile'); $('pageCss').textContent = was; box.innerHTML = ''; document.title = title }, { once: true })
+    try { await Promise.race([Promise.all(['400', '700', '800'].map((w) => document.fonts?.load(`${w} 16px 'Playpen Sans Arabic'`, 'عربي'))), new Promise((ok) => setTimeout(ok, 2500))]) } catch (e) { /* the fallback font prints the same words */ }
+    window.print()
+  }
+  $('sfAr').addEventListener('click', () => printFile('ar'))
+  $('sfEn').addEventListener('click', () => printFile('en'))
 
   // ---- the Sectors page (the snapshot's `sectors`, scripts/site/sectors.js rules R1-R7; `gp` on each stock row). The
   // groups are the valuation backtest's 12, by each company's SEC industry code. Each section's title comes from the data.

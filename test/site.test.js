@@ -252,12 +252,14 @@ test('the valuation chart: the multiple that fits, its five zones as prices, and
   const fb = valuationChart(young); assert.equal(fb.k, 'pfcf'); assert.match(fb.why, /read on its P\/FCF instead/)
 })
 
-test('the 12-month figure moves between annual reports, and never looks ahead of the first one', () => {
+test('the 12-month figure steps at each annual report (end + 75 days without quarters), and never looks ahead of the first one', () => {
+  // (owner decision 2026-12-06, zones.js "history, quarterly": it moved on a straight line between fiscal-year ends before)
   const s = charted(Array.from({ length: 40 }, () => 30))
   s.hist = [{ y: 2024, eps: 1, rev: 100, shares: 10 }, { y: 2025, eps: 3, rev: 100, shares: 10 }]; s.q.earnings_per_share_diluted_ttm = 3
   const h = Object.fromEntries(multipleHistory(s, 'pe').points)
-  assert.equal(h['2024-12'], undefined) // before the first fiscal year end: no figure yet
-  assert.ok(Math.abs(h['2025-01'] - 30) < 0.3, h['2025-01']); assert.ok(Math.abs(h['2025-07'] - 15) < 0.4, h['2025-07']); assert.equal(h['2026-06'], 10) // earnings 1, about 2, then 3
+  assert.equal(h['2024-12'], undefined); assert.equal(h['2025-02'], undefined) // fiscal 2024 is public from 16 March 2025
+  assert.equal(h['2025-03'], 30); assert.equal(h['2025-07'], 30); assert.equal(h['2026-02'], 30) // earnings 1 until the next report
+  assert.equal(h['2026-03'], 10); assert.equal(h['2026-06'], 10) // then 3
 })
 
 test('a company that came through a shell starts at its own listing: by its SEC record, else by a price that sat still', () => {
@@ -292,7 +294,7 @@ test('older fiscal years from a deeper fetch are added only when a shared year a
   s.deep = { 2017: [80, 8, 0.8, 6], 2018: [90, 9, 0.9, 7], 2019: [100, 10, 1, 8] }
   assert.deepEqual(fullHist(s).slice(0, 2).map((r) => [r.y, r.rev, r.eps, r.shares]), [[2017, 80, 0.8, 10], [2018, 90, 0.9, 10]])
   assert.equal(multipleHistory(s, 'pe').points[0][0], '2018-07') // was 2020-01: the first fiscal year end used to be 2019-12
-  assert.equal(multipleHistory({ ...s, deep: null }, 'pe').points[0][0], '2020-01')
+  assert.equal(multipleHistory({ ...s, deep: null }, 'pe').points[0][0], '2020-03') // fiscal 2019 public from its end + 75 days
   s.deep[2019] = [100, 10, 0.5, 8] // the shared year is on another share basis (a split since): nothing is added
   assert.equal(fullHist(s).length, 7); assert.equal(fullHist({ ...s, deep: { 2017: [80, 8, 0.8, 6] } }).length, 7) // and no shared year, no check, nothing added
 })
