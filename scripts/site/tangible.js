@@ -82,6 +82,19 @@
 //   those two, PreferredStockIncludingAdditionalPaidInCapitalNetOfDiscount, PreferredStockIncludingAdditionalPaidInCapital
 //   and PreferredStockNoParValue; and the liquidation preference (PreferredStockLiquidationPreferenceValue) replaces it
 //   when larger, below total assets, and no temporary equity is tagged (whose preferred it might also cover).
+//   POST-HOC (2026-12-06, Rio Tinto's panel read about 30% high; test/site-tangible-cover-dlc-1206.test.js): company facts keep
+//   only a cover's UNDIMENSIONED count, and a dual-listed company tags its second listed company's shares on the legal-entity
+//   axis (Rio Tinto's 20-F for 2025: 1,256,010,314 Rio Tinto plc + 371,216,214 Rio Tinto Limited on rio:RioTintoLimited-
+//   Member). Now, when the count from company facts fails the share check above, the filing's own instance is read
+//   (readCover) and its count used when that one passes. The instance's count: the undimensioned count, else every share
+//   class's on us-gaap's StatementClassOfStockAxis, as before; never a treasury or depositary-share member (a depositary
+//   share stands for shares already counted). Not IFRS's ClassesOfShareCapitalAxis: on the three 20-F covers of the list
+//   that tag counts there it holds warrants, preferred units and preference shares beside the ordinary shares, which no
+//   wind-up divides equally. PLUS each legal-entity member's count when that member
+//   is a co-registrant on the cover (its own dei:EntityRegistrantName) and the filing tags no total assets of its own for
+//   it: one group, one balance sheet, two listed companies whose shareholders own it together (a dual listing). A
+//   co-registrant with its own balance sheet (a utility's subsidiaries in a combined 10-K, whose shares the parent holds)
+//   is not added.
 //   foreign filers  read as above when their facts are in US dollars; a company that reports in another currency says
 //                  so (no currency is converted here), as does one whose US security is a depositary share (the check
 //                  on shares).
@@ -145,6 +158,44 @@ export function extract(cf, at, { sic = null, cover = () => null } = {}) {
 
 const isFin = (sic) => (sic >= 6000 && sic <= 6099) || (sic >= 6300 && sic <= 6411) // scripts/sec/statements.js kindOf: bank or insurer
 
+/** the share check (rules, "shares"): the reason when the cover's count `sh` is over 20% from both of the data source's counts */
+function countOff(sh, q) {
+  const implied = q.market_cap_basic > 0 && q.close > 0 ? q.market_cap_basic / q.close : null, own = q.total_shares_outstanding > 0 ? q.total_shares_outstanding : null
+  const near = (x) => x && Math.abs(sh / x - 1) <= 0.2
+  return (implied || own) && !near(implied) && !near(own) ? `Its filing counts ${(sh / 1e6).toFixed(1)}M common shares on its cover, but the data source counts ${own ? `${(own / 1e6).toFixed(1)}M` : 'no number'} of the listed shares${implied ? ` (${(implied / 1e6).toFixed(1)}M from its market value at today's price)` : ''}: one share class worth many times another, or a depositary share standing for several shares, so a figure a share would mislead` : null
+}
+
+/** POST-HOC 2026-12-06 (header): the cover's count from a filing's own XBRL instance (parseInstance's result): the
+ *  undimensioned count or the share classes', plus the listed companies of a dual-listed group; with each class's EPS */
+export function readCover(x) {
+  const ctx = (f) => x.contexts.get(f.ctx) ?? {}, only = (f, axis) => { const d = Object.entries(ctx(f).dims ?? {}); return d.length === 1 && axis.test(d[0][0]) ? d[0][1] : null }
+  const facts = x.facts.filter((f) => f.el === 'dei:EntityCommonStockSharesOutstanding' && typeof f.val === 'number')
+  const CLASS = /^StatementClassOfStockAxis$/, ENT = /^LegalEntityAxis$/, NOT = /Treasury|Depositary/i
+  const plainF = facts.filter((f) => !Object.keys(ctx(f).dims ?? {}).length), cls = facts.filter((f) => only(f, CLASS) && !NOT.test(only(f, CLASS)))
+  const named = new Set(x.facts.filter((f) => f.el === 'dei:EntityRegistrantName').map((f) => only(f, ENT)).filter(Boolean))
+  const books = new Set(x.facts.filter((f) => /:Assets$/.test(f.el)).map((f) => ctx(f).dims?.LegalEntityAxis).filter(Boolean))
+  const group = facts.filter((f) => named.has(only(f, ENT)) && !books.has(only(f, ENT)))
+  const use = [...(plainF.length ? plainF : cls), ...group]
+  const asOf = use.map((f) => ctx(f).end).sort().at(-1), at = use.filter((f) => ctx(f).end === asOf)
+  if (!at.length) return null
+  const firms = at.filter((f) => group.includes(f)).length, classes = at.length - firms
+  // each class's earnings per share for the latest period the filing gives one (basic, else diluted): classes that do not
+  // share earnings equally (Berkshire's A and B) are not one basis
+  const per = x.facts.filter((f) => /^us-gaap:EarningsPerShare(Basic|Diluted|BasicAndDiluted)$/.test(f.el) && typeof f.val === 'number' && only(f, /^StatementClassOfStockAxis$/))
+  const last = per.map((f) => ctx(f).end).sort().at(-1), classEps = {}
+  for (const f of per.filter((g) => ctx(g).end === last).sort((a, b) => (a.el < b.el ? -1 : 1))) classEps[ctx(f).dims.StatementClassOfStockAxis] ??= f.val
+  const how = ['the cover page', classes > 1 ? `${classes} share classes added` : null, firms ? `the shares of the ${firms + 1} listed companies of one group added (a dual listing)` : null].filter(Boolean).join(', ')
+  return { v: at.reduce((a, f) => a + f.val, 0), asOf, how, ...(classes > 1 ? { classEps } : {}) }
+}
+
+/** POST-HOC 2026-12-06 (header): a row whose cover count from company facts fails the share check takes the filing's own
+ *  cover count (`cover(accn)`, readCover through the cache) when that one passes; otherwise the row is kept, with its reason */
+export function groupCover(row, q = {}, cover = () => null) {
+  if (!(row?.shares?.v > 0) || !countOff(row.shares.v, q)) return row
+  const all = cover(row.accn)
+  return all?.v > 0 && all.v !== row.shares.v && !countOff(all.v, q) ? { ...row, shares: all } : row
+}
+
 /** What the page draws: the three measures a share, each with its value or its reason, the liquidation build line by
  *  line, and the sources. `f` is the row extract() made; `q` the quote (close, and the market value for the share check). */
 export function tangiblePanel(f, q = {}) {
@@ -155,9 +206,8 @@ export function tangiblePanel(f, q = {}) {
   if (!(sh > 0)) return { none: 'The cover page of its latest filing gives no count of its common shares' }
   const eps = Object.values(f.shares.classEps ?? {}).map(Math.abs).filter((x) => x > 0)
   if (eps.length > 1 && Math.max(...eps) > 1.1 * Math.min(...eps)) return { none: `Its share classes do not share its earnings equally (its filing gives each class a different earnings per share), so the cover's ${(sh / 1e6).toFixed(1)}M shares of all classes are not one basis for a figure a share` }
-  const implied = q.market_cap_basic > 0 && q.close > 0 ? q.market_cap_basic / q.close : null, own = q.total_shares_outstanding > 0 ? q.total_shares_outstanding : null
-  const near = (x) => x && Math.abs(sh / x - 1) <= 0.2
-  if ((implied || own) && !near(implied) && !near(own)) return { none: `Its filing counts ${(sh / 1e6).toFixed(1)}M common shares on its cover, but the data source counts ${own ? `${(own / 1e6).toFixed(1)}M` : 'no number'} of the listed shares${implied ? ` (${(implied / 1e6).toFixed(1)}M from its market value at today's price)` : ''}: one share class worth many times another, or a depositary share standing for several shares, so a figure a share would mislead` }
+  const off = countOff(sh, q)
+  if (off) return { none: off }
   const common = L.equity.v - v('pref')
   const tb = common - v('goodwill') - v('intang')
   const gap = L.liab ? L.assets.v - L.liab.v - v('temp') - v('nci') - L.equity.v : null
@@ -180,13 +230,13 @@ export function tangiblePanel(f, q = {}) {
     liq: { v: liq(1), lo: liq(0), hi: liq(2), got: at(1), owed, lines: lines.map(([k, label, b, r]) => ({ k, label, book: b, rate: r[1], got: b * r[1] })) }, ...(L.ppe ? { ppe: L.ppe.v } : {}) }
 }
 
-/** price ÷ tangible book a share, for the list's sort: only when both are positive */
 /** POST-HOC 2026-12-06 (quotes.js header "split basis"): the cover's count on today's basis, by the SEC split ledger of the
  *  stock's statements (statements.js: a split dated after the filing multiplies a count filed before it, as `adjust` does) */
 export function sharesOnToday(f, splits = []) {
   const k = (splits ?? []).reduce((x, s) => (f?.filed && f.filed < s.date ? x * s.ratio : x), 1)
   return k === 1 || !(f?.shares?.v > 0) ? f : { ...f, shares: { ...f.shares, v: f.shares.v * k, split: k } }
 }
+/** price ÷ tangible book a share, for the list's sort: only when both are positive */
 export const priceToTangible = (p) => (p && !p.none && p.tb > 0 && p.price > 0 ? +(p.price / p.tb).toFixed(3) : null)
 
 // ---- the run: every US stock of the computed list
@@ -202,26 +252,14 @@ async function main() {
   const computed = JSON.parse(readFileSync(file, 'utf8')), us = computed.stocks.filter((s) => s.market === 'us')
   const cik = Object.fromEntries(Object.values(get('https://www.sec.gov/files/company_tickers.json')).map((x) => [x.ticker, String(x.cik_str).padStart(10, '0')]))
   const buckets = Object.fromEntries(Array.from({ length: 32 }, (_, i) => [`b${String(i).padStart(2, '0')}`, {}])), today = new Date().toISOString().slice(0, 10), why = {}
-  // the cover page of one filing, every share class added: from its own XBRL instance (cached as the small result)
+  // the cover page of one filing, every share class (and a dual listing's companies) added: from its own XBRL instance (readCover;
+  // cached as the small result)
   const coverOf = (c) => (accn) => {
     const acc = accn.replace(/-/g, ''), p = join(coverDir, `${+c}_${acc}.json`)
     if (existsSync(p)) { const o = JSON.parse(readFileSync(p, 'utf8')); if (!o || !/classes/.test(o.how) || o.classEps) return o } // (a class count read before class EPS was kept: read again)
     const base = `https://www.sec.gov/Archives/edgar/data/${+c}/${acc}/`, names = (get(`${base}index.json`)?.directory?.item ?? []).map((x) => x.name)
     const inst = names.find((n) => /_htm\.xml$/i.test(n))
-    let out = null
-    if (inst) {
-      const x = parseInstance(get(base + inst, false, { store: false }) ?? ''), facts = x.facts.filter((f) => f.el === 'dei:EntityCommonStockSharesOutstanding' && typeof f.val === 'number')
-      const ctx = (f) => x.contexts.get(f.ctx) ?? {}, plainF = facts.filter((f) => !Object.keys(ctx(f).dims ?? {}).length)
-      const use = plainF.length ? plainF : facts.filter((f) => Object.keys(ctx(f).dims).length === 1 && ctx(f).dims.StatementClassOfStockAxis)
-      const asOf = use.map((f) => ctx(f).end).sort().at(-1)
-      const at = use.filter((f) => ctx(f).end === asOf)
-      // each class's earnings per share for the latest period the filing gives one (basic, else diluted): classes that do not
-      // share earnings equally (Berkshire's A and B) are not one basis
-      const per = x.facts.filter((f) => /^us-gaap:EarningsPerShare(Basic|Diluted|BasicAndDiluted)$/.test(f.el) && typeof f.val === 'number' && Object.keys(ctx(f).dims ?? {}).length === 1 && ctx(f).dims.StatementClassOfStockAxis)
-      const last = per.map((f) => ctx(f).end).sort().at(-1), classEps = {}
-      for (const f of per.filter((g) => ctx(g).end === last).sort((a, b) => (a.el < b.el ? -1 : 1))) classEps[ctx(f).dims.StatementClassOfStockAxis] ??= f.val
-      if (at.length) out = { v: at.reduce((a, f) => a + f.val, 0), asOf, how: at.length > 1 ? `the cover page, ${at.length} share classes added` : 'the cover page', ...(at.length > 1 ? { classEps } : {}) }
-    }
+    const out = inst ? readCover(parseInstance(get(base + inst, false, { store: false }) ?? '')) : null
     writeFileSync(p, JSON.stringify(out))
     return out
   }
@@ -232,7 +270,7 @@ async function main() {
     if (c) {
       const url = `https://data.sec.gov/api/xbrl/companyfacts/CIK${c}.json`, cf = get(url), sub = get(`https://data.sec.gov/submissions/CIK${c}.json`)
       const read = existsSync(join(cache, cacheKey(url))) ? statSync(join(cache, cacheKey(url))).mtime.toISOString().slice(0, 10) : today
-      row = { ...extract(cf, read, { sic: sub?.sic || null, cover: coverOf(c) }), cik: c }
+      row = groupCover({ ...extract(cf, read, { sic: sub?.sic || null, cover: coverOf(c) }), cik: c }, s.q ?? {}, coverOf(c))
     }
     buckets[bucketOf(s.sym)][s.sym] = row
     const p = tangiblePanel(row, s.q ?? {}), reason = p.none?.replace(/\d{4}-\d\d-\d\d/g, 'DATE').replace(/[\d.]+M/g, 'N').replace(/in [A-Z]{3},/, 'in CCY,')

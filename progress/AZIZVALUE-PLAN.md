@@ -471,7 +471,9 @@ Done and deployed, each with its checks (npm test, azizvalue-check, Shariah pari
   74.52); $GFS's SEC gross profit and share count are right (51.74 stands); $SKHY's Q2 net income is a filed valuation gain.
 - $RIO's share count (AZIZVALUE-SITE.md "RIO'S SHARE COUNT"): the group's 1,626.8M from its half-year 6-K (plc + Limited), not
   TradingView's market value over the ADR (1,711.5M); a two-class filer's classes added; $EQX $ERO unlabelled OCF read (DCF for $EQX);
-  the other capex leftovers do not print gross capex. Next: $RIO's tangible-book cover count (plc + Limited); one ADR's count.
+  the other capex leftovers do not print gross capex. Next: one ADR's count.
+- $RIO's tangible-book panel (AZIZVALUE-SITE.md "RIO'S SHARE COUNT", last lines): the cover reader adds a dual listing's second
+  company (1,256.0M + 371.2M = 1,627.2M): tangible book $33.20 a share (was $43.01, withheld since); aztang re-saved.
 Left: 24 quarter averages (next quota day); recent-bars refresh moved to Mon 06:23 UTC; A8 to Tue 13:47 UTC; Pine tests
 today 09:17 UTC; Saudi market values (TradingView and FMP refuse: next week with the Saudi work); B9; the Fable review
 of the whole site (the owner switches the model; prompt in the disabled scheduled task "Sunday review of the whole site").
