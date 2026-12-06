@@ -77,11 +77,20 @@ export function fundVerdict(holdings, listedTotal) {
   return { state, badWeight, unknownWeight, purificationPct, purificationUnknownWeight };
 }
 
+// Plan N3 (POST-HOC 2026-12-07): a confirmed floor of the interest income above 5% of revenue decides R3 as a fail, beside
+// an estimate or an open reading (engine/sec-facts.js illicitFloor): the inputs as if that floor were the exact figure
+// (or the exact figure itself when it is larger)
+const onFloor = (r) => {
+  if (!(r?.illicitFloor > 0) || !(illicitShare(r.illicitFloor, r.revenue) > ILLICIT_MAX + EPS)) return r
+  const exact = !r.illicitEstimated && amount(r.illicit) && r.illicit >= r.illicitFloor
+  return { ...r, illicit: exact ? r.illicit : r.illicitFloor, illicitTag: exact ? r.illicitTag : r.illicitFloorTag, illicitEstimated: false, estimate: null, illicitHigh: null, illicitOpen: false }
+}
 // The interest income purification is paid on: the figure that decided R3 — the higher reading when it passes (the
 // cautious figure), the exact one when it fails — and none while R3 is open, because a loose bound is no amount to pay
 // (audit 2026-11-22: Ford's loan book at the lending rate came to 40% of the holding a quarter). R3 does not depend on
 // the market value, so a fund holding's band gives the same answer at both ends.
 export function purificationIllicit(r) {
+  r = onFloor(r)
   // (none on statements the company withdrew: final check 2026-11-22, Datavault AI)
   if (r?.illicitOpen || r?.nonReliance || !amount(r?.illicit)) return null
   const high = Math.max(r.illicit, r.illicitHigh ?? 0), hi = illicitShare(high, r.revenue), lo = illicitShare(r.illicit, r.revenue)
@@ -105,10 +114,18 @@ export function activityFromSic(sic, table, cik = null) {
   return hit(table.fail) ? 'fail' : hit(table.review) ? 'review' : 'ok';
 }
 
+// plan N1 (POST-HOC 2026-12-07): the reason of a company ruled by name in the table, for the page to show beside its SEC
+// industry; null when its SEC industry alone decides. The table's internal tag becomes the plain caveat.
+export function activityRuling(r, table) {
+  const own = r?.cik != null ? table.companies?.[r.cik] : null;
+  return own ? own[1].replace(/ \(N1, POST-HOC [^)]*\)$/, ' (our reading, not a fatwa)') : null;
+}
+
 // One stock from its SEC inputs (engine/sec-facts.js) and a market value (the quarter-average price x shares on the page;
 // a band around the fund report's price for fund holdings). When the debt figure is incomplete, total liabilities minus
 // leases bound it from above: that bound can prove a pass (30% even counting all of it), never a fail.
 export function screenStock(r, marketValue, sicTable) {
+  r = onFloor(r)
   // A prohibited activity needs no numbers (banks whose statements we cannot read are still غير جائز)
   if (!r?.period) return r && activityFromSic(r.sic, sicTable, r.cik) === 'fail'
     ? { state: 'غير جائز', failed: ['R1'], missing: [], numbers: {}, debtUpper: false, activity: 'fail', marketValue } : null

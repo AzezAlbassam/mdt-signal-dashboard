@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { secInputs, factsAsOf } from '../../engine/sec-facts.js';
+import { quarterOn } from '../../engine/funds.js';
 import { foreignInputs, fxRates, archiveCache } from '../sec/foreign-shariah.js';
 
 const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -139,6 +140,34 @@ export function inputsAt(cik, cf, sub, asOf, avgYield) {
   return { cik, sic: sub?.sic ?? null, sicDescription: sub?.sicDescription ?? null, yieldPct: y, ...r, ...(nonReliance ? { nonReliance } : {}) };
 }
 
+// Plan N3 (POST-HOC 2026-12-07): the end date of the company's latest 10-Q or 10-K (within the window) when that filing's own
+// XBRL shows a net income line and no revenue line in any taxonomy (custom ones too), in any period ending on that date,
+// segments included; else null. A pre-revenue company (Lithium Americas, Structure Therapeutics) is then screened on
+// revenue 0 (secInputs noRevenue). ponytail: any name with Revenue, Sales or Turnover counts as revenue (only names that
+// are plainly costs are not): a broad match can only leave a company unjudged, never fail one wrongly.
+export function revenueFree(cik, sub, get, minEnd) {
+  const rec = sub?.filings?.recent ?? {}, i = (rec.form ?? []).findIndex((f) => /^10-[QK]$/.test(f));
+  if (i < 0 || !(rec.reportDate?.[i] >= minEnd) || !rec.accessionNumber?.[i]) return null;
+  const end = rec.reportDate[i], dir = `https://www.sec.gov/Archives/edgar/data/${+cik}/${rec.accessionNumber[i].replace(/-/g, '')}`;
+  const names = get(`${dir}/index.json`)?.directory?.item?.map((x) => x.name) ?? [];
+  const inst = names.find((n) => /_htm\.xml$/.test(n)) ?? names.find((n) => /\.xml$/.test(n) && !/(_cal|_def|_lab|_pre|FilingSummary|primary_doc)/i.test(n));
+  const x = inst ? get(`${dir}/${inst}`, false) : null;
+  if (!x) return null;
+  const ctx = {};
+  for (const m of x.matchAll(/<(?:xbrli:)?context id="([^"]+)">([\s\S]*?)<\/(?:xbrli:)?context>/g))
+    if (/<(?:xbrli:)?startDate>/.test(m[2]) && /<(?:xbrli:)?endDate>([^<]+)/.exec(m[2])?.[1] === end) ctx[m[1]] = /segment>/.test(m[2]) ? 'dim' : 'total';
+  let loss = false;
+  // a fact is <ns:name ... contextRef="c">value</ns:name>; a self-closed one is nil (no value)
+  for (const m of x.matchAll(/<([A-Za-z0-9_-]+):([A-Za-z0-9_]+)\s([^>]*?)(\/>|>([^<]*)<\/\1:\2>)/g)) {
+    const [, nsp, name, attrs, end, raw] = m, c = /contextRef="([^"]+)"/.exec(attrs)?.[1];
+    if (!ctx[c] || end === '/>') continue;
+    const v = /^\s*-?[\d.]+\s*$/.test(raw) ? Number(raw) : NaN;
+    if (/Revenue|Sales|Turnover/i.test(name) && !/Expense|Marketing|CostOf|Proceeds|Receivable|Payable|Deferred|Unearned/.test(name) && v !== 0) return null;
+    if (nsp === 'us-gaap' && /^(NetIncomeLoss|ProfitLoss)$/.test(name) && ctx[c] === 'total' && Number.isFinite(v)) loss = true;
+  }
+  return loss ? end : null;
+}
+
 // One company's inputs (or {error}). SEC_CACHE: a folder of companyfacts saved earlier the same day (<cik>.json).
 // fctx (foreignContext): try the foreign path when companyfacts gives no quarter (2026-12-01).
 export function inputsFor(cik, get, avgYield, fctx = null) {
@@ -147,9 +176,11 @@ export function inputsFor(cik, get, avgYield, fctx = null) {
   const sub = get(`https://data.sec.gov/submissions/CIK${cik}.json`);
   if (!cf) return orForeign({ cik, error: 'no XBRL facts', sic: sub?.sic ?? null }, cik, sub, cf, fctx);
   const minEnd = new Date(Date.now() - 200 * 864e5).toISOString().slice(0, 10);
-  const probe = secInputs(cf, { yieldPct: 0, minEnd });
+  let probe = secInputs(cf, { yieldPct: 0, minEnd });
+  const noRevenue = probe.period ? null : revenueFree(cik, sub, get, minEnd);
+  if (noRevenue) probe = secInputs(cf, { yieldPct: 0, minEnd, noRevenue });
   const y = probe.period ? avgYield(probe.period.start, probe.period.end) : null;
-  const r = probe.period ? secInputs(cf, { yieldPct: y, minEnd, sic: sub?.sic, zeroCoupon: zeroCouponOf(cik) }) : probe;
+  const r = probe.period ? secInputs(cf, { yieldPct: y, minEnd, sic: sub?.sic, zeroCoupon: zeroCouponOf(cik), noRevenue }) : probe;
   // T4 freshness: is there a 10-Q/10-K newer than the period we used?
   const rec = sub?.filings?.recent ?? {};
   const latest = (rec.form ?? []).map((f, i) => ({ f, d: rec.filingDate[i], p: rec.reportDate[i] })).find((x) => /^10-[QK]/.test(x.f));
@@ -187,8 +218,9 @@ export function loadTickers(tickers, get) {
 // where a split may fall after the last bar: the share count would be on another basis. The same for the inputs built
 // into the page (build-stocks-page.js) and for those kept in its database (sec-extra.js).
 // (fx: a foreign filer's currency and the rates its figures were converted at, which the page names)
-export const KEEP = ['cik', 'sic', 'sicDescription', 'revenueTag', 'period', 'revenue', 'illicit', 'illicitHigh', 'illicitOpen', 'illicitPublished', 'illicitTag', 'illicitEstimated', 'estimate', 'debt', 'debtHigh', 'debtPartial', 'debtParts', 'debtUpperBound', 'bookEquity', 'shares', 'sharesMV', 'yieldPct', 'newerFiling', 'nonReliance', 'error', 'stale', 'fx', 'foreignError'];
-export function pageInputs(all) {
+export const KEEP = ['cik', 'sic', 'sicDescription', 'revenueTag', 'period', 'revenue', 'illicit', 'illicitHigh', 'illicitOpen', 'illicitPublished', 'illicitTag', 'illicitEstimated', 'estimate', 'illicitFloor', 'illicitFloorTag', 'debt', 'debtHigh', 'debtPartial', 'debtParts', 'debtUpperBound', 'bookEquity', 'shares', 'sharesMV', 'yieldPct', 'newerFiling', 'nonReliance', 'error', 'stale', 'fx', 'foreignError'];
+const savedQuarterPrices = () => (existsSync('data/shariah/quarter-prices.json') ? JSON.parse(readFileSync('data/shariah/quarter-prices.json', 'utf8')).prices : {});
+export function pageInputs(all, qp = savedQuarterPrices()) {
   const stocks = Object.fromEntries(Object.entries(all).map(([t, r]) => [t, Object.fromEntries(KEEP.filter((k) => r[k] != null).map((k) => [k, r[k]]))]));
   const files = new Map();
   for (const dir of ['data/us/bars', 'data/study11/bars']) if (existsSync(dir)) for (const f of readdirSync(dir)) files.set(f.replace(/\.json\.gz$/, '').replace(/^[A-Z]+_/, '').replace(/\./g, '-'), `${dir}/${f}`);
@@ -197,6 +229,15 @@ export function pageInputs(all) {
     if (!r.period || !files.has(t)) continue;
     const b = JSON.parse(gunzipSync(readFileSync(files.get(t)))), q = barsQuarterAvg(b, r.period.start, r.period.end);
     if (q && !(r.splitRatio && r.splitWindow?.[1] > q.last)) avg[t] = { a: +q.a.toFixed(4), n: q.n, s: r.period.start, e: r.period.end };
+  }
+  // plan N3 (POST-HOC 2026-12-07): else the average kept in quarter-prices.json (TradingView's bars, fetched for the funds'
+  // holdings and the site's stocks), for the same quarter, put on the share basis after a split (fund-load's quarterOn);
+  // none when the bars' side of a split is unknown or the average has too few days to be the quarter's
+  for (const [t, r] of Object.entries(all)) {
+    const k = qp?.[t];
+    if (avg[t] || !r.period || !k || k.start !== r.period.start || k.end !== r.period.end || !(k.n >= 40)) continue;
+    const q = quarterOn(k, r);
+    if (q.alt == null && q.avg > 0) avg[t] = { a: +q.avg.toFixed(4), n: q.n, s: r.period.start, e: r.period.end };
   }
   return { stocks, avg };
 }

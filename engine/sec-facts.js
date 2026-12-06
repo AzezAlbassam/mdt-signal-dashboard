@@ -14,6 +14,10 @@ export const INTEREST_EXACT = ['InvestmentIncomeInterest', 'InterestIncomeOther'
   'InterestAndFeeIncomeLoansConsumer', 'InterestAndFeeIncomeLoansAndLeases', 'InterestAndFeeIncomeLoansCommercial', 'SalesTypeAndDirectFinancingLeasesInterestIncome',
   'InterestIncomeDebtSecuritiesAvailableForSaleAndHeldToMaturity', 'InterestIncomeSecuritiesTaxable'];
 export const INTEREST_UPPER = ['InvestmentIncomeInterestAndDividend', 'InterestAndOtherIncome', 'InterestAndDividendIncomeOperating'];
+// plan N3: more lines of interest alone, and the net interest lines (a positive one is at most the gross interest)
+export const INTEREST_FLOOR = ['InterestIncomeDebtSecuritiesAvailableForSaleOperating', 'InterestIncomeInterestEarningAsset', 'InterestIncomeDebtSecuritiesHeldToMaturity'];
+export const INTEREST_NET = ['InterestIncomeExpenseNet', 'InterestIncomeExpenseNonoperatingNet', 'InterestIncomeExpenseOperatingNet'];
+const INTEREST_EXPENSE = ['InterestExpense', 'InterestExpenseNonoperating', 'InterestExpenseOperating', 'InterestExpenseDebt'];
 // Interest-earning assets the cash-based estimate does not cover: with any of these, no estimate (G6.2).
 const LOANS = ['FinancingReceivableExcludingAccruedInterestAfterAllowanceForCreditLoss', 'LoansAndLeasesReceivableNetReportedAmount', 'NotesReceivableNet',
   'FinancingReceivableExcludingAccruedInterestBeforeAllowanceForCreditLoss', 'LoansReceivableNetReportedAmount', 'NetInvestmentInLease'];
@@ -261,9 +265,16 @@ export function factsAsOf(cf, date) {
   return { ...cf, facts }
 }
 
-export function secInputs(cf, { yieldPct, minEnd = '', sic = null, zeroCoupon = null }) {
+// noRevenue (plan N3, POST-HOC 2026-12-07): the end date of a filing checked to carry no revenue line in any taxonomy
+// (scripts/shariah/sec-lib.js revenueFree): a company with no revenue tag, or whose revenue tags stopped, is then screened
+// on that quarter with revenue 0 (any interest income then fails R3, as for a company reporting 0)
+export function secInputs(cf, { yieldPct, minEnd = '', sic = null, zeroCoupon = null, noRevenue = null }) {
   const g = cf.facts?.['us-gaap'] ?? {}, dei = cf.facts?.dei ?? {};
-  const rev = quarterFacts(g, REVENUE).at(-1);
+  let rev = quarterFacts(g, REVENUE).at(-1);
+  if (noRevenue && !(rev?.end >= noRevenue)) {
+    const q = quarterFacts(g, ['NetIncomeLoss', 'ProfitLoss', 'OperatingIncomeLoss', 'OperatingExpenses']).find((x) => x.end === noRevenue);
+    if (q) rev = { ...q, val: 0, tag: 'none' };
+  }
   if (!rev) return { name: cf.entityName, period: null };
   // T4: an old quarter (the company stopped using these tags) is never taken as the latest
   if (rev.end < minEnd) return { name: cf.entityName, period: null, stale: rev.end };
@@ -388,6 +399,16 @@ export function secInputs(cf, { yieldPct, minEnd = '', sic = null, zeroCoupon = 
     const net = Math.max(0, quarterFacts(g, ['InterestIncomeExpenseNet']).find(x => x.end === rev.end)?.val ?? 0);
     if (!illicitEstimated && Math.max(total, net) > illicit + 1e-9) illicitPublished = Math.max(total, net);
   }
+  // Plan N3 (POST-HOC 2026-12-07): a confirmed floor of the interest income, beside any reading: the largest line that is
+  // interest alone (the exact tags and three more: MP Materials' interest on available-for-sale securities, Keel's on
+  // interest-earning assets) or a positive net interest line (NuScale's 19.1 of net nonoperating interest on 0.28 of
+  // revenue, IonQ's 19.8: no gross line is tagged, so their R3 stayed open on an estimate). The largest, not the sum: the
+  // lines may hold each other. A net line equal to a tagged interest expense is that expense with its sign flipped, so it
+  // gives none. Combined lines (interest with dividends or other income) are no floor. It can prove a fail, never a pass.
+  const floorFacts = [...INTEREST_EXACT, ...INTEREST_FLOOR].map(t => quarterFacts(g, [t]).find(x => x.end === rev.end)).filter(x => x?.val > 0);
+  const expenses = INTEREST_EXPENSE.map(t => quarterFacts(g, [t]).find(x => x.end === rev.end)?.val).filter(v => v > 0);
+  const nets = INTEREST_NET.map(t => quarterFacts(g, [t]).find(x => x.end === rev.end)).filter(x => x?.val > 0 && !expenses.some(e => Math.abs(e - x.val) <= 0.02 * Math.max(e, x.val)));
+  const floor = [...floorFacts, ...nets].reduce((a, x) => (!a || x.val > a.val ? x : a), null);
   // an estimate proves no R3 pass for a credit, brokerage, asset-management or insurance-agent business (SIC 6100-6299,
   // 6411): their interest-earning books sit under company tags companyfacts does not carry (final check 2026-11-22:
   // Ameriprise's 154M estimate beside 908M of net investment income in its 10-Q; M13: Apollo, Virtus). REITs, patent
@@ -477,6 +498,7 @@ export function secInputs(cf, { yieldPct, minEnd = '', sic = null, zeroCoupon = 
   return {
     name: cf.entityName, period, revenue: lenderTotal ? rev.val + illicit : rev.val, revenueTag: lenderTotal ? `${rev.tag}+interest` : rev.tag,
     illicit, illicitHigh, illicitOpen, illicitPublished, illicitTag: int?.tag ?? null, illicitEstimated, estimate,
+    illicitFloor: floor?.val ?? null, illicitFloorTag: floor?.tag ?? null,
     debt: d.debt, debtHigh: d.debtHigh, debtParts: d.parts, // all liabilities minus the lease liabilities still bound the borrowings from above
     ...(d.partial ? { debtPartial: true } : {}),   // debtHigh is that bound, not a reading of debt lines (the page says so)
     debtUpperBound: d.debt == null && liabilities != null ? Math.max(0, liabilities - d.parts.leases) : null,

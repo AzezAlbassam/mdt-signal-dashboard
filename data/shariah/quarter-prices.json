@@ -1,5 +1,5 @@
 {
- "built": "2026-12-06T21:35:49.682Z",
+ "built": "2026-12-06T23:21:59.103Z",
  "source": "daily closes, split-adjusted, averaged over the company's own latest quarter: FMP historical-price-eod-light or TradingView 1D bars (per entry)",
  "prices": {
   "BA": {
@@ -263,14 +263,14 @@
    "asOf": "2026-12-06"
   },
   "ADI": {
-   "start": "2026-05-03",
-   "end": "2026-08-01",
-   "avg": 401.1924193548387,
-   "n": 62,
-   "first": "2026-05-04",
-   "last": "2026-07-31",
-   "source": "TradingView 1D saved in data/us/bars (last bar 2026-10-06)",
-   "asOf": "2026-11-22"
+   "start": "2026-08-02",
+   "end": "2026-10-31",
+   "avg": 386.69921875,
+   "n": 64,
+   "first": "2026-08-03",
+   "last": "2026-10-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
   },
   "QCOM": {
    "start": "2026-06-29",
@@ -2123,14 +2123,14 @@
    "asOf": "2026-12-06"
   },
   "ADSK": {
-   "start": "2026-05-01",
-   "end": "2026-07-31",
-   "avg": 221.17968253968255,
-   "n": 63,
-   "first": "2026-05-01",
-   "last": "2026-07-31",
-   "source": "TradingView 1D saved in data/us/bars (last bar 2026-10-06)",
-   "asOf": "2026-11-22"
+   "start": "2026-08-01",
+   "end": "2026-10-31",
+   "avg": 235.681796875,
+   "n": 64,
+   "first": "2026-08-03",
+   "last": "2026-10-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
   },
   "XYZ": {
    "start": "2026-07-01",
@@ -4151,16 +4151,1918 @@
    "last": "2026-09-30",
    "source": "TradingView",
    "asOf": "2026-12-06"
+  },
+  "BATL": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 1.3803125,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "DNN": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 3.08578125,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "IE": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 9.973749999999999,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "REPX": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 37.41125,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "UEC": {
+   "start": "2026-05-01",
+   "end": "2026-07-31",
+   "avg": 11.903174603174604,
+   "n": 63,
+   "first": "2026-05-01",
+   "last": "2026-07-31",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "AAL": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 14.587031249999999,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "AENT": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 5.5245390625,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "ALAB": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 321.676328125,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "AMBA": {
+   "start": "2026-08-01",
+   "end": "2026-10-31",
+   "avg": 69.809609375,
+   "n": 64,
+   "first": "2026-08-03",
+   "last": "2026-10-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "ANL": {
+   "start": "2026-01-01",
+   "end": "2026-06-30",
+   "avg": 9.44829268292683,
+   "n": 123,
+   "first": "2026-01-02",
+   "last": "2026-06-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "APLD": {
+   "start": "2026-06-01",
+   "end": "2026-08-31",
+   "avg": 33.60375,
+   "n": 64,
+   "first": "2026-06-01",
+   "last": "2026-08-31",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "ARQT": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 26.150078125,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "ASML": {
+   "start": "2026-06-29",
+   "end": "2026-09-27",
+   "avg": 1736.6338095238093,
+   "n": 63,
+   "first": "2026-06-29",
+   "last": "2026-09-25",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "AXON": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 540.07546875,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "BCYC": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 4.044296875,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "BTBT": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 1.54109375,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "BYND": {
+   "start": "2026-06-28",
+   "end": "2026-09-26",
+   "avg": 15.1364126984127,
+   "n": 63,
+   "first": "2026-06-29",
+   "last": "2026-09-25",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "CBRS": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 201.060234375,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "CELH": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 29.669999999999998,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "CEPL": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 7.437578125,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "CHTR": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 139.2065625,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "COCO": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 63.475546875,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "CPB": {
+   "start": "2026-05-04",
+   "end": "2026-08-02",
+   "avg": 21.59790322580645,
+   "n": 62,
+   "first": "2026-05-04",
+   "last": "2026-07-31",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "CRDO": {
+   "start": "2026-08-02",
+   "end": "2026-10-31",
+   "avg": 200.90031249999998,
+   "n": 64,
+   "first": "2026-08-03",
+   "last": "2026-10-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "CRWV": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 85.3990625,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "CSIQ": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 13.95890625,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "CVV": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 6.696953125,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "DGII": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 72.744296875,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "DLO": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 14.66578125,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "DRS": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 41.696875,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "CTM": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 0.6436234375,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "EQX": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 11.1471875,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "KULR": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 2.71078125,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "TGEN": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 3.46515625,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "UMAC": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 23.232187500000002,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "ACLS": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 127.9434375,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "ADMA": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 9.2525,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "AEI": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 5.93625,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "AFRM": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 75.148203125,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "ALOY": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 10.3221875,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "AMSC": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 31.361953125,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "ANNA": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 2.9496875,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "ARAI": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 13.2385030465625,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "ARRY": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 5.121640625,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "ASPI": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 3.97640625,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "AVAV": {
+   "start": "2026-05-01",
+   "end": "2026-08-01",
+   "avg": 165.3309523809524,
+   "n": 63,
+   "first": "2026-05-01",
+   "last": "2026-07-31",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "BBGI": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 20.1589359375,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "BENF": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 2.4259265625,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "BIOA": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 13.85609375,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "BULL": {
+   "start": "2026-04-01",
+   "end": "2026-06-30",
+   "avg": 6.473709677419355,
+   "n": 62,
+   "first": "2026-04-01",
+   "last": "2026-06-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "BZ": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 15.592734375000001,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "CDZI": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 3.6396875,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "CENX": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 44.244921875,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "CGEN": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 2.43203125,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "CIFR": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 18.581015625,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "CORZ": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 19.694453125,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "CPRT": {
+   "start": "2026-05-01",
+   "end": "2026-07-31",
+   "avg": 30.63579365079365,
+   "n": 63,
+   "first": "2026-05-01",
+   "last": "2026-07-31",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "CROX": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 126.2165625,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "CSCO": {
+   "start": "2026-07-26",
+   "end": "2026-10-24",
+   "avg": 111.956640625,
+   "n": 64,
+   "first": "2026-07-27",
+   "last": "2026-10-23",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "CUE": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 29.663671875,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "DAVE": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 370.775859375,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "DJT": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 9.107265625,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "DPZ": {
+   "start": "2026-06-15",
+   "end": "2026-09-06",
+   "avg": 329.304051724138,
+   "n": 58,
+   "first": "2026-06-15",
+   "last": "2026-09-04",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "EGHT": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 1.986796875,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
+  },
+  "ENTG": {
+   "start": "2026-06-28",
+   "end": "2026-09-26",
+   "avg": 141.28492063492064,
+   "n": 63,
+   "first": "2026-06-29",
+   "last": "2026-09-25",
+   "source": "TradingView",
+   "asOf": "2026-12-06"
   }
  },
  "rejected": [
   {
-   "t": "JMKE",
-   "why": "covers only 2026-07-30..2026-09-25 of the quarter"
+   "t": "ASST",
+   "why": "average 18.56 vs fund-report price 89.41"
   },
   {
-   "t": "LQDA",
-   "why": "average 75.22 vs fund-report price 30.26"
+   "t": "BIDU",
+   "why": "average 101.17 vs fund-report price 10.93"
+  },
+  {
+   "t": "DVLT",
+   "why": "TradingView: symbol not found (NASDAQ:DVLT invalid symbol)"
+  },
+  {
+   "t": "ENPH",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "ESTA",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "FIVE",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "FORM",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "FRVO",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "FUSE",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "FWDI",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "GLBE",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "HPK",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "HUT",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "IESC",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "IOVA",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "JD",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "KEEL",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "LASR",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "LFMD",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "LPTH",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "LYFT",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "MARA",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "MCHP",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "MITK",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "MNST",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "NAVN",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "NUAI",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "NVTS",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "ON",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "ONDS",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "OPRA",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "POET",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "PRME",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "PTGX",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "QDEL",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "QNT",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "RGTI",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "RR",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "SAFX",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "SBET",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "SFM",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "SHAZ",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "SKHY",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "SLDP",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "SOHU",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "SPCX",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "STNE",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "STRF",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "TARS",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "TENB",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "TOYO",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "TTD",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "TTWO",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "UCTT",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "UPXI",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "USAR",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "VNET",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "WEN",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "WULF",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "ZS",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "ACHR",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "AG",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "AGX",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "AMC",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "AMRC",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "ATI",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "BAX",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "BBAI",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "BMNR",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "BTU",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "CAVA",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "CMG",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "CRCL",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "DG",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "ELF",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "ESTC",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "FIG",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "FN",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "FUBO",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "GFL",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "GLOB",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "HD",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "HL",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "INFQ",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "JBL",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "KGC",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "LII",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "LW",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "MOD",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "MTDR",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "NCLH",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "NRG",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "NVT",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "ONTO",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "PATH",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "PINS",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "RDDT",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "SKM",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "SNOW",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "STZ",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "TOL",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "TWLO",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "UAMY",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "VG",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "WOLF",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "YETI",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "ACI",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "ALB",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "FLEX",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "LGND",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "OKTA",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "SWMR",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "UTHR",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "BGIN",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "FOXA",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "RIG",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "SNDK",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "TPL",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "ALMU",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "EH",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "GTLB",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "LAES",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "NRGV",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "PTON",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "SSRM",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "ZM",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "CCJ",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "CRWD",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "LHAI",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "ORBS",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "RMBS",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "SQFT",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "Z",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "CEVA",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "ISPC",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "OPTX",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "WDAY",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "AEIS",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "CCL",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "FUFU",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "OWL",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "RH",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "ZENA",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "CALM",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "GSAT",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "NNE",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "RAYA",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "SIDU",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "TLRY",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "UCAR",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "ELAB",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "HMC",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "HTZ",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "OGN",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "PUBM",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "SIMO",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "TLN",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "ZIM",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "BRK.B",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "BRK.A",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "DUOL",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "FIGR",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "FLY",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "FROG",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "FSLY",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "FUTU",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "GDS",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "HIVE",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "HTO",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "ICHR",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "INTU",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "IREN",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "KDK",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "KLIC",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "LCID",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "LIFE",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "LWLG",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "MAMA",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "MBLY",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "METC",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "MNDY",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "MTSI",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "NSSC",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "NVAX",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "OMEX",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "ONCO",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "OPEN",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "PANW",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "POWL",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "PSIX",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "PURR",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "QFIN",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "RGEN",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "RIOT",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "RUN",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "SATL",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "SEDG",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "SGML",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "SHMD",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "SKYQ",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "SLNH",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "SOUN",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "STI",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "STRC",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "STRK",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "TEM",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "TMDX",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "TRON",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "TTMI",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "TWST",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "UPST",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "UROY",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "VIR",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "VSAT",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "WMT",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "XE",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "AA",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "ADCT",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "AGI",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "AI",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "AMPX",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "AMTM",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "AVEX",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "BB",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "BBY",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "BROS",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "BURL",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "CF",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "CPNG",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "DECK",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "DQ",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "ERO",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "EXK",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "FLO",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "FRO",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "GEV",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "GIS",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "HAWK",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "HII",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "HUBS",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "IOT",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "JKS",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "LEN",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "LMND",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "LYB",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "MP",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "MUX",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "NOMD",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "NVO",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "OLN",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "ORA",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "PCG",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "PR",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "RKT",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "SNAP",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "STM",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "TJX",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "TOST",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "U",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "VEEV",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "VOYG",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "YELP",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "YSS",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "AIXI",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "AR",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "GH",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "MGY",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "SEI",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "TE",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "AIP",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "EQT",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "LULU",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "SE",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "TIMB",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "UAL",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "AMBQ",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "FLNC",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "IMAX",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "MRVL",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "OSCR",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "Q",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "TGT",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "AMPH",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "CRSP",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "JOBY",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "NXT",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "PGY",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "SEZL",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "UAN",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "BW",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "CWEN",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "MDB",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "TYGO",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "XYL",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "CAR",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "DOCN",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "NTR",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "QUBT",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "SERV",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "BEAM",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "CHRD",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "KR",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "OKLO",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "RIVN",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "SPCE",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "TSEM",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "BETA",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "EXPE",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "HP",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "KRMN",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "OWLT",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "RYTM",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "SUPN",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "TSM",
+   "why": "TradingView: quota"
+  },
+  {
+   "t": "MOG.A",
+   "why": "TradingView: quota"
   }
  ]
 }

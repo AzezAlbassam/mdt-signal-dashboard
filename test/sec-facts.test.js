@@ -975,3 +975,35 @@ test('N4 factsAsOf: keeps only the facts filed on or before the date, in every n
   assert.equal(old.entityName, 'X')
   assert.equal(quarterFacts(cf.facts['us-gaap'], ['Revenues']).length, 2) // the original is untouched
 })
+test('N3 (POST-HOC 2026-12-07): a confirmed floor of the interest income: the largest pure-interest line or positive net interest line, beside an estimate too (NuScale, IonQ, MP Materials)', () => {
+  // NuScale: no interest line the estimate reads, a net nonoperating interest line of 19.1 on revenue of 0.28
+  const smr = secInputs(company(ns({ Revenues: [f(...Q, 0.281)], InterestIncomeExpenseNonoperatingNet: [f(...Q, 19.1)], CashAndCashEquivalentsAtCarryingValue: [i(Q[1], 500)] })), { yieldPct: 5 });
+  assert.equal(smr.illicitEstimated, true); assert.equal(smr.illicitFloor, 19.1); assert.equal(smr.illicitFloorTag, 'InterestIncomeExpenseNonoperatingNet');
+  // MP Materials: interest on its available-for-sale debt securities is pure interest
+  const mp = secInputs(company(ns({ Revenues: [f(...Q, 147.7)], InterestIncomeDebtSecuritiesAvailableForSaleOperating: [f(...Q, 13.1)], CashAndCashEquivalentsAtCarryingValue: [i(Q[1], 900)] })), { yieldPct: 5 });
+  assert.equal(mp.illicitFloor, 13.1);
+  // the largest line, not their sum (they may hold each other)
+  const two = secInputs(company(ns({ Revenues: [f(...Q, 100)], InvestmentIncomeInterest: [f(...Q, 3)], InterestIncomeExpenseNet: [f(...Q, 7)] })), { yieldPct: 5 });
+  assert.equal(two.illicitFloor, 7);
+  // a net line that is a net expense gives none, nor one equal to a tagged interest expense (a sign the filer flipped)
+  assert.equal(secInputs(company(ns({ Revenues: [f(...Q, 100)], InterestIncomeExpenseNet: [f(...Q, -24)] })), { yieldPct: 5 }).illicitFloor, null);
+  assert.equal(secInputs(company(ns({ Revenues: [f(...Q, 100)], InterestIncomeExpenseNet: [f(...Q, 24)], InterestExpenseNonoperating: [f(...Q, 24.2)] })), { yieldPct: 5 }).illicitFloor, null);
+  // a combined line (interest with dividends or other income) is no floor
+  assert.equal(secInputs(company(ns({ Revenues: [f(...Q, 1.9)], InvestmentIncomeInterestAndDividend: [f(...Q, 27.9)] })), { yieldPct: 5 }).illicitFloor, null);
+});
+test('N3 (POST-HOC 2026-12-07): a company whose own filing shows no revenue line is screened on revenue 0 (Lithium Americas, Structure Therapeutics)', () => {
+  // no revenue tag at all: the quarter of its net loss, once its filing is checked for revenue lines (noRevenue)
+  const pre = company(ns({ NetIncomeLoss: [f(...Q, -40)], InvestmentIncomeInterest: [f(...Q, 6)], CashAndCashEquivalentsAtCarryingValue: [i(Q[1], 500)] }));
+  assert.equal(secInputs(pre, { yieldPct: 5 }).period, null);
+  const r = secInputs(pre, { yieldPct: 5, noRevenue: Q[1] });
+  assert.deepEqual([r.period.start, r.period.end, r.revenue, r.revenueTag, r.illicit], [Q[0], Q[1], 0, 'none', 6]);
+  // only the quarter checked: another date gives nothing
+  assert.equal(secInputs(pre, { yieldPct: 5, noRevenue: '2026-03-31' }).period, null);
+  // revenue that stopped long ago (stale) and a newer quarter with none: the newer quarter, on revenue 0
+  const old = company(ns({ Revenues: [f('2024-07-01', '2024-09-30', 3)], NetIncomeLoss: [f('2024-07-01', '2024-09-30', -9), f(...Q, -12)] }));
+  assert.equal(secInputs(old, { yieldPct: 5, minEnd: '2026-01-01' }).stale, '2024-09-30');
+  assert.equal(secInputs(old, { yieldPct: 5, minEnd: '2026-01-01', noRevenue: Q[1] }).revenue, 0);
+  // a revenue quarter at that date wins over the flag
+  const has = company(ns({ Revenues: [f(...Q, 10)], NetIncomeLoss: [f(...Q, -1)] }));
+  assert.equal(secInputs(has, { yieldPct: 5, noRevenue: Q[1] }).revenue, 10);
+});

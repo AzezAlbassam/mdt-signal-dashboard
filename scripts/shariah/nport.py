@@ -40,7 +40,7 @@ def main():
       if not r: print(json.dumps({'fund': sym, 'err': 'not in SEC fund list'})); continue
       cik, sid = r[0], r[1]
       try:
-          atom = get(f'https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={sid}&type=NPORT-P&dateb=&owner=include&count={max(10, LAST * 2)}&output=atom').decode()
+          atom = get(f'https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={sid}&type=NPORT-P&dateb=&owner=include&count={next(n for n in (10, 20, 40, 80, 100) if n >= min(100, LAST * 2))}&output=atom').decode()
           ents = [(re.search(r'<filing-type>([^<]+)', e).group(1), re.search(r'<accession-number>([^<]+)', e).group(1), re.search(r'<filing-date>([^<]+)', e).group(1))
                   for e in re.findall(r'<entry>(.*?)</entry>', atom, re.S)]
           if not ents: print(json.dumps({'fund': sym, 'series': sid, 'err': 'no NPORT-P'})); continue
@@ -58,10 +58,13 @@ def main():
       try:
           got = [(acc, filed, fetch(acc)) for _, acc, filed in orig]
           want = {period(x): i for i, (_, _, x) in enumerate(got)}
+          seen = {}   # the newest amendment taken for each period
           for form, acc, filed in ents:   # amendments filed after the oldest report kept, newest first
               if form != 'NPORT-P/A' or filed < orig[-1][2]: continue
               x = fetch(acc); i = want.get(period(x))
-              if i is not None and filed > got[i][1]: got[i] = (acc, filed, x)
+              # the amended holdings, but the date the period was first reported: a past report is screened on the
+              # facts filed by then (fund-history.js), not on those of the amendment's date
+              if i is not None and filed > seen.get(i, got[i][1]): got[i], seen[i] = (acc, orig[i][2], x), filed
       except Refused: raise
       except Exception as e:
           # never an older report in place of one that failed: the fund's line says the fetch failed

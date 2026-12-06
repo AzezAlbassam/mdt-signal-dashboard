@@ -324,6 +324,27 @@ test('2026-11-30: the inputs kept in the database are cut to the same fields, wi
   assert.deepEqual(avg, {});
 });
 
+test('N3 (POST-HOC 2026-12-07): the page also carries the quarter averages kept in quarter-prices.json, for the same quarter, and not one a split may have distorted', async () => {
+  const { pageInputs } = await import('../scripts/shariah/sec-lib.js');
+  const per = { start: '2026-07-01', end: '2026-09-30' };
+  const qp = { ZZQC: { start: '2026-07-01', end: '2026-09-30', avg: 12.5, n: 64, source: 'TradingView 1D', asOf: '2026-12-06' },
+    ZZQD: { start: '2026-04-01', end: '2026-06-30', avg: 9, n: 63, source: 'TradingView 1D', asOf: '2026-12-06' },
+    ZZQE: { start: '2026-07-01', end: '2026-09-30', avg: 40, n: 64, source: 'TradingView 1D', asOf: '2026-12-06' },
+    ZZQF: { start: '2026-07-01', end: '2026-09-30', avg: 40, n: 64, source: 'TradingView 1D', asOf: '2026-12-06' },
+    ZZQG: { start: '2026-07-01', end: '2026-09-30', avg: 40, n: 20, source: 'TradingView 1D', asOf: '2026-12-06' },
+    ZZQH: { start: '2026-07-01', end: '2026-09-30', avg: 40, n: 64, source: 'TradingView 1D', asOf: '2026-12-06' } };
+  const { avg } = pageInputs({ ZZQC: { period: per }, ZZQD: { period: per }, ZZQG: { period: per },
+    ZZQE: { period: per, splitRatio: 4, splitWindow: ['2026-12-10', '2026-12-12'] },     // split after the bars: put on the new basis
+    ZZQH: { period: per, splitRatio: 4, splitWindow: ['2026-11-01', '2026-11-10'] },     // split before the bars: already on it
+    ZZQF: { period: per, splitRatio: 4, splitWindow: ['2026-12-01', '2026-12-20'] } }, qp); // the bars' side of the split is unknown
+  assert.deepEqual(avg.ZZQC, { a: 12.5, n: 64, s: '2026-07-01', e: '2026-09-30' });
+  assert.equal(avg.ZZQD, undefined);   // another quarter
+  assert.deepEqual(avg.ZZQE, { a: 10, n: 64, s: '2026-07-01', e: '2026-09-30' });
+  assert.deepEqual(avg.ZZQH, { a: 40, n: 64, s: '2026-07-01', e: '2026-09-30' });
+  assert.equal(avg.ZZQF, undefined);
+  assert.equal(avg.ZZQG, undefined);   // too few days to be the quarter's average
+});
+
 test('N4 inputsAt: a company as it stood on a past date: the quarter filed by then, and a withdrawal notice only if filed by then', async () => {
   const { inputsAt } = await import('../scripts/shariah/sec-lib.js');
   const q = (s, e, v, filed) => ({ start: s, end: e, val: v, form: '10-Q', filed })
@@ -338,4 +359,28 @@ test('N4 inputsAt: a company as it stood on a past date: the quarter filed by th
   assert.equal(jul.period.end, '2026-03-31'); assert.equal(jul.nonReliance, '2026-07-15');
   assert.equal(inputsAt('0000000001', cf, sub, '2026-04-01', () => 5).period, null); // nothing filed yet
   assert.equal(inputsAt('0000000001', cf, sub, '2027-06-01', () => 5).stale, '2026-06-30'); // over 200 days old by then
+});
+test('N3 (POST-HOC 2026-12-07): a filing with no revenue line in any taxonomy marks its quarter revenue-free; any revenue-like line, a custom one included, does not', async () => {
+  const { revenueFree } = await import('../scripts/shariah/sec-lib.js');
+  const ctx = (id, s, e, dim = '') => `<xbrli:context id="${id}"><xbrli:entity><xbrli:identifier scheme="x">1</xbrli:identifier>${dim ? `<xbrli:segment><xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">x:A</xbrldi:explicitMember></xbrli:segment>` : ''}</xbrli:entity><xbrli:period><xbrli:startDate>${s}</xbrli:startDate><xbrli:endDate>${e}</xbrli:endDate></xbrli:period></xbrli:context>`;
+  const inst = (facts) => `<xbrl>${ctx('Q', '2026-07-01', '2026-09-30')}${ctx('D', '2026-07-01', '2026-09-30', 1)}${ctx('P', '2025-07-01', '2025-09-30')}${facts}</xbrl>`;
+  const sub = { filings: { recent: { form: ['8-K', '10-Q', '10-K'], reportDate: ['2026-11-01', '2026-09-30', '2025-12-31'], accessionNumber: ['a', '0001-26-000001', 'c'] } } };
+  const getFor = (x) => (url, json = true) => (url.endsWith('index.json') ? { directory: { item: [{ name: 'x-20260930.htm' }, { name: 'x-20260930_htm.xml' }] } } : url.endsWith('_htm.xml') ? x : null);
+  const loss = '<us-gaap:NetIncomeLoss contextRef="Q" unitRef="usd">-40000</us-gaap:NetIncomeLoss><us-gaap:SellingGeneralAndAdministrativeExpense contextRef="Q" unitRef="usd">9</us-gaap:SellingGeneralAndAdministrativeExpense>';
+  assert.equal(revenueFree('1', sub, getFor(inst(loss)), '2026-06-01'), '2026-09-30');
+  // a revenue line of 0 is no revenue; one in an earlier year or a segment only does not count either
+  assert.equal(revenueFree('1', sub, getFor(inst(loss + '<us-gaap:Revenues contextRef="Q" unitRef="usd">0</us-gaap:Revenues><us-gaap:Revenues contextRef="P" unitRef="usd">5</us-gaap:Revenues>')), '2026-06-01'), '2026-09-30');
+  for (const line of ['<us-gaap:Revenues contextRef="Q" unitRef="usd">12</us-gaap:Revenues>', '<clsk:BitcoinMiningRevenue contextRef="Q" unitRef="usd">1</clsk:BitcoinMiningRevenue>',
+    '<x:ProductSales contextRef="Q" unitRef="usd">3</x:ProductSales>', '<x:CollaborationRevenue contextRef="D" unitRef="usd">3</x:CollaborationRevenue>'])
+    assert.equal(revenueFree('1', sub, getFor(inst(loss + line)), '2026-06-01'), null, line);
+  // a nil line (xsi:nil, the table's dash) carries no value: a nil net loss is no net loss, a nil revenue no revenue
+  const nil = (n, c = 'Q') => `<${n}\n contextRef="${c}" unitRef="usd" xsi:nil="true"/>\n  `;
+  assert.equal(revenueFree('1', sub, getFor(inst(nil('us-gaap:NetIncomeLoss') + '<us-gaap:Assets contextRef="Q">1</us-gaap:Assets>')), '2026-06-01'), null);
+  assert.equal(revenueFree('1', sub, getFor(inst(nil('us-gaap:Revenues') + loss)), '2026-06-01'), '2026-09-30');
+  // a value that is not a plain number is not read as 0
+  assert.equal(revenueFree('1', sub, getFor(inst(loss + '<x:OtherRevenue contextRef="Q">n/a</x:OtherRevenue>')), '2026-06-01'), null);
+  // no net loss line: nothing to screen; a filing older than the window, or none: nothing either
+  assert.equal(revenueFree('1', sub, getFor(inst('<us-gaap:Assets contextRef="Q" unitRef="usd">1</us-gaap:Assets>')), '2026-06-01'), null);
+  assert.equal(revenueFree('1', sub, getFor(inst(loss)), '2026-10-01'), null);
+  assert.equal(revenueFree('1', sub, () => null, '2026-06-01'), null);
 });
