@@ -352,6 +352,12 @@ describe('chainRows', () => {
     assert.deepEqual(r.rows.map((x) => x.sym), ['BRKB270115C00500000', 'BRKB270115C00600000'])
     assert.equal(r.price, 500)
     assert.equal(r.session, '2026-10-02')
+    assert.equal(r.volumes.BRKB270115C00900000, 5, 'a tail contract is left out of the rows, not out of the history')
+  })
+
+  test("NDX's weeklies (root NDXP) count as NDX", () => {
+    const r = chainRows({ data: { current_price: 27000, options: [o('NDXP270115C27000000'), o('NDX270115C27000000')] } }, 'NDX', '2026-10-05')
+    assert.equal(r.rows.length, 2)
   })
 })
 

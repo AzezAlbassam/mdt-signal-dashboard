@@ -312,7 +312,7 @@ const CREDITS_GONE = "MarketData's daily credits are used up (they reset at 9:30
 export async function snapshotTicker(ticker, dataDir, now) {
   const raw = await fetchChain(ticker, now)
   const today = nyDate(now)
-  const { rows, session, totalVolume, price } = chainRows(raw, ticker, today)
+  const { rows, volumes, session, totalVolume, price } = chainRows(raw, ticker, today)
   if (rows.length === 0) throw Object.assign(new Error('no listed options'), { noOptions: true })
   // A chain missing a whole field (a renamed column, a broken feed) would size every contract
   // at zero and still pass validation: count it as a failed fetch, keep the last snapshot.
@@ -328,7 +328,7 @@ export async function snapshotTicker(ticker, dataDir, now) {
   const histPath = join(dataDir, 'history', `${ticker}.json`)
   let history = await readJson(histPath, null)
   if (session && totalVolume > 0) {
-    history = mergeSession(history, session, Object.fromEntries(rows.map((r) => [r.sym, r.volume])))
+    history = mergeSession(history, session, volumes)
     await writeFile(histPath, JSON.stringify(history))
   }
 

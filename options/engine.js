@@ -278,8 +278,9 @@ const median = (s) => (s.length === 0 ? null : s.length % 2 ? s[(s.length - 1) /
 export function chainRows(raw, ticker, today) {
   const d = raw?.data ?? raw ?? {}
   const base = ticker.replace('.', '')
-  const roots = new Set([base, `${base}W`])
+  const roots = new Set([base, `${base}W`, ...(base === 'NDX' ? ['NDXP'] : [])]) // NDX's weeklies settle on NDXP
   const rows = []
+  const volumes = {} // every contract the day traded or quotes, for the history
   let session = ''
   let totalVolume = 0
   for (const o of d.options ?? []) {
@@ -293,6 +294,7 @@ export function chainRows(raw, ticker, today) {
     const t = typeof o.last_trade_time === 'string' ? o.last_trade_time.slice(0, 10) : ''
     if (t > session && t <= today) session = t // a bad future date must not freeze the history
     if (oi === 0 && volume === 0 && bid === 0) continue
+    volumes[o.option] = volume // kept even when its delta leaves it out today: it may come back
     const delta = num(o.delta)
     if (delta != null && (Math.abs(delta) < 0.03 || Math.abs(delta) > 0.98)) continue
     rows.push({
@@ -301,7 +303,7 @@ export function chainRows(raw, ticker, today) {
       last: num(o.last_trade_price), volume, oi, iv: num(o.iv), delta,
     })
   }
-  return { rows, session, totalVolume, price: num(d.current_price) ?? num(d.close) }
+  return { rows, volumes, session, totalVolume, price: num(d.current_price) ?? num(d.close) }
 }
 
 export const DEFAULTS = {

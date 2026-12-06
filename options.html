@@ -185,9 +185,9 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);font-si
   <p>نقيسه بالنسبة: <b>(Ask − Bid) ÷ المنتصف</b>.</p>
   <div class="scale">
     <div style="background:var(--pos-soft);color:var(--pos)">أقل من 3%<br>ممتاز</div>
-    <div style="background:var(--pos-soft);color:var(--pos)">3% – 6%<br>مقبول</div>
-    <div style="background:var(--warn-soft);color:var(--warn)">6% – 10%<br>حذر</div>
-    <div style="background:var(--neg-soft);color:var(--neg)">أكثر من 10%<br>ابتعد</div>
+    <div style="background:var(--pos-soft);color:var(--pos)">3% – 6%<br>جيد</div>
+    <div style="background:var(--warn-soft);color:var(--warn)">6% – 10%<br>مقبول بحذر</div>
+    <div style="background:var(--neg-soft);color:var(--neg)">أكثر من 10%<br>ضعيف · فوق 15% ما نحسبه</div>
   </div>
 
   <h3>كيف تتخلص منه (أو تقلّله لأقل حد)</h3>
@@ -290,7 +290,7 @@ const parseAmount = (s) => {
 const amountOf = () => Math.round(parseAmount($('amount').value))
 const cleanT = (s) => String(s).trim().toUpperCase().replace(/[^A-Z.]/g, '')
 const TIER = { A: ['ممتازة', 'dA'], B: ['جيدة', 'dB'], C: ['ضعيفة — بحذر', 'dC'], D: ['تجنّبه', 'dD'], N: ['ما له عقود', 'dN'], P: ['بانتظار البيانات', 'dN'] }
-const GRADE_TXT = { A: 'ممتاز', B: 'جيد', C: 'مقبول', D: 'سبريد عالي' }
+const GRADE_TXT = { A: 'ممتاز', B: 'جيد', C: 'مقبول', D: 'ضعيف' } // D: a wide spread or under 100 open
 const BUCKET_TXT = { m1: '1–3 شهور', m3: '3–6 شهور', m6: '6–12 شهر', y1: '1–2 سنة', y2: '2–3 سنوات', y3: '3–5 سنوات' }
 const contractsTxt = (n) => n === 1 ? 'عقد واحد' : n === 2 ? 'عقدين' : n <= 10 ? `${n} عقود` : `${fmtN(n)} عقد`
 const sessionsTxt = (n) => n === 1 ? 'جلسة وحدة' : n === 2 ? 'جلستين' : n <= 10 ? `${n} جلسات` : `${n} جلسة`
@@ -743,7 +743,7 @@ function renderBinanceCheck() {
   if (!open || !spot || !ask) { $('bOut').textContent = 'اكتب الأرقام وتطلع النتيجة هنا.'; return }
   if (bid > ask) { $('bOut').innerHTML = '🔴 الـ Bid أكبر من الـ Ask — تأكد إنك نسخت الأرقام صح (الـ Bid دائمًا الأصغر).'; return }
   const coins = open / spot
-  const cap = Math.floor(coins * 0.05 * 100) / 100
+  const cap = Math.floor(coins * 0.05 * 100 + 1e-9) / 100 // 5% of 1.4 is 0.07, not 0.0699…
   const mid = bid > 0 ? (bid + ask) / 2 : null
   const spread = mid ? (ask - bid) / mid : null
   // The limit keeps the quotes' own decimals (plus one for a half step), so a cheap contract's
