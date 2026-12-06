@@ -467,6 +467,8 @@ Done and deployed, each with its checks (npm test, azizvalue-check, Shariah pari
 - Foreign filers 67 -> 70, 6-K capex (AZIZVALUE-SITE.md "6-K CAPEX ROUND"): capex and operating cash flow read from the 6-K
   cash flows ($WIX $RIO $GFS $AEM and others have a DCF again), rules A and B, $STNE's EPS and $ORBS's counts; $NXE $VNET $GDS
   joined. Next: $AU's H1 6-K; unlabelled OCF totals ($EQX, $ERO).
+- Why $RIO and $GFS fell (AZIZVALUE-SITE.md "WHY $RIO AND $GFS FELL"): $RIO's 20-F EPS in cents was refused (fixed, 66.34 ->
+  74.52); $GFS's SEC gross profit and share count are right (51.74 stands); $SKHY's Q2 net income is a filed valuation gain.
 Left: 24 quarter averages (next quota day); recent-bars refresh moved to Mon 06:23 UTC; A8 to Tue 13:47 UTC; Pine tests
 today 09:17 UTC; Saudi market values (TradingView and FMP refuse: next week with the Saudi work); B9; the Fable review
 of the whole site (the owner switches the model; prompt in the disabled scheduled task "Sunday review of the whole site").

@@ -754,6 +754,27 @@ filing, a decided definition, or a value missing in the SEC data that the page n
   gives DCF no weight, and GlobalFoundries' value is set by its widely spread methods. Still no capex: companies whose 6-K nets
   proceeds (JD, Tower), mixes in investments (ZIM), prints an FCF bridge with exclusions (Alibaba) or no investing lines (PDD, Qifu,
   Kanzhun, Sea, GDS's 'land use rights'); Equinox and Ero print their operating cash flow total unlabelled (not read).
+  WHY $RIO AND $GFS FELL, 2026-12-06 (checked model by model, build-fy1206 against build-fcf1206; corrects the sentence above:
+  neither is on the heavy/cyclical blend, and DCF was never the cause). $RIO is under sector rule M (metal miners): Aziz Value
+  = the mean of P/E on 10-year average earnings, the 10-year average net margin on today's sales and P/S. Its latest figures
+  agree with TradingView's (FY2025 EPS 6.084 vs 6.099, sales 57.6B vs 57.8B, P/S 68.81 vs 68.86), but its 20-Fs of 2018-2020
+  tag EPS in US cents as USD/shares (2015 -47.5, 2016 255.3, 2017 486.919), which epsAgrees refused, so 2015-2017 had no EPS
+  or share count and the two 10-year models stood on 8 years (2018-2025) and 45 months: 84.51 -> 63.75 and 84.64 -> 66.46.
+  A READER FAULT, fixed (statements.js "EPS in cents", POST-HOC; test/sec-eps-cents-1206.test.js): 77.10 and 77.65, Aziz Value
+  66.34 -> 74.52 (TradingView's 79.34), the only Aziz Value the fix moves (build-rio1206, own folder out-rio). The gap left
+  is real: Rio's SEC XBRL starts with its FY2017 20-F (comparatives from 2015), so the multiples of the older months average
+  fewer years than TradingView's 2010-2014. $GFS is under rule S (semiconductors): Aziz Value = gross profit against its own
+  history alone. Its twelve-month gross profit is the same in both (2,035M, 28.5% of 7,149M); TradingView's yearly gross profit
+  was about 140M too low (2025 1,550 vs 1,690; 2024 1,513 vs 1,651; 2023 1,970 vs 2,101: the 20-F's ifrs-full:GrossProfit and
+  the Q4 2025 release 'Gross profit $ 1,690 $ 1,651'), so its usual multiple fell 15.41 -> 14.13 (-8.3%), and the share
+  count is the 6-K's '555,888,455 shares issued and outstanding as of September 30, 2026' instead of TradingView's 548.75M
+  (-1.3%): 57.16 -> 51.74, the SEC figures right, no fault. Its DCF of 6.69 (not counted under rule S) is real on the
+  site's definition: twelve-month CFO 1,662M less PP&E and intangibles 1,232M (Q3 2026 341 and 301, its 6-K) = 430M, as
+  TradingView's; the company's own adjusted free cash flow adds back government grants (Q3 96M).
+  Side notes: $SKHY's Q2 2026 net income (KRW 93.8T) above its sales (79.3T) is as filed: finance income 65.9T, of which a
+  valuation gain on financial instruments of 53.2T and dividends of 10.0T (its 6-K of 2026-08-18, note 24), partly reversed
+  in Q3 (-22.9T); not a reader fault. $RIO's quoted market value over its ADR close gives 1,711.5M shares against 1,638M
+  weighted diluted in its 20-F (cause not checked), lowering its per-share sales models about 4% in every build: open.
   CAPEX, ONE RULE (POST-HOC 2026-12-06, scripts/sec/statements.js header, test/sec-capex-1206.test.js): purchases of intangible
   assets are capex for EVERY filer, beside PP&E and software, each line its own. Before, only the foreign reader counted them (and
   only the first of software and intangibles); a US filer's never: a CDN company's 'Capitalized internal-use software' tagged as
