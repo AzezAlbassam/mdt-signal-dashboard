@@ -392,6 +392,20 @@ export function headerOver(tb, hdr) {
 // printed on several lines of one table (Globant: in cost of revenue 12,675 and in SG&A 25,192) is their sum, a line
 // printed twice with the same figure (two bridges) counted once, and a 'Total ...' line wins. A deck's text layer whose
 // header the slide software scattered (deckTables) is read when the document has no tables at all.
+// POST-HOC 2026-12-06 (test/sec-posthoc-1206.test.js): a segment's figures are never the company's. A solar maker's 6-K
+// (0001104659-24-034200) prints its "Recurrent Energy Segment Financial Results", "Net revenues | 53,750 | 63,806 | 73,650",
+// before its own "Total net revenues | $ | 1,702,037 | $ | 1,846,285 | $ | 1,971,596": the first table won, and the site
+// showed a segment's revenue as the company's. A table whose title or header names one segment ("the Recurrent Energy
+// segment") gives nothing (SEGMENT_TITLE in its header, SEGMENT_OF in the sentence above it). A table with a column per segment beside a total column ("Manufacturing |
+// Recurrent Energy | Elimination and unallocated items | Total", 0001104659-26-031701) gives the total column only (a segment
+// column larger than the total had won as "a revenue total below its parts": 5,612,124 against the year's 5,595,107).
+const SEGMENT_TITLE = /\b(?!(?:Reportable|Operating|Business|Each|Total|Our|The|By|Per|All|Other)\b)[A-Z][\w&'.-]*(?: [A-Z][\w&'.-]*)* [Ss]egment\b(?!s)/;
+// (a segment named in passing in the text above is not the table's subject: 'positions in the Financial Services segment.' above a
+// ride-hailing company's group EBITDA bridge)
+const SEGMENT_OF = /\b(?:results|data|information|figures|performance)\b[^.●•]{0,80}\b(?:of|for) (?:the|its|our) (?!(?:Reportable|Operating|Business)\b)[A-Z][\w&'.-]*(?: [A-Z][\w&'.-]*)* segment\b(?!s)/;
+const TOTAL_COL = /^(total|consolidated|consolidated total|total consolidated)$/i;
+// (a column headed by a date or a period is no segment: 'March 31, | June 30, | ... | Total', a gold miner's quarterly summary)
+const DATED_COL = /\b(19|20)\d\d\b|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*\d{1,2}\b|\b(q[1-4]|h[12]|[1-4]q)\b|quarter|months?|weeks?|years?|ended|period|fiscal|ytd|half/i;
 const ALT_TITLE = /managerial|non-?(gaap|ifrs)\b/i, STATEMENT_TITLE = /consolidated (statements?|balance|income)|statements? of (income|operations|profit|comprehensive|earnings)|(income|operations|earnings) statements?/i;
 const titleOf = (pre) => pre.split(/(?<=[a-z]{3}|\d)[.!?;]\s+(?=[A-Z0-9(])|:\s+(?=[A-Z0-9(])/).at(-1) ?? ''; // (not at 'U.S.' or 'S.A.')
 export function extract(html, { fyeMonth = 12, ccy = null } = {}) {
@@ -432,7 +446,12 @@ export function extract(html, { fyeMonth = 12, ccy = null } = {}) {
     const sharesIn = { thousands: 1e3, millions: 1e6 }[/\([^()]*\bexcept\b[^()]*\bshares?\b[^()]*\bin (thousands|millions)\b[^()]*\)/i.exec(all)?.[1]?.toLowerCase()] ?? null;
     const exceptShares = /except[^)]*\b(shares?|ADSs?)\b(?! amounts| data)|except (share|ADS)/i.test(all); // ('except ADS and per ADS data': Daqo)
     const title = `${titleOf(tb.pre)} ${hdr.flat().map((c) => c.t).join(' ')}`, altTitle = ALT_TITLE.test(title) && !STATEMENT_TITLE.test(title);
+    // one segment's table (POST-HOC 2026-12-06): its header names the segment, or the sentence above says it holds that segment's figures
+    if ((SEGMENT_TITLE.test(hdr.flat().map((c) => c.t).join(' ')) || SEGMENT_OF.test(titleOf(tb.pre))) && !STATEMENT_TITLE.test(title)) { last = null; continue; }
     const over = headerOver(cont ? prev.tb : tb, hdr);
+    // a header row of segment names beside a total column: only that column is the company's (POST-HOC 2026-12-06)
+    const segRow = hdr.find((r) => { const ts = r.map((c) => c.t.trim()).filter(Boolean); return ts.some((t) => TOTAL_COL.test(t)) && ts.filter((t) => !TOTAL_COL.test(t) && !DATED_COL.test(t) && !period(t, fyeMonth).months && !period(t, fyeMonth).end && !/^(%|percent|change|notes?|\$)/i.test(t)).length >= 2; });
+    const segOver = segRow ? headerOver(cont ? prev.tb : tb, [segRow]) : null;
     // (POST-HOC 2026-12-02, third round) a summary of quarters: three or more columns headed by a date alone, each three months
     // after the one beside it ('December 31, 2025 | September 30, 2025 | June 30, 2025 | March 31, 2025', a gold miner's and an
     // oil sands company's MD&A tables) are quarters, whatever duration the text above names ('twelve months ended' read them as
@@ -492,6 +511,7 @@ export function extract(html, { fyeMonth = 12, ccy = null } = {}) {
         if (byOrder && !pos) continue;
         const hs = pos ? (pos.includes(v) ? [byOrder.head(pos.indexOf(v))] : []) : over(v), header = hs.join(' ');
         if (!hs.length || /^(%|percent|change|inc(rease)?\b|dec(rease)?\b(?![\s.]*\d)|yoy|qoq|note)/i.test(hs.at(-1))) continue; // ratio, change and note columns
+        if (segOver && !TOTAL_COL.test(segOver(v).join(' ').trim())) continue; // a segment's column
         // (POST-HOC 2026-12-02, third round) a pro forma column or table is not the company's own figures (an oil producer's 6-K of
         // pro forma statements after an acquisition: 'Year ended December 31, 2024 Pro forma' 2,924,137 read as its 2024 revenue)
         if (/pro[- ]?forma/i.test(`${header} ${titleOf(tb.pre)}`)) continue;

@@ -237,10 +237,11 @@ test('fix 7: discontinued operations and continuing-operations EPS read from a q
 test('fix 3: D&A in several columns of one row (segments beside the consolidated figure) is not summed', () => {
   const html = `<p>Amounts are expressed in thousands of US dollars</p><table><tr><td></td><td colspan="3">For the Three Months ended September 30, 2026</td></tr><tr><td></td><td>Shopee</td><td>Monee</td><td>Consolidated</td></tr>
 <tr><td>Operating income</td><td>155,421</td><td>288,487</td><td>664,171</td></tr><tr><td>Depreciation and Amortization</td><td>113,750</td><td>9,769</td><td>134,970</td></tr></table>`;
-  assert.equal(at(extract(html, { ccy: 'USD' }).facts, 'da', 3, '2026-09-30'), 113750e3); // the first column, as before the fix
+  // POST-HOC 2026-12-06: the Consolidated column, not the first segment's (a segment column is never the company's figure)
+  assert.equal(at(extract(html, { ccy: 'USD' }).facts, 'da', 3, '2026-09-30'), 134970e3); // 113,750 (Shopee's) before
   // nor a second block of the table headed by another period (Sea prints its 2025 rows under their own title row)
   const two = html.replace('</table>', '<tr><td>For the Three Months ended September 30, 2025</td></tr><tr><td>Depreciation and Amortization</td><td>75,938</td><td>10,135</td><td>92,211</td></tr></table>');
-  assert.equal(at(extract(two, { ccy: 'USD' }).facts, 'da', 3, '2026-09-30'), 113750e3);
+  assert.equal(at(extract(two, { ccy: 'USD' }).facts, 'da', 3, '2026-09-30'), 134970e3);
 });
 
 test('a revenue note cut into product sections gives no revenue from one product\'s "Sales" line (a copper miner\'s Q1 2025 revenue note)', () => {
