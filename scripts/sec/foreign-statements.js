@@ -215,6 +215,20 @@
 //                  no quarter is compared by its fiscal year.
 //   54 OCF         (foreign.js extract) an unlabelled row that ends the operating section, right above the investing heading, in a
 //                  table with no labelled operating total, is the operating cash flow (two miners' statements).
+//
+// POST-HOC 2026-12-07, seventh round (each with its test in test/sec-foreign-round7.test.js, from a trimmed real filing, failing on the
+// code before; AU added to the golden fixture, read by hand; out-tb, 70 of the 106 on, is the before):
+//   55 periods     (foreign.js period) a duration over a month and year with no day ('Quarter / ended / Sep / 2026' stacked over an
+//                  'Unaudited' row, 'Six months / ended / June / 2026': a gold miner's quarterly releases and its half-year interim
+//                  report) ends on the month's last day, and the duration in words wins over the month-alone reading (item 36), which
+//                  gave the six and nine months no duration: no quarter or half year of the miner was read since its first 6-K of 2025.
+//   56 obligors    (foreign.js extract) a table headed 'Obligor Group' or 'Guarantor' (the issuer and guarantors of registered debt,
+//                  Regulation S-X 13-01) gives nothing: the same miner's 'Loss for the period (95)' was read as its six months' profit
+//                  (1,348) where the report's key statistics print no profit line, and its year's (213) as 2025's.
+//   57 counts      'Dilutive weighted average number of ordinary shares' is the diluted count; a plain 'Weighted average number of
+//                  ordinary shares' under a diluted EPS line is the basic one where the table prints a diluted count of its own.
+//   58 lines       'Revenue from product sales' (its annual report's revenue line) is revenue; 'Capital expenditure on tangible and
+//                  intangible assets' is PP&E and intangibles in one line (capex_all, item 45).
 import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';

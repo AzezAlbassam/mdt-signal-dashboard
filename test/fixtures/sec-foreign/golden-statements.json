@@ -323,6 +323,19 @@
         { "field": "diluted_shares", "period": "Q3 2026", "end": "2026-09-30", "value": 233993832, "where": "note, 'Denominator of diluted EPS from continuing 244,008,720 277,560,724 233,993,832 272,000,407'" },
         { "field": "net_income", "period": "Q1 2023", "end": "2023-03-31", "value": 226639000, "unit": 1e3, "where": "https://www.sec.gov/Archives/edgar/data/1745431/000095010324006599/dp211026_ex9901.htm | Q1 2024 statement of profit or loss, its 2023 column | 'Controlling shareholders 372,981 226,639' (the Q1 2025 notes head 514,458 | 372,981 as '2024 | 2023')" }
       ]
+    },
+    "AU": {
+      "cik": "0001973832", "ccy": "USD", "ads": 1,
+      "values": [
+        { "field": "revenue", "period": "Q3 2026", "end": "2026-09-30", "value": 2619000000, "unit": 1e6, "where": "https://www.sec.gov/Archives/edgar/data/1973832/000197383226000171/agaq3sep2026earningsrelease.htm | Group Income Statement, 'Quarter ended Sep 2026', US Dollar millions | 'Revenue from product sales 2,619 2,417 8,959 6,825' (added 2026-12-07)" },
+        { "field": "net_income", "period": "Q3 2026", "end": "2026-09-30", "value": 787000000, "unit": 1e6, "where": "the same statement | 'Attributable to: Equity shareholders 787 669 3,070 1,781' (profit for the period 927, of which non-controlling interests 140)" },
+        { "field": "eps", "period": "Q3 2026", "end": "2026-09-30", "value": 1.54, "where": "the same statement | 'Diluted earnings per ordinary share (US cents) (3) 154 131 601 350'" },
+        { "field": "cfo", "period": "Q3 2026", "end": "2026-09-30", "value": 1380000000, "unit": 1e6, "where": "the same release, Group Statement of Cash Flows | 'Net cash inflow from operating activities 1,380 1,419 4,521 3,162'" },
+        { "field": "capex", "period": "Q3 2026", "end": "2026-09-30", "value": 497000000, "unit": 1e6, "where": "the same statement | 'Capital expenditure on tangible and intangible assets (497) (342) (1,412) (995)'" },
+        { "field": "revenue", "period": "Q2 2026", "end": "2026-06-30", "value": 3104000000, "unit": 1e6, "where": "https://www.sec.gov/Archives/edgar/data/1973832/000197383226000125/agahy1june2026earningsrele.htm | Group Income Statement, 'Quarter ended Jun 2026' | 'Revenue from product sales 3,104 2,445 6,340 4,408' (the H1 interim report au-20260630.htm: six months 6,340)" },
+        { "field": "net_income", "period": "Q2 2026", "end": "2026-06-30", "value": 1002000000, "unit": 1e6, "where": "the same statement | 'Equity shareholders 1,002 669 2,283 1,112'" },
+        { "field": "eps", "period": "Q2 2026", "end": "2026-06-30", "value": 1.96, "where": "the same statement | 'Diluted earnings per ordinary share (US cents) (3) 196 132 447 219'" }
+      ]
     }
   }
 }

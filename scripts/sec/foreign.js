@@ -175,13 +175,16 @@ export function period(h, fyeMonth = 12) {
   const md = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? (\d{1,2})\b(?: (20\d\d)\b|\/(\d\d)\b|.*?\b(20\d\d)\b)/i.exec(thru ? thru[1] : s);
   const dm = /\b(\d{1,2}) (jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? (20\d\d)\b/i.exec(s);
   const qy = /\bQ([1-4])[ -]?(?:FY)?'?(\d{2}|20\d\d)\b|\b([1-4])Q[ -]?'?(\d{2}|20\d\d)\b|\b(20\d\d) Q([1-4])\b/i.exec(s);
-  const nd = /\b(1[0-2]|0?[1-9])\/(3[01]|[12]\d|0?[1-9])\/(20\d\d)\b/.exec(s); // Sigma Lithium's '3/31/2026' (month first)
+  const nd = /\b(1[0-2]|0?[1-9])\/(3[01]|[12]\d|0?[1-9])\/(20\d\d)\b/.exec(s);
+  const my = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? (20\d\d)\b/i.exec(s); // Sigma Lithium's '3/31/2026' (month first)
   // (POST-HOC 2026-12-02, third round) a column headed by a month alone, '09/2026' beside '3Q26' (a Brazilian telecom's statements):
   // the months from the fiscal year's start to the end of that month
   // (and 'March 2026' alone beside 'March 2025', its first quarter's statements): only where that is the fiscal year's first
   // three months, the one reading that is not ambiguous; a later month gives the end alone (a quarter or the months to date)
   const mo = !nd && !/\b\d{1,2}\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+20\d\d\s*$/i.test(s) && (/^\s*(0[1-9]|1[0-2])\/(20\d\d)\s*$/.exec(s) ?? (/(?:^|\s)(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? (20\d\d)\s*$/i.exec(s)?.slice(0, 3).map((x, k) => (k === 1 ? String(mon(x)) : x))));
-  if (mo) { const m = +mo[1], y = +mo[2], ytd = ((m - fyeMonth + 11) % 12) + 1; return { months: ytd === 3 || ytd === 12 ? ytd : null, end: iso(y, m, lastDay(y, m)), ccy: null }; }
+  // (POST-HOC 2026-12-07: a duration in words over the month wins, 'Quarter ended Sep 2026' and 'Six months ended June 2026', a gold
+  // miner's releases and interim report; the month alone gave the nine and six months no duration)
+  if (mo) { const m = +mo[1], y = +mo[2], ytd = ((m - fyeMonth + 11) % 12) + 1; return { months: months ?? (ytd === 3 || ytd === 12 ? ytd : null), end: iso(y, m, lastDay(y, m)), ccy: null }; }
   // (POST-HOC 2026-12-02) a span of months ('2025 Oct-Dec', 'Jan-Sep 2026': a tanker owner's columns) is that many months to the
   // end of its last month; it was read as the year from the title's 'year ended'
   const rg = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*[-–]\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\b/i.exec(s), ry = /\b(20\d\d)\b/.exec(s);
@@ -200,6 +203,9 @@ export function period(h, fyeMonth = 12) {
   else if (md) end = iso(y4(md[3] ?? md[4] ?? md[5]), mon(md[1]), +md[2]);
   else if (dm) end = iso(+dm[3], mon(dm[2]), +dm[1]);
   else if (nd) end = iso(+nd[3], +nd[1], +nd[2]);
+  // (POST-HOC 2026-12-07) a duration and a month with its year but no day ('Quarter ended Sep 2026 Unaudited', the same miner's
+  // header cells stacked over its 'Unaudited' row): the month's last day
+  else if (months && my) end = iso(+my[2], mon(my[1]), lastDay(+my[2], mon(my[1])));
   else if (qy) {
     const q = +(qy[1] ?? qy[3] ?? qy[6]), fy = y4(qy[2] ?? qy[4] ?? qy[5]);
     const m = ((fyeMonth + 3 * q - 1) % 12) + 1, y = m > fyeMonth ? fy - 1 : fy; // quarter q of the fiscal year ending in fyeMonth of fy
@@ -293,6 +299,9 @@ const DA_PART = new RegExp(`^(amorti[sz]ation of (other )?intangible assets|depr
 const STREAM = /^((acquisitions?|purchases?|additions?|investments?|payments?)( of| in| for)? )?(early deposits?[ -]*)?((mineral|precious metals?) )?((royalt(y|ies)|streams?)(,? (and )?(royalt(y|ies)|streams?|working))* (interests?|agreements?)|royalties|streams|(silver|gold|silver and gold|gold and silver) interests)$/i;
 export function concept(heading, label) {
   const l = clean(label), ctx = `${heading} ${label}`;
+  // (POST-HOC 2026-12-07) 'Dilutive weighted average number of ordinary shares' is the diluted count, whatever the heading (a gold miner's
+  // EPS note, under its headline-earnings footnotes; 'Dilutive' alone opens the shares added, below)
+  if (/^dilutive weighted average (number of )?(ordinary |common )?shares$/i.test(l)) return 'shares_diluted';
   if (l && DA.test(l)) return 'da'; // (not one that holds impairment: the pattern is the whole label)
   // (POST-HOC 2026-12-02, fourth round) D&A printed only as its parts in the cash flow's adjustments, 'Amortization of intangible
   // assets 21,647' and 'Depreciation and disposals of property, plant and equipment and right-of-use assets 2,303' (a payments
@@ -355,7 +364,7 @@ export function concept(heading, label) {
   if (/^(total )?(bank )?interest (income|revenue)$|^interest income (on|from) (bank )?(deposits|cash|investments|financial assets)$/i.test(l)) return 'interest_income';
   if (/^(total )?(finance|financial) income$|^interest and (other|investment|dividend) income$|^interest income and other( income)?$|^investment income$/i.test(l)) return 'finance_income';
   if (/^interest (income|revenue),? net$|^net interest income$|^interest income \(expense\),? net$/i.test(l)) return 'interest_net';
-  if (/^(total )?(consolidated )?(net )?(sales )?(revenues?|sales|turnover)(, net)?( and other income)?$|^total net (sales|revenues?)$|^revenues? from (products and services|contracts with customers)$|^operating revenues?$|^net operating revenues?$|^total revenues? and income( from continuing operations)?$|^(total )?metal (sales|revenues?)$|^income from voyages and related services$/i.test(l)) return 'revenue'; // ('Consolidated sales revenue': a miner's income statement, POST-HOC 2026-12-06; Kinross: 'Metal sales'; a container shipper's revenue line, POST-HOC 2026-12-02; 'Net operating revenue', an iron-ore miner's statements, and 'Total revenue and income from continuing operations', a Brazilian payments company's top line, third round)
+  if (/^(total )?(consolidated )?(net )?(sales )?(revenues?|sales|turnover)(, net)?( and other income)?$|^total net (sales|revenues?)$|^revenues? from (products and services|contracts with customers|product sales)$|^operating revenues?$|^net operating revenues?$|^total revenues? and income( from continuing operations)?$|^(total )?metal (sales|revenues?)$|^income from voyages and related services$/i.test(l)) return 'revenue'; // ('Revenue from product sales': a gold miner's statements and its annual report's revenue line, POST-HOC 2026-12-07; 'Consolidated sales revenue': a miner's income statement, POST-HOC 2026-12-06; Kinross: 'Metal sales'; a container shipper's revenue line, POST-HOC 2026-12-02; 'Net operating revenue', an iron-ore miner's statements, and 'Total revenue and income from continuing operations', a Brazilian payments company's top line, third round)
   // (POST-HOC 2026-12-02) revenue printed only as its parts from third and related parties, no total (Himax): their sum
   if (/^(net )?(revenues?|sales) (from|to) (third|related) part(y|ies)(, net)?$/i.test(l)) return 'revenue_party';
   if (/^(total )?(costs? of (revenues?|sales|products and services sold|goods sold))$/i.test(l)) return 'cost_of_revenue';
@@ -416,6 +425,8 @@ export function concept(heading, label) {
   const VERB = '(purchases?|acquisitions?|additions?|payments?|expenditures?|investments?)( for| of| to| on| in)?( (the )?(purchase|acquisition)s? of)?';
   const OBJ = '(property,? plant,? (and|&) equipment|property and equipment|pp&e|fixed assets|tangible assets|equipment|(mineral |mining )?propert(y|ies),? plant,? and (equipment|mine development)|mining (assets|interests)|newbuildings,? vessels and equipment)';
   if (new RegExp(`^${VERB} ${OBJ}((,| and) (other )?intangibles?( assets)?( and other assets)?)(,? and deposits (of|for) equipment)?$`, 'i').test(l)) return 'capex_all';
+  // (POST-HOC 2026-12-07: 'Capital expenditure on tangible and intangible assets', a gold miner's cash flows)
+  if (/^capital expenditures? (on|for) tangible and intangible assets$/i.test(l)) return 'capex_all';
   if (new RegExp(`^${VERB} ${OBJ}( and (lease prepayments?|biological assets))?$`, 'i').test(l)
     || (ppe.test(l) && /^(purchases?|acquisitions?|payments? for)( of)?:?$/i.test(heading.trim()))
     || (/^mineral propert(y|ies),? plant,? and equipment$/i.test(l) && /^(cash flows? (from|used in) )?investing activities:?$/i.test(clean(heading)))) return 'capex'; // TSM: 'Acquisitions of:' / 'Property, plant and equipment'
@@ -540,6 +551,10 @@ export function extract(html, { fyeMonth = 12, ccy = null } = {}) {
     // (and the parent company's own statements, headed 'Parent Company' with no consolidated column: the same telecom prints them before
     // its consolidated ones since it has subsidiaries, revenue 7,007,333 against the group's 7,069,367 for 3Q26)
     if (hdr.flat().some((c) => /^(parent company|individual)$/i.test(c.t.trim())) && !hdr.flat().some((c) => /\bconsolidated\b/i.test(c.t))) continue;
+    // (POST-HOC 2026-12-07) the summarised figures of the issuer and guarantors of registered debt (Regulation S-X 13-01), headed 'Obligor
+    // Group': a gold miner's interim report prints its 'Loss for the period (95)' for six months whose group profit was 1,348, and it won
+    // where the report's key statistics print no profit line
+    if (hdr.flat().some((c) => /\b(obligor|(non-)?guarantor)s?\b/i.test(c.t))) { last = null; continue; }
     // one segment's table (POST-HOC 2026-12-06): its header names the segment, or the sentence above says it holds that segment's figures
     if ((SEGMENT_TITLE.test(hdr.flat().map((c) => c.t).join(' ')) || SEGMENT_OF.test(titleOf(tb.pre))) && !STATEMENT_TITLE.test(title)) { last = null; continue; }
     const over = headerOver(cont ? prev.tb : tb, hdr);
@@ -616,6 +631,7 @@ export function extract(html, { fyeMonth = 12, ccy = null } = {}) {
     // table with no labelled one; `inOps` = under an operating-activities heading (sub-headings such as 'Adjustments for:' keep it)
     const body = tb.rows.slice(first).map(rowValues), hasOcf = body.some((x) => x.label && x.vals.length && concept('', x.label) === 'ocf'); // (a label-only 'Cash Flows from Operating Activities' is the heading)
     let inOps = false;
+    const ownDiluted = body.some((x) => x.label && x.vals.length && concept('', x.label) === 'shares_diluted');
     for (const [ri, r] of tb.rows.slice(first).entries()) {
       const { label, vals } = body[ri];
       if (label && !vals.length) inOps = /operating activities/i.test(label) || (inOps && !/investing|financing/i.test(label));
@@ -631,7 +647,10 @@ export function extract(html, { fyeMonth = 12, ccy = null } = {}) {
       // (POST-HOC 2026-12-02: 'Weighted number of outstanding shares', no 'average': a shoe maker's two-class reconciliation)
       // (POST-HOC 2026-12-06, fifth round: 'Weighted average number of shares issued (thousands)' in a note table whose only EPS line is
       // 'Diluted earnings per share (in R$)' is the diluted count: a Brazilian telecom's note 33 (b), its basic count in (a)'s own table)
-      const c = concept(heading, label) ?? (/^weighted (average )?(number of )?(outstanding )?(ordinary |common )?shares( outstanding| issued)?( \((in )?(thousands|millions)\))?$/i.test(clean(label)) ? (/^diluted\b/i.test(prevLabel) || onlyDiluted ? 'shares_diluted' : 'shares_basic') : null)
+      // (POST-HOC 2026-12-07) never where the table prints a diluted count of its own: a gold miner's note, 'Diluted headline earnings per
+      // ordinary share' then 'Number of shares' / 'Weighted average number of ordinary shares 509,353,643' / 'Dilutive weighted average
+      // number of ordinary shares 510,446,777', had its basic count read as the diluted one
+      const c = concept(heading, label) ?? (/^weighted (average )?(number of )?(outstanding )?(ordinary |common )?shares( outstanding| issued)?( \((in )?(thousands|millions)\))?$/i.test(clean(label)) ? ((/^diluted\b/i.test(prevLabel) || onlyDiluted) && !ownDiluted ? 'shares_diluted' : 'shares_basic') : null)
         ?? (nextLabelled && !nextLabelled.vals.length && /investing activities/i.test(nextLabelled.label) ? 'ocf' : null);
       prevLabel = label;
       // (POST-HOC 2026-12-06, sixth round) the discontinued section ends at its total ('Loss from discontinued operations'): the

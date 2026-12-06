@@ -134,8 +134,8 @@ const DOCS = {
 };
 // (POST-HOC 2026-12-02, fourth round) three companies whose golden figures need the annual XBRL and the 6-K balance sheets: checked by
 // the run itself (foreign-statements.js writes golden-foreign.json) and on their quoted rows by test/sec-foreign-round4.test.js
-const RUN_ONLY = ['GRAB', 'DLO', 'ONON', 'DNN', 'TIMB', 'FUFU', 'BP', 'VIST', 'RIO', 'GFS', 'EQX', 'ALM', 'WIX', 'BIDU', 'AEM', 'AGI', 'CSIQ', 'NBIS', 'NXE', 'VNET', 'GDS', 'STNE']; // (POST-HOC 2026-12-06, fifth round: DNN to VIST, read by hand; their rows in test/sec-foreign-round5.test.js; sixth round: RIO to WIX, their rows in test/sec-foreign-round6.test.js; the 6-K capex round: BIDU to STNE, their rows in test/sec-foreign-capex.test.js)
-test('golden fixture: thirty-three companies, every value with its document and line', () => {
+const RUN_ONLY = ['GRAB', 'DLO', 'ONON', 'DNN', 'TIMB', 'FUFU', 'BP', 'VIST', 'RIO', 'GFS', 'EQX', 'ALM', 'WIX', 'BIDU', 'AEM', 'AGI', 'CSIQ', 'NBIS', 'NXE', 'VNET', 'GDS', 'STNE', 'AU']; // (POST-HOC 2026-12-06, fifth round: DNN to VIST, read by hand; their rows in test/sec-foreign-round5.test.js; sixth round: RIO to WIX, their rows in test/sec-foreign-round6.test.js; the 6-K capex round: BIDU to STNE, their rows in test/sec-foreign-capex.test.js; seventh round, 2026-12-07: AU, its rows in test/sec-foreign-round7.test.js)
+test('golden fixture: thirty-four companies, every value with its document and line', () => {
   assert.deepEqual(Object.keys(golden).sort(), [...Object.keys(DOCS), ...RUN_ONLY].sort());
   for (const [t, g] of Object.entries(golden)) for (const v of g.values) assert.match(v.where, /\S/, `${t} ${v.field}`);
 });
