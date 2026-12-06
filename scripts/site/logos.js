@@ -7,6 +7,10 @@
 // 2026-12-01: 186 stocks with no name match got TradingView's own logo id (screener column `logoid`, read per symbol
 // with mcp-tv-get-symbol-data-batch; each file checked to answer 200 with an SVG). Those entries outrank a name match,
 // so a re-run passes the current map and only the stocks without an entry are tried by name.
+// POST-HOC 2026-12-06: the 6 Dec run wrote { built, m } only, so azlogo/map lost `rejected` (logos checked by eye as
+// another company's: DJT, KDK, SKHY, SUPN, OKLO, XXI) and `tvAt`/`tvSrc`, and a symbol under `rejected` was tried by
+// name again. Now a re-run keeps every other field of the current map and never tries a rejected symbol. The 168 name
+// matches of that run were checked: each equals TradingView's own logo id for the symbol, and none looked wrong by eye.
 // Usage: NODE_USE_ENV_PROXY=1 node scripts/site/logos.js <computed.json> [<current azlogo map.json>] > <scratchpad>/azlogo-map.json
 // The output ({ m: { 'NYSE:ORCL': 'oracle', ... } }) names the owner's stocks: it goes into the stocks database as
 // document azlogo/map, never into the repository.
@@ -19,11 +23,12 @@ export const candidates = (name) => {
   return [...new Set([slug(base.replace(SUFFIX, ' ')), slug(base)].filter(Boolean))]
 }
 // the quoted stocks still to try by name: an entry already in the map (TradingView's own id, or an earlier match) stays
-export const pending = (stocks, m) => stocks.filter((s) => s.q?.description && !m[s.sym])
+export const pending = (stocks, m, rejected = {}) => stocks.filter((s) => s.q?.description && !m[s.sym] && !rejected[s.sym])
 
 if (process.argv[1]?.endsWith('logos.js')) {
   const c = JSON.parse(readFileSync(process.argv[2], 'utf8'))
-  const m = process.argv[3] ? { ...JSON.parse(readFileSync(process.argv[3], 'utf8')).m } : {}, stocks = pending(c.stocks, m)
+  const cur = process.argv[3] ? JSON.parse(readFileSync(process.argv[3], 'utf8')) : {}
+  const m = { ...cur.m }, stocks = pending(c.stocks, m, cur.rejected)
   for (let i = 0; i < stocks.length; i += 12) {
     await Promise.all(stocks.slice(i, i + 12).map(async (s) => {
       for (const k of candidates(s.q.description)) {
@@ -33,5 +38,5 @@ if (process.argv[1]?.endsWith('logos.js')) {
     }))
   }
   process.stderr.write(`${Object.keys(m).length} stocks have a logo (${stocks.length} tried by name)\n`)
-  console.log(JSON.stringify({ built: new Date().toISOString(), m }))
+  console.log(JSON.stringify({ ...cur, built: new Date().toISOString(), m }))
 }
