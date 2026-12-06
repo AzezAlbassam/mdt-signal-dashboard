@@ -35,6 +35,21 @@ jobs:
         run: |
           node --test test/site.test.js
           node scripts/site/build.js site/public
+      - name: Add the options liquidity page
+        # The options page (options.html and its engine) lives on main, its sealed data on the options-data branch,
+        # both kept by the options session. It is served at /options.html beside the site; its data stays sealed and
+        # opens with its own passphrase. A failed fetch fails the deploy, so the live site keeps the page it has.
+        run: |
+          for i in 1 2 3; do
+            if git fetch --depth=1 origin +refs/heads/main:refs/remotes/origin/main +refs/heads/options-data:refs/remotes/origin/options-data; then
+              git archive origin/main options.html options/engine.js | tar -x -C site/public
+              mkdir -p site/public/data/options && git archive origin/options-data | tar -x -C site/public/data/options
+              rm -rf site/public/data/options/history
+              test -s site/public/options.html && test -s site/public/data/options/vault.json && exit 0
+            fi
+            sleep $((i * 10))
+          done
+          exit 1
       - name: Security rules for the owner only
         if: steps.setup.outputs.ready == 'yes'
         run: |
