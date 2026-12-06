@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(bash options/daily.sh *)",
+      "Bash(NODE_USE_ENV_PROXY=1 bash options/daily.sh *)"
+    ]
+  }
+}
