@@ -42,3 +42,15 @@ jobs:
           path: .
       - id: deployment
         uses: actions/deploy-pages@v4
+  # AzizValue (azizvalue.web.app/options.html) serves the same page and data; its deploy copies them from main and
+  # the options-data branch, so every deploy here, the daily data's included, is followed by one there.
+  azizvalue:
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Redeploy AzizValue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/azizvalue.yml/dispatches" -f ref=claude/tradingview-analysis-indicator-oc7eqv
