@@ -541,3 +541,10 @@ Steps (one heavy job at a time):
 - [ ] E6. $BPINFO record (incl. his eight dates since 2000 and whether 30 Mar 2026 signalled).
 - [ ] E7. Publish after his approval; daily update in the existing routine (cloud: FRED/TradingView after the US close;
       Mac: StockCharts symbols); odd or missing value -> not published, the owner warned.
+
+## Expected request: options page (the owner, 2026-12-06)
+
+The owner's separate "Options" session (branch `marketdata`) builds an options contracts and liquidity project. When it
+is finished, a request may arrive at any time to add it to the site as a page, so he can check a stock's options
+liquidity before buying. Nothing to do until it arrives. When it does, first ask that session what data it has and in
+what form, then plan the page here before building anything.
