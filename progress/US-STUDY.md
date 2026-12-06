@@ -21,7 +21,7 @@ Branch: `claude/tradingview-analysis-indicator-oc7eqv`. Protocol: `PROTOCOL-us.m
 - [x] Addendum 1 (PROTOCOL-addendum-1.md): watchlist group (46 tickers, separate report)
 - [x] Addendum 1: example win/loss charts per indicator (selection rule in §B)
 - [ ] Addendum 1: Pine script(s) + checked TradingView links per indicator
-- [ ] Study 3 Saudi: screener snapshot (market ksa), fetch, backtest, H1-SA, page
+- [x] Study 3 Saudi: DROPPED (2026-10-07, the owner: Saudi not needed; see the log below)
 
 - [x] Stage 1 (PROTOCOL-addendum-2.md / addendum 3): classify page-1 symbols via search-symbols → data/us/classify.jsonl, build universe, ingest, run
 - [ ] Stage 2: when screener answers, full ≥$2B snapshot → fetch the rest → H1b + combined
@@ -32,7 +32,8 @@ Branch: `claude/tradingview-analysis-indicator-oc7eqv`. Protocol: `PROTOCOL-us.m
 - [x] Study 4: confirm on odd-position US + study-1 crypto/Saudi
 
 - [x] Study 5 protocol (PROTOCOL-study5.md): long-swing entries, 624 strategies
-- [ ] Study 5: engine + tests, search, freeze shortlist, confirm, page
+- [x] Study 5: engine + tests, search, freeze shortlist, confirm, page (box ticked 2026-12-06: engine/study5.js,
+  reports/study5-shortlist.json, reports/study5-confirm.txt, page swing.html were all already in the repository)
 - (Saudi study 3 dropped — user not interested)
 
 - [x] Study 6 protocol (PROTOCOL-study6.md): open look-alikes of TBO / TBT Divergence (FLT, MOD), 20 tests
