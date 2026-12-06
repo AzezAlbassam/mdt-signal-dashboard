@@ -464,6 +464,9 @@ Done and deployed, each with its checks (npm test, azizvalue-check, Shariah pari
 - Quarter averages for 136 near-line companies: 84 stock and 4 fund verdicts settled, $SPUS now mixed-compliant (0ee97ee).
 - Foreign filers 62 -> 67 (sixth round, AZIZVALUE-SITE.md "SIXTH ROUND"): $RIO $GFS $EQX $ALM $WIX joined, read by hand and
   in the golden line; 39 left, each with its reason. Next: 6-K capex (the joiners have no DCF), $AU's H1 6-K.
+- Foreign filers 67 -> 70, 6-K capex (AZIZVALUE-SITE.md "6-K CAPEX ROUND"): capex and operating cash flow read from the 6-K
+  cash flows ($WIX $RIO $GFS $AEM and others have a DCF again), rules A and B, $STNE's EPS and $ORBS's counts; $NXE $VNET $GDS
+  joined. Next: $AU's H1 6-K; unlabelled OCF totals ($EQX, $ERO).
 Left: 24 quarter averages (next quota day); recent-bars refresh moved to Mon 06:23 UTC; A8 to Tue 13:47 UTC; Pine tests
 today 09:17 UTC; Saudi market values (TradingView and FMP refuse: next week with the Saudi work); B9; the Fable review
 of the whole site (the owner switches the model; prompt in the disabled scheduled task "Sunday review of the whole site").

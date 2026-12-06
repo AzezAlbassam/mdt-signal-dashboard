@@ -425,7 +425,7 @@ threshold or reason is written a second time in `scripts/site/` or in the templa
    the foreign filers (20-F/40-F/6-K, since 2026-12-01), ALWAYS, on the same folder, after the US loader:
    `node scripts/sec/foreign-statements.js <scratchpad>/secstmt/out-6 <scratchpad>/secstmt/cache` (SEC_USER_AGENT;
    FRED's daily rates; about 30 minutes from an empty cache, a few minutes from the cache). It must end with
-   "golden: TSM 7/7, ASML 8/8, BABA 7/7, NVO 8/8, SPOT 9/9, GLOB 2/2, DQ 4/4, HIMX 3/3, SKM 3/3, PBR 5/5, B 4/4, GRAB 11/11, DLO 8/8, ONON 8/8, DNN 6/6, TIMB 6/6, FUFU 6/6, BP 6/6, VIST 4/4, RIO 6/6, GFS 7/7, EQX 7/7, ALM 7/7, WIX 7/7" (the hand-read figures of
+   "golden: TSM 7/7, ASML 8/8, BABA 7/7, NVO 8/8, SPOT 9/9, GLOB 2/2, DQ 4/4, HIMX 3/3, SKM 3/3, PBR 5/5, B 4/4, GRAB 11/11, DLO 8/8, ONON 8/8, DNN 6/6, TIMB 6/6, FUFU 6/6, BP 6/6, VIST 4/4, RIO 8/8, GFS 10/10, EQX 7/7, ALM 7/7, WIX 9/9, BIDU 3/3, AEM 3/3, AGI 3/3, CSIQ 3/3, NBIS 3/3, NXE 4/4, VNET 5/5, GDS 5/5, STNE 6/6" (the hand-read figures of
    test/fixtures/sec-foreign/golden-statements.json); a golden miss: stop and report, and delete the foreign files from
    `<out>/stocks` (`<out>/foreign.json` lists them under `site: true`) so the site keeps TradingView's saves for them.
    The golden line does NOT catch a timeout: a FRED or SEC fetch that fails for one company is kept as that company's
@@ -733,6 +733,27 @@ filing, a decided definition, or a value missing in the SEC data that the page n
   renewables partnership's EPS per LP unit; Klarna's image release; ZenaTech's and Toyo's inconsistent prints); 6 with revenue or net
   income missing (Nokia's one-cell statements, SK hynix with no annual report yet, Lufax, three small ones); 3 refused (Bitdeer, Bullish,
   Suncor); Kaspi (tenge).
+  6-K CAPEX ROUND, 2026-12-06 (`scripts/sec/foreign-statements.js` header items 45-52, statements.js `countBounds`, tests in
+  `test/sec-foreign-capex.test.js` from trimmed real filings, each failing on the code before; BIDU, AEM, AGI, CSIQ, NBIS, NXE, VNET,
+  GDS and STNE added to the golden fixture and WIX, GFS and RIO given their cash-flow lines, read by hand): 70 of the 106 on their SEC
+  statements (67 before; joined $NXE and $VNET by rule A, $GDS by 'available to ... ordinary shareholders'), own folder
+  `<scratchpad>/secstmt/out-fcf` (a copy of out-6), built as build-fcf1206. The 6-K investing lines are read (PP&E under the miners',
+  shippers' and makers' names, PP&E and intangibles in one line = PaymentsToAcquireProductiveAssets, capitalised software), so a
+  12-month free cash flow now exists for Wix, GlobalFoundries, Rio Tinto (halves), Agnico Eagle, Alamos, Pan American, Vale, Petrobras,
+  Vista, Nomad, Opera, Frontline, Canadian Solar, Nebius, Baidu (its company column, no longer 'Baidu excl. iQIYI') and more. A quarter
+  worked out by subtraction is refused when its capex is not positive or the annual report's figure is another line than the 6-K's
+  (Daqo's Q4 2025: 173.0 in the 20-F, 179.5 on the 6-K; its TTM free cash flow is empty with that reason). Rule A (owner informed):
+  a printed diluted EPS stands when printed alike twice and a fair-value gain or preferred dividends explain its gap. Rule B: Q1 = H1 -
+  Q2 before the first annual report (SK hynix gains Q1 2026 but stays off: no Q4 2025 EPS). StoneCo: 'Numerator of diluted EPS'
+  372,981 was read as an EPS, and its Q1 2025 notes head Q1 2025/2024 figures '2024 | 2023' (Q1 2023's net income is 226,639, its own
+  statement's). ORBS (US filer): its 10-K of 2025-04-15 re-filed the 2023 count and EPS unadjusted for the 1-for-5 reverse split of
+  2024, so Q4 2022/2023 counts worked out by subtraction were -5.8M and 10.0M: refused now (the filer's inconsistency; its FY 2023
+  EPS -23.63 stays on the pre-split basis, as filed). Aziz Value moves: $AEM +13.0%, $WIX +11.4% (DCF back), $PAAS +5.4%, $NOMD +4.5%,
+  $BP +3.8%, $OPRA +1.5%; $AGI -8.0% (its DCF now in, 23.62); $STNE -5.6% (intangibles in its capex); joiners $GDS -8.6%, $VNET +5.4%.
+  Rio Tinto and GlobalFoundries get their DCF back (69.62 and 6.69) but their Aziz Value does not move: the heavy/cyclical profile
+  gives DCF no weight, and GlobalFoundries' value is set by its widely spread methods. Still no capex: companies whose 6-K nets
+  proceeds (JD, Tower), mixes in investments (ZIM), prints an FCF bridge with exclusions (Alibaba) or no investing lines (PDD, Qifu,
+  Kanzhun, Sea, GDS's 'land use rights'); Equinox and Ero print their operating cash flow total unlabelled (not read).
   CAPEX, ONE RULE (POST-HOC 2026-12-06, scripts/sec/statements.js header, test/sec-capex-1206.test.js): purchases of intangible
   assets are capex for EVERY filer, beside PP&E and software, each line its own. Before, only the foreign reader counted them (and
   only the first of software and intangibles); a US filer's never: a CDN company's 'Capitalized internal-use software' tagged as
