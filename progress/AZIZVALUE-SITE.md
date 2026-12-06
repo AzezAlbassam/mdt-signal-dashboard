@@ -1008,3 +1008,7 @@ written before their first run on the list; tests `test/site-card.test.js`; brow
   2008), most May 2010 (fiscal 2009), the rest May 2011 or later; each card and P/E bar names its start and the reason.
   Not 2000: no structured statements reach before fiscal 2008 (the SEC's XBRL) or 2010 (TradingView's saves). pages/
   sector-pe.json and the stocks page are unchanged. Re-run it when out-N changes.
+- Size: every SEC quarter of every stock (`qs`, 5 significant digits) brings the largest details document to 853 KB on
+  6 Dec (upload.js refuses over 900 KB). If more stocks push a bucket over, drop `qs` quarters older than 10 years first.
+- First build (6 Dec, 981 stocks, the merged reader fixes of 8999c34): npm test 1,136; azizvalue-check 424 ok (1280 and
+  390px); Shariah parity "No difference"; golden 30/30, the foreign golden line in full, reader errors 0.
