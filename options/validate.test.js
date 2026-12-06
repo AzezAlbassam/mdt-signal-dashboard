@@ -35,6 +35,15 @@ test('bid above ask is caught', () => {
   assert.ok(auditSnapshot(s, e).errors.some((m) => m.includes('bid 10.5 > ask 10')))
 })
 
+test('a closing quote crossed by a cent is a stale side, not broken data (it is not sized either way)', () => {
+  const s = snap()
+  s.rows[0][4] = s.rows[0][5] + 0.01
+  assert.deepEqual(auditSnapshot(s, entryFor(s)).errors, [])
+  const many = snap(Array.from({ length: 6 }, () => rows()[0].slice()))
+  for (const r of many.rows) r[4] = r[5] + 0.01
+  assert.ok(auditSnapshot(many, entryFor(many)).errors.some((m) => m.includes('6 of 6 quotes')))
+})
+
 test('a published capacity that does not follow from the data is caught', () => {
   const s = snap(); const e = entryFor(s)
   e.caps.C[2] += 1

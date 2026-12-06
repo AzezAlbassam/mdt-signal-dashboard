@@ -78,6 +78,7 @@ export function auditSnapshot(snap, entry, history) {
   if (!(snap.price > 0)) err(`underlying price missing (${snap.price})`)
 
   const contracts = []
+  let crossed = 0
   for (const r of snap.rows) {
     const c = {
       sym: r[ci.sym], expiry: snap.expiries[r[ci.exp]], type: r[ci.type], strike: r[ci.strike], bid: r[ci.bid], ask: r[ci.ask],
@@ -91,7 +92,12 @@ export function auditSnapshot(snap, entry, history) {
     for (const k of ['bid', 'ask', 'bidSize', 'volume', 'oi', 'adv']) {
       if (!Number.isFinite(c[k]) || c[k] < 0) err(`${c.sym}: ${k} = ${c[k]}`)
     }
-    if (c.bid > 0 && c.ask > 0 && c.bid > c.ask) err(`${c.sym}: bid ${c.bid} > ask ${c.ask}`)
+    // A closing quote crossed by a tick or two is a stale side, and is never sized (no mid): 5 of
+    // 520,793 contracts on 2026-12-03. Crossed by more, or many of them, is broken data.
+    if (c.bid > 0 && c.ask > 0 && c.bid > c.ask) {
+      crossed += 1
+      if (c.bid - c.ask > Math.max(0.03 * c.ask, 0.10) + E) err(`${c.sym}: bid ${c.bid} > ask ${c.ask}`)
+    }
     if (c.delta != null && (Math.abs(c.delta) > 1 || (c.type === 'C' && c.delta < -1e-9) || (c.type === 'P' && c.delta > 1e-9))) err(`${c.sym}: delta ${c.delta} for a ${c.type}`)
     if (c.sessions > (snap.historySessions ?? 0)) err(`${c.sym}: ${c.sessions} sessions but history has ${snap.historySessions}`)
     if (history) {
@@ -105,6 +111,8 @@ export function auditSnapshot(snap, entry, history) {
       err(`${c.sym}: engine says ${eng.capContracts} (${eng.grade}), check says ${mine.contracts} (${mine.grade})`)
     }
   }
+
+  if (crossed >= 5 && crossed > 0.01 * contracts.length) err(`${crossed} of ${contracts.length} quotes have the bid above the ask`)
 
   if (entry?.caps) {
     for (const type of ['C', 'P']) {
