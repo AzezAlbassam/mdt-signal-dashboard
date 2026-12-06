@@ -518,14 +518,17 @@ Corrections to the spec (2026-12-06, before any data is read):
    button.
 
 Steps (one heavy job at a time):
-- [ ] E0. Write and commit PROTOCOL-MARKET-SIGNALS.md (rules, success, overlap, alternatives, validation tolerances).
-- [ ] E1. Cloud data: FRED T10Y3M, FEDFUNDS, USREC, SP500; TradingView daily $SPX, SPY, XLK, $BKX (call count logged).
-- [ ] E2. Validation table against his printed numbers (tolerance 1% or the nearest printed decimal): curve 20 Feb 2026
+- [x] E0. (2026-12-06, commit a5c32fd) Write and commit PROTOCOL-MARKET-SIGNALS.md (rules, success, overlap, alternatives, validation tolerances).
+- [x] E1. (2026-12-06; 9 TradingView calls: $SPX 1931+, SPY 1993+, XLK 1998+, NASDAQ:BKX 1995+ saved) Cloud data: FRED T10Y3M, FEDFUNDS, USREC, SP500; TradingView daily $SPX, SPY, XLK, $BKX (call count logged).
+- [x] E2. (2026-12-06: all pass except $BPINFO, not yet; curve FRED T10Y3M 0.39 vs 0.40, DGS10-DTB3 0.48 fails;
+      SPY BBW 18 Feb 2025 = 2.3873 with the population SD, his line 2.38727) Validation table against his printed numbers (tolerance 1% or the nearest printed decimal): curve 20 Feb 2026
       0.40 (O 0.36 H 0.42 L 0.33); $SPX 4 Apr 2025 5074.08 and ROC -5.97%; $BKX 4 Apr 2025 104.27; XLK 4 Apr 2025 182.37;
       SPY BBW near 19 Feb 2025 about 2.39, the lowest since 2021; $BPINFO 4 Apr 2025 7.04 (after the StockCharts data).
       An indicator that fails is not published; the reason goes to the owner.
-- [ ] E3. Track records for E1, E2, E4, E5 (every signal; two independent computations must agree).
-- [ ] E4. Design mock-up of the indicators page; screenshot to the owner for approval BEFORE publishing.
+- [x] E3. (2026-12-06: JS and Python agree exactly; E1 2/2 + 1 pending, no signal before 1990 or 2020 under his rule;
+      E2 1/3; E4 7/12 + 1 pending (base 77.5%); E5 26/60 (base 61.3%)) Track records for E1, E2, E4, E5 (every signal; two independent computations must agree).
+- [ ] E4. (2026-12-06: mock-up built from the computed data in the scratchpad, 1280 and 390 px; waits for his approval)
+      Design mock-up of the indicators page; screenshot to the owner for approval BEFORE publishing.
 - [ ] E5. The owner: StockCharts history for $BPINFO (and $BKX, $UST10Y, $UST3M for the cross-check); the new Mac prompt.
 - [ ] E6. $BPINFO record (incl. his eight dates since 2000 and whether 30 Mar 2026 signalled).
 - [ ] E7. Publish after his approval; daily update in the existing routine (cloud: FRED/TradingView after the US close;
