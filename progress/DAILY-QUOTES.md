@@ -68,6 +68,9 @@ A quote of a newer `qsnap` save (the stocks page opened by the owner) wins over 
 newer than the stock's saved quote is laid over it, so the saved fundamentals stay and the ratios are moved to the new
 close by the page's own `freshQuote`.
 
+Not available (6 Dec 2026, one call tried): the batch answers no market value or share count for Tadawul
+(`market_cap_basic`, `total_shares_outstanding`: "cannot be offered within TradingView"), so the columns stay prices only.
+
 ## First run, 2026-12-01 (16:40-16:50 UTC; 23 TradingView calls: 2 reference, 6 Tadawul, 15 US)
 
 - Tadawul: session 2026-12-01 (closed), 271 of 271 stored as `azq/2026-12-01-sa`: the Saudi stocks' first prices.

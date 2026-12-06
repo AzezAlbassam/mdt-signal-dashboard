@@ -52,6 +52,24 @@
 //   that TradingView has adjusted a split since, pxDue), the series is left as it is and the stock is reported (`basis`):
 //   the page's next price call fetches it again. Found on the first run: one November split (a forming bar of 1037.40
 //   against a close of 89.83) and three reverse splits among the bars added.
+// POST-HOC 2026-12-06 (split basis; the review of that day): a saved quote's share count and per-share figures can stay
+// on the basis before a split long after its close is on the new one. A flash-memory maker's 8-for-1 forward split (8-K
+// of 19 Nov 2026): TradingView's answer saved on 2 Dec carried a post-split close (93.87) and a split-adjusted 52-week
+// range beside 142.3M shares, an EPS of 124.745 and a 1-year target of 2,168.8, all pre-split; freshQuote priced its
+// market value on 142.3M shares ($14.6B for about $117B) while the SEC statements were on 1,232M, and its Aziz Value
+// came out 21 times the price. Nothing put the saved quote on the basis of the SEC split ledger. splitBasis, in
+// compute.cjs after the SEC statements are read, for each saved quote (every qsnap row, the daily-quote overlay too):
+// - the splits it may predate: those of the stock's SEC split ledger (statements.js detectSplits and the 8-K splits of
+//   withAnnounced) dated after the quarter end its figures are of (fiscal_period_end_fq; else its own time); f = the
+//   product of their ratios;
+// - it is on the old basis when its share count (total_shares_outstanding) times f is within 25% of the SEC's latest
+//   diluted share count (already on today's basis through the ledger) and nearer to it than the count itself; a quote
+//   TradingView already moved to the new basis is left as it is (of the 14 ledger splits since June 2026 on 6 Dec, 13);
+// - then: the share count x f; every per-share figure (EPS, its forecasts, the analysts' targets, the next dividend) / f;
+//   ratios and dollar figures (P/E, market value at its own ratio price) as they are; the close, its change and the
+//   52-week range / f too only for the splits dated after the quote's own time (a quote of before the split).
+//   ponytail: a split is dated by its 8-K or first filing on the new basis, not by its first trading day on it; a close
+//   saved between the two would stay on the old basis (the daily quotes give a close after it within a session).
 import fs from 'node:fs'
 import path from 'node:path'
 import { tradingDays } from './pring.js'
@@ -108,6 +126,29 @@ export function layQuotes(store) {
   for (const k of Object.keys(store)) if (k.startsWith('azq/')) delete store[k]
   if (Object.keys(best).length) store['qsnap/azq'] = { rows: Object.fromEntries(Object.values(best).map((v) => [v.sym.replace(/[^A-Za-z0-9_-]/g, '_'), v])) }
   return store
+}
+
+// ---- a saved quote on the split ledger's basis (POST-HOC 2026-12-06, header "split basis")
+const PER_SHARE = ['earnings_per_share_diluted_ttm', 'earnings_per_share_fq', 'earnings_per_share_fy', 'earnings_per_share_forecast_fq', 'earnings_per_share_forecast_next_fq',
+  'earnings_per_share_forecast_next_fy', 'price_target_1y', 'price_target_high', 'price_target_low', 'dividend_amount_upcoming']
+const PRICES = ['close', 'change_abs', 'price_52_week_high', 'price_52_week_low']
+/** compute.cjs, after applyStatements: `sec` = { sym: { splits: [{ ratio, date }], shares } }. Changes `store` in place;
+ *  returns [{ sym, f, prices }] for each saved row put on today's basis. */
+export function splitBasis(store, sec) {
+  const out = [], pos = (x) => Number.isFinite(x) && x > 0, prod = (xs) => xs.reduce((f, x) => f * x.ratio, 1)
+  for (const [k, d] of Object.entries(store)) if (k.startsWith('qsnap/')) for (const v of Object.values(d.rows ?? {})) {
+    const L = sec[v?.sym], r = v?.row, t = r?.total_shares_outstanding
+    if (!L?.splits?.length || !pos(L.shares) || !pos(t)) continue
+    const from = pos(r.fiscal_period_end_fq) ? r.fiscal_period_end_fq * 1000 : v.at, after = L.splits.filter((x) => Date.parse(x.date) > from), f = prod(after)
+    const off = (n) => Math.abs(Math.log(n / L.shares))
+    if (f === 1 || !(off(t * f) < off(t) && Math.abs((t * f) / L.shares - 1) <= 0.25)) continue
+    const fp = prod(after.filter((x) => Date.parse(x.date) > v.at)), row = { ...r, total_shares_outstanding: t * f }
+    for (const c of PER_SHARE) if (Number.isFinite(r[c])) row[c] = r[c] / f
+    if (fp !== 1) for (const c of PRICES) if (Number.isFinite(r[c])) row[c] = r[c] / fp
+    v.row = row
+    out.push({ sym: v.sym, f, prices: fp })
+  }
+  return out
 }
 
 // ---- month bars from the month's last session (POST-HOC 2026-12-01, header)

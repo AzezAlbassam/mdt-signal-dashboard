@@ -49,6 +49,8 @@ require('./quotes.js').layQuotes(store)
 // the SEC statements in place of TradingView's (scripts/site/shadow.js); `none`: TradingView's saved statements throughout
 const SHADOW = STATEMENTS && STATEMENTS !== 'none' ? require('./shadow.js').applyStatements(store, STATEMENTS) : null
 if (SHADOW) console.error(`statements: SEC for ${SHADOW.syms.length} stocks (${STATEMENTS}), TradingView's saves for the rest`)
+// POST-HOC 2026-12-06 (quotes.js header "split basis"): a saved quote still on the basis before a split of the SEC ledger
+if (SHADOW) { const r = require('./quotes.js').splitBasis(store, SHADOW.basis); console.error(`split basis: ${r.length} saved quotes put on today's basis${r.length ? ` (${r.map((x) => `${x.sym} x${+x.f.toFixed(4)}${x.prices !== 1 ? ', its close too' : ''}`).join('; ')})` : ''}`) }
 else if (STATEMENTS === 'none') console.error("statements: TradingView's saves for every stock (--statements none)")
 const OVERLAY = SHADOW ? require('./shadow.js').overlayQuote.toString() : null
 let html = fs.readFileSync(root + 'pages/stocks.html', 'utf8')
@@ -232,7 +234,7 @@ html = html.replace(HOOK, () => '  window.__az = { state, compute, putQuote, wea
   // each US company's latest balance sheet at the SEC (documents aztang/b00 … b31; scripts/site/tangible.js)
   const tang = {}
   for (const k of Object.keys(store).filter((x) => x.startsWith('aztang/'))) Object.assign(tang, store[k].rows ?? {})
-  for (const s of out.stocks) s.tangFacts = tang[s.sym] ?? null
+  for (const s of out.stocks) s.tangFacts = require('./tangible.js').sharesOnToday(tang[s.sym] ?? null, SHADOW?.basis?.[s.sym]?.splits) // POST-HOC 2026-12-06: on the split ledger's basis
   // each stock's logo on TradingView's logo server (document azlogo/map, written by scripts/site/logos.js)
   { const m = store['azlogo/map']?.m ?? {}; for (const s of out.stocks) s.logo = m[s.sym] ?? null }
   // StockCharts' Pring Bottom Fisher, day by day (documents azpring/y<year> and azpring/meta; scripts/site/pring.js): the Market page

@@ -248,9 +248,10 @@ export function overlayQuote(q, o) {
 }
 
 /** Puts the SEC statements of <dir>/stocks into the export `store` (compute.cjs); returns { syms, ttm: { sym: o },
- *  info: { sym: secInfo }, qall: { sym: { labels, ends, rev, eps } } (every quarter, for the stock card) }. */
+ *  info: { sym: secInfo }, qall: { sym: { labels, ends, rev, eps } } (every quarter, for the stock card),
+ *  basis: { sym: { splits, shares } } (quotes.js splitBasis) }. */
 export function applyStatements(store, dir) {
-  const syms = [], ttm = {}, info = {}, qall = {}
+  const syms = [], ttm = {}, info = {}, qall = {}, basis = {}
   for (const f of fs.readdirSync(path.join(dir, 'stocks')).filter((x) => x.endsWith('.json'))) {
     const sec = JSON.parse(fs.readFileSync(path.join(dir, 'stocks', f), 'utf8')), sym = sec.sym
     if (!sym || !sec.fin || !sec.fq) continue
@@ -260,7 +261,10 @@ export function applyStatements(store, dir) {
     info[sym] = secInfo(sec)
     // POST-HOC 2026-12-06 (the stock card's quarterly chart, card.js K3): every SEC quarter, not only the saved window
     if (!isHalf(sec)) { const h = shape(sec.fq, sec.fq.labels.map((_, i) => i), debtFree(sec)); qall[sym] = { labels: h.labels, ends: sec.fq.ends, rev: h.series.revenue.map(val), eps: h.series.eps.map(val) } }
+    // POST-HOC 2026-12-06 (quotes.js header "split basis"): the split ledger and the latest diluted share count, on today's basis
+    const sh = [sec.fq, sec.fin].map((x) => (x?.series?.diluted_shares ?? []).map(val).filter((v) => v > 0).at(-1)).find((v) => v > 0) ?? null
+    if (sec.splits?.length) basis[sym] = { splits: sec.splits, shares: sh }
     syms.push(sym)
   }
-  return { syms, ttm, info, qall }
+  return { syms, ttm, info, qall, basis }
 }
