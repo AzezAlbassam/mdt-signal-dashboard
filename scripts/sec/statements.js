@@ -306,7 +306,9 @@
 //                 reinvestment that keeps the business running: a capitalised development cost or licence leaves cash from
 //                 operations exactly as a machine does, and a company that capitalises the work would otherwise look richer than
 //                 one that expenses it (the owner's reason for software).
-//   NOT capex     the line where the company's own label names a business acquisition (intangiblesWhyNot: 'Acquisitions, net of
+//   NOT capex     emission allowances and energy credits bought to be surrendered (a power producer's 'Purchases of environmental
+//                 allowances', 1,189 million for 2025: used up in operating, as fuel is, not a long-lived asset); and
+//                 the line where the company's own label names a business acquisition (intangiblesWhyNot: 'Acquisitions, net of
 //                 cash acquired', a chip-design software company's 16,681,257 thousand for FY2025, 10-K 0000883241-25-000028), and
 //                 at a company that tags crypto assets (CryptoAsset*): its intangible purchases are digital assets held as
 //                 investments (a bitcoin treasury's 22,072,759,000 for 2024).
@@ -891,7 +893,11 @@ const sumOf = (xs, derived) => ({ value: xs.reduce((a, x) => a + x.value, 0), st
 export function intangiblesWhyNot(labels) {
   const own = [].concat(labels ?? []).filter((l) => !/^payments? to acquire intangible assets$/i.test(l.trim()));
   const hit = own.find((l) => /net of cash acquired|\bbusiness(es)?\b|\bacquisitions?,? net\b|^acquisitions?$|^acquisition of [A-Z][\w.&-]*(['’]s)?$|digital assets?|crypto|bitcoin/i.test(l.trim()) && !/intangib|licen[cs]|spectrum|patent|software|rights?\b|IPR&D|intellectual|technology/i.test(l));
-  return hit ? `the company's own label for PaymentsToAcquireIntangibleAssets is '${hit}': a business acquisition, not capex` : null;
+  if (hit) return `the company's own label for PaymentsToAcquireIntangibleAssets is '${hit}': a business acquisition, not capex`;
+  // (emission allowances and renewable-energy credits bought to be surrendered for the year's output are used up in operating, as
+  // fuel is: a power producer's 'Purchases of environmental allowances', 1,189 million for 2025)
+  const used = own.find((l) => /\b(environmental|emissions?|carbon|renewable energy|REC)\b.*\b(allowances?|credits?|certificates?)\b|^(allowances?|emission credits?)$/i.test(l.trim()));
+  return used ? `the company's own label for PaymentsToAcquireIntangibleAssets is '${used}': allowances used up in operating, not a long-lived asset` : null;
 }
 export function derive(r, kind, { gains = null, streamer = null, intangibles = true } = {}) {
   const out = {};

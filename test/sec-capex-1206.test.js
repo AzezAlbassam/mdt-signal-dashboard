@@ -47,6 +47,9 @@ test('the company\'s own label decides: a business acquisition tagged as intangi
   assert.equal(intangiblesWhyNot(['Purchase of spectrum licenses', 'Purchases of spectrum licenses and other intangible assets, including deposits']), null);
   assert.equal(intangiblesWhyNot(['Acquisition of IPR&D assets']), null);
   assert.equal(intangiblesWhyNot(null), null);
+  // a power producer's 'Purchases of environmental allowances' (10-K 2025, 1,189 million): allowances surrendered each year for its
+  // emissions are used up in operating, as fuel is, not a long-lived asset
+  assert.match(intangiblesWhyNot(['Payments to Acquire Intangible Assets', 'Purchases of environmental allowances']), /used up/);
   const s = buildStatements(cfOf({ NetCashProvidedByUsedInOperatingActivities: 1e9, PaymentsToAcquirePropertyPlantAndEquipment: 169454e3, PaymentsToAcquireIntangibleAssets: 16681257e3 }), { intangibles: false });
   assert.equal(fy(s, 'capex').value, 169454e3);
 });
