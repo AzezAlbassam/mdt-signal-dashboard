@@ -795,6 +795,18 @@ filing, a decided definition, or a value missing in the SEC data that the page n
   TradingView's: open (ticker in the scratchpad, rioshares/). Not fixed here: $RIO's tangible-book panel used the 20-F
   cover's plc count alone (1,256.0M, so about 30% high on the live site); it is now withheld with its reason, and needs the cover
   reader (tangible.js coverOf) to add the Limited's 371,216,214 (tagged on rio:RioTintoLimitedMember) and a new aztang save.
+  FIXED the same day (POST-HOC, tangible.js header and readCover/groupCover, test/site-tangible-cover-dlc-1206.test.js on a trimmed
+  copy of its 20-F instance): when company facts' cover count fails the share check, the filing's own instance is read and a
+  co-registrant's count on the legal-entity axis is added when the filing tags no balance sheet of its own for it (one group, one
+  balance sheet: a dual listing; a utility's subsidiaries in a combined 10-K have their own and are not added); treasury and
+  depositary-share members never. IFRS's class axis stays unread: on three 20-F covers it holds warrants, preferred units and
+  preference shares beside the ordinary shares. $RIO by hand from the 20-F balance sheet: (62,203 - 2,949 goodwill - 5,227
+  intangibles) / 1,627.226528M = $33.20 a share (P/TB 2.42 at $80.27; the plc count alone gave $43.01). aztang re-run on the
+  whole list (own cover folder `<scratchpad>/tang-cover-1206`, read fresh) and saved: in the same filings only $RIO's count
+  changed; 22 stocks moved to a 10-Q/10-K filed since the 1 Dec save (counts from those covers), 10 stocks added to the list
+  since got their first row. Built as build-tb1206 (folder out-tb, export sdb-tang): only tangible-book panels, their two key
+  numbers and the P/TB sort moved; npm test 1,235, page check 504 ok, Shariah "No difference", golden 30/30 and the foreign
+  line in full, reader errors 0.
   The capex leftovers, each 6-K read: $EQX and $ERO print their operating cash flow total as an unlabelled row above the investing
   heading: now read (item 54); TTM free cash flow hand-checked: Equinox 390.150 + 236.842 + 203.449 + 278.278 - (267.080 + 184.842 +
   204.793 + 230.118) = $221.9M (Q4 2025 = its 40-F's 818,345 - the 9M 428,195), Ero 129.127 + 421.852 - (70.353 + 203.080) =
