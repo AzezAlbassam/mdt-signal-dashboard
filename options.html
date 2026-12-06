@@ -143,6 +143,7 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);font-si
   <a href="#mylist">قائمتي</a>
   <a href="#spread">دليل السبريد</a>
   <a href="#binance">شروط باينانس</a>
+  <a href="/" id="toAziz" lang="en" hidden>← AzizValue</a>
 </nav>
 
 <section id="tool">
@@ -279,6 +280,8 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);font-si
 import { contractMetrics, allocate, expirySummary, daysToExpiry, isMonthly, limitGuide, BUCKETS, expiriesInRange, candidates, nyDate, addDays, isTradingDay, advise, relativeValue } from './options/engine.js'
 
 const $ = (id) => document.getElementById(id)
+// the same page is also served inside AzizValue (azizvalue.web.app/options.html): a way back to it there
+if (/^azizvalue\./.test(location.hostname)) $('toAziz').hidden = false
 const money = (v) => '<bdi class="m">$' + Math.round(v).toLocaleString('en-US') + '</bdi>'
 const short$ = (v) => '<bdi>' + shortRaw(v) + '</bdi>'
 const shortRaw = (v) => v >= 1e6 ? '$' + (v / 1e6).toFixed(v >= 1e7 ? 0 : 1) + 'M' : v >= 1e3 ? '$' + Math.round(v / 1e3) + 'k' : '$' + Math.round(v)
