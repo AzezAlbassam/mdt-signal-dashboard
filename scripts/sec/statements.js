@@ -1146,8 +1146,8 @@ export function buildStatements(cf0, { sic = null, ipo = null, listed = null, ga
   // a company as listed; the prospectus years of its first 10-K's comparative columns are not used)
   // POST-HOC 2026-12-06 (C1, the outside check): a fiscal year ends on the day of the year (within 8 days) on which some 10-K
   // (a 20-F/40-F for the foreign reader) closes a 12-month period. Any other 12-month figure is a trailing-twelve-month
-  // figure at a quarter's end (an online retailer tags its trailing net income and cash flows in every 10-Q): before, each
-  // became a "fiscal year", 71 columns for 17 years, the last one ending on the latest quarter, which moved every
+  // figure at a quarter's end (some filers tag trailing net income and cash flows in every 10-Q): before, each
+  // became a "fiscal year" (one filer: 71 columns for 17 years), the last one ending on the latest quarter, which moved every
   // fiscal-year date the site reads from them (zones.js fyEnd). A company with no such 10-K period keeps every year.
   const fyEnds = tenKYearEnds(cf), fyDay = (end) => !fyEnds.length || fyEnds.some((e) => [-1, 0, 1].some((k) => Math.abs(span(`${+end.slice(0, 4) + k}${e.slice(4)}`, end)) < 8));
   const qRows = build('q'), yAll = build('y').filter((x) => fyDay(x.end)), yRows = listed ? yAll.filter((x) => x.end >= addDays(listed, -7)) : yAll;
