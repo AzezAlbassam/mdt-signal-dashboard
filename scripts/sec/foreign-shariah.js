@@ -182,7 +182,7 @@ function finLiabilitiesAreDebt(tbs) {
   })());
 }
 export function balanceSheets(html) {
-  const out = {}, lock = new Map(), soft = new Map(); // lock: the date's statement (a table with its rows); soft: a summary until one comes
+  const out = {}, lock = new Map(), soft = new Map(), lockGrand = new Map(); // lock: the date's statement (a table with its rows); soft: a summary until one comes
   let prev = null; // the balance sheet just read: {ends, scale, ccy, side, sid}
   const tbs = [...tables(html), ...textTables(html)], finDebt = finLiabilitiesAreDebt(tbs);
   for (const tb of tbs) {
@@ -239,7 +239,11 @@ export function balanceSheets(html) {
         o.ccy ??= ccy;
         if (group) {
           const k = `${end}|${group}`;
-          if (!lock.has(k) && detail[group] >= 3) { lock.set(k, sid); o.rows = o.rows.filter((x) => x.sid === sid || !(group === 'assets' ? ASSET_KINDS : LIAB_KINDS).has(x.kind)); }
+          // (POST-HOC 2026-12-06, sixth round) a table with the statement's grand total ('Total liabilities', 'Total assets') takes the date
+          // from one without it: a ride-hailing company's MD&A debt table ('Total current liabilities' of its convertible notes and bank
+          // loans, 1,766) came first in its interim report, once its '<td />' cells were read, before the statement's 'Loans and borrowings' 2,033
+          const grand = totals.some((t) => t === 'tl' || t === 'tle' || t === 'ta');
+          if (detail[group] >= 3 && (!lock.has(k) || (grand && !lockGrand.get(k) && lock.get(k) !== sid))) { lock.set(k, sid); lockGrand.set(k, grand); o.rows = o.rows.filter((x) => x.sid === sid || !(group === 'assets' ? ASSET_KINDS : LIAB_KINDS).has(x.kind)); }
           if (!lock.has(k)) soft.set(k, soft.get(k) ?? sid);
           if ((lock.get(k) ?? soft.get(k)) !== sid) continue;
         }

@@ -453,6 +453,8 @@ Done and deployed, each with its checks (npm test, azizvalue-check, Shariah pari
 - Added 6 stocks and 20 funds (6d067fa); logos checked, `rejected` restored (bc98301).
 - Stock card (rule K1 letter), Market-cap list, sector P/E cards from 2009-2010; rotation graph removed (af855b3).
 - Quarter averages for 136 near-line companies: 84 stock and 4 fund verdicts settled, $SPUS now mixed-compliant (0ee97ee).
+- Foreign filers 62 -> 67 (sixth round, AZIZVALUE-SITE.md "SIXTH ROUND"): $RIO $GFS $EQX $ALM $WIX joined, read by hand and
+  in the golden line; 39 left, each with its reason. Next: 6-K capex (the joiners have no DCF), $AU's H1 6-K.
 Left: 24 quarter averages (next quota day); recent-bars refresh moved to Mon 06:23 UTC; A8 to Tue 13:47 UTC; Pine tests
 today 09:17 UTC; Saudi market values (TradingView and FMP refuse: next week with the Saudi work); B9; the Fable review
 of the whole site (the owner switches the model; prompt in the disabled scheduled task "Sunday review of the whole site").

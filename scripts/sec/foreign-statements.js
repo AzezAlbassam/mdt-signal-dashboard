@@ -160,6 +160,22 @@
 //   38 headers     'Third quarter 2026', 'Nine months 2026' (an oil major's group income statement); a text layer's dot leaders and
 //                  the note numbers after them, a lone '$' between its figures, 'USD millions' before its dates and 'Whereof
 //                  attributable to:' (a payments company's interim report).
+//
+// POST-HOC 2026-12-06, sixth round (each with its test in test/sec-foreign-round6.test.js; out-6 again the before, 62 of 106 on):
+//   39 cells       (foreign.js tables) an empty cell written '<td />' or '<td colspan="3" />' (inline XBRL) is a cell, as in
+//                  programmes.js: it had swallowed the next cell and moved every figure one column (a miner's half, a foundry).
+//   40 rows        a 'Unit' column gives its row's unit ('M$', 'M'); a trailing cents mark ('406.3 c'); a bracket opened with the
+//                  currency in its own cell ('($ | 0.50 | )') is negative; 'Consolidated sales revenue'; 'attributable to the
+//                  Company's ordinary shareholders'; profit lines of the continuing or the discontinued operations alone are not
+//                  the net income, the discontinued section ending at its total.
+//   41 headers     durations that do not sit over their years ('Three Months Ended | Nine Months Ended' over four years) map to
+//                  the figures in order.
+//   42 halves      (halfYears) a half with net income and diluted EPS but no diluted count: count = net income / EPS (when the
+//                  EPS is precise to 0.5%), H2's count day-weighted from the annual count.
+//   43 parent      (parentFollowsGroup) the shareholders' line only older reports print follows the group line a later report
+//                  re-presents; byNeighbours' share-count window is 200 days (a company that bought back a quarter of its shares).
+//   44 balance     (foreign-shariah.js balanceSheets) a table with the grand totals takes a date from a detail table that locked it
+//                  first (an MD&A debt table had replaced the statement's total debt once the cells were read right).
 //   capex          purchases of intangible assets: one rule for every filer (statements.js header, POST-HOC 2026-12-06), each line
 //                  its own (software and other intangibles both), so `intangibles` here is the default.
 //   Diluted EPS stays the site's EPS for every stock, also where diluted EPS only removes a derivative's fair-value gain (a
@@ -395,7 +411,9 @@ export function htmlExtracts(merged, { ads = null, starts = [] } = {}) {
   // counts of the periods within a year of it, all within 25% of their median, is put back (a lithium miner's Q4 2024 release:
   // 'Weighted avg diluted shares outstanding 111,124' in thousands beside 110.8 and 111.3 million in its other quarters)
   const byNeighbours = (x, value) => {
-    const vs = merged.filter((y) => y.concept === x.concept && y.end !== x.end && Math.abs(span(y.end, x.end)) <= 380 && y.value > 0 && byEps(y) != null).map((y) => y.value * byEps(y)).sort((a, b) => a - b);
+    // (POST-HOC 2026-12-06, sixth round: the periods within 200 days, not a year: an e-commerce platform bought back 30% of its shares in a
+    // year, so its Q3 2025 count printed in units under '(In thousands ...)', 55,651,271 x 1,000, stayed a thousand times too large)
+    const vs = merged.filter((y) => y.concept === x.concept && y.end !== x.end && Math.abs(span(y.end, x.end)) <= 200 && y.value > 0 && byEps(y) != null).map((y) => y.value * byEps(y)).sort((a, b) => a - b);
     const med = vs[Math.floor(vs.length / 2)];
     if (vs.length < 2 || vs.some((v) => Math.abs(v / med - 1) > 0.25)) return 1;
     return [1e3, 1e6, 1e-3].find((u) => Math.abs((value * u) / med - 1) <= 0.25) ?? 1;
@@ -486,6 +504,25 @@ export function represented(merged) {
     if (!l || count.get(`${x.concept}|${fyOf(x)}`) < 2) return x;
     return { ...x, ...l, disagree: [{ value: x.value, doc: x.doc, label: x.label, header: x.header, table: x.table, filed: x.filed }, ...x.disagree.filter((c) => c !== l)],
       restated: `${x.value} as printed in ${x.agree + 1} earlier document(s); ${l.value} in ${l.doc} filed ${l.filed}, a later year's report that re-presents the year: the latest wins` };
+  });
+}
+
+/** POST-HOC 2026-12-06 (sixth round): where a later report re-presents a period's net income (the group line) and the line to the
+ *  shareholders was printed only in the earlier reports, equal there to the group's earlier figure (no minority share then), the
+ *  shareholders' figure follows the group's latest: a gold miner's Q3 2025, 85.6 to its shareholders and 85.6 in all in its 2025
+ *  reports, 75.6 in all in its Q3 2026 report (nine months 33.9, then 24.0), made its Q4 2025 the year 221.5 less 33.9 = 187.6
+ *  against the 197.5 its own year-end release prints. */
+export function parentFollowsGroup(merged) {
+  const tol = (a, b) => 0.5001 * ((a.scale ?? 1) + (b.scale ?? 1));
+  return merged.map((x) => {
+    if (x.concept !== 'net_income_parent' || x.months === 12) return x;
+    const g = merged.find((y) => y.concept === 'net_income' && y.months === x.months && y.end === x.end);
+    const prints = [x, ...(x.disagree ?? [])];
+    if (!g || Math.abs(g.value - x.value) <= tol(g, x) || !g.filed || prints.some((p) => !p.filed || p.filed >= g.filed)
+      || !(g.disagree ?? []).some((o) => o.filed < g.filed && Math.abs(o.value - x.value) <= tol(o, x))) return x;
+    return { ...x, value: g.value, raw: g.raw, scale: g.scale, doc: g.doc, filed: g.filed, label: g.label, header: g.header, table: g.table,
+      disagree: [{ value: x.value, doc: x.doc, label: x.label, header: x.header, table: x.table, filed: x.filed }, ...(x.disagree ?? [])],
+      restated: `${x.value} to the shareholders, printed only in earlier reports where it equals the group's earlier figure; the group's latest print ${g.value} (${g.doc}, filed ${g.filed}) re-presents the period` };
   });
 }
 
@@ -697,11 +734,25 @@ export function halfYears(cf) {
       if (per[f]?.size) break;
     }
   }
+  // (POST-HOC 2026-12-06, sixth round) a half whose report prints net income and diluted EPS but no diluted count (a miner's
+  // interim report: 'Diluted earnings per share 406.3 c', its EPS note gives the basic count only): its count is net income / EPS,
+  // the site's fallback (engine/fairvalue.js), when the printed EPS's last digit moves it by under 0.5%; H2's count is then
+  // day-weighted from it and the year's filed count as above, and H2's EPS net income / that count, never subtracted
+  const tagD = HALF_FIELDS.diluted_shares[0], yd = [...periodsOfTag(rowsOf(cf, tagD, 'shares'), tagD, new Set(), true).values()].filter((x) => x.start && span(x.start, x.end) >= 350 && span(x.start, x.end) <= 380 && x.value > 0);
+  for (const [e, h1] of per.eps ?? []) {
+    const ni = per.net_income?.get(e)?.value, ev = h1.value, dec = (String(ev).split('.')[1] ?? '').length;
+    if (per.diluted_shares?.has(e) || h1.derived || !(ni && ev) || Math.sign(ni) !== Math.sign(ev) || (0.5 * 10 ** -dec) / Math.abs(ev) > 0.005) continue;
+    (per.diluted_shares ??= new Map()).set(e, { value: ni / ev, tag: tagD, start: h1.start, end: e, derived: 'net_income / eps (no diluted count printed)' });
+    const y = yd.find((x) => x.start === h1.start);
+    if (!y || per.diluted_shares.has(y.end)) continue;
+    const d1 = span(h1.start, e) + 1, d2 = span(e, y.end);
+    per.diluted_shares.set(y.end, { value: (y.value * (d1 + d2) - (ni / ev) * d1) / d2, tag: tagD, start: addDays(e, 1), end: y.end, derived: 'FY - H1', from: [{ value: y.value, accn: y.accn ?? null }, { value: ni / ev, accn: h1.accn ?? null }] });
+  }
   const ends = [...new Set(Object.values(per).flatMap((m) => [...m.keys()]))].sort();
   const series = Object.fromEntries(Object.keys(HALF_FIELDS).map((f) => [f, ends.map((e) => per[f]?.get(e) ?? { value: null })]));
   series.fcf = ends.map((e, i) => (series.cfo[i].value != null && series.capex[i].value != null ? { value: series.cfo[i].value - series.capex[i].value, end: e, derived: 'cfo - capex' } : { value: null }));
   series.eps = series.eps.map((x, i) => (x.value != null ? x : series.net_income[i].value != null && series.diluted_shares[i].value > 0 ? { value: series.net_income[i].value / series.diluted_shares[i].value, end: ends[i], derived: 'net_income / diluted_shares' } : x));
-  const half = (e) => { const s = series.revenue[ends.indexOf(e)]?.start ?? Object.values(per).map((m) => m.get(e)?.start).find(Boolean); return s && ends.includes(e) && Object.values(per).some((m) => m.get(e)?.derived) ? 'H2' : 'H1'; };
+  const half = (e) => { const s = series.revenue[ends.indexOf(e)]?.start ?? Object.values(per).map((m) => m.get(e)?.start).find(Boolean); return s && ends.includes(e) && Object.values(per).some((m) => m.get(e)?.derived === 'FY - H1') ? 'H2' : 'H1'; };
   return { labels: ends.map((e) => `${half(e)} ${addDays(e, -10).slice(0, 4)}`), ends, series };
 }
 
@@ -1003,7 +1054,7 @@ export function foreignStatements(cik, sub, cf, { get, fx, today = new Date().to
     // year: a solar maker's Q2 2024 release headed its six months 'For the year ended Jun 30, 2024' (47,097,329, the figure
     // its other releases print for the six months), and a trailing-twelve-month column would de-cumulate as a year
     anchorUnits(docs, fye);
-    merged = fiscalYearsOnly(represented(arbitrate(merge(docs))), fye);
+    merged = fiscalYearsOnly(parentFollowsGroup(represented(arbitrate(merge(docs)))), fye);
     const tc = twoClass(docs, merged); // (POST-HOC 2026-12-02, item 29)
     if (tc.k) { merged = tc.merged; notes.push(`share counts in Class A equivalents: ${tc.how}`); }
     // the ADS ratio: the 20-F cover, the 6-K text, the EPS printed per share and per ADS, the 8-A12B (adsFor)
@@ -1041,6 +1092,8 @@ export function foreignStatements(cik, sub, cf, { get, fx, today = new Date().to
   const foreign = { ccy, ads: ads.k, adsSource: ads.src, fx: fxSrc, path: xbrlQ ? '6-K XBRL' : docs.length ? '6-K HTML' : 'annual XBRL only', docs: docs.length, checks, ...(revLine ? { revenueLine: `${revLine.as}: '${revLine.label}'` } : {}), ...(notes.length ? { notes } : {}) };
   if (refuse) return none(refuse, { foreign });
   const fh = halfYears(local), recent = (h) => h.ends.some((e, i) => e >= minEnd && (h.series.revenue[i]?.value != null || h.series.net_income[i]?.value != null));
+  // (POST-HOC 2026-12-06, sixth round) the half years' cells named by their own form too: a miner's H1 6-K was '10-Q' on its page
+  for (const cells of Object.values(fh.series)) for (const c of cells) { own(c); for (const p of Array.isArray(c?.from) ? c.from : []) own(p); }
   const freq = recent(st.fq) ? 'quarterly' : recent(fh) ? 'half-year' : null;
   const s = { ...st, ...base, fq: inUsd(st.fq, { ccy, fx, ads: ads.k, months: 3 }), fin: inUsd(st.fin, { ccy, fx, ads: ads.k, months: 12 }),
     ...(freq === 'half-year' ? { fh: inUsd(fh, { ccy, fx, ads: ads.k, months: 6 }) } : {}), foreign: { ...foreign, freq } };
@@ -1052,7 +1105,7 @@ export function foreignStatements(cik, sub, cf, { get, fx, today = new Date().to
  *  reporting currency: [{ field, period, want, got, ok }] (ok: within half a unit of the printed figure) */
 export function checkGolden(s, g) {
   return g.values.map((v) => {
-    const h = v.period.startsWith('FY') ? s.fin : s.fq, i = h.ends.findIndex((e) => Math.abs(span(e, v.end)) < 8);
+    const h = v.period.startsWith('FY') ? s.fin : /^H[12] /.test(v.period) ? s.fh : s.fq, i = h.ends.findIndex((e) => Math.abs(span(e, v.end)) < 8);
     const c = i < 0 ? null : h.series[v.field][i], got = c?.local ?? null;
     const tol = v.field === 'eps' ? 0.0051 : 0.5001 * (v.unit ?? 1);
     return { field: v.field, period: v.period, want: v.value, got, ok: got != null && Math.abs(got - v.value) <= tol, where: v.where };

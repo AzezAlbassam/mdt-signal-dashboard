@@ -398,7 +398,7 @@ threshold or reason is written a second time in `scripts/site/` or in the templa
    the foreign filers (20-F/40-F/6-K, since 2026-12-01), ALWAYS, on the same folder, after the US loader:
    `node scripts/sec/foreign-statements.js <scratchpad>/secstmt/out-6 <scratchpad>/secstmt/cache` (SEC_USER_AGENT;
    FRED's daily rates; about 30 minutes from an empty cache, a few minutes from the cache). It must end with
-   "golden: TSM 7/7, ASML 8/8, BABA 7/7, NVO 8/8, SPOT 9/9, GLOB 2/2, DQ 4/4, HIMX 3/3, SKM 3/3, PBR 5/5, B 4/4, GRAB 11/11, DLO 8/8, ONON 8/8, DNN 6/6, TIMB 6/6, FUFU 6/6, BP 6/6, VIST 4/4" (the hand-read figures of
+   "golden: TSM 7/7, ASML 8/8, BABA 7/7, NVO 8/8, SPOT 9/9, GLOB 2/2, DQ 4/4, HIMX 3/3, SKM 3/3, PBR 5/5, B 4/4, GRAB 11/11, DLO 8/8, ONON 8/8, DNN 6/6, TIMB 6/6, FUFU 6/6, BP 6/6, VIST 4/4, RIO 6/6, GFS 7/7, EQX 7/7, ALM 7/7, WIX 7/7" (the hand-read figures of
    test/fixtures/sec-foreign/golden-statements.json); a golden miss: stop and report, and delete the foreign files from
    `<out>/stocks` (`<out>/foreign.json` lists them under `site: true`) so the site keeps TradingView's saves for them.
    The golden line does NOT catch a timeout: a FRED or SEC fetch that fails for one company is kept as that company's
@@ -685,6 +685,27 @@ filing, a decided definition, or a value missing in the SEC data that the page n
   quarterly with revenue or net income missing (Nokia's one-cell statements, SK hynix with no annual report yet, Lufax, three small
   ones); 3 refused because their quarters do not add up to the annual report (Bitdeer, Bullish, Suncor's segment tables); 1 currency
   FRED lacks (Kaspi, tenge).
+  SIXTH ROUND, 2026-12-06 (`scripts/sec/foreign-statements.js` header items 39-44, foreign.js inline POST-HOC notes, tests in
+  `test/sec-foreign-round6.test.js` from the filings' quoted lines, each failing on the code before; RIO, GFS, EQX, ALM and WIX
+  added to the golden fixture, read by hand; `checkGolden` reads half years 'H1 2026'): 67 of the 106 on their SEC statements
+  (62 before), the same folder out-6, built as build-fz1206b in the scratchpad. Joined: Rio Tinto (half years: '<td />' empty
+  cells had moved its figures a column, EPS '406.3 c', no diluted count in the half's report: count = net income / EPS), GlobalFoundries
+  ('<td colspan="3" />'), Equinox Gold (a 'Unit' column 'M$ / M'; profit lines of the continuing or discontinued operations alone
+  are not the net income; its Q4 2025 re-presented 197.5 with the discontinued operations, the older reports' 82.3 continuing only),
+  Almonty ('($ | 0.50 | )', the bracket and currency in a cell of their own) and Wix (durations not over their years; its share-count
+  window 200 days after buying back a quarter of its shares). Also corrected on the site: dLocal's diluted counts (Q3 2026
+  294,565,426, its statement's three-months column; 301.65M was the nine months'), GlobalFoundries' cash (current marketable
+  securities only, no longer the non-current 957), Grab's debt kept at the statement's 2,033 (a table with the grand totals takes a
+  date from an MD&A detail table, foreign-shariah.js), Nebius's Q4 2024 net income -133.2 (re-presented). A half year's cells are
+  named by their own form (6-K, not 10-Q). The joiners' Aziz Value lost its DCF: their 6-K capex is not read in most quarters, so no
+  12-month free cash flow (as for 47 of the 67): Wix -18.5%, Rio Tinto -16.4%, GlobalFoundries -9.5%; the gold miners +1% (Equinox in
+  their medians). The 39 still off: 12 with no quarter or half year read since 20 May (AngloGold's H1 6-K: its 'Six months / ended
+  / June / 2026' header gives no duration, 'US Dollar millions', 'Revenue from product sales', an obligor-group table read as the
+  group's: next round); 8 half-year reporters with a gap (two a split between the halves); 9 quarterly with a quarter's diluted EPS
+  empty (a numerator the 6-K does not print or a diluted EPS that removes a fair-value gain: Honda, GFL, GDS, VNET, NexGen; a
+  renewables partnership's EPS per LP unit; Klarna's image release; ZenaTech's and Toyo's inconsistent prints); 6 with revenue or net
+  income missing (Nokia's one-cell statements, SK hynix with no annual report yet, Lufax, three small ones); 3 refused (Bitdeer, Bullish,
+  Suncor); Kaspi (tenge).
   CAPEX, ONE RULE (POST-HOC 2026-12-06, scripts/sec/statements.js header, test/sec-capex-1206.test.js): purchases of intangible
   assets are capex for EVERY filer, beside PP&E and software, each line its own. Before, only the foreign reader counted them (and
   only the first of software and intangibles); a US filer's never: a CDN company's 'Capitalized internal-use software' tagged as
