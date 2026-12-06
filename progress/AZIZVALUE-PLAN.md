@@ -475,3 +475,56 @@ Done and deployed, each with its checks (npm test, azizvalue-check, Shariah pari
 Left: 24 quarter averages (next quota day); recent-bars refresh moved to Mon 06:23 UTC; A8 to Tue 13:47 UTC; Pine tests
 today 09:17 UTC; Saudi market values (TradingView and FMP refuse: next week with the Saudi work); B9; the Fable review
 of the whole site (the owner switches the model; prompt in the disabled scheduled task "Sunday review of the whole site").
+
+## Part E: five market-signal indicators (asked 2026-12-06 evening; reference: the owner's five chart screenshots)
+The owner asked for five indicators from one YouTube channel, each with full history, today's reading, a daily update,
+signal zones drawn on the chart, and a complete track record (every past signal, failures included). His spec as sent,
+with the corrections below written in before any work starts.
+
+Indicators: E1 the 10-year minus 3-month Treasury curve; E2 the KBW bank index ($BKX) with the Fed funds rate and the
+curve; E3 the technology bullish percent index ($BPINFO) with XLK; E4 the S&P 500 ($SPX) with its one-day rate of change
+ROC(1); E5 Bollinger BandWidth (20, 2) of SPY, daily, = (upper - lower) / middle x 100.
+
+Corrections to the spec (2026-12-06, before any data is read):
+1. Claude in Chrome runs only on the owner's Mac (the Pring part A routine); this cloud session cannot open Chrome. So
+   the daily StockCharts reading is a new version of the Mac prompt (progress/PRING-DAILY.md part A) that adds the new
+   symbols; the owner pastes it once. Everything with another reliable source runs in the cloud.
+2. Sources by series. $BPINFO exists only at StockCharts: its history needs the owner's StockCharts trial (a CSV export
+   or the longest daily chart), as already planned for the Pring history. The curve has a full public daily history at
+   FRED (T10Y3M from 1982; the Fed funds rate FEDFUNDS from 1954). $SPX, SPY, XLK and $BKX daily bars from TradingView,
+   cross-checked against a second source (FRED SP500 for the last 10 years; StockCharts readings where the owner sends
+   them). FRED's 3-month yield is the constant-maturity series and StockCharts' $UST3M may differ by a few basis points:
+   the check below says which one matches his 0.40.
+3. YouTube answers this session with its bot check (2026-11-29); it is not worked around. The owner's five screenshots
+   are the reference for each chart; the clip links go on the page as he asked.
+4. Pre-registration (CLAUDE.md): the signal rules, the success definitions and the overlap rule are written in
+   PROTOCOL-MARKET-SIGNALS.md and committed BEFORE any track record is computed; never edited afterwards. His two
+   "or" thresholds are therefore fixed now: $BPINFO uses 7 or less as THE rule; 8 or less is reported as a separate
+   alternative with its own record, never swapped in. The bank red zone is his 120-135 as stated; the old peaks
+   (2007, 2018, 2020, 2022, 2025) are measured and reported, and a zone drawn from them is shown only as a separate,
+   labelled in-sample alternative (a zone fitted on the same peaks it is then tested on proves nothing).
+5. Known before any calculation, to be stated on the page rather than hidden: the 1989 curve inversion may have been
+   shorter than 3 months (so 1990 may not count under his rule); the 2020 recession followed the pandemic, not the
+   curve; the $BKX peaks of 2018 and 2020 look below 120 on his chart.
+6. Success needs a definition per indicator, fixed in the protocol: E1 an NBER recession (FRED USREC) begins within 24
+   months; E2 $SPX falls 10% or more within 12 months; E3 XLK is higher 3 months later; E4 $SPX is higher 12 months
+   later, with the low after the signal and its date shown; E5 SPY moves 5% or more (either way) within 40 trading days.
+   Signals closer than the indicator's own window to an earlier signal count once (the first).
+7. Design: the site's identity is its paper background (#ECE0C2), card (#F4EAD2), ink (#23211D) and orange accent
+   (#F2762E) with Playpen Sans / Playpen Sans Arabic, not the obsidian/gold colours in the request; the page uses the
+   site's own identity, built with the five-c-charts skill (loaded before any chart code), Arabic first with an English
+   button.
+
+Steps (one heavy job at a time):
+- [ ] E0. Write and commit PROTOCOL-MARKET-SIGNALS.md (rules, success, overlap, alternatives, validation tolerances).
+- [ ] E1. Cloud data: FRED T10Y3M, FEDFUNDS, USREC, SP500; TradingView daily $SPX, SPY, XLK, $BKX (call count logged).
+- [ ] E2. Validation table against his printed numbers (tolerance 1% or the nearest printed decimal): curve 20 Feb 2026
+      0.40 (O 0.36 H 0.42 L 0.33); $SPX 4 Apr 2025 5074.08 and ROC -5.97%; $BKX 4 Apr 2025 104.27; XLK 4 Apr 2025 182.37;
+      SPY BBW near 19 Feb 2025 about 2.39, the lowest since 2021; $BPINFO 4 Apr 2025 7.04 (after the StockCharts data).
+      An indicator that fails is not published; the reason goes to the owner.
+- [ ] E3. Track records for E1, E2, E4, E5 (every signal; two independent computations must agree).
+- [ ] E4. Design mock-up of the indicators page; screenshot to the owner for approval BEFORE publishing.
+- [ ] E5. The owner: StockCharts history for $BPINFO (and $BKX, $UST10Y, $UST3M for the cross-check); the new Mac prompt.
+- [ ] E6. $BPINFO record (incl. his eight dates since 2000 and whether 30 Mar 2026 signalled).
+- [ ] E7. Publish after his approval; daily update in the existing routine (cloud: FRED/TradingView after the US close;
+      Mac: StockCharts symbols); odd or missing value -> not published, the owner warned.
