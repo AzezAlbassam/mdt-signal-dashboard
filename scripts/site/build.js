@@ -41,8 +41,10 @@ const LOADER = `
     say('Opening the notebook…')
     try {
       const db = firebase.firestore()
-      const snap = await db.doc('site/snapshot').get()
+      const [snap, ed] = await Promise.all([db.doc('site/snapshot').get(), db.doc('site/edits').get().catch(() => null)])
       if (!snap.exists) return say('You are signed in, but no data has been uploaded yet.')
+      // the owner's own edits to his list (delete, favourite), the one document his browser may write (firestore.rules)
+      const store = { ops: ed && ed.exists ? ed.data().ops || [] : [], save: (ops) => db.doc('site/edits').set({ ops, at: Date.now() }) }
       const data = JSON.parse(snap.data().json)
       // a stock's details live in one of 32 small documents, read the first time one of its stocks is opened
       const bucketOf = (sym) => 'b' + String([...sym].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 32).padStart(2, '0')
@@ -50,7 +52,7 @@ const LOADER = `
       const getDetail = async (sym) => (await (buckets[bucketOf(sym)] ??= db.doc('site/d-' + bucketOf(sym)).get().then((d) => (d.exists ? JSON.parse(d.data().json) : {}))))[sym] ?? null
       started = true
       $('gate').hidden = true; $('app').hidden = false
-      window.azStart(data, getDetail)
+      window.azStart(data, getDetail, store)
     } catch (e) {
       say(e.code === 'permission-denied' ? 'This notebook is private, and this account has no access to it.' : 'Could not load the data: ' + e.message)
     }
@@ -65,7 +67,7 @@ export function hostedPage(template) {
   cut('<!--PILL-->', '<!--/PILL-->', '<button class="btn sm" id="out" type="button">Sign out</button>')
   swap("${/*PREVIEW*/'This is a first preview of how the site will look. '}", '')
   swap('<div class="wrap" lang="en">', `${GATE}\n<div class="wrap" lang="en" id="app" hidden>`)
-  swap(';(() => {\n  const SNAP = /*DATA*/null, DETAILS = /*DETAILS*/null\n  const getDetail = async (sym) => DETAILS?.[bucketOf(sym)]?.[sym] ?? null\n', 'window.azStart = (SNAP, getDetail) => {\n')
+  swap(';(() => {\n  const SNAP = /*DATA*/null, DETAILS = /*DETAILS*/null, STORE = null // the preview has nowhere to save edits\n  const getDetail = async (sym) => DETAILS?.[bucketOf(sym)]?.[sym] ?? null\n', 'window.azStart = (SNAP, getDetail, STORE = null) => {\n')
   swap('})()\n</script>', `}\n</script>${LOADER}`)
   return `<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n<meta name="robots" content="noindex,nofollow">\n<style>[hidden]{display:none!important}img{max-width:100%}</style>\n</head>\n<body>\n${t}\n</body>\n</html>\n`
 }

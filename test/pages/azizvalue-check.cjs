@@ -204,14 +204,14 @@ const mk = (i) => {
   const fake = (mode, d = docs) => `window.firebase = (() => {
     const DOCS = ${JSON.stringify(d)}
     let user = null, cb = () => {}
-    window.__reads = []
+    window.__reads = []; window.__writes = []
     const auth = { onAuthStateChanged: (f) => { cb = f; setTimeout(() => f(user), 0) }, signInWithPopup: async () => { user = { email: 'owner@example.com' }; cb(user) }, signOut: async () => { user = null; window.__signedOut = true } }
     const f = () => auth; f.GoogleAuthProvider = function () {}
     return { auth: f, firestore: () => ({ doc: (p) => ({ get: async () => {
       window.__reads.push(p)
       if (${JSON.stringify(mode)} === 'denied') throw Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' })
       return ${JSON.stringify(mode)} === 'empty' || !DOCS[p] ? { exists: false } : { exists: true, data: () => DOCS[p] }
-    } }) }) }
+    }, set: async (v) => { if (window.__failWrite) throw new Error('offline'); window.__writes.push([p, JSON.parse(JSON.stringify(v))]); DOCS[p] = v } }) }) }
   })()`
   const browser = await chromium.launch()
   let bad = 0
@@ -243,18 +243,22 @@ const mk = (i) => {
     const msg = await page.textContent('#gmsg')
     if (mode === 'owner') {
       check(`${tag}: the owner sees the notebook`, await page.isVisible('#app') && !(await page.isVisible('#gate')))
-      check(`${tag}: only the list was read at first`, JSON.stringify(await page.evaluate(() => window.__reads)) === '["site/snapshot"]', await page.evaluate(() => window.__reads))
+      check(`${tag}: only the list and the owner's edits were read at first`, JSON.stringify(await page.evaluate(() => window.__reads)) === '["site/snapshot","site/edits"]', await page.evaluate(() => window.__reads))
       const us = snap.stocks.filter((o) => o.m === 'us')
       check(`${tag}: all US stocks are listed`, (await page.textContent('#rowsCap')).includes(`of ${us.length}.`), await page.textContent('#rowsCap'))
       const cardTitle = await page.textContent('#fv h2') // the fixture has tickers that two stocks share, so: the claim of one ranked stock, exactly
       check(`${tag}: a card is shown for a ranked stock, its title the claim with the stock's own numbers`, us.some((o) => o.az > 0 && o.c > 0 && !o.sus && cardTitle === `$${o.s} is priced ${gapOf(o)}% ${o.c < o.az ? 'below' : 'above'} its Aziz Value of $${o.az.toFixed(2)}`) && (await page.locator('#fv .gauge circle').count()) === 1 && (await page.locator('#fv .tile').count()) === 3 && /Price from Nov 27/.test(await page.textContent('#fv')), cardTitle)
-      const how = await page.evaluate(() => { const e = document.getElementById('howTest'); return { vis: !!e.offsetParent, eye: e.closest('section').querySelector('.eyebrow').textContent, text: e.textContent } })
-      check(`${tag}: "What is Aziz Value?" says no method beat today's price or ranked returns, and what Aziz Value is not`, how.vis && how.eye === 'What is Aziz Value?' && /none beat today's price as a guide to the price a year later, and none reliably ranked the next year's returns/.test(how.text) && /not where the price will go/.test(how.text), how)
+      const how0 = await page.evaluate(() => { const e = document.getElementById('howTest'), d = e.closest('details'); return { open: d?.open, hid: !e.checkVisibility(), sum: d?.querySelector('summary')?.textContent } })
+      check(`${tag}: "What is Aziz Value?" is closed at first, behind a summary that opens it`, how0.open === false && how0.hid && how0.sum === 'What is Aziz Value?', how0)
+      await page.click('details.howp > summary')
+      const how = await page.evaluate(() => { const e = document.getElementById('howTest'); return { vis: !!e.offsetParent, eye: e.closest('details').querySelector('summary').textContent, text: e.textContent, five: /17 models in 5 approaches/.test(e.closest('details').textContent) && !/famil/i.test(e.closest('details').textContent) } })
+      await page.click('details.howp > summary')
+      check(`${tag}: "What is Aziz Value?" opens, speaks of approaches, says no method beat today's price or ranked returns, and what Aziz Value is not`, how.vis && how.five && how.eye === 'What is Aziz Value?' && /none beat today's price as a guide to the price a year later, and none reliably ranked the next year's returns/.test(how.text) && /not where the price will go/.test(how.text), how)
       const ranked = us.filter((o) => o.az > 0 && o.c > 0 && !o.sus), under = ranked.filter((o) => o.az > o.c).length
       check(`${tag}: the wheel and the histogram state the reading, counted from the data`, (await page.textContent('#wheelTitle')) === `${under} of ${ranked.length} valued US stocks are priced below their Aziz Value` && (await page.textContent('#histTitle')) === `${under} of ${ranked.length} valued US stocks trade below their Aziz Value` && (await page.locator('#hist rect').count()) === 6 && (await page.locator('#histTiles .tile').count()) === 3 && (await page.locator('#stats .tile').count()) === 3 && (await page.textContent('#tableTitle')) === `${us.length} US stocks listed, ${ranked.length} of them with a ranked Aziz Value`, [await page.textContent('#wheelTitle'), await page.textContent('#histTitle'), await page.textContent('#tableTitle')])
       check(`${tag}: the wheel is drawn`, await page.evaluate(() => { const c = document.getElementById('cv'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i]) return true; return false }))
       const rowsText = await page.textContent('#rows')
-      check(`${tag}: a stock with no value says why, never a dash`, /no sales yet/.test(rowsText) && /over 3 times the price/.test(rowsText) && !/—|NaN|undefined|null/.test(rowsText), rowsText.slice(0, 200))
+      check(`${tag}: a stock with no value says why, never a dash`, /no sales yet/.test(rowsText) && /times (under )?the price.*not ranked \(rule V1\)/.test(rowsText) && !/—|NaN|undefined|null/.test(rowsText), rowsText.slice(0, 200))
       await page.selectOption('#sort', 'ptb'); await page.waitForTimeout(200)
       const ptbRows = await page.locator('#rows .row').allTextContents(), ptbs = us.filter((o) => o.ptb != null).sort((a, b) => a.ptb - b.ptb)
       check(`${tag}: sorted by price to tangible book, the lowest first, each row says its multiple and the stocks without one come last`, ptbs.length > 5 && ptbRows[0].includes(`$${ptbs[0].s}`) && ptbRows[0].includes(`price ${ptbs[0].ptb.toFixed(2)}× tangible book`) && ptbRows.slice(0, ptbs.length).every((t) => /× tangible book/.test(t)) && ptbRows.slice(ptbs.length).every((t) => /no positive tangible book/.test(t)), [ptbRows[0], ptbs[0]?.ptb])
@@ -308,12 +312,16 @@ const mk = (i) => {
           await page.click(`#izSeg button[data-v="${k}"]`); await page.waitForTimeout(150)
           const g = snap.izones.idx[k], acc = g.table.find((t) => t.k === 'acc'), t = await page.textContent('#izBox'), cells = await page.locator('#izBox .ptable > div').allTextContents()
           check(`${tag}: ${g.name}: the zones title is computed from the data`, (await page.textContent('#izBox .claim')) === want(g), [await page.textContent('#izBox .claim'), want(g)])
-          // the recount: the numbered dots on the chart are the table's count of entries into accumulation, and each is a month
-          // whose close is inside its box while the month before closed outside
-          const dots = await page.locator(`#izBox svg circle[r="4.5"]`).count(), nums = (await page.locator('#izBox svg text.zone.halo').allTextContents()).map(Number)
+          // the recount: the dots on the chart are the table's count of entries into accumulation, and each is a month whose
+          // close is inside its box while the month before closed outside; the dots carry no numbers (POST-HOC 2026-12-06, C3.6)
+          if (k !== 'spx') { await page.click('#izSpan button[data-v="y25"]'); await page.waitForTimeout(100) } // the choice stays when the index changes
+          const d25 = await page.locator(`#izBox svg circle[r="3.2"]`).count(), span0 = await page.getAttribute('#izSpan button[data-v="y25"]', 'aria-pressed')
+          await page.click('#izSpan button[data-v="all"]'); await page.waitForTimeout(100)
+          check(`${tag}: ${g.name}: the chart opens on its last 25 years and switches to all of them`, span0 === 'true' && (await page.getAttribute('#izSpan button[data-v="all"]', 'aria-pressed')) === 'true' && d25 <= acc.n, [span0, d25])
+          const dots = await page.locator(`#izBox svg circle[r="3.2"]`).count(), nums = await page.locator('#izBox svg text.zone.halo').count()
           const recount = g.c.filter((c, i) => i > 0 && c <= g.b.acc[i] && g.c[i - 1] > g.b.acc[i - 1]).length
-          check(`${tag}: ${g.name}: the accumulation entries can be recounted from the chart (${acc.n}): numbered dots, the table and the boxes agree`, acc.n > 0 && dots === acc.n && recount === acc.n && JSON.stringify(nums) === JSON.stringify(Array.from({ length: acc.n }, (_, j) => j + 1)) && cells[6] === String(acc.n), [dots, recount, acc.n, cells.slice(5, 10)])
-          check(`${tag}: ${g.name}: four zone boxes, the price line, three tiles, a table of the four zones and the random-month benchmark, the rules and sources stated`, (await page.locator('#izBox svg path').count()) === 5 && (await page.locator('#izBox .tile').count()) === 3 && cells.length === 5 * 6 && cells[25] === 'Any month' && /random draws/.test(t) && /PROTOCOL-INDEX-ZONES\.md/.test(t) && t.includes(`test ${g.name} closes`) && /test CPI from 1947/.test(t) && !/undefined|NaN|null|Infinity/.test(t), [cells.length, t.slice(0, 200)])
+          check(`${tag}: ${g.name}: the accumulation entries can be recounted from the chart (${acc.n}): unnumbered dots, the table, the boxes and the list of months agree`, acc.n > 0 && dots === acc.n && recount === acc.n && nums === 0 && cells[6] === String(acc.n) && (await page.textContent('#izBox details.more p')).split(' · ').length === acc.n, [dots, recount, acc.n, cells.slice(5, 10)])
+          check(`${tag}: ${g.name}: the two zone lines and the price line, a key under the chart, three tiles, a table of the four zones and the random-month benchmark, the rules and sources stated`, (await page.locator('#izBox svg path').count()) === 3 && /Orange line: the top of its accumulation zone/.test(await page.textContent('#izBox .izkey')) && (await page.locator('#izBox .tile').count()) === 3 && cells.length === 5 * 6 && cells[25] === 'Any month' && /random draws/.test(t) && /PROTOCOL-INDEX-ZONES\.md/.test(t) && t.includes(`test ${g.name} closes`) && /test CPI from 1947/.test(t) && !/undefined|NaN|null|Infinity/.test(t), [cells.length, t.slice(0, 200)])
           check(`${tag}: ${g.name}: a zone never entered says so (not "not yet")`, g.table.every((z, j) => z.n > 0 || (cells[5 + 5 * j + 2] === 'no entry' && cells[5 + 5 * j + 3] === 'no entry')), cells.slice(5, 25))
         }
         check(`${tag}: no sideways scroll with the index zones open`, await noScroll())
@@ -344,16 +352,36 @@ const mk = (i) => {
         await page.mouse.move(0, 0); await page.click('#prSeg button[data-v="y1"]'); await page.waitForTimeout(100) }
       check(`${tag}: no sideways scroll on the indexes page`, await noScroll())
       check(`${tag}: nothing unformatted on the Market page`, (await seen('idxView')).leak === null && (await seen('idxView')).claims.length === 9, await seen('idxView')) // 9 with the index zones (plan B1) and the share of the gain (B3)
+      // the owner's edits beside each stock (POST-HOC 2026-12-06, his note C3.5): favourite, unfavourite, delete, put back, saved to site/edits
+      await page.click('#tabAll'); await page.waitForTimeout(300); await page.click('#segMarket button[data-v="us"]'); await page.fill('#search', ''); await page.waitForTimeout(300)
+      const favB = (s) => page.locator(`#rows button.act[data-act="fav"][data-sym="${s}"]`), lastW = () => page.evaluate(() => window.__writes.at(-1))
+      const sym0 = await page.locator('#rows .roww button.act[data-act="fav"]').first().getAttribute('data-sym'), fav0 = await favB(sym0).getAttribute('aria-pressed')
+      await favB(sym0).click(); await page.waitForTimeout(200)
+      let w = await lastW()
+      check(`${tag}: the star beside a stock adds it to or removes it from favourites, saved to site/edits`, w?.[0] === 'site/edits' && w[1].ops.some((e) => e.s === sym0 && e.fav === (fav0 !== 'true')) && (await favB(sym0).getAttribute('aria-pressed')) === String(fav0 !== 'true') && /favourites\.$/.test(await page.textContent('#editMsg')) && (await page.locator('#rows .roww').count()) === (await page.locator('#rows .row').count()), w)
+      await favB(sym0).click(); await page.waitForTimeout(200); w = await lastW()
+      check(`${tag}: a second tap undoes it`, w[1].ops.some((e) => e.s === sym0 && e.fav === (fav0 === 'true')) && (await favB(sym0).getAttribute('aria-pressed')) === fav0, w)
+      page.once('dialog', (d) => d.accept())
+      await page.locator(`#rows button.act[data-act="del"][data-sym="${sym0}"]`).click(); await page.waitForTimeout(300); w = await lastW()
+      check(`${tag}: delete asks first, takes the stock off the list, saves it, and offers it back`, w[1].ops.some((e) => e.s === sym0 && e.del === true) && (await page.locator(`#rows button.act[data-sym="${sym0}"]`).count()) === 0 && (await page.locator(`#delCap button[data-restore="${sym0}"]`).count()) === 1, w)
+      await page.click(`#delCap button[data-restore="${sym0}"]`); await page.waitForTimeout(300); w = await lastW()
+      check(`${tag}: put back, it is on the list again`, !w[1].ops.some((e) => e.s === sym0 && e.del) && (await page.locator(`#rows button.act[data-sym="${sym0}"]`).count()) === 2 && (await page.locator('#delCap button').count()) === 0, w)
+      await page.evaluate(() => { window.__failWrite = true }); await favB(sym0).click(); await page.waitForTimeout(300)
+      check(`${tag}: a failed save changes nothing and says so`, (await favB(sym0).getAttribute('aria-pressed')) === fav0 && /Could not save that change/.test(await page.textContent('#editMsg')), await page.textContent('#editMsg'))
+      await page.evaluate(() => { window.__failWrite = false; document.getElementById('editMsg').textContent = '' })
+      check(`${tag}: no sideways scroll with the buttons beside each stock`, await noScroll())
       // the signals
       await page.click('#tabAll'); await page.waitForTimeout(300); await page.click('#segMarket button[data-v="us"]'); await page.click('#segKind button[data-v="all"]'); await page.fill('#search', ''); await page.waitForTimeout(400)
       const before = await page.locator('#rows .row').count()
-      check(`${tag}: thirteen signals are offered as checkboxes, the Shariah and the dividend-yield ones among them`, (await page.locator('#sigs input[type=checkbox]').count()) === 13 && (await page.locator('#sigs input[data-k="dy"]').count()) === 1 && (await page.locator('#sigs input[data-k="sh"]').count()) === 1 && /Tick a signal/.test(await page.textContent('#sigWhy')))
-      await page.check('#sigs input[data-k="mom"]'); await page.waitForTimeout(300)
-      const momRows = await page.locator('#rows .row').allTextContents(), momN = snap.stocks.filter((o) => o.m === 'us' && o.sg && 'mom' in o.sg).length
-      check(`${tag}: ticking a signal shows only its stocks, each with its own numbers, and the rule`, momN > 0 && momRows.length === Math.min(50, momN) && momRows.every((t) => /over 12 months/.test(t)) && /above where it stood 12 months ago/.test(await page.textContent('#sigWhy')) && (await page.textContent('#tableTitle')) === `${momN} ${momN === 1 ? 'stock meets' : 'stocks meet'} the ticked signal`, [before, momRows.length, momN, momRows[0], await page.textContent('#tableTitle')])
-      await page.check('#sigs input[data-k="debt"]'); await page.waitForTimeout(300)
-      check(`${tag}: two ticked signals must both apply`, (await page.locator('#rows .row').count()) === Math.min(50, snap.stocks.filter((o) => o.m === 'us' && o.sg && 'mom' in o.sg && 'debt' in o.sg).length))
-      await page.uncheck('#sigs input[data-k="mom"]'); await page.uncheck('#sigs input[data-k="debt"]'); await page.waitForTimeout(200)
+      check(`${tag}: the list offers the owner's six signals as checkboxes (his note of 2026-12-02), the Shariah and the dividend-yield ones among them`, JSON.stringify(await page.$$eval('#sigs input[type=checkbox]', (a) => a.map((i) => i.dataset.k))) === '["int","sh","acc","dy","bb","dd40"]' && (await page.locator('#sigs input[data-k="dy"]').count()) === 1 && (await page.locator('#sigs input[data-k="sh"]').count()) === 1 && /Tick a signal/.test(await page.textContent('#sigWhy')))
+      // the first of the list's signals that some fixture stock meets, and a second one to pair with it
+      const LS = ['int', 'sh', 'acc', 'dy', 'bb', 'dd40'], usS = snap.stocks.filter((o) => o.m === 'us' && !o.dl), k1 = LS.find((k) => k !== 'sh' && usS.some((o) => o.sg && k in o.sg)), k2 = LS.find((k) => k !== k1 && k !== 'sh')
+      await page.check(`#sigs input[data-k="${k1}"]`); await page.waitForTimeout(300)
+      const momRows = await page.locator('#rows .row').allTextContents(), momN = usS.filter((o) => o.sg && k1 in o.sg).length, lab = (await page.textContent(`#sigs label:has(input[data-k="${k1}"])`)).trim()
+      check(`${tag}: ticking a signal shows only its stocks, each with its own numbers, and the rule`, momN > 0 && momRows.length === Math.min(50, momN) && (await page.locator('#rows .row .sgl').count()) === momRows.length && (await page.textContent('#sigWhy')).startsWith(`${lab}.`) && (await page.textContent('#tableTitle')) === `${momN} ${momN === 1 ? 'stock meets' : 'stocks meet'} the ticked signal`, [k1, momRows.length, momN, momRows[0], await page.textContent('#tableTitle')])
+      await page.check(`#sigs input[data-k="${k2}"]`); await page.waitForTimeout(300)
+      check(`${tag}: two ticked signals must both apply`, (await page.locator('#rows .row').count()) === Math.min(50, usS.filter((o) => o.sg && k1 in o.sg && k2 in o.sg).length))
+      await page.uncheck(`#sigs input[data-k="${k1}"]`); await page.uncheck(`#sigs input[data-k="${k2}"]`); await page.waitForTimeout(200)
       // the Shariah checkbox: only the stocks the stocks page calls compliant, and what the box leaves out
       const usAll = snap.stocks.filter((o) => o.m === 'us'), codeN = (cs, live) => usAll.filter((o) => (!live || !o.dl) && cs.includes(o.sh ?? '-')).length // live: a stock that no longer trades has no signals
       await page.check('#sigs input[data-k="sh"]'); await page.waitForTimeout(300)
@@ -381,7 +409,7 @@ const mk = (i) => {
       check(`${tag}: the models' title counts the counted models above today's price, and the chart draws one bar for each`, usedM.length > 1 && modelsTitle === (aboveM === usedM.length ? `All ${usedM.length} counted models put` : aboveM === 0 ? `None of the ${usedM.length} counted models puts` : `${aboveM} of the ${usedM.length} counted models ${aboveM === 1 ? 'puts' : 'put'}`) + ` $${first.s} above today's $${first.c.toFixed(2)}` && (await page.locator('#modelsSvg rect').count()) === usedM.length && /Price \$\d/.test(await page.textContent('#modelsSvg')) && (await page.locator('#modelsTiles .tile').count()) === 3, modelsTitle)
       check(`${tag}: all 18 models are listed, each with a value or its reason`, models.length === 18 && models.every((m) => (m.counted ? m.v && !m.why : m.why.length > 15)) && models.some((m) => /under a third/.test(m.why)) && models.some((m) => /floor/.test(m.why)), models.filter((m) => !(m.counted ? m.v && !m.why : m.why.length > 15)))
       const fams = await page.locator('#models .fam').allTextContents()
-      check(`${tag}: the five families are shown with their values`, fams.length === 5 && fams.filter((t) => /\$\d/.test(t)).length >= 2 && fams.every((t) => /\$\d|no model of this family/.test(t)), fams)
+      check(`${tag}: the five approaches are shown with their values`, fams.length === 5 && fams.filter((t) => /\$\d/.test(t)).length >= 2 && fams.every((t) => /\$\d|no model of this approach/.test(t)), fams)
       const keys = await page.locator('#keys .key').allTextContents()
       check(`${tag}: every key number shows a value or its reason`, keys.length >= 18 && keys.every((t) => /\d|[a-z]{4}/.test(t.replace(/^[^0-9$]*?(value|P\/E|P\/S|P\/B|EBITDA|months|margin|equity|yield|years\)|target|high|low|Industry|10\)|results)/, '')) && !/—|NaN|undefined|null/.test(t)) && keys.some((t) => /pays no dividend|No analyst/.test(t)), keys.slice(0, 4))
       const zc = await page.locator('#zbar .zc').allTextContents()
@@ -437,7 +465,7 @@ const mk = (i) => {
       const sus = snap.stocks.find((o) => o.sus)
       await page.goto(`http://az.test/#s-${sus.sym.replace(/[^A-Za-z0-9]/g, '-')}`); await page.waitForTimeout(500)
       await page.click('#in').catch(() => {}); await page.waitForTimeout(900)
-      check(`${tag}: a link to a stock opens it after sign-in, and a suspect value is explained`, /over 3 times the price/.test(await page.textContent('#sfv')) && (await page.textContent('#sfv h2')) === `$${sus.s} is not ranked against its Aziz Value` && !(await page.isVisible('#shot')) && (await seen('stockView')).leak === null, (await page.textContent('#sfv')).slice(0, 100))
+      check(`${tag}: a link to a stock opens it after sign-in, and a suspect value is explained`, /times (under )?the price.*shown, not ranked \(rule V1\)/.test(await page.textContent('#sfv')) && /Far from its price\./.test(await page.textContent('#whyLine')) && (await page.textContent('#sfv h2')) === `$${sus.s} is not ranked against its Aziz Value` && !(await page.isVisible('#shot')) && (await seen('stockView')).leak === null, (await page.textContent('#sfv')).slice(0, 100))
       // the debt panel: only on the stocks with the heavy-debt signal, after the signals; filed figures, or the reason there are none
       const heavy = snap.stocks.filter((o) => detailOf(o.sym).debt), fullD = heavy.find((o) => !detailOf(o.sym).debt.none), whys = heavy.filter((o) => detailOf(o.sym).debt.none)
       const open = async (o) => { await page.evaluate((h) => { location.hash = h }, `s-${o.sym.replace(/[^A-Za-z0-9]/g, '-')}`); await page.waitForTimeout(700) }
@@ -517,7 +545,7 @@ const mk = (i) => {
       check(`${tag}: a stock whose business changed shows no valuation verdict, with what the listing was before and how long since`, cutD.ch.cut === SENT && /^No valuation history is charted for \$CUTZ$/.test(cv.title) && cv.sub === `${SENT}.` && cv.pe === SENT && (await seen('stockView')).leak === null && (await noScroll()), cv)
       // rule P: an AI-infrastructure stock is valued on its contracts: no Aziz Value, not ranked, its own panel
       const gpu = snap.stocks.find((o) => o.s === 'GPUZ'), gd = detailOf(gpu.sym)
-      check(`${tag}: an AI-infrastructure stock has no Aziz Value and is not ranked, with the reason as its note`, gpu.az == null && gpu.pr === 'ai' && gpu.note === 'Valued on its contracts, not its past' && gd.ct.peers.length === 2, [gpu.az, gpu.note])
+      check(`${tag}: an AI-infrastructure stock has no Aziz Value and is not ranked, with the reason as its note`, gpu.az == null && gpu.pr === 'ai' && gpu.note.startsWith('Valued on its contracts, not its past') && gd.ct.peers.length === 2, [gpu.az, gpu.note])
       await open(gpu)
       const cp = await page.evaluate(() => ({ vis: !document.getElementById('ctPanel').hidden, after: document.getElementById('ctPanel').previousElementSibling.querySelector('#sfv') ? 'card' : document.getElementById('ctPanel').previousElementSibling.id, title: document.getElementById('ctTitle').textContent, sub: document.getElementById('ctSub').textContent, bars: [...document.querySelectorAll('#ctSvg rect')].map((r) => r.getAttribute('fill')), tiles: [...document.querySelectorAll('#ctTiles .tile')].map((t) => t.innerText.replace(/\n/g, ' ')), me: [...document.querySelectorAll('#ctPeers .me')].map((e) => e.textContent), cells: document.querySelectorAll('#ctPeers > div').length, src: document.getElementById('ctSrc').textContent, card: document.querySelector('#sfv').textContent, keys: document.getElementById('keys').textContent, text: document.getElementById('ctPanel').innerText }))
       // EV = 30B + 2B = 32B; backlog 40B (the company's) -> 0.80x; the landlord: 10B + 3B over 39B tagged = 0.33x: GPUZ is the higher of two
@@ -536,12 +564,13 @@ const mk = (i) => {
       check(`${tag}: its tiles are the coins held, the mNAV and what is owed ahead of shareholders, with the filing and the price source`, tp.tiles.length === 3 && /^1,000,000 bitcoin held at 30 Sep 2026 \(its 10-Q\), worth \$90\.0B at \$90,000 a coin on 26 Nov 2026$/.test(tp.tiles[0]) && /^0\.62× mNAV/.test(tp.tiles[1]) && /^\$14\.0B ahead of shareholders: debt \$8\.00B and preferred stock \$6\.00B/.test(tp.tiles[2]) && /FRED CBBTCUSD/.test(tp.src) && /CryptoAssetNumberOfUnits/.test(tp.src) && !/undefined|NaN|\bnull\b|\[object/.test(tp.text) && (await noScroll()), tp.tiles)
       // rule B: a drug developer is valued on its cash and runway: no Aziz Value, not ranked, its own panel after the card
       const bio = snap.stocks.find((o) => o.s === 'BIOZ'), bdd = detailOf(bio.sym)
-      check(`${tag}: a drug developer before profits has no Aziz Value and is not ranked, its note says it is valued on its pipeline`, bio.az == null && bio.pr === 'B' && bio.note === 'Valued on its pipeline, which its filings do not price' && bdd.sc.months === 24 && bdd.models.every((m) => !m.used), [bio.az, bio.pr, bio.note, bdd.sc?.months])
+      // POST-HOC 2026-12-06 (rule V3, every.js): with sales, it is valued on its sales models alone; its cash panel stays
+      check(`${tag}: a drug developer with sales is valued on its sales alone (rule V3), its cash panel kept`, bio.az > 0 && bio.pr === 'B' && bio.note == null && bio.fb?.[0]?.k === 'V3' && bdd.sc.months === 24 && bdd.models.filter((m) => m.used).every((m) => ['ps', 'fps', 'pgp', 'rdcf', 'peerPS'].includes(m.k)), [bio.az, bio.pr, bio.note, bdd.sc?.months])
       await open(bio)
       const scp = await page.evaluate(() => ({ vis: !document.getElementById('scPanel').hidden, after: document.getElementById('scPanel').previousElementSibling.id, eye: document.getElementById('scEye').textContent, title: document.getElementById('scTitle').textContent, sub: document.getElementById('scSub').textContent, tiles: [...document.querySelectorAll('#scTiles .tile')].map((t) => t.innerText.replace(/\n/g, ' ')), src: document.getElementById('scSrc').textContent, text: document.getElementById('scPanel').innerText, card: document.querySelector('#sfv').textContent, ct: !document.getElementById('ctPanel').hidden, pe: [...document.querySelectorAll('#models .model')].find((m) => /P\/S against its own history/.test(m.textContent))?.querySelector('.mwhy')?.textContent }))
       // cash 1.2B over 100M shares = $12.00; less borrowings 0.2B = $10.00; 12 x 1.2B / 0.6B burn = 24 months
-      check(`${tag}: its panel's claim is the months of cash at its burn, with three tiles and the filings in its source line`, scp.vis && !scp.ct && scp.title === "$BIOZ has 24 months of cash at its last 12 months' burn" && scp.eye === bio.note && /drug developer before steady profits/.test(scp.sub) && scp.tiles.length === 3 && /^\$12\.00 cash and short-term investments a share: \$1\.20B at 30 Sep 2026 over 100\.0M shares$/.test(scp.tiles[0]) && /^\$10\.00 net cash a share, after borrowings of \$200M/.test(scp.tiles[1]) && /^\$500M spent on research and development over the 12 months to 30 Sep 2026, while its operations used \$600M of cash$/.test(scp.tiles[2]) && /its 10-Q for 30 Sep 2026 \(filed 6 Nov 2026\)/.test(scp.src) && /SIC 2836/.test(scp.src) && /Filed figures, not advice/.test(scp.src), [scp.title, scp.sub, scp.tiles, scp.src])
-      check(`${tag}: every model of the drug developer says why it is not counted, nothing unformatted`, /^Not counted: it is valued on its pipeline/.test(scp.pe ?? '') && /has no Aziz Value/.test(scp.card) && !/undefined|NaN|\bnull\b|\[object/.test(scp.text) && (await seen('stockView')).leak === null && (await noScroll()), [scp.pe, scp.card])
+      check(`${tag}: its panel's claim is the months of cash at its burn, with three tiles and the filings in its source line`, scp.vis && !scp.ct && scp.title === "$BIOZ has 24 months of cash at its last 12 months' burn" && scp.eye === 'Cash and runway: its pipeline is not priced by its filings' && /drug developer before steady profits: its pipeline is not priced by its filings, so its Aziz Value counts its sales alone \(rule V3\)/.test(scp.sub) && scp.tiles.length === 3 && /^\$12\.00 cash and short-term investments a share: \$1\.20B at 30 Sep 2026 over 100\.0M shares$/.test(scp.tiles[0]) && /^\$10\.00 net cash a share, after borrowings of \$200M/.test(scp.tiles[1]) && /^\$500M spent on research and development over the 12 months to 30 Sep 2026, while its operations used \$600M of cash$/.test(scp.tiles[2]) && /its 10-Q for 30 Sep 2026 \(filed 6 Nov 2026\)/.test(scp.src) && /SIC 2836/.test(scp.src) && /Filed figures, not advice/.test(scp.src), [scp.title, scp.sub, scp.tiles, scp.src])
+      check(`${tag}: the drug developer's page says why it is valued on its sales alone, nothing unformatted`, /Why on its sales alone\. Valued on its sales alone: its drug pipeline is not priced by its filings \(rule B\)/.test(await page.textContent('#whyLine')) && /priced .* its Aziz Value of \$88\.40/.test(scp.card) && !/undefined|NaN|\bnull\b|\[object/.test(scp.text) && (await seen('stockView')).leak === null && (await noScroll()), [scp.pe, scp.card])
       // rule E: an oil producer on its three through-cycle models
       const oil = snap.stocks.find((o) => o.s === 'OILZ'), od = detailOf(oil.sym), om = Object.fromEntries(od.models.map((m) => [m.k, m]))
       const three = [om.pen10, om.nm, om.ps].filter((m) => m.used)
@@ -549,7 +578,7 @@ const mk = (i) => {
       await open(oil)
       const ep = await page.evaluate(() => ({ sc: !document.getElementById('scPanel').hidden, card: document.querySelector('#sfv').textContent, tiles: document.getElementById('modelsTiles').textContent, res: [...document.querySelectorAll('#models .model')].find((m) => /Reserve value per share/.test(m.textContent))?.textContent, text: document.getElementById('modelsPanel').innerText, fams: [...document.querySelectorAll('#models .fam span')].map((e) => e.textContent) }))
       // review 2026-12-01, finding 8: rule E averages its models, so its family lines carry no average that is not used
-      check(`${tag}: under rule E the family lines give no family average, and say the models are averaged`, ep.fams.some((f) => /^\d counted models?; rule E averages the models, not the families$/.test(f)) && !ep.fams.some((f) => /\$/.test(f)), ep.fams)
+      check(`${tag}: under rule E the family lines give no family average, and say the models are averaged`, ep.fams.some((f) => /^\d counted models?; rule E averages the models, not the approaches$/.test(f)) && !ep.fams.some((f) => /\$/.test(f)), ep.fams)
       check(`${tag}: its page says the three through-cycle models, shows the reserve value as not counted, and no cash panel`, !ep.sc && /plain average of its \d through-cycle models \(rule E/.test(ep.card) && /plain average of its \d counted through-cycle models \(rule E\)/.test(ep.tiles) && /not counted/.test(ep.res ?? '') && /The price is 1\.\d\d times this value/.test(ep.res ?? '') && !/undefined|NaN|\bnull\b|\[object/.test(ep.text) && (await noScroll()), [ep.card, ep.tiles, ep.res])
       // rule S: a chip maker's Aziz Value is its gross profit against its own history, with one plain line under the card
       const chp = snap.stocks.find((o) => o.s === 'CHPZ'), cd = detailOf(chp.sym), cm = Object.fromEntries(cd.models.map((m) => [m.k, m]))

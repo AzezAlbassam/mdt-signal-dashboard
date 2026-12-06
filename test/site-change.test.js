@@ -178,7 +178,7 @@ test('the snapshot carries the change, the contracts panel and the NAV panel; th
     stock({ sym: 'NASDAQ:BTC', px, hist: [], treasury: tr, change: { kind: 'e', from: '2025-07', coin: 'Bitcoin' } }) ] }, NOV27, { coins: { btc: { d: [['2026-11-26', 100]] } } })
   const d = (sym) => snap.details[bucketOf(sym)][sym], row = (sym) => snap.stocks.find((o) => o.sym === sym)
   assert.match(d('NASDAQ:CUT').ch.cut, /18 months since June 2025/); assert.match(d('NASDAQ:CUT').val.none, /18 months/)
-  assert.equal(row('NASDAQ:GPU').az, null); assert.equal(row('NASDAQ:GPU').note, AI_NOTE); assert.equal(row('NASDAQ:GPU').pr, 'ai')
+  assert.equal(row('NASDAQ:GPU').az, null); assert.match(row('NASDAQ:GPU').note, new RegExp(`^${AI_NOTE}\\. No sales model has a value for it either`)); // rule V3 (every.js): its history is cut, and it has no industry peers here assert.equal(row('NASDAQ:GPU').pr, 'ai')
   assert.equal(d('NASDAQ:GPU').ct.evb, 2.63) // (100B + 5B) / 40B
   // NAV = 10 x 100 + 50 - 200 = 850 / 8 = 106.25
   assert.equal(row('NASDAQ:BTC').az, 106.25); assert.equal(row('NASDAQ:BTC').pr, 'treasury'); assert.equal(d('NASDAQ:BTC').tr.mnav, 0.941)
@@ -196,4 +196,21 @@ test('POST-HOC c1, c2, d1, b1: a fall from under $20M is noise; a sale must be o
   const s = { change: { kind: 'a', from: '2021-08', years: true }, fyEnd: Date.UTC(2025, 11, 31) / 1000, px: { t: ['2021-06', '2021-08'].map(mT), c: [10, 12] }, hist: [{ y: 2020, rev: 35e6 }, { y: 2021, rev: 62e6 }] }
   const c = cutStock(s)
   assert.deepEqual(c.px.c, [12]); assert.deepEqual(c.hist.map((r) => r.y), [2020, 2021])
+})
+
+test('rule f (POST-HOC 2026-12-06): a rename read by hand as a change of business takes its month from the SEC former names', async () => {
+  const { renamedBusiness, changeNote, cutStock } = await import('../scripts/site/change.js')
+  // Riot Platforms' SEC record as it stands: the medical company's names, then the blockchain one from 4 Oct 2017
+  const sub = { name: 'Riot Platforms, Inc.', formerNames: [{ name: 'Riot Blockchain, Inc.', from: '2017-10-04T04:00:00.000Z', to: '2022-12-19T05:00:00.000Z' }, { name: 'Bioptix, Inc.', from: '2016-12-01T05:00:00.000Z', to: '2017-09-29T04:00:00.000Z' }, { name: 'Venaxis, Inc.', from: '2012-12-20T05:00:00.000Z', to: '2016-11-30T05:00:00.000Z' }] }
+  const f = renamedBusiness(sub, { was: 'Bioptix', why: 'a diagnostics company before', src: '8-K of 2017-10-04' })
+  assert.deepEqual([f.kind, f.from, f.was, f.now], ['f', '2017-10', 'Bioptix, Inc.', 'Riot Blockchain, Inc.'])
+  assert.match(f.src, /^its SEC name "Bioptix, Inc\." ended 2017-09-29 and "Riot Blockchain, Inc\." began 2017-10-04; a diagnostics company before \(8-K of 2017-10-04\)$/)
+  assert.match(changeNote(f), /^Its history here starts in October 2017, when its present business did \(it changed its business from the one it ran as Bioptix, Inc\. and renamed itself Riot Blockchain, Inc\.\)/)
+  // the last former name: the month after it ended
+  assert.equal(renamedBusiness({ name: 'New Co', formerNames: [{ name: 'OLD MED CORP', from: '2010-01-01', to: '2019-05-20' }] }, { was: 'Old Med', why: 'x' }).from, '2019-06')
+  assert.match(renamedBusiness(sub, { was: 'Nothing Like It', why: 'x' }).none, /no former SEC name matches/)
+  // its months and fiscal years before October 2017 are cut
+  const t = (y, m) => Date.UTC(y, m - 1, 28) / 1000
+  const s = cutStock({ change: f, fyEnd: Date.UTC(2018, 11, 31) / 1000, px: { t: [t(2017, 9), t(2017, 10), t(2018, 1)], c: [1, 2, 3] }, hist: [{ y: 2016 }, { y: 2017 }, { y: 2018 }], years: [{ y: 2016 }, { y: 2017 }] })
+  assert.deepEqual(s.px.c, [2, 3]); assert.deepEqual(s.hist.map((r) => r.y), [2017, 2018])
 })

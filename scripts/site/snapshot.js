@@ -47,6 +47,9 @@
 // The CLI reads each US stock's SIC from the rows file's `sic` (sector.js writes it beside `rows`).
 // 2026-12-01 (plan B1): `izones`, the index zones tested on past years (scripts/site/zones-index.js,
 // PROTOCOL-INDEX-ZONES.md), from the public scripts/site/data/indexes.json; absent until that file is saved.
+// POST-HOC 2026-12-06 (rule V, scripts/site/every.js, the owner's note C3.4): a stock the rules leave with no value gets rule V's
+// (`fb` on its row: the step and its sentence), and a value over 3 times or under a third of the price is held back only on
+// evidence of a split or a data error (every.js farCheck), not by the bound alone (`suspect` is kept for the record).
 // POST-HOC 2026-12-01 (the independent code review of that day, finding 4): the snapshot is valued at `asOf`, the newest
 // saved quote's time (compute.cjs runs the page's engine at it and writes it; else the newest quoteAt), not at the build's
 // clock: the own-history windows, the views and the engine's month moved with the day of the build. `builtAt` is that time,
@@ -55,6 +58,7 @@
 // (scripts/site/seal.js seals it for the deploy workflow).
 import fs from 'node:fs'
 import { azizValue } from './aziz.js'
+import { everyValue, farCheck } from './every.js'
 import { peerMedians } from './models.js'
 import { valuationChart } from './zones.js'
 import { buybacks, programmePanel } from './buybacks.js'
@@ -152,7 +156,7 @@ export function buildSnapshot(computed, now = asOfOf(computed), market = null) {
   for (const s0 of computed.stocks) {
     const s = cutStock(s0), q0 = s0.q ?? {}
     if (s.treasury) s.nav = navOf(s.treasury, market?.coins ? Object.fromEntries(Object.entries(market.coins).map(([k, v]) => [k, v.d])) : null, s.quoteAt ? day(s.quoteAt) : day(now), q0.close)
-    const q = s.q ?? {}, a = azizValue(s, peers, now), [x, t] = s.sym.split(':')
+    const q = s.q ?? {}, a = everyValue(s, azizValue(s, peers, now), peers, now), far = farCheck(s, a.az, a.models, a.profile), fb = [a.fb, far && { k: 'V1', line: far.line }].filter((x) => x?.line), [x, t] = s.sym.split(':')
     const bb = buybacks(s), val = valuationChart(s)
     // growth and risk lines, from the company's own first month; US consumer prices, so US stocks only
     const own = s.px?.t?.length ? ownSeries(s, listing(s).i) : null
@@ -162,7 +166,7 @@ export function buildSnapshot(computed, now = asOfOf(computed), market = null) {
     const tg = s.market === 'us' ? tangiblePanel(s.tangFacts, q) : null, ptb = priceToTangible(tg), dl = s.delist ? dlOf(s.delist) : null
     const vw = dl ? null : views(s, peers, now), rk = ruleCode(s0, a.profile), gp = groupKey(s0, rk)
     stocks.push({ sym: s.sym, s: t, x, m: s.market, ...(gp ? { gp } : {}), fav: !!s.fav, n: q.description ?? '', sec: q.sector ?? '', cur: q.currency ?? (s.market === 'sa' ? 'SAR' : 'USD'), c: fin(q.close), ch: Number.isFinite(q.change) ? +q.change.toFixed(2) : null,
-      lg: /^[a-z0-9-]{1,80}$/.test(s.logo ?? '') ? s.logo : null, az: r4(a.az), u: a.used, nf: a.families.length, note: a.note ?? suspect(a.az, q.close), sus: !a.note && !!suspect(a.az, q.close), ...(a.profile ? { pr: a.profile } : {}), p: Number.isFinite(q.net_income_ttm) ? q.net_income_ttm > 0 : null, b: bb.year ?? null, sg: applying(sig), sh: shCode(s.shariah), ...forward(q), ...(ptb != null ? { ptb } : {}), at: s.quoteAt ? day(s.quoteAt) : null, ...(a.profile === 'L' ? { note: a.az > 0 ? L_NOTE : a.note, sus: a.az > 0 } : {}), ...(dl ? { az: null, u: 0, nf: 0, note: dl.short, sus: false, sg: {}, dl } : {}), ...(s.moved ? { mv: mvOf(s.moved) } : {}) })
+      lg: /^[a-z0-9-]{1,80}$/.test(s.logo ?? '') ? s.logo : null, az: r4(a.az), u: a.used, nf: a.families.length, note: a.note ?? (far && !far.rank ? far.line : null), sus: !a.note && !!far && !far.rank, ...(fb.length ? { fb } : {}), ...(a.profile ? { pr: a.profile } : {}), p: Number.isFinite(q.net_income_ttm) ? q.net_income_ttm > 0 : null, b: bb.year ?? null, sg: applying(sig), sh: shCode(s.shariah), ...forward(q), ...(ptb != null ? { ptb } : {}), at: s.quoteAt ? day(s.quoteAt) : null, ...(a.profile === 'L' ? { note: a.az > 0 ? L_NOTE : a.note, sus: a.az > 0 } : {}), ...(dl ? { az: null, u: 0, nf: 0, note: dl.short, sus: false, sg: {}, dl } : {}), ...(s.moved ? { mv: mvOf(s.moved) } : {}) })
     ;(details[bucketOf(s.sym)] ??= {})[s.sym] = { models: a.models.map((m) => ({ k: m.k, name: m.name, fam: m.fam, v: r4(m.v), used: m.used, why: m.why })), fams: a.families.map((x) => ({ k: x.k, name: x.name, v: r4(x.v), n: x.n })), profile: s.fair?.profile ?? null, blend: r4(s.fair?.blend), ind: q.industry ?? '',
       src: statementsSource(s), val, bb, bp: programmePanel(s.bp, q), sig, shariah: s.shariah ?? null, pace: pc, ...(dy.steady ? { dy } : {}), ...(sig.debt.on === true ? { debt: debtPanel(s) } : {}), key: keyNumbers(s, tg), ...(tg ? { tg } : {}), years: s.years ?? [],
       ...(s.change ? { ch: { kind: s.change.kind, from: s.change.from, was: s.change.was ?? null, src: s.change.src ?? null, months: monthsSince(s.change.from, s.quoteAt ?? now), cut: changeSentence(s.change, q.description, s.quoteAt ?? now), note: changeNote(s.change) } } : s.checked ? { checked: s.checked } : {}),

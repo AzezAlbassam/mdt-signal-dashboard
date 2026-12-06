@@ -1,5 +1,5 @@
 {
-  "_note": "Funds on the page's «الصناديق» tab. owner: the owner's 26 (watchlist screenshots 2026-11-20); added: suggested in plan part J. kind 'none' = no company holdings: listed with the reason, no verdict from this method.",
+  "_note": "Funds on the page's «الصناديق» tab. owner: the owner's 26 (watchlist screenshots 2026-11-20); added: suggested in plan part J, and 20 more added 2026-12-06 (the owner's request). kind 'none' = no company holdings: listed with the reason, no verdict from this method.",
   "funds": [
     {"sym": "SMH", "from": "owner"}, {"sym": "SOXX", "from": "owner"}, {"sym": "VOO", "from": "owner"}, {"sym": "DRAM", "from": "owner"},
     {"sym": "XLK", "from": "owner"}, {"sym": "XLE", "from": "owner"}, {"sym": "XLV", "from": "owner"}, {"sym": "XLF", "from": "owner"},
@@ -16,6 +16,10 @@
     {"sym": "XLU", "from": "added"}, {"sym": "XLB", "from": "added"}, {"sym": "XLRE", "from": "added"}, {"sym": "XLC", "from": "added"},
     {"sym": "IGV", "from": "added"}, {"sym": "ARKK", "from": "added"}, {"sym": "NLR", "from": "added"}, {"sym": "URA", "from": "added"},
     {"sym": "COPX", "from": "added"}, {"sym": "LIT", "from": "added"}, {"sym": "XBI", "from": "added"}, {"sym": "BOTZ", "from": "added"},
-    {"sym": "SCHD", "from": "added"}, {"sym": "KSA", "from": "added"}
+    {"sym": "SCHD", "from": "added"}, {"sym": "KSA", "from": "added"},
+    {"sym": "XMMO", "from": "added"}, {"sym": "IYW", "from": "added"}, {"sym": "FTEC", "from": "added"}, {"sym": "XSD", "from": "added"}, {"sym": "SPYG", "from": "added"},
+    {"sym": "VOOG", "from": "added"}, {"sym": "NASA", "from": "added"}, {"sym": "QTUM", "from": "added"}, {"sym": "QQQ", "from": "added"}, {"sym": "XLG", "from": "added"},
+    {"sym": "SCHG", "from": "added"}, {"sym": "MGK", "from": "added"}, {"sym": "JMOM", "from": "added"}, {"sym": "VUG", "from": "added"}, {"sym": "IWY", "from": "added"},
+    {"sym": "IUSG", "from": "added"}, {"sym": "IWF", "from": "added"}, {"sym": "VONG", "from": "added"}, {"sym": "MTUM", "from": "added"}, {"sym": "QMOM", "from": "added"}
   ]
 }

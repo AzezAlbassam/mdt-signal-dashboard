@@ -32,6 +32,12 @@
 //             the four zone edges and the middle value, each as a price on today's per-share figure and as the
 //             change from today's price. Arithmetic only: it assumes the 12-month figure stays as it is today, and
 //             says nothing about when, or whether, the multiple gets there.
+//   high/low  POST-HOC 2026-12-06 (the owner's note C3.7b: "its high 145x = $10,748 today" on $MU is not sensible). A test
+//             written before it ran (scratchpad notes/hilo/PLAN.md: 184 cyclical stocks, 10,239 stock-months) compared the
+//             extremes with the 10th/90th percentiles and with dropping trough months: only the extremes kept the price a
+//             year later inside their range 80% of the time (81%; 56% and 70%), so the chart keeps its highest and lowest
+//             month. What changed is the label: an extreme month whose 12-month figure was under half the median figure of
+//             the months shown is a trough month, named with its month and not priced on today's figure (`hl`).
 import { changeSentence, changeNote } from './change.js'
 import { sharesOf } from './models.js'
 const pos = (x) => Number.isFinite(x) && x > 0
@@ -117,6 +123,17 @@ export function multipleHistory(s, k) {
   return { points: out, closes, list }
 }
 
+/** The highest and lowest month { m, at, trough }: trough when that month's 12-month figure (close ÷ multiple) was under
+ *  half the median figure of the months shown. */
+export function hiLo(points, closes) {
+  const f = points.map((p, i) => (closes?.[i] > 0 ? closes[i] / p[1] : null)), ok = f.filter((x) => x > 0).sort((a, b) => a - b)
+  const mid = ok.length ? quantile(ok, 0.5) : null
+  const at = (i) => ({ m: points[i][1], at: points[i][0], trough: mid != null && f[i] != null && f[i] < mid / 2 })
+  let hi = 0, lo = 0
+  points.forEach((p, i) => { if (p[1] > points[hi][1]) hi = i; if (p[1] < points[lo][1]) lo = i })
+  return { hi: at(hi), lo: at(lo) }
+}
+
 /** The price at each zone edge and at the middle value, on today's per-share figure, and its change from today's price. */
 export const whatIf = (bands, median, per, close) => [['b0', bands[0]], ['b1', bands[1]], ['mid', median], ['b2', bands[2]], ['b3', bands[3]]]
   .map(([k, m]) => { const p = +(m * per).toPrecision(5); return { k, m, p, c: +(p / close - 1).toFixed(4) } })
@@ -157,5 +174,5 @@ export function valuationChart(s) {
   return { k, name: NAMES[k], why, table, list, points: h.points, closes: h.closes, bands, levels: bands.map((b) => +(b * per).toPrecision(5)), median: +quantile(sorted, 0.5).toFixed(2),
     now: +now[k].toFixed(2), fwd: r2(fwd[k]), fwdEnd: s.fyEnd ? ym(s.fyEnd + YEAR) : null, // TradingView's "next FY" forecast is for the fiscal year in progress (checked against FMP's fiscal years, 2026-11-29)
     zone: bands.filter((b) => now[k] > b).length, // zone 0: very cheap for it … 4: very expensive for it
-    targets: whatIf(bands, +quantile(sorted, 0.5).toFixed(2), per, q.close) }
+    targets: whatIf(bands, +quantile(sorted, 0.5).toFixed(2), per, q.close), hl: hiLo(h.points, h.closes) }
 }

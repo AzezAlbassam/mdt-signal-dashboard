@@ -262,6 +262,24 @@
 //                 company's 10-Q EPS read as -1,910,000 beside a -1,676,000,000 net loss on 877,000,000 shares); it is refused,
 //                 as before the fourth round. The thousands case it was written for stands (a solar maker's numerator
 //                 -232,367 beside its net income of 230,384,653).
+// POST-HOC 2026-12-06, streaming and royalty companies (the owner left it to us, progress/AZIZVALUE-PLAN.md; tests in
+// test/sec-streams.test.js, each from the filings' quoted lines):
+//   capex         at a company whose business is buying streams and royalties (STREAMERS, by CIK), the cash it pays for
+//                 stream and royalty interests (capex_stream: PaymentsToAcquireRoyaltyInterestsInMiningProperties, else
+//                 PaymentsToAcquireMineralRights; a foreign filer's 6-K line, foreign.js 'capex_stream') IS capex, added to
+//                 its PP&E purchases; with no PP&E purchase tagged in any period it is the whole capex (Wheaton files none).
+//                 Evidence, 2026-12-06: the three file the payments in investing activities and carry what they buy as
+//                 depletable long-lived assets: Wheaton 40-F 2025 note 3.7, mineral stream interests 'stated at cost less
+//                 accumulated depletion', 'depleted on a unit-of-production basis', cash flow 'Mineral stream interests
+//                 (1,341,369)'; Franco-Nevada 40-F 2025, 'recorded at cost and capitalized as tangible assets with finite
+//                 lives', 'Acquisition of royalty, stream and working interests (2,191.6)'; Royal Gold 10-K 2025, 'Acquisition of
+//                 stream and royalty interests' (1,164,753) under PaymentsToAcquireMineralRights, 'depleted using the units of
+//                 production method'. They are the only productive assets these companies buy, as a mine is a miner's: FCF
+//                 without them is cash from operations, which adds back their depletion and pays for none of the growth
+//                 the models then credit. Each period's own payments, as for every other company (no averaging: lumpy capex
+//                 is the rule, not the exception, and the site smooths no one's). TradingView counts them too.
+//                 Not for a miner that tags the same element (a gold miner's royalty payments to a streamer, 2011-2014: an
+//                 obligation, not an asset bought), hence the list.
 //
 // POST-HOC, 2026-12-06, after the site build of 6 December (tests in test/sec-posthoc-1206.test.js):
 //   split ledger  a split is dated only by filings on its new basis (a pair of filings, a jump, the ratio tag), so a split
@@ -313,6 +331,7 @@ export const TAGS = {
   capex_other_ppe: ['PaymentsToAcquireOtherPropertyPlantAndEquipment'],
   capex_software: ['PaymentsToDevelopSoftware', 'PaymentsForSoftware', 'PaymentsToAcquireSoftware'],
   equipment_on_lease: ['PaymentsToAcquireEquipmentOnLease', 'PaymentsToAcquireLeasesHeldForInvestment'],
+  capex_stream: ['PaymentsToAcquireRoyaltyInterestsInMiningProperties', 'PaymentsToAcquireMineralRights'], // STREAMERS only (POST-HOC 2026-12-06)
   da: ['DepreciationDepletionAndAmortization', 'DepreciationAmortizationAndAccretionNet', 'DepreciationAndAmortization', 'Depreciation'],
   dps: ['CommonStockDividendsPerShareDeclared', 'CommonStockDividendsPerShareCashPaid'],
   // impairment charges for EBITDA (POST-HOC 2026-12-01): the aggregate first, else the parts
@@ -355,11 +374,15 @@ export const FIELDS = ['revenue', 'revenue_gross', 'cost_of_revenue', 'gross_pro
   'mezzanine', 'preferred_dividends', 'impairment', 'disposal_gains', 'discontinued'];
 const FLOWS = ['revenue', 'revenue_fin', 'net_interest_income', 'noninterest_income', 'interest_income', 'cost_of_revenue', 'gross_profit', 'operating_income',
   'net_income', 'profit_loss', 'nci', 'net_income_common', 'nic_basic', 'income_continuing', 'eps', 'eps_continuing', 'diluted_shares', 'cfo_total', 'cfo_continuing', 'cfo_discontinued',
-  'capex_ppe', 'capex_other_ppe', 'capex_software', 'equipment_on_lease', 'da', 'dps', 'preferred_dividends', 'impairment', 'imp_goodwill', 'imp_intangible',
+  'capex_ppe', 'capex_other_ppe', 'capex_software', 'equipment_on_lease', 'capex_stream', 'da', 'dps', 'preferred_dividends', 'impairment', 'imp_goodwill', 'imp_intangible',
   'imp_longlived', 'imp_other', 'opex', 'sga', 'rnd', 'other_opex', 'restructuring', 'claims', 'imp_combined', 'selling', 'disc_ops', ...GAIN_TAGS.map((t) => `gain:${t}`)];
 // lines a quarter of which cannot be most of the year, nor negative when derived (POST-HOC 2026-12-01)
 const SANE_QUARTER = new Set(['revenue', 'revenue_fin', 'cost_of_revenue']);
 const OIL_GAS = new Set(['PaymentsToAcquireOilAndGasPropertyAndEquipment', 'PaymentsToExploreAndDevelopOilAndGasProperties']);
+// streaming and royalty companies, by CIK (header, POST-HOC 2026-12-06): Wheaton Precious Metals, Franco-Nevada, Royal Gold,
+// Texas Pacific Land, Uranium Royalty
+// ponytail: a hand list; a streamer that joins the site is added here, with its filing's quote in the header
+export const STREAMERS = new Set([1323404, 1456346, 85535, 1811074, 2143673]);
 const INSTANTS = ['total_equity', 'total_assets', 'total_liabilities', 'liabilities_and_equity', 'mezzanine', 'shares_outstanding'];
 
 /** bank, broker, insurer or other, from the SEC's SIC code */
@@ -831,7 +854,7 @@ const ok = (x) => x != null && Number.isFinite(x.value);
 const both = (a, b) => ok(a) && ok(b);
 const sumOf = (xs, derived) => ({ value: xs.reduce((a, x) => a + x.value, 0), start: xs[0].start, end: xs[0].end, derived, from: xs.map(cut) });
 /** the row of one period from its raw fields: the output fields, derived where the header says */
-export function derive(r, kind, { gains = null } = {}) {
+export function derive(r, kind, { gains = null, streamer = null } = {}) {
   const out = {};
   for (const f of ['cost_of_revenue', 'gross_profit', 'operating_income', 'net_income', 'net_income_common', 'income_continuing', 'eps_continuing', 'diluted_shares',
     'shares_outstanding', 'cfo_continuing', 'capex_ppe', 'capex_software', 'equipment_on_lease', 'da', 'dps', 'total_debt', 'leases', 'cash_sti', 'total_equity',
@@ -906,6 +929,11 @@ export function derive(r, kind, { gains = null } = {}) {
       r.equipment_on_lease?.end === ppe.end ? r.equipment_on_lease : null].filter(Boolean);
     out.capex = add.length ? sumOf([ppe, ...add], [ppe, ...add].map((x) => x.tag).join(' + ')) : ppe;
   }
+  // a streamer's stream and royalty purchases (header, POST-HOC 2026-12-06): `streamer` 'ppe' adds them to the PP&E purchases,
+  // 'all' (no PP&E purchase tagged in any period) makes them the capex
+  const st = streamer && r.capex_stream?.value > 0 ? r.capex_stream : null;
+  if (st && out.capex && out.capex.end === st.end) out.capex = sumOf([out.capex, st], `${out.capex.tag ?? out.capex.derived} + ${st.tag}`);
+  else if (st && streamer === 'all') out.capex = st;
   if (!FINANCIAL.has(kind)) {
     if (both(out.cfo, out.capex)) out.fcf = { value: out.cfo.value - out.capex.value, start: out.cfo.start, end: out.cfo.end, derived: 'cfo - capex', from: ['cfo', 'capex'] };
     if (both(out.cfo_continuing, out.capex)) out.fcf_continuing = { value: out.cfo_continuing.value - out.capex.value, start: out.cfo_continuing.start, end: out.cfo_continuing.end, derived: 'cfo_continuing - capex', from: ['cfo_continuing', 'capex'] };
@@ -1033,6 +1061,7 @@ export function buildStatements(cf0, { sic = null, ipo = null, listed = null, ga
   }
   const flows = Object.fromEntries(FLOWS.map((f) => [f, PER_SHARE.has(f) ? epsField(cf, splits, tags[f]) : flowField(cf, tags[f], UNIT[f] ?? 'USD', splits, starts, AVG.has(f), { sane: SANE_QUARTER.has(f), refused })]));
   flows.da = daField(cf, splits, starts);
+  const streamer = STREAMERS.has(+cf0.cik) ? ([...flows.capex_ppe.q.values(), ...flows.capex_ppe.y.values()].some((x) => x?.value > 0) ? 'ppe' : 'all') : null;
   const basic = basicAsDiluted(cf, splits, starts, flows);
   if (basic) notes.push(basic);
   const build = (key) => canonicalEnds(Object.values(flows).map((x) => x[key])).map(({ end, all }) => {
@@ -1046,7 +1075,7 @@ export function buildStatements(cf0, { sic = null, ipo = null, listed = null, ga
     const finl = b.debt?.leaseIn ? null : b.finl;
     if (b.opl || finl) r.leases = { value: (b.opl?.v ?? 0) + (finl?.v ?? 0), end, tag: [b.opl && 'operating', finl && 'finance'].filter(Boolean).join(' + '), from: fromParts([...(b.opl?.parts ?? []), ...(finl?.parts ?? [])]), ...(b.debt?.leaseIn && b.finl ? { financeInDebt: b.finl.v } : {}) };
     if (b.cash) r.cash_sti = { value: b.cash.v, end, tag: b.cash.parts.map((p) => p.tag).join(' + '), from: fromParts(b.cash.parts) };
-    const row = derive(r, kind, { gains });
+    const row = derive(r, kind, { gains, streamer });
     if (ipo && end < ipo) for (const v of Object.values(row)) v.preIpo = true;
     return { end, row };
   });

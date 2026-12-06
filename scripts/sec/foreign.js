@@ -281,6 +281,7 @@ export const clean = (l) => l.replace(/\(notes? [^)]*\)/gi, '').replace(/^[-â€“â
 const DA = /^(total )?(depreciation,? (depletion )?(and|&) amorti[sz]ation|depreciation (and|&) depletion|depletion)( expenses?| charges?)?$/i;
 const ASSETS = "(property,? plant,? (and|&) equipment|pp&e|fixed assets|right[- ]of[- ]use assets)";
 const DA_PART = new RegExp(`^(amorti[sz]ation of (other )?intangible assets|depreciation( and (disposals|impairments?))? of ${ASSETS}( and ${ASSETS})?)$`, 'i');
+const STREAM = /^((acquisitions?|purchases?|additions?|investments?|payments?)( of| in| for)? )?(early deposits?[ -]*)?((mineral|precious metals?) )?((royalt(y|ies)|streams?)(,? (and )?(royalt(y|ies)|streams?|working))* (interests?|agreements?)|royalties|streams|(silver|gold|silver and gold|gold and silver) interests)$/i;
 export function concept(heading, label) {
   const l = clean(label), ctx = `${heading} ${label}`;
   if (l && DA.test(l)) return 'da'; // (not one that holds impairment: the pattern is the whole label)
@@ -356,10 +357,15 @@ export function concept(heading, label) {
   if (/^(purchases?|acquisitions?|additions?|payments?)( for| of| to)?( (the )?(purchase|acquisition)s? of)? (property,? plant,? and equipment|property and equipment|fixed assets|tangible assets)$/i.test(l)
     || (ppe.test(l) && /^(purchases?|acquisitions?|payments? for)( of)?:?$/i.test(heading.trim()))) return 'capex'; // TSM: 'Acquisitions of:' / 'Property, plant and equipment'
   if (/^(purchases?|acquisitions?|additions?|payments? for)( of| to)? (other )?intangible assets$/i.test(l) || (/^(other )?intangible assets$/i.test(l) && /^(purchases?|acquisitions?|payments? for)( of)?:?$/i.test(heading.trim()))) return 'capex_intangible';
+  // (POST-HOC 2026-12-06) a streamer's payments for stream and royalty interests, in the investing section only (the balance
+  // sheet's 'Mineral stream interests' is the asset): 'Mineral stream interests', 'Early deposit mineral stream interests',
+  // 'Mineral royalty interests' (Wheaton), 'Acquisition of royalty, stream and working interests' (Franco-Nevada); capex only
+  // at a company on statements.js STREAMERS. The lines of one table are summed (extract).
+  if (/investing/i.test(heading) && STREAM.test(l)) return 'capex_stream';
   if (/^capital expenditures?$/i.test(l)) return 'capex_other'; // an MD&A or free-cash-flow line, often not the statement's PP&E purchases (Cameco, Spotify)
   return null;
 }
-const MONEY = new Set(['revenue_party', 'da', 'da_part', 'net_income_diluted', 'disc_ops', 'net_income_common', 'revenue', 'cost_of_revenue', 'gross_profit', 'operating_income', 'net_income_parent', 'net_income', 'ocf', 'capex', 'capex_intangible', 'capex_other', 'interest_income', 'finance_income', 'interest_net']);
+const MONEY = new Set(['revenue_party', 'da', 'da_part', 'net_income_diluted', 'disc_ops', 'net_income_common', 'revenue', 'cost_of_revenue', 'gross_profit', 'operating_income', 'net_income_parent', 'net_income', 'ocf', 'capex', 'capex_intangible', 'capex_other', 'capex_stream', 'interest_income', 'finance_income', 'interest_net']);
 
 // A row's label and its numbers, each with the grid columns it sits in. '(1,234' + ')' is one negative number.
 export function rowValues(cells) {
@@ -597,9 +603,9 @@ export function extract(html, { fyeMonth = 12, ccy = null } = {}) {
       const isConv = !!(p.ccy && ccy && p.ccy !== ccy), key = `${c}|${p.months}|${p.end}`;
       // a revenue total below its parts in the same table wins over them (STMicro: 'Net sales' 3,748 + 'Other revenues' 9 =
       // 'NET REVENUES' 3,757)
-      const part = (c === 'revenue' || c === 'da' || c === 'da_part' || c === 'revenue_party') && (isConv ? conv : facts).find((x) => x.table === tb.n && x.concept === c && x.months === p.months && x.end === p.end);
-      if (part && c === 'revenue_party') { if (!part.rows.includes(r)) { part.rows.push(r); Object.assign(part, { value: +(part.value + f.value).toPrecision(15), label: `${part.label} + ${label}` }); } continue; }
-      if (c === 'revenue_party') f.rows = [r];
+      const part = (c === 'revenue' || c === 'da' || c === 'da_part' || c === 'revenue_party' || c === 'capex_stream') && (isConv ? conv : facts).find((x) => x.table === tb.n && x.concept === c && x.months === p.months && x.end === p.end);
+      if (part && (c === 'revenue_party' || c === 'capex_stream')) { if (!part.rows.includes(r)) { part.rows.push(r); Object.assign(part, { value: +(part.value + f.value).toPrecision(15), label: `${part.label} + ${label}` }); } continue; }
+      if (c === 'revenue_party' || c === 'capex_stream') f.rows = [r];
       if (part && c === 'revenue' && f.value > part.value) { Object.assign(part, f); if (!isConv) known.set(key, f.value); continue; }
       // ponytail: D&A lines of one table are summed by distinct figure; two functional lines of the same amount count once
       if (part && (c === 'da' || c === 'da_part')) {

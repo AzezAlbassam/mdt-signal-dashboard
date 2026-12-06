@@ -53,7 +53,7 @@ export const RULES = {
   P: 'An AI-infrastructure company: valued on its contracts, not its past; no Aziz Value',
   T: 'A crypto-treasury company: worth the coins it holds less what it owes',
   F: "A bank or insurer (by its SEC SIC code): the cash-flow and net-cash models are not counted, since its cash moves with deposits and loans and belongs to its clients",
-  '-': 'The average of the model families that have a value, with no sector rule',
+  '-': 'The average of the valuation approaches that have a value, with no sector rule',
 }
 
 const median = (a) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2 }
