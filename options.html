@@ -187,7 +187,7 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);font-si
     <div style="background:var(--pos-soft);color:var(--pos)">أقل من 3%<br>ممتاز</div>
     <div style="background:var(--pos-soft);color:var(--pos)">3% – 6%<br>جيد</div>
     <div style="background:var(--warn-soft);color:var(--warn)">6% – 10%<br>مقبول بحذر</div>
-    <div style="background:var(--neg-soft);color:var(--neg)">أكثر من 10%<br>ضعيف · فوق 15% ما نحسبه</div>
+    <div style="background:var(--neg-soft);color:var(--neg)">أكثر من 10%<br>ضعيف جدًا · فوق 15% ما نحسبه</div>
   </div>
 
   <h3>كيف تتخلص منه (أو تقلّله لأقل حد)</h3>
@@ -290,8 +290,8 @@ const parseAmount = (s) => {
 const amountOf = () => Math.round(parseAmount($('amount').value))
 const cleanT = (s) => String(s).trim().toUpperCase().replace(/[^A-Z.]/g, '')
 const TIER = { A: ['ممتازة', 'dA'], B: ['جيدة', 'dB'], C: ['ضعيفة — بحذر', 'dC'], D: ['تجنّبه', 'dD'], N: ['ما له عقود', 'dN'], P: ['بانتظار البيانات', 'dN'] }
-const GRADE_TXT = { A: 'ممتاز', B: 'جيد', C: 'مقبول', D: 'ضعيف' } // D: a wide spread or under 100 open
-const BUCKET_TXT = { m1: '1–3 شهور', m3: '3–6 شهور', m6: '6–12 شهر', y1: '1–2 سنة', y2: '2–3 سنوات', y3: '3–5 سنوات' }
+const GRADE_TXT = { A: 'ممتاز', B: 'جيد', C: 'مقبول', D: 'ضعيف جدًا' } // D: a wide spread or under 100 open
+const BUCKET_TXT = { m1: '1–3 شهور', m3: '3–6 شهور', m6: '6–12 شهر', y1: '1–2 سنة', y2: '2–3 سنوات', y3: 'أكثر من 3 سنوات' }
 const contractsTxt = (n) => n === 1 ? 'عقد واحد' : n === 2 ? 'عقدين' : n <= 10 ? `${n} عقود` : `${fmtN(n)} عقد`
 const sessionsTxt = (n) => n === 1 ? 'جلسة وحدة' : n === 2 ? 'جلستين' : n <= 10 ? `${n} جلسات` : `${n} جلسة`
 const daysTxt = (n) => n === 1 ? 'يوم' : n === 2 ? 'يومين' : n <= 10 ? `${n} أيام` : `${n} يوم`
@@ -360,7 +360,7 @@ const bucketIdx = () => (sel.bucket ? BUCKETS.findIndex((b) => b.key === sel.buc
 function toContracts(snap) {
   const ci = Object.fromEntries(snap.cols.map((c, i) => [c, i]))
   return snap.rows.map((r) => ({
-    sym: r[ci.sym], expiry: snap.expiries[r[ci.exp]], type: r[ci.type], strike: r[ci.strike],
+    sym: r[ci.sym], root: String(r[ci.sym]).slice(0, -15), expiry: snap.expiries[r[ci.exp]], type: r[ci.type], strike: r[ci.strike],
     bid: r[ci.bid], ask: r[ci.ask], bidSize: r[ci.bidSize], volume: r[ci.volume], oi: r[ci.oi],
     delta: r[ci.delta], adv: r[ci.adv], sessions: r[ci.sessions],
   }))
@@ -413,6 +413,12 @@ async function loadTicker(t) {
 }
 
 const strikeTxt = (c) => fmtN(c.strike, c.strike % 1 ? 2 : 0)
+// An index lists the same date and strike twice: SPX settles on the morning's opening prices
+// (AM, last traded the day before), SPXW at the close (PM), and one can be 100 times deeper than
+// the other. When a ticker's contracts come under two symbols, every contract names its own.
+const twoRoots = () => Boolean(current) && new Set(current.contracts.map((c) => c.root)).size > 1
+const settles = (c) => (c.root === current.t.replace('.', '') ? 'AM' : 'PM')
+const rootTxt = (c) => (twoRoots() ? ` · <bdi class="m">${esc(c.root)}</bdi> <small>(${settles(c)})</small>` : '')
 
 // Option prices move in fixed steps — $0.01, $0.05 or $0.10, by class and by whether the
 // price is under $3. Read them off the chain: the coarsest step every quote in that band
@@ -530,7 +536,7 @@ async function render() {
     // sees them, so a duration the market lists can still come out empty here.
     head = `ما فيه عقود ${typeName} مناسبة لـ ${esc(t)} بهذه المدة`
     body = `إما إن السوق ما فيه تواريخ انتهاء بهذه المدة، أو فيه بس عقودها كلها بعيدة جدًا عن سعر السهم (عميقة داخل أو خارج السعر)، وهذي ما نحسبها لأن محد يبني عليها مركز.`
-    if (far && bucket && daysToExpiry(far, day) < bucket.lo) body += ` أبعد تاريخ متاح: <b class="mono">${fmtExp(far)}</b> (${daysLeft(far)} يوم). عقود الأسهم والصناديق الأمريكية ما تتجاوز تقريبًا سنتين ونص إلى ثلاث سنوات؛ الأطول (إلى 5 سنوات) في المؤشرات مثل SPX وNDX.`
+    if (far && bucket && daysToExpiry(far, day) < bucket.lo) body += ` أبعد تاريخ متاح: <b class="mono">${fmtExp(far)}</b> (${daysLeft(far)} يوم). عقود الأسهم والصناديق الأمريكية ما تتجاوز تقريبًا سنتين ونص إلى ثلاث سنوات؛ الأطول (إلى 5 سنوات) في مؤشر SPX.`
   } else if (comfortable === 0) {
     const quoted = cands.map((c) => contractMetrics(c, o)).filter((m) => m.spreadPct != null)
     const best = quoted.length ? Math.min(...quoted.map((m) => m.spreadPct)) : null
@@ -590,7 +596,7 @@ async function render() {
     const g = g0 && { ...g0, buy: Math.max(g0.buy, l.bid), buyMax: Math.max(g0.buyMax, l.bid) }
     const dte = daysLeft(l.expiry)
     return `<div class="leg">
-      <div class="top"><span class="name">${typeName} <bdi class="m">${strikeTxt(l)}</bdi> · <bdi class="m">${fmtExp(l.expiry)}</bdi></span>
+      <div class="top"><span class="name">${typeName} <bdi class="m">${strikeTxt(l)}</bdi> · <bdi class="m">${fmtExp(l.expiry)}</bdi>${rootTxt(l)}</span>
         <span class="pill p${l.m.grade}">${GRADE_TXT[l.m.grade]} · سبريد ${fmtP(l.m.spreadPct)}</span></div>
       <div class="note" style="margin:2px 0 0">${dte} يوم${isMonthly(l.expiry, allExp) ? ' · عقد شهري' : ''} · معروض على البيد ${old ? `في جلسة <bdi>${fmtExp(sessDay)}</bdi>` : 'الحين'}: ${fmtN(l.bidSize)} عقد</div>
       <div class="buy">اشترِ ${contractsTxt(l.contracts)} ≈ ${money(l.cost)}</div>
@@ -604,6 +610,7 @@ async function render() {
   if ((snap.historySessions ?? 0) < 5) notes.push(`سجل الحجم اليومي فيه ${snap.historySessions ?? 0} من 5 أيام — لين يكتمل نعتمد على المعروض على البيد وتقدير متحفظ.`)
   notes.push(`آخر أسعار: ${fmtTime(snap.quotesFrom ?? snap.fetchedAt)}`)
   if (est) notes.push(`سعر ${esc(t)} تقديري (≈)، محسوب من أسعار عقوده.`)
+  if (twoRoots()) notes.unshift(`${esc(t)} له عقدان بنفس التاريخ والسترايك: <b>${esc(t.replace('.', ''))}</b> تسويته صباحية (AM، آخر تداول له اليوم اللي قبل) والثاني تسويته مسائية (PM) — وسيولتهم مختلفة مرة. اختر في تطبيق الوسيط نفس الرمز المكتوب جنب كل عقد.`)
   // The day the data was fetched is the day the list's figures were computed on, not its session.
   if (dataAge() > 4) notes.push(`المدد وعدد الأيام هنا محسوبة من اليوم، وعمود «يتحمّل» في القائمة محسوب يوم تحميل البيانات (${fmtExp(dataDate())})، فممكن يختلف عن الأداة.`)
   else if (day !== todayNY()) notes.push(`المدد (1–3 شهور وغيرها) محسوبة من يوم تحميل البيانات (${fmtExp(day)}) عشان تطابق أرقام القائمة؛ عدد الأيام والعقود المتاحة محسوبة من اليوم.`)
@@ -616,7 +623,7 @@ async function render() {
   const top = a.ranked.slice(0, 15)
   const BIND = { volume: 'الحجم اليومي', oi: 'العقود المفتوحة', bid: 'المعروض على البيد', spread: 'السبريد' }
   const candRows = top.map((c) => `<tr class="${a.legs.some((l) => l.sym === c.sym) ? 'hl' : ''}">
-    <td class="n"><bdi>${fmtExpShort(c.expiry)} · ${strikeTxt(c)}${c.type}</bdi></td><td class="n"><b>${money(c.m.capDollars)}</b></td>
+    <td class="n"><bdi>${fmtExpShort(c.expiry)} · ${strikeTxt(c)}${c.type}${twoRoots() ? ` · ${esc(c.root)}` : ''}</bdi></td><td class="n"><b>${money(c.m.capDollars)}</b></td>
     <td><span class="pill p${c.m.grade}">${GRADE_TXT[c.m.grade]}</span></td><td class="n"><bdi>${fmtP(c.m.spreadPct)}</bdi></td>
     <td class="n"><bdi>${fmtN(c.bid, 2)} / ${fmtN(c.ask, 2)}</bdi></td><td class="n">${fmtN(c.bidSize)}</td><td class="n">${fmtN(c.oi)}</td><td class="n">${fmtN(c.m.adv)}</td><td>${BIND[c.m.binding]}</td></tr>`).join('')
   const ex = expirySummary(ofType, day, { ...o, dMin: adv.dMin, dMax: adv.dMax }).filter((e) => tradable(e.expiry)).map((e) => ({ ...e, dte: daysLeft(e.expiry) }))

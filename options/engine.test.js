@@ -559,4 +559,17 @@ describe('chainDeltas (chains without Greeks)', () => {
     assert.ok(Math.abs(deep('SPXW') + 0.6926) < 0.01, `SPXW 130 put ${deep('SPXW')}`) // N(d1) - 1 at 20%
     assert.ok(deep('X') < deep('SPXW') - 0.05, `a stock's 130 put is pulled towards -1 by early exercise: ${deep('X')}`)
   })
+
+  test("an index's delta carries its yield, whatever the market's rate: e^(-qT) N(d1)", () => {
+    // 3 years, a 2% yield, rates at 5% (the engine's flat rate is 4%): e^(-0.06) = 0.9418 of the index is left
+    const S = 100, T = 3, v = 0.2, q = 0.02, r = 0.05
+    const chain = [80, 90, 100, 110, 120].flatMap((K) => ['C', 'P'].map((type) => { const m = euro(S, K, T, v, q, type, r); return quote(type, K, T, m * 0.995, m * 1.005, 'SPX') }))
+    const d = chainDeltas(chain, S)
+    const d1 = (K) => (Math.log(S / K) + (r - q + (v * v) / 2) * T) / (v * Math.sqrt(T))
+    chain.forEach((o, i) => {
+      const want = Math.exp(-q * T) * (o.type === 'C' ? N(d1(o.strike)) : N(d1(o.strike)) - 1)
+      assert.ok(Math.abs(d[i] - want) < 0.012, `${o.type} ${o.strike}: ${d[i]} for ${want}`)
+    })
+    assert.ok(Math.abs(d[4] - d[5] - Math.exp(-q * T)) < 0.005, `call minus put at the money: ${d[4] - d[5]}`)
+  })
 })

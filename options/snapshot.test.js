@@ -275,6 +275,25 @@ test("--sync adds the site's US stocks and funds, but not a ticker removed by ha
   for (const t of ['SYNA', 'BRK.A', 'SYNF']) assert.ok(list.includes(t), t)
   assert.ok(!list.includes('SYNB'), 'removed by hand stays removed')
   assert.ok(!list.some((t) => /\d/.test(t)), 'no Tadawul code')
+  // a list that cannot be used costs the additions, never the pass
+  writeFileSync(us, JSON.stringify({ symbols: { a: 1 }, funds: 'SYNZ' }))
+  writeFileSync(funds, JSON.stringify({ symbols: [null, 'FX:EURUSD', 7, 'NASDAQ:SYNOK'], funds: [null, { sym: 9 }] }))
+  await runMain('--sync', `${us},${funds},${join(dir, 'missing.json')}`)
+  const after = JSON.parse(readFileSync(join(dir, 'watchlist.json'), 'utf8'))
+  assert.deepEqual(after.filter((t) => !list.includes(t)), ['SYNOK'])
+  await runMain('--sync') // the flag with nothing after it
+  process.exitCode = 0
+})
+
+test('index entries written for five durations are recomputed for six, also for a ticker the pass does not refetch', async () => {
+  let idx = await pass()
+  const five = JSON.parse(readFileSync(join(dir, 'index.json'), 'utf8'))
+  for (const e of Object.values(five.tickers)) if (e.caps) { e.caps.C.pop(); e.caps.P.pop() }
+  writeFileSync(join(dir, 'index.json'), JSON.stringify(five))
+  down = new Set(['AAA']) // AAA fails this pass and keeps its entry
+  idx = await runMain('--add', 'NEWZ')
+  down = new Set()
+  for (const [t, e] of Object.entries(idx.tickers)) if (e.caps) assert.equal(e.caps.C.length, BUCKETS.length, t)
   process.exitCode = 0
 })
 

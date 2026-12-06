@@ -138,15 +138,37 @@ const spreadOf = (o) => (o.bid > 0 && o.ask >= o.bid ? (2 * (o.ask - o.bid)) / (
  * hard-to-borrow stock's skewed quotes) and at most half of S; below, to −5% a year (a market
  * rate over the flat one).
  */
-function dividends(list, S, european = false) {
+// An expiry's call and put quoted at the same strike within 25% of the money, nearest first.
+function nearPairs(list, S) {
   const puts = new Map(list.filter((o) => o.type === 'P').map((o) => [o.strike, o]))
   const away = (o) => Math.abs(Math.log(o.strike / S))
-  const pairs = list
+  return list
     .filter((c) => c.type === 'C' && away(c) <= 0.25)
     .map((c) => [c, puts.get(c.strike)])
     .filter(([c, p]) => c.T > 0 && quoted(c) && quoted(p) && p.T > 0 && spreadOf(c) <= 0.5 && spreadOf(p) <= 0.5)
     .sort(([a], [b]) => away(a) - away(b))
-    .slice(0, 4)
+}
+
+/**
+ * e^(−qT), the share of an index left after its dividends to expiry, for European options:
+ * C − P = e^(−qT)·S − e^(−rT)·K, a line in K whose value at K = 0 is that share of S whatever
+ * the rate. Least squares over the expiry's near pairs; null without three strikes or when the
+ * line makes no sense (quotes too wide to say).
+ */
+function yieldShare(list, S) {
+  const pts = nearPairs(list, S).map(([c, p]) => [c.strike, c.mid - p.mid])
+  if (pts.length < 3) return null
+  const mk = pts.reduce((a, [k]) => a + k, 0) / pts.length
+  const my = pts.reduce((a, [, y]) => a + y, 0) / pts.length
+  const vk = pts.reduce((a, [k]) => a + (k - mk) ** 2, 0)
+  if (!(vk > 0)) return null
+  const slope = pts.reduce((a, [k, y]) => a + (k - mk) * (y - my), 0) / vk
+  const share = (my - slope * mk) / S
+  return slope < 0 && slope > -1.05 && share > 0.5 && share < 1.05 ? Math.min(1, share) : null
+}
+
+function dividends(list, S, european = false) {
+  const pairs = nearPairs(list, S).slice(0, 4)
   if (pairs.length === 0) return 0
   const T = pairs[0][0].T
   const bound = (d) => Math.min(S * Math.min(0.5, 0.02 + 0.1 * T), Math.max(-0.05 * S * T, d))
@@ -220,9 +242,9 @@ function volAt(smile, x) {
  * ponytail: one flat rate, dividends spread evenly to expiry (a dividend calendar would place them).
  */
 // Cash-settled index options exercise only at expiry: no tree, no early-exercise premium. And an
-// index pays a yield, not dollars: it moves with its forward, so delta is e^(-qT)·N(d1), the
-// share of the index left after the dividends parity reads ((S - D) / S, never over 1).
-export const EUROPEAN = new Set(['SPX', 'SPXW', 'XSP', 'XSPW', 'NDX', 'NDXP', 'RUT', 'RUTW'])
+// index pays a yield, not dollars: it moves with its forward, so delta is e^(−qT)·N(d1)
+// (yieldShare; without enough pairs, the share left after the dividends parity reads).
+export const EUROPEAN = new Set(['SPX', 'SPXW', 'XSP', 'XSPW', 'NDX', 'NDXP', 'RUT', 'RUTW', 'HGX'])
 
 export function chainDeltas(options, S) {
   if (!(S > 0)) return options.map(() => null)
@@ -236,8 +258,16 @@ export function chainDeltas(options, S) {
     const root = list[0].root ?? ''
     const european = EUROPEAN.has(root)
     const D = dividends(list, S, european)
-    return { list, root, european, T: list[0].T, D, smile: smileOf(list, S, S - D) }
+    return { list, root, european, share: european ? yieldShare(list, S) : 1, T: list[0].T, D, smile: smileOf(list, S, S - D) }
   })
+  // An index expiry too thinly quoted to read its yield takes the yield of the nearest one that
+  // could be read (the same index, so the same dividends a year); failing that, parity's.
+  const read = books.filter((b) => b.european && b.share != null && b.T > 0)
+  for (const b of books) {
+    if (b.share != null) continue
+    const near = [...read].sort((x, y) => Math.abs(x.T - b.T) - Math.abs(y.T - b.T))[0]
+    b.share = near ? Math.exp((Math.log(near.share) / near.T) * b.T) : Math.min(1, (S - b.D) / S)
+  }
   const deltas = new Map()
   for (const b of books) {
     const own = new Map(b.smile.flatMap((p) => p.of.map((o) => [o, p.v])))
@@ -248,7 +278,7 @@ export function chainDeltas(options, S) {
       else {
         const v = own.get(o) ?? volAt(src.smile, Math.log(o.strike / S))
         const call = ncdf(bsD1(S - b.D, o.strike, o.T, v))
-        deltas.set(o, b.european ? Math.min(1, (S - b.D) / S) * (o.type === 'C' ? call : call - 1)
+        deltas.set(o, b.european ? b.share * (o.type === 'C' ? call : call - 1)
           : o.type === 'P' || b.D > 0 ? american(S - b.D, b.D, o.strike, o.T, v, o.type).delta : call)
       }
     }

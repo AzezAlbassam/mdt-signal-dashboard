@@ -11,7 +11,7 @@
 import { readFile, writeFile, mkdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import { chainRows, mergeSession, averageVolume, tickerSummary, nyDate, parseOccSymbol, chainDeltas, daysToExpiry, HOLIDAYS, addDays, isTradingDay } from './engine.js'
+import { chainRows, mergeSession, averageVolume, tickerSummary, nyDate, parseOccSymbol, chainDeltas, daysToExpiry, HOLIDAYS, addDays, isTradingDay, BUCKETS, EUROPEAN } from './engine.js'
 import { pathToFileURL } from 'node:url'
 
 const UA = 'options-liquidity-snapshot/1.0'
@@ -38,11 +38,12 @@ const cleanTickers = (s) =>
 /**
  * The tickers on the owner's site lists, to keep the engine in step with them: the stocks page's
  * list document ({ symbols: ['NASDAQ:MSTR', ...] }) and the funds list ({ funds: [{ sym }] }).
- * Tadawul's numeric codes have no US options and fall out with any other malformed symbol.
+ * Only symbols on the US exchanges join (Tadawul's codes, currencies and the like have no US
+ * options); a document of another shape adds nothing.
  */
 export const siteTickers = (docs) => cleanTickers(docs.flatMap((d) => [
-  ...(d?.symbols ?? []).map((s) => String(s).split(':').pop()),
-  ...(d?.funds ?? []).map((f) => f?.sym ?? ''),
+  ...(Array.isArray(d?.symbols) ? d.symbols : []).map((s) => /^(NASDAQ|NYSE|AMEX):([A-Z.]+)$/.exec(s)?.[2] ?? ''),
+  ...(Array.isArray(d?.funds) ? d.funds : []).map((f) => (typeof f?.sym === 'string' ? f.sym : '')),
 ]).join(','))
 
 // NYSE 13:00 early closes (the full-day holidays are in engine.js).
@@ -465,7 +466,7 @@ export async function main() {
   }
   // --sync a.json,b.json: every ticker on the site's lists joins, except one removed by hand.
   // A list that cannot be read costs the day's additions, never the day's data.
-  const synced = siteTickers(await Promise.all(arg('--sync').split(',').filter(Boolean).map((f) =>
+  const synced = siteTickers(await Promise.all((arg('--sync') ?? '').split(',').filter(Boolean).map((f) =>
     readFile(f, 'utf8').then(JSON.parse).catch((e) => { console.log(`sync skipped ${f}: ${e.message}`); return null }))))
   const watchlist = [...new Set([...seed, ...stored, ...add, ...synced])].filter((t) => !removed.has(t))
   await writeFile(join(dataDir, 'watchlist.json'), JSON.stringify(watchlist))
@@ -476,6 +477,13 @@ export async function main() {
   const targets = only.length ? only.filter((t) => watchlist.includes(t)) : watchlist
   if (only.length > targets.length) console.log(`--only: not on the list, skipped: ${only.filter((t) => !targets.includes(t)).join(', ')}`)
   const prevIndex = await readJson(join(dataDir, 'index.json'), { tickers: {} })
+  // An entry written for other durations (the list of them changed) is recomputed from its
+  // snapshot: a ticker this pass does not refetch would otherwise fail the independent check.
+  for (const [t, e] of Object.entries(prevIndex.tickers ?? {})) {
+    if (!e.caps || e.caps.C?.length === BUCKETS.length) continue
+    const again = await resummarize(t, dataDir)
+    if (again) prevIndex.tickers[t] = { ...e, ...again }
+  }
   const now = new Date()
   // A partial run (--only) refreshes its tickers but is not a pass: it neither moves the
   // schedule's clock nor tells the page the whole list is fresh.
@@ -559,10 +567,13 @@ export async function main() {
   }
 
   // What a chain will cost: 1 credit per 1,000 symbols it came back with last time; before
-  // that, from the contracts kept (about 6 in 10 of the symbols returned), with one to spare.
+  // that, from the contracts kept (about 6 in 10 of the symbols returned), with one to spare;
+  // before any fetch, a guess on the dear side.
   const cost = (t) => {
     const p = prevIndex.tickers?.[t]
-    return Math.max(1, p?.chainSize != null ? Math.ceil(p.chainSize / 1000) : Math.ceil((p?.contracts ?? 0) / 600) + 1)
+    if (p?.chainSize != null) return Math.max(1, Math.ceil(p.chainSize / 1000))
+    // Never fetched: a stock's chain is 1 to 5 credits, an index's 9 to 28 (SPX: 27,264 symbols).
+    return !p || p.pending ? (EUROPEAN.has(t) ? 30 : 3) : Math.ceil((p.contracts ?? 0) / 600) + 1
   }
   // MarketData serves any request while 1 credit is left, whatever it then costs, so every
   // fetch leaves 1 for the next run's check. One too dear for what is left is skipped and the
@@ -590,6 +601,7 @@ export async function main() {
   const waiting = queue.splice(0)
   if (waiting.length) console.log(`${waiting.length} tickers wait for the next pass (${short ?? 'time budget'})`)
   let failures = 0
+  let listedFailures = 0 // a new ticker that fails says nothing about the source
   for (const [t, first] of failed) {
     let r = first
     if (more() && affordable(t)) {
@@ -598,6 +610,7 @@ export async function main() {
       if (r === true) continue
     }
     failures += 1
+    if (wasListed(t)) listedFailures += 1
     // A ticker never fetched yet stays pending, so the page does not grade it.
     index.tickers[t] = { ...(index.tickers[t] ?? { pending: true }), error: String(r.message ?? r) }
     console.log(`${t}: FAILED — ${r.message ?? r}`)
@@ -607,7 +620,7 @@ export async function main() {
   // outside callers and every ticker came back empty — and must not erase anything: keep
   // the last snapshots, flag them, count nothing, keep the last good time, fail the run.
   const listed = attempted.filter(wasListed)
-  const outage = listed.length >= 10 && lost.length + failures > 0.2 * listed.length
+  const outage = listed.length >= 10 && lost.length + listedFailures > 0.2 * listed.length
   // One miss per trading day, not per pass: hourly passes must not turn one bad day into
   // three. (Counts from before lastMiss existed were per pass, so they start over.)
   const day = missDay(now)
