@@ -996,7 +996,9 @@ written before their first run on the list; tests `test/site-card.test.js`; brow
 - The Market cap list (`#caps`, a tab): every company by market value, 25 at a time with "View more", logo, rank,
   ticker, name, value ($T/$B), US and Saudi. Market value (K2): TradingView's; else, for rule L, price times the shares
   its filing states. Saudi: TradingView's saved Saudi quotes carry no market value (271 of 271), so the Saudi list says
-  so. $SPCX and $ANT are NOT private in the site's data: both listed on NASDAQ (12 Jun and 19 Nov 2026, their 424B4s);
+  so. Tried 6 Dec 2026 (1 call): the daily-quote batch refuses `market_cap_basic` and `total_shares_outstanding` for
+  Tadawul ("cannot be offered within TradingView"), and FMP's share counts for .SR symbols need a higher plan; no source
+  read that day gives the shares, so the Saudi tab keeps its explanation and the daily-quote columns are unchanged. $SPCX and $ANT are NOT private in the site's data: both listed on NASDAQ (12 Jun and 19 Nov 2026, their 424B4s);
   they are marked "Recently listed: private until it listed on ...", with the source of their value ($SPCX TradingView's,
   $ANT price × 13.37B shares from its prospectus and 8-K).
 - The sector P/E history (the Sectors page) now reads `scripts/site/data/sector-pe.json` (public: aggregates and the same
@@ -1012,3 +1014,17 @@ written before their first run on the list; tests `test/site-card.test.js`; brow
   6 Dec (upload.js refuses over 900 KB). If more stocks push a bucket over, drop `qs` quarters older than 10 years first.
 - First build (6 Dec, 981 stocks, the merged reader fixes of 8999c34): npm test 1,136; azizvalue-check 424 ok (1280 and
   390px); Shariah parity "No difference"; golden 30/30, the foreign golden line in full, reader errors 0.
+- Split basis (POST-HOC 2026-12-06, `scripts/site/quotes.js` header "split basis", `splitBasis`; tests
+  `test/site-split-basis.test.js`): a saved TradingView quote can keep its share count and per-share figures on the
+  basis before a split while its close is on the new one (a flash-memory maker's 8-for-1 of 19 Nov: 142.3M shares beside
+  a post-split close, so its market value read $14.6B and its Aziz Value 21 times the price, unranked by V1). compute.cjs,
+  after the SEC statements are read, puts every saved quote of a stock with a split of its SEC ledger dated after the
+  quote's quarter end on today's basis when its share count times the split ratio is within 25% of the SEC's latest
+  diluted count and nearer than the count itself (it prints "split basis: N saved quotes ..."; the names stay in the
+  scratchpad). On 6 Dec only that stock; the other 8 ledger splits since September (3 forward, 5 reverse) were already on
+  the new basis in TradingView's saves. The tangible-book panel's cover count (aztang) of a filing made before a ledger
+  split is put on today's basis the same way (`tangible.js` sharesOnToday): the same stock's 10-Q cover of 26 Oct gave
+  price to tangible book 1.11 for 8.88. Result: market value $116.6B, Aziz Value $376.20 (3.7 times the price); still
+  not ranked, now by V1's other leg (no industry multiple confirms a value over 3 times the price), not by its shares.
+  Rebuild of 6 Dec: only that stock's row and page changed; npm test 1,143; azizvalue-check 424 ok; Shariah parity "No
+  difference"; golden 30/30, the foreign golden line in full, reader errors 0.

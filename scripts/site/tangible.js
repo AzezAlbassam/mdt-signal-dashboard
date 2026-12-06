@@ -181,6 +181,12 @@ export function tangiblePanel(f, q = {}) {
 }
 
 /** price ÷ tangible book a share, for the list's sort: only when both are positive */
+/** POST-HOC 2026-12-06 (quotes.js header "split basis"): the cover's count on today's basis, by the SEC split ledger of the
+ *  stock's statements (statements.js: a split dated after the filing multiplies a count filed before it, as `adjust` does) */
+export function sharesOnToday(f, splits = []) {
+  const k = (splits ?? []).reduce((x, s) => (f?.filed && f.filed < s.date ? x * s.ratio : x), 1)
+  return k === 1 || !(f?.shares?.v > 0) ? f : { ...f, shares: { ...f.shares, v: f.shares.v * k, split: k } }
+}
 export const priceToTangible = (p) => (p && !p.none && p.tb > 0 && p.price > 0 ? +(p.price / p.tb).toFixed(3) : null)
 
 // ---- the run: every US stock of the computed list
