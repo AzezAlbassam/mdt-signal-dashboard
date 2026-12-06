@@ -70,6 +70,14 @@ const ncdf = (x) => {
 const R = 0.04 // ponytail: one flat rate; a delta band does not need the curve
 const bsD1 = (S, K, T, v) => (Math.log(S / K) + (R + (v * v) / 2) * T) / (v * Math.sqrt(T))
 
+/** Black–Scholes value on spot S (no dividends: a payer is priced on its escrowed spot). */
+function bsValue(S, K, T, v, type) {
+  const disc = K * Math.exp(-R * T)
+  const a = bsD1(S, K, T, v)
+  const b = a - v * Math.sqrt(T)
+  return type === 'C' ? S * ncdf(a) - disc * ncdf(b) : disc * ncdf(-b) - S * ncdf(-a)
+}
+
 /**
  * Black–Scholes implied volatility by bisection: 0 when no time value is left, null on bad input.
  * No dividends in the formula: a dividend payer is priced on its escrowed spot (S less dividends).
@@ -78,11 +86,7 @@ function impliedVol({ S, K, T, price, type }) {
   if (!(S > 0 && K > 0 && T > 0 && price > 0)) return null
   const disc = K * Math.exp(-R * T)
   if (price <= (type === 'C' ? S - disc : disc - S) + 1e-9) return 0
-  const value = (v) => {
-    const a = bsD1(S, K, T, v)
-    const b = a - v * Math.sqrt(T)
-    return type === 'C' ? S * ncdf(a) - disc * ncdf(b) : disc * ncdf(-b) - S * ncdf(-a)
-  }
+  const value = (v) => bsValue(S, K, T, v, type)
   let lo = 1e-4
   let hi = 10
   if (value(hi) < price) return 0
@@ -156,6 +160,12 @@ function nearPairs(list, S) {
  * line makes no sense (quotes too wide to say).
  */
 function yieldShare(list, S) {
+  const line = parityLine(list, S)
+  return line ? Math.min(1, line.Sx / S) : null
+}
+
+/** The line parity draws through an expiry's near pairs, C − P = Sx − df·K: { Sx, df }, or null. */
+function parityLine(list, S) {
   const pts = nearPairs(list, S).map(([c, p]) => [c.strike, c.mid - p.mid])
   if (pts.length < 3) return null
   const mk = pts.reduce((a, [k]) => a + k, 0) / pts.length
@@ -164,7 +174,7 @@ function yieldShare(list, S) {
   if (!(vk > 0)) return null
   const slope = pts.reduce((a, [k, y]) => a + (k - mk) * (y - my), 0) / vk
   const share = (my - slope * mk) / S
-  return slope < 0 && slope > -1.05 && share > 0.5 && share < 1.05 ? Math.min(1, share) : null
+  return slope < 0 && slope > -1.05 && share > 0.5 && share < 1.05 ? { Sx: share * S, df: -slope } : null
 }
 
 function dividends(list, S, european = false) {
@@ -581,6 +591,168 @@ export function expiriesInRange(expiries, today, lo, hi) {
 export function candidates(contracts, { type, expiries, dMin = 0.2, dMax = 0.85 }) {
   const set = new Set(expiries)
   return contracts.filter((c) => c.type === type && set.has(c.expiry) && c.delta != null && Math.abs(c.delta) >= dMin && Math.abs(c.delta) <= dMax)
+}
+
+// A quote this far past its neighbours' fair value is called cheap (ask under it) or dear (bid
+// over it), when it is also past the whole range the neighbours' quotes leave (advise). Measured
+// on the closing chains of 755 names: the middle 90% of mids sit within 0.1% (SPX) to 2.5% (thin
+// names) of fair, and no quote in the whole market is called. An earlier, narrower range (the
+// fit's standard error) called ten, and same-strike parity showed at least four of them wrong.
+export const EDGE = 0.01
+
+/** Weighted least-squares parabola v = a + b·x + c·x² through [x, v, w] points: [a, b, c], or null. */
+function parabola(pts) {
+  let s0 = 0, s1 = 0, s2 = 0, s3 = 0, s4 = 0, y0 = 0, y1 = 0, y2 = 0
+  for (const [x, y, w] of pts) { const x2 = x * x; s0 += w; s1 += w * x; s2 += w * x2; s3 += w * x2 * x; s4 += w * x2 * x2; y0 += w * y; y1 += w * x * y; y2 += w * x2 * y }
+  const m = (a, b, c, d, e, f, g, h, i) => a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g)
+  const det = m(s0, s1, s2, s1, s2, s3, s2, s3, s4)
+  if (!(det > 1e-12 * s0 * s2 * s4)) return null
+  return [m(y0, s1, s2, y1, s2, s3, y2, s3, s4) / det, m(s0, y0, s2, s1, y1, s3, s2, y2, s4) / det, m(s0, s1, y0, s1, s2, y1, s2, s3, y2) / det]
+}
+
+// How well the neighbours must pin a strike's fair value for it to be stated: within 2% either way.
+const FAIR_BAND = 0.02
+
+/**
+ * What each contract's quote says next to its neighbours': Map sym → { iv, T, floor, fair,
+ * fairLo, fairHi } for every contract with time left. floor: what it holds with no volatility
+ * left (American: strike against spot; European: against the forward, it cannot be exercised
+ * today). iv: its mid read as a volatility, null without a usable two-sided quote. fair and its
+ * range: null when the neighbours cannot pin them.
+ * Per root, expiry and type, each quote is read as a volatility on the escrowed spot parity
+ * gives (a European book on its own parity line, discount factor included, so calls and puts
+ * read alike out to the wings). A contract's fair value is its price at the volatility its
+ * neighbours' mids draw for its strike: a parabola through the three nearest usable strikes on
+ * each side (two at least, no further than six strikes or 0.4 in log strike), the tighter the
+ * quote the heavier, itself left out.
+ * Its range is what the neighbours' own quotes leave open, with no assumption on where inside a
+ * spread the truth sits (the mid of a wide in-the-money quote is not it): fairLo is the lowest
+ * price the neighbours' bids draw, fairHi the highest their asks draw, every neighbour counted
+ * alike, with all of them and with any one of them left out. So one wide or bad neighbour
+ * widens the range instead of making the strike beside it look mispriced. A range wider than
+ * FAIR_BAND either way, or one the fair value falls outside, gives no fair.
+ * Same model both ways (price → vol → price), so its bias cancels: this compares strikes, it
+ * does not value the option. today: the day the quotes are from (it dates the volatility).
+ */
+export function relativeValue(contracts, S, today) {
+  const out = new Map()
+  if (!(S > 0)) return out
+  const books = new Map()
+  for (const c of contracts) {
+    const T = daysToExpiry(c.expiry, today) / 365
+    if (!(T > 0 && c.strike > 0)) continue
+    const mid = c.bid > 0 && c.ask >= c.bid ? (c.bid + c.ask) / 2 : null
+    const k = `${c.root ?? ''} ${c.expiry}`
+    if (!books.has(k)) books.set(k, [])
+    books.get(k).push({ c, root: c.root ?? '', expiry: c.expiry, strike: c.strike, type: c.type, T, mid, price: mid, bid: c.bid, ask: c.ask })
+  }
+  for (const list of books.values()) {
+    const european = EUROPEAN.has(list[0].root)
+    const line = european ? parityLine(list, S) : null
+    const Sx = line ? line.Sx : S - dividends(list, S, european)
+    if (!(Sx > 0)) continue
+    // The formulas discount at the flat rate R: a book with its own discount factor is priced
+    // on the strike that discounts to the same amount.
+    const strike = (o) => (line ? o.strike * line.df * Math.exp(R * o.T) : o.strike)
+    for (const type of ['C', 'P']) {
+      const w = type === 'C' ? 1 : -1
+      for (const o of list) {
+        if (o.type === type) out.set(o.c.sym, { iv: null, T: o.T, floor: Math.max(0, european ? w * (Sx - strike(o) * Math.exp(-R * o.T)) : w * (S - o.strike)), fair: null, fairLo: null, fairHi: null })
+      }
+      const vol = (o, price) => impliedVol({ S: Sx, K: strike(o), T: o.T, price, type })
+      const side = list.filter((o) => o.type === type && quoted(o) && spreadOf(o) <= 0.3)
+        .map((o) => { const v = vol(o, o.mid), vb = vol(o, o.bid) ?? 0, va = vol(o, o.ask); return { ...o, x: Math.log(o.strike / Sx), v, vb, va, s: Math.max(0.0025, (va - vb) / 2) } })
+        .filter((o) => o.v > 0.01)
+        .sort((a, b) => a.strike - b.strike)
+      const at = (o, v) => bsValue(Sx, strike(o), o.T, Math.max(0.0101, v), type)
+      side.forEach((o, i) => {
+        out.get(o.c.sym).iv = o.v
+        const near = []
+        for (const step of [-1, 1]) {
+          let got = 0
+          for (let j = i + step, n = 0; j >= 0 && j < side.length && n < 6 && got < 3; j += step, n += 1) {
+            const q = side[j]
+            if (Math.abs(q.x - o.x) > 0.4) break
+            if (q.s <= 0.25 * q.v) { near.push({ x: q.x - o.x, v: q.v, vb: q.vb, va: q.va, s: q.s }); got += 1 }
+          }
+          if (got < 2) return
+        }
+        const draw = (pts, key, weigh) => { const f = parabola(pts.map((q) => [q.x, q[key], weigh ? 1 / (q.s * q.s) : 1])); return f && f[0] > 0.01 ? f[0] : null }
+        const mid = draw(near, 'v', true)
+        const sets = [near, ...near.map((q) => near.filter((z) => z !== q))]
+        const lows = sets.map((pts) => draw(pts, 'vb', false)), highs = sets.map((pts) => draw(pts, 'va', false))
+        if (mid == null || lows.includes(null) || highs.includes(null)) return
+        const [fair, fairLo, fairHi] = [at(o, mid), at(o, Math.min(...lows)), at(o, Math.max(...highs))]
+        if (fair > 0 && fairLo <= fair && fair <= fairHi && (fairHi - fairLo) / 2 <= FAIR_BAND * fair) Object.assign(out.get(o.c.sym), { fair, fairLo, fairHi })
+      })
+    }
+  }
+  return out
+}
+
+/** The shapes a buyer chooses between, by |delta|: how far in or out of the money. */
+export const SHAPES = [
+  { key: 'deep', lo: 0.8, hi: 0.98 },
+  { key: 'itm', lo: 0.6, hi: 0.8 },
+  { key: 'atm', lo: 0.4, hi: 0.6 },
+  { key: 'otm', lo: 0.25, hi: 0.4 },
+  { key: 'far', lo: 0.1, hi: 0.25 },
+  { key: 'lottery', lo: 0.03, hi: 0.1 },
+]
+
+/**
+ * Which contract to take, shape by shape, for one type over the given expiries.
+ * picks: per shape, the contract that costs least over its fair value when bought at the ask
+ * (fair = what its neighbours imply; the mid when they cannot say), among those you can leave:
+ * first the ones whose comfortable size covers the amount, then any with a way out, then those
+ * one contract of which costs more than the amount, then the rest. cheap / dear: the three
+ * quotes furthest past fair either way (with a way out, within the amount, |delta| from 0.1). term: per expiry of the type, the at-the-money contract's volatility and what its
+ * time value costs a day. Each row: { c, m, dte, fair, iv, over, locked, verdict, intrinsic, timeValue,
+ * perDay, breakeven, breakevenPct, leverage, next } (next: the next strike further out). rv: a
+ * relativeValue already computed for these contracts and this day (the page keeps one per ticker).
+ */
+export function advise(contracts, { S, today, type, expiries, amount = 0, rv = relativeValue(contracts, S, today), ...opts }) {
+  const w = type === 'C' ? 1 : -1
+  const mine = contracts.filter((c) => c.type === type && c.delta != null && c.bid > 0 && c.ask >= c.bid && c.ask <= 5 * c.bid && daysToExpiry(c.expiry, today) > 0)
+  const row = (c) => {
+    const m = contractMetrics(c, opts)
+    const f = rv.get(c.sym)
+    const known = f?.fair != null
+    const base = known ? f.fair : m.mid
+    const dte = daysToExpiry(c.expiry, today)
+    const intrinsic = f ? f.floor : Math.max(0, w * (S - c.strike))
+    const timeValue = Math.max(0, c.ask - intrinsic)
+    const breakeven = c.strike + w * c.ask
+    const further = mine.filter((o) => o.expiry === c.expiry && (o.root ?? '') === (c.root ?? '') && w * (o.strike - c.strike) > 0).sort((a, b) => w * (a.strike - b.strike))[0]
+    return {
+      c, m, dte, fair: f?.fair ?? null, iv: f?.iv ?? null, over: (c.ask - base) / base, locked: !(c.ask > c.bid),
+      // past fair by EDGE, and past the whole range the neighbours' quotes leave it; a locked quote says nothing
+      verdict: !known || !(c.ask > c.bid) ? null : c.ask <= Math.min(f.fair * (1 - EDGE), f.fairLo) ? 'cheap' : c.bid >= Math.max(f.fair * (1 + EDGE), f.fairHi) ? 'dear' : null,
+      intrinsic, timeValue, perDay: timeValue / dte, breakeven, breakevenPct: (breakeven - S) / S, leverage: (Math.abs(c.delta) * S) / c.ask,
+      next: further ? { strike: further.strike, ask: further.ask } : null,
+    }
+  }
+  const set = new Set(expiries)
+  const rows = mine.filter((c) => set.has(c.expiry)).map(row)
+  // 0: a way out that covers the amount; 1: a way out; 2: one contract costs more than the amount; 3: no way out
+  const tier = (r) => (!(r.m.capContracts > 0) ? 3 : amount > 0 && r.c.ask * 100 > amount ? 2 : amount > 0 && r.m.capDollars < amount ? 1 : 0)
+  // a quote with bid and ask alike shows no cost of entry: it does not win on a spread it does not state
+  const byCost = (a, b) => tier(a) - tier(b) || a.locked - b.locked || a.over - b.over || (b.c.oi ?? 0) - (a.c.oi ?? 0)
+  const picks = SHAPES.map((s) => {
+    const inShape = rows.filter((r) => Math.abs(r.c.delta) >= s.lo && Math.abs(r.c.delta) < s.hi).sort(byCost)
+    return { ...s, count: inShape.length, best: inShape[0] ?? null }
+  })
+  const leavable = rows.filter((r) => tier(r) < 2 && Math.abs(r.c.delta) >= 0.1)
+  const cheap = leavable.filter((r) => r.verdict === 'cheap').sort((a, b) => a.over - b.over).slice(0, 3)
+  const dear = leavable.filter((r) => r.verdict === 'dear').sort((a, b) => (b.c.bid - b.fair) / b.fair - (a.c.bid - a.fair) / a.fair).slice(0, 3)
+  const term = [...new Set(mine.map((c) => c.expiry))].sort().map((expiry) => {
+    const atm = mine.filter((c) => c.expiry === expiry && rv.get(c.sym)?.iv != null && Math.abs(Math.abs(c.delta) - 0.5) <= 0.15)
+      .sort((a, b) => Math.abs(Math.abs(a.delta) - 0.5) - Math.abs(Math.abs(b.delta) - 0.5))[0]
+    if (!atm) return null
+    const r = row(atm)
+    return { expiry, dte: r.dte, strike: atm.strike, iv: r.iv, perDay: r.perDay, ask: atm.ask }
+  }).filter(Boolean)
+  return { picks, cheap, dear, term }
 }
 
 /** Comfortable maximum per bucket and type, for the watchlist. */

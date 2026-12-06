@@ -10,6 +10,9 @@ import {
   mergeSession,
   averageVolume,
   selectExpirations,
+  relativeValue,
+  advise,
+  SHAPES,
   allocate,
   expirySummary,
   chainRows,
@@ -571,5 +574,162 @@ describe('chainDeltas (chains without Greeks)', () => {
       assert.ok(Math.abs(d[i] - want) < 0.012, `${o.type} ${o.strike}: ${d[i]} for ${want}`)
     })
     assert.ok(Math.abs(d[4] - d[5] - Math.exp(-q * T)) < 0.005, `call minus put at the money: ${d[4] - d[5]}`)
+  })
+})
+
+describe('relativeValue and advise (which contract to take)', () => {
+  const N = (x) => { const t = 1 / (1 + 0.2316419 * Math.abs(x)); const y = 1 - (Math.exp(-x * x / 2) / Math.sqrt(2 * Math.PI)) * t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429)))); return x >= 0 ? y : 1 - y }
+  const euro = (S, K, T, v, type, r = 0.04) => {
+    const d1 = (Math.log(S / K) + (r + (v * v) / 2) * T) / (v * Math.sqrt(T))
+    const d2 = d1 - v * Math.sqrt(T)
+    return type === 'C' ? S * N(d1) - K * Math.exp(-r * T) * N(d2) : K * Math.exp(-r * T) * N(-d2) - S * N(-d1)
+  }
+  const today = '2026-12-03', expiry = '2027-06-03', T = 182 / 365, S = 100
+  const smile = (K) => 0.3 + 0.4 * Math.log(K / S) ** 2 - 0.1 * Math.log(K / S) // a skewed, curved smile
+  const sym = (type, K, e = expiry) => `X${e.slice(2).replace(/-/g, '')}${type}${String(K * 1000).padStart(8, '0')}`
+  // A chain quoted 1% either side of its smile's price, deltas as the page stores them.
+  // quote(type, K): [bid, ask] as multiples of the price, 1% either side unless told otherwise.
+  const chain = (bend = {}, e = expiry, t = T, quote = () => [0.99, 1.01]) => [60, 70, 80, 85, 90, 95, 100, 105, 110, 115, 120, 130, 140, 160].flatMap((K) => ['C', 'P'].map((type) => {
+    const v = smile(K), m = euro(S, K, t, v, type) * (bend[sym(type, K, e)] ?? 1)
+    const d1 = (Math.log(S / K) + (0.04 + (v * v) / 2) * t) / (v * Math.sqrt(t))
+    const [lo, hi] = quote(type, K)
+    return { sym: sym(type, K, e), root: 'X', expiry: e, type, strike: K, bid: m * lo, ask: m * hi, bidSize: 50, oi: 5000, adv: 500, sessions: 10, delta: type === 'C' ? N(d1) : N(d1) - 1 }
+  }))
+
+  test('a chain priced on one smooth smile is fair everywhere: no strike reads cheap or dear', () => {
+    const cs = chain(), rv = relativeValue(cs, S, today)
+    const read = [...rv.values()].filter((f) => f.fair != null).length
+    assert.ok(read >= 12, `strikes with two neighbours a side are read: ${read}`)
+    for (const c of cs) {
+      const f = rv.get(c.sym)
+      if (f?.fair != null) assert.ok(Math.abs(f.fair / ((c.bid + c.ask) / 2) - 1) < 0.006, `${c.sym}: fair ${f.fair} for mid ${(c.bid + c.ask) / 2}`)
+    }
+    const a = advise(cs, { S, today, type: 'C', expiries: [expiry] })
+    assert.deepEqual([a.cheap.length, a.dear.length], [0, 0])
+  })
+
+  test('one quote 6% under its smile is the cheap one, and the strikes beside it are not called dear', () => {
+    const cs = chain({ [sym('C', 105)]: 0.94 })
+    const a = advise(cs, { S, today, type: 'C', expiries: [expiry] })
+    assert.deepEqual(a.cheap.map((r) => r.c.strike), [105])
+    assert.equal(a.dear.length, 0)
+    assert.ok(a.cheap[0].fair > a.cheap[0].c.ask * 1.03, `fair ${a.cheap[0].fair} over the ask ${a.cheap[0].c.ask}`)
+    assert.equal(a.cheap[0].next.strike, 110)
+    // and it is the pick of its shape
+    const shape = a.picks.find((p) => Math.abs(a.cheap[0].c.delta) >= p.lo && Math.abs(a.cheap[0].c.delta) < p.hi)
+    assert.equal(shape.best.c.strike, 105)
+  })
+
+  test('a quote 6% over its smile is dear, for puts as for calls', () => {
+    const a = advise(chain({ [sym('P', 90)]: 1.06 }), { S, today, type: 'P', expiries: [expiry] })
+    assert.deepEqual(a.dear.map((r) => r.c.strike), [90])
+    assert.equal(a.cheap.length, 0)
+    assert.equal(a.dear[0].next.strike, 85, 'further out of the money is a lower strike for a put')
+  })
+
+  test('a European put in the money has time value though it trades under strike less spot', () => {
+    const far = '2028-06-02', t = 547 / 365
+    const us = chain({}, far, t).filter((c) => !(c.type === 'P' && c.strike === 130)) // leaves 140 and 160 in the band
+    const pick = (cs) => advise(cs, { S, today, type: 'P', expiries: [far] }).picks.find((p) => p.key === 'itm').best
+    const eu = pick(us.map((c) => ({ ...c, root: 'SPX' }))), am = pick(us)
+    assert.ok(eu.c.ask < eu.c.strike - S, `the quote ${eu.c.ask} is under strike ${eu.c.strike} less spot`)
+    // held value against the forward: strike discounted, less spot (the chain pays no dividends)
+    assert.ok(Math.abs(eu.intrinsic - (eu.c.strike * Math.exp(-0.04 * t) - S)) < 0.3, `intrinsic ${eu.intrinsic}`)
+    assert.ok(eu.timeValue > 0.05 * eu.c.ask && Math.abs(eu.perDay - eu.timeValue / 547) < 1e-9, `time value ${eu.timeValue}`)
+    // the same quotes as American options hold strike less spot
+    assert.equal(am.intrinsic, am.c.strike - S)
+  })
+
+  test('every shape gets a contract inside its delta range, and the arithmetic of a row holds', () => {
+    const a = advise(chain(), { S, today, type: 'C', expiries: [expiry] })
+    assert.deepEqual(a.picks.map((p) => p.key), SHAPES.map((s) => s.key))
+    for (const p of a.picks.filter((x) => x.best)) assert.ok(Math.abs(p.best.c.delta) >= p.lo && Math.abs(p.best.c.delta) < p.hi, p.key)
+    assert.ok(a.picks.filter((p) => p.best).length >= 4)
+    const r = a.picks.find((p) => p.key === 'itm').best
+    assert.ok(r.c.strike < S)
+    assert.ok(Math.abs(r.breakeven - (r.c.strike + r.c.ask)) < 1e-9)
+    assert.ok(Math.abs(r.timeValue - (r.c.ask - (S - r.c.strike))) < 1e-9)
+    assert.ok(Math.abs(r.perDay - r.timeValue / 182) < 1e-9)
+    assert.ok(Math.abs(r.leverage - (r.c.delta * S) / r.c.ask) < 1e-9)
+    const put = advise(chain(), { S, today, type: 'P', expiries: [expiry] }).picks.find((p) => p.key === 'otm').best
+    assert.ok(put.c.strike < S && Math.abs(put.breakeven - (put.c.strike - put.c.ask)) < 1e-9 && put.breakevenPct < 0)
+    assert.equal(put.intrinsic, 0)
+    assert.ok(put.leverage > 0 && Math.abs(put.leverage - (-put.c.delta * S) / put.c.ask) < 1e-9, 'a put levers the same way')
+  })
+
+  test('a bad quote near the end of the chain does not make the fair strike beside it look mispriced', () => {
+    for (const [type, bad, beside] of [['C', 140, 130], ['P', 70, 80]]) {
+      const cs = chain({ [sym(type, bad)]: 0.94 })
+      const a = advise(cs, { S, today, type, expiries: [expiry] })
+      assert.deepEqual([a.cheap.length, a.dear.length], [0, 0], `${type}${bad} low: ${a.dear.map((r) => r.c.strike)} called dear`)
+      assert.equal(relativeValue(cs, S, today).get(sym(type, beside)).fair, null, 'one of its few neighbours disagrees: no fair value')
+    }
+  })
+
+  test('wide neighbours whose mids sit high do not make the tight quote beside them cheap', () => {
+    // in-the-money puts quoted 8% wide with the truth at the bid; the 100 put tight and fair
+    const cs = chain({}, expiry, T, (type, K) => (type === 'P' && K > 100 ? [1, 1.08] : [0.995, 1.005]))
+    const a = advise(cs, { S, today, type: 'P', expiries: [expiry] })
+    assert.deepEqual([a.cheap.length, a.dear.length], [0, 0])
+    assert.equal(relativeValue(cs, S, today).get(sym('P', 100)).fair, null, 'the wide quotes leave its value open')
+  })
+
+  test('past fair by the edge is not enough: the quote must clear what the neighbours bid and ask', () => {
+    // every quote 1.5% either side, one mid 2.6% low: its ask is 1.1% under fair, inside what the neighbours' bids allow
+    const cs = chain({ [sym('C', 105)]: 0.974 }, expiry, T, () => [0.985, 1.015])
+    const f = relativeValue(cs, S, today).get(sym('C', 105)), c = cs.find((x) => x.sym === sym('C', 105))
+    assert.ok(f.fair != null && c.ask < f.fair * 0.99 && c.ask > f.fairLo, `ask ${c.ask} fair ${f.fair} low ${f.fairLo}`)
+    assert.equal(advise(cs, { S, today, type: 'C', expiries: [expiry] }).cheap.length, 0)
+    // and a locked quote is not judged at all
+    const locked = chain({ [sym('C', 105)]: 0.94 }).map((x) => (x.sym === sym('C', 105) ? { ...x, bid: x.ask } : x))
+    assert.equal(advise(locked, { S, today, type: 'C', expiries: [expiry] }).cheap.length, 0)
+  })
+
+  test('with an amount, a contract that fits it is picked before one that costs more', () => {
+    const cs = chain()
+    const all = advise(cs, { S, today, type: 'C', expiries: [expiry] }).picks.find((p) => p.key === 'itm')
+    assert.ok(all.count >= 2)
+    const inShape = cs.filter((c) => c.type === 'C' && c.delta >= 0.6 && c.delta < 0.8).sort((a, b) => a.ask - b.ask)
+    const [low, high] = [inShape[0], inShape[inShape.length - 1]]
+    Object.assign(high, { bid: high.bid * 1.009, ask: high.ask * 0.991 }) // the dearer one is the cheaper entry
+    const pick = (amount) => advise(cs, { S, today, type: 'C', expiries: [expiry], amount }).picks.find((p) => p.key === 'itm').best.c.sym
+    assert.equal(pick(0), high.sym)
+    assert.equal(pick(Math.round(low.ask * 100) + 1), low.sym, 'the amount buys one of the cheaper, none of the dearer')
+  })
+
+  test('a contract you cannot leave loses to one you can, and one too small for the amount to one that fits', () => {
+    const cs = chain()
+    const atm = cs.filter((c) => c.type === 'C' && c.delta >= 0.4 && c.delta < 0.6)
+    assert.ok(atm.length >= 2)
+    const [x, y] = atm
+    Object.assign(x, { bid: x.bid * 1.009, ask: x.ask * 0.991 }) // a far tighter quote, so cheaper to enter
+    const pick = (amount) => advise(cs, { S, today, type: 'C', expiries: [expiry], amount }).picks.find((p) => p.key === 'atm').best.c.sym
+    assert.equal(pick(0), x.sym)
+    Object.assign(y, { bid: y.ask }) // bid and ask alike: no spread stated, so it does not win on it
+    assert.equal(pick(0), x.sym)
+    Object.assign(y, { bid: y.ask * (0.99 / 1.01) })
+    Object.assign(x, { oi: 40, adv: 2, bidSize: 2 }) // 5% of 40 open contracts: two contracts at most
+    assert.equal(pick(1000), x.sym, 'still the pick while the amount fits its size')
+    assert.equal(pick(20000), y.sym)
+    Object.assign(x, { oi: 0, adv: 0, bidSize: 0 })
+    assert.equal(pick(0), y.sym)
+  })
+
+  test('the term table reads each date at the money, and only the dates asked for are picked from', () => {
+    const far = '2027-12-03'
+    const cs = [...chain(), ...chain({}, far, 365 / 365)]
+    const a = advise(cs, { S, today, type: 'C', expiries: [far] })
+    assert.deepEqual(a.term.map((x) => x.expiry), [expiry, far])
+    assert.ok(a.term[0].perDay > a.term[1].perDay, 'a nearer date costs more a day at the money')
+    assert.ok(Math.abs(a.term[0].iv - 0.3) < 0.02 && Math.abs(a.term[1].iv - 0.3) < 0.02)
+    assert.ok(a.picks.every((p) => !p.best || p.best.c.expiry === far))
+  })
+
+  test('a thin chain with no neighbours to compare still gets picks, by spread, and no verdicts', () => {
+    const cs = chain().filter((c) => [95, 100, 105].includes(c.strike))
+    const a = advise(cs, { S, today, type: 'C', expiries: [expiry] })
+    assert.ok([...relativeValue(cs, S, today).values()].every((f) => f.fair == null && f.iv > 0.2))
+    assert.ok(a.picks.some((p) => p.best) && a.picks.every((p) => !p.best || (p.best.fair == null && p.best.verdict == null)))
+    assert.ok(Math.abs(a.picks.find((p) => p.best).best.over - 0.01) < 1e-6, 'over the mid by half the spread')
   })
 })

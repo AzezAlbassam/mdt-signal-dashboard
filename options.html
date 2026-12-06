@@ -41,6 +41,7 @@ section{padding-top:26px;scroll-margin-top:60px}
 h2{color:var(--ink);font-size:1.3rem;margin:0 0 14px;font-weight:750}
 h3{color:var(--ink);font-size:1.05rem;margin:22px 0 8px;font-weight:700}
 bdi.m,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+bdi.m{direction:ltr;unicode-bidi:isolate}
 a{color:var(--accent)}
 
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;display:grid;gap:14px}
@@ -85,6 +86,21 @@ input.tick{text-transform:uppercase;direction:ltr;text-align:right;font-weight:8
 .note{font-size:.84rem;color:var(--muted);margin:10px 0 0}
 .tip{font-size:.88rem;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-top:10px}
 .tip.old{background:var(--warn-soft);border-color:transparent;color:var(--ink)}
+.advice{margin-top:22px}
+.advice h3{margin:0 0 2px}
+.shapes{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:10px;margin-top:10px}
+.shape{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:.88rem}
+.shape .top{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}
+.shape .kind{font-weight:800;color:var(--accent);font-size:.82rem}
+.shape .range{font-size:.74rem;color:var(--faint)}
+.shape .what{color:var(--muted);font-size:.8rem;margin:1px 0 8px}
+.shape .name{font-weight:800;color:var(--ink);font-size:1rem}
+.shape .ln{margin-top:4px}
+.shape .val{margin-top:8px;background:var(--raise);border-radius:6px;padding:7px 9px}
+.shape .val.good{background:var(--pos-soft);color:var(--ink)}
+.shape .val.bad{background:var(--neg-soft);color:var(--ink)}
+.advice ul{margin:10px 0 0;padding-inline-start:20px;font-size:.88rem}
+.advice li{margin:6px 0}
 
 details.more{margin-top:18px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:2px 16px}
 details.more>summary{cursor:pointer;font-weight:700;color:var(--muted);padding:12px 0}
@@ -260,7 +276,7 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);font-si
 </div>
 
 <script type="module">
-import { contractMetrics, allocate, expirySummary, daysToExpiry, isMonthly, limitGuide, BUCKETS, expiriesInRange, candidates, nyDate, addDays, isTradingDay } from './options/engine.js'
+import { contractMetrics, allocate, expirySummary, daysToExpiry, isMonthly, limitGuide, BUCKETS, expiriesInRange, candidates, nyDate, addDays, isTradingDay, advise, relativeValue } from './options/engine.js'
 
 const $ = (id) => document.getElementById(id)
 const money = (v) => '<bdi class="m">$' + Math.round(v).toLocaleString('en-US') + '</bdi>'
@@ -291,6 +307,15 @@ const amountOf = () => Math.round(parseAmount($('amount').value))
 const cleanT = (s) => String(s).trim().toUpperCase().replace(/[^A-Z.]/g, '')
 const TIER = { A: ['ممتازة', 'dA'], B: ['جيدة', 'dB'], C: ['ضعيفة — بحذر', 'dC'], D: ['تجنّبه', 'dD'], N: ['ما له عقود', 'dN'], P: ['بانتظار البيانات', 'dN'] }
 const GRADE_TXT = { A: 'ممتاز', B: 'جيد', C: 'مقبول', D: 'ضعيف جدًا' } // D: a wide spread or under 100 open
+// The shapes a buyer picks between (engine SHAPES, by |delta|): what each is, in a line.
+const SHAPE_TXT = {
+  deep: ['داخل السعر — عميق', 'يتحرك تقريبًا مثل السهم نفسه. الأغلى، وأقل واحد يتأثر بمرور الوقت.'],
+  itm: ['داخل السعر', 'جزء كبير من سعره قيمة حقيقية. أهدأ من العقد اللي عند السعر.'],
+  atm: ['عند السعر', 'قريب مرة من السعر الحالي. أغلب سعره قيمة زمنية، وأكثر واحد يتأثر بالوقت.'],
+  otm: ['خارج السعر', 'أرخص، بس يحتاج السهم يتحرك عشان يربح.'],
+  far: ['خارج السعر — بعيد', 'رخيص ورافعته عالية، واحتمال ينتهي على صفر أكبر.'],
+  lottery: ['بعيد جدًا', 'سعره قليل وغالبًا ينتهي على صفر. بس بمبلغ تتحمل تخسره كله.'],
+}
 const BUCKET_TXT = { m1: '1–3 شهور', m3: '3–6 شهور', m6: '6–12 شهر', y1: '1–2 سنة', y2: '2–3 سنوات', y3: 'أكثر من 3 سنوات' }
 const contractsTxt = (n) => n === 1 ? 'عقد واحد' : n === 2 ? 'عقدين' : n <= 10 ? `${n} عقود` : `${fmtN(n)} عقد`
 const sessionsTxt = (n) => n === 1 ? 'جلسة وحدة' : n === 2 ? 'جلستين' : n <= 10 ? `${n} جلسات` : `${n} جلسة`
@@ -620,8 +645,80 @@ async function render() {
   // Old data says so before the verdict: its sizes still hold roughly, its prices do not.
   const ageNote = !old ? '' : `<div class="tip old">⚠️ بيانات <b>${esc(t)}</b> من جلسة <b>${fmtExp(sessDay)}</b> (قبل ${daysTxt(daysToExpiry(todayNY(), sessDay))})${lag >= 2 ? `، متأخرة ${sessionsTxt(lag)} عن آخر جلسة في القائمة (${fmtExp(sessions[0])})${info?.error ? '' : ': كل يوم يتحدث جزء من القائمة (الأقدم أول)، وهذا السهم يتحدث في دوره'}` : ''}. الحكم والأحجام تحت محسوبة على أسعار ذاك اليوم، فخذ السعر الحالي من تطبيق الوسيط قبل ما تحط الأمر.</div>`
 
-  const top = a.ranked.slice(0, 15)
   const BIND = { volume: 'الحجم اليومي', oi: 'العقود المفتوحة', bid: 'المعروض على البيد', spread: 'السبريد' }
+  // Which contract to take, shape by shape, and what stands out next to its neighbours.
+  let adviceHtml = ''
+  let term = new Map()
+  if (exps.length && snap.price > 0) {
+    const now = todayNY()
+    // volatility is dated by the day the quotes are from; days left and what a day costs, by today
+    if (current.rvDay !== sessDay) Object.assign(current, { rvDay: sessDay, rv: relativeValue(contracts, snap.price, sessDay) })
+    const tips = advise(contracts, { S: snap.price, today: now, type, expiries: exps, amount, rv: current.rv, ...o })
+    term = new Map(tips.term.map((x) => [x.expiry, x]))
+    const nameOf = (c) => `${typeName} <bdi class="m">${strikeTxt(c)}</bdi> · <bdi class="m">${fmtExp(c.expiry)}</bdi>${rootTxt(c)}`
+    const pct = (v, d = 1) => `<bdi class="m">${(v * 100).toFixed(d)}%</bdi>`
+    const card = (p) => {
+      const [title, what] = SHAPE_TXT[p.key]
+      const head = `<div class="top"><span class="kind">${title}</span><span class="range">دلتا <bdi class="m">${p.lo}–${p.hi}</bdi></span></div><div class="what">${what}</div>`
+      if (!p.best) return `<div class="shape">${head}<div class="ln">ما فيه عقد مسعّر بهذا الشكل في ${durTxt}.</div></div>`
+      const r = p.best, c = r.c, d = Math.abs(c.delta)
+      const n = amount > 0 ? Math.floor(amount / (c.ask * 100)) : 0
+      const value = old ? ''
+        : r.locked ? `<div class="val">⚠️ الـ Bid والـ Ask متطابقين في بيانات الإغلاق، فتكلفة الدخول الحقيقية مو معروفة: شوف سعره الحي قبل ما تقرر.</div>`
+        : r.fair == null ? `<div class="val">تدفع بالـ Ask ${pct(r.over)} فوق المنتصف. ما حوله سترايكات مسعّرة كفاية عشان نقارنه فيها.</div>`
+          : r.verdict === 'cheap' ? `<div class="val good">🟢 أرخص من جيرانه: الـ Ask ${price(c.ask)}، وقيمته قياسًا على السترايكات اللي حوله ≈ ${price(r.fair)}.</div>`
+            : r.verdict === 'dear' ? `<div class="val bad">🔴 أغلى من جيرانه: حتى الـ Bid ${price(c.bid)} فوق قيمته قياسًا على السترايكات اللي حوله ≈ ${price(r.fair)}.</div>`
+              : r.over <= 0 ? `<div class="val">سعره بالـ Ask عند قيمته العادلة (≈ ${price(r.fair)}) أو تحتها بشوي.</div>`
+                : `<div class="val">تدفع بالـ Ask ${pct(r.over)} فوق قيمته العادلة (≈ ${price(r.fair)}).</div>`
+      const fits = r.m.capContracts === 0 ? `<div class="ln">⚠️ ما له مخرج مريح (المحدِّد: ${BIND[r.m.binding]}).</div>`
+        : !(amount > 0) ? ''
+          : n === 0 ? `<div class="ln">العقد الواحد أغلى من مبلغك.</div>`
+            : `<div class="ln"><b>بمبلغك: ${contractsTxt(n)} ≈ ${money(n * c.ask * 100)}</b>${n > r.m.capContracts ? ` — وحده المريح ${contractsTxt(r.m.capContracts)} بس` : ''}</div>`
+      return `<div class="shape">${head}
+        <div class="top"><span class="name">${nameOf(c)}</span><span class="pill p${r.m.grade}">${GRADE_TXT[r.m.grade]} · سبريد ${fmtP(r.m.spreadPct)}</span></div>
+        <div class="ln"><bdi class="m">Bid ${fmtN(c.bid, 2)} / Ask ${fmtN(c.ask, 2)}</bdi> · العقد الواحد ≈ ${money(c.ask * 100)} · ${daysLeft(c.expiry)} يوم</div>
+        <div class="ln">دلتا <bdi class="m">${d.toFixed(2)}</bdi>: يتحرك ≈ ${price(d)} لكل <bdi class="m">$1</bdi> في ${esc(t)} · رافعة <bdi class="m">×${r.leverage.toFixed(1)}</bdi></div>
+        <div class="ln">يربح عند الانتهاء لو ${esc(t)} ${type === 'C' ? 'فوق' : 'تحت'} ${price(r.breakeven)} (<bdi class="m">${r.breakevenPct >= 0 ? '+' : '−'}${Math.abs(r.breakevenPct * 100).toFixed(1)}%</bdi> عن سعره الحين)</div>
+        <div class="ln">${r.timeValue < 0.005 ? 'سعره كله قيمة حقيقية: ما تدفع شي مقابل الوقت' : `قيمته الزمنية ${price(r.timeValue)} (${pct(r.timeValue / c.ask, 0)} من سعره) ≈ ${price(r.perDay * 100)} باليوم للعقد`}${r.iv != null ? ` · تقلب ضمني ${pct(r.iv, 0)}` : ''}</div>
+        ${r.next ? `<div class="ln">السترايك اللي بعده <bdi class="m">${strikeTxt(r.next)}</bdi>: Ask ${price(r.next.ask)}، ${r.next.ask < c.ask ? `أرخص بـ ${price(c.ask - r.next.ask)} مقابل ${price(Math.abs(r.next.strike - c.strike))} أبعد.` : 'مو أرخص منه مع إنه أبعد: هذا أحسن منه.'}</div>` : ''}
+        ${fits}${value}</div>`
+    }
+    const lines = []
+    if (old) lines.push(`الأسعار من جلسة ${fmtExp(sessDay)}، فمقارنة الرخيص والغالي متوقفة لين تتحدث البيانات. الأشكال فوق للاستدلال فقط.`)
+    else {
+      for (const r of tips.cheap) lines.push(`🟢 <b>${nameOf(r.c)}</b> رخيص قياسًا على جيرانه: الـ Ask ${price(r.c.ask)} وقيمته ≈ ${price(r.fair)} (أرخص ${pct((r.fair - r.c.ask) / r.fair)})${!r.next ? '' : r.next.ask < r.c.ask ? `، ويزيد عن سترايك <bdi class="m">${strikeTxt(r.next)}</bdi> اللي بعده بـ ${price(r.c.ask - r.next.ask)} بس` : `، وسترايك <bdi class="m">${strikeTxt(r.next)}</bdi> اللي بعده مو أرخص منه (Ask ${price(r.next.ask)})`}. لو ناوي على هذا التاريخ فهو أرخص دخول.`)
+      for (const r of tips.dear) lines.push(`🔴 <b>${nameOf(r.c)}</b> غالي قياسًا على جيرانه: حتى الـ Bid ${price(r.c.bid)} فوق قيمته ≈ ${price(r.fair)} (أغلى ${pct((r.c.bid - r.fair) / r.fair)}). خذ السترايك اللي جنبه بداله.`)
+      if (!tips.cheap.length && !tips.dear.length) lines.push(`ما فيه عقد شاذ السعر في ${durTxt}: الأسعار متناسقة بين السترايكات، فاللي يفرق بين العقود هنا هو السبريد والسيولة.`)
+      // of the shapes' picks you can leave, the entry that costs least over its value, and the one that costs most
+      const exits = tips.picks.flatMap((p) => (p.best && p.best.m.capContracts > 0 && !p.best.locked ? [p.best] : [])).sort((x, y) => x.over - y.over)
+      const overTxt = (r) => `${pct(Math.max(0, r.over))} فوق ${r.fair == null ? 'المنتصف' : 'قيمته العادلة'}`
+      if (exits.length > 1 && exits[exits.length - 1].over - exits[0].over >= 0.005) lines.push(`💰 أقل تكلفة دخول بين الأشكال: <b>${nameOf(exits[0].c)}</b> (تدفع بالـ Ask ${overTxt(exits[0])}). والأعلى: ${nameOf(exits[exits.length - 1].c)} (${overTxt(exits[exits.length - 1])}). هذي تكلفة السبريد وقت الشراء، مو توقع للربح.`)
+    }
+    // What a day costs at the money, date by date, and a date priced above the ones around it.
+    const inSel = tips.term.filter((x) => exps.includes(x.expiry))
+    const perDayTxt = (x) => `<bdi class="m">${fmtExpShort(x.expiry)}</bdi> ≈ ${price(x.perDay * 100)}`
+    if (inSel.length > 1) {
+      const some = inSel.length <= 6 ? inSel : [0, 1, 2, 3, 4, 5].map((k) => inSel[Math.round((k * (inSel.length - 1)) / 5)])
+      lines.push(`⏳ تكلفة اليوم لعقد واحد عند السعر: ${some.map(perDayTxt).join(' · ')}. غالبًا كل ما بعُد التاريخ قلّت تكلفة اليوم.`)
+    } else if (inSel.length === 1) {
+      const later = tips.term[tips.term.indexOf(inSel[0]) + 1]
+      if (later) lines.push(`⏳ تكلفة اليوم لعقد واحد عند السعر: ${perDayTxt(inSel[0])}، والتاريخ اللي بعده ${perDayTxt(later)} (أبعد ${daysTxt(later.dte - inSel[0].dte)}).`)
+    }
+    for (const x of old ? [] : inSel) {
+      const k = tips.term.indexOf(x), a = tips.term[k - 1], b = tips.term[k + 1]
+      if (!a || !b) continue
+      const around = (a.iv + b.iv) / 2
+      if (x.iv > 1.15 * around) lines.push(`⚠️ تاريخ <bdi class="m">${fmtExpShort(x.expiry)}</bdi> تقلّبه الضمني ${pct(x.iv, 0)} والتاريخين اللي حوله ${pct(around, 0)}: عقوده أغلى من جيرانها. غالبًا فيه حدث قبله (مثل إعلان أرباح).`)
+      else if (x.iv < 0.87 * around) lines.push(`💡 تاريخ <bdi class="m">${fmtExpShort(x.expiry)}</bdi> تقلّبه الضمني ${pct(x.iv, 0)} والتاريخين اللي حوله ${pct(around, 0)}: عقوده أرخص من جيرانها.`)
+    }
+    adviceHtml = `<div class="advice"><h3>أي عقد آخذ؟ — ${typeName} · ${durTxt}</h3>
+      <p class="note" style="margin-top:0">لكل شكل: العقد اللي تدفع فيه أقل شي فوق قيمته لو اشتريت بالـ Ask، من العقود اللي لها مخرج${amount > 0 ? ' يتحمّل مبلغك' : ''}. «قيمته العادلة» = سعره قياسًا على السترايكات اللي حوله في نفس التاريخ.</p>
+      <div class="shapes">${tips.picks.map(card).join('')}</div>
+      <ul>${lines.map((l) => `<li>${l}</li>`).join('')}</ul>
+      ${old ? '' : `<p class="note">الأسعار من إغلاق جلسة <bdi class="m">${fmtExp(sessDay)}</bdi>، والرخيص اليوم ممكن يتعدل بكرة: قبل ما تشتري قارن سعره الحي بالسترايكين اللي جنبه.</p>`}</div>`
+  }
+
+  const top = a.ranked.slice(0, 15)
   const candRows = top.map((c) => `<tr class="${a.legs.some((l) => l.sym === c.sym) ? 'hl' : ''}">
     <td class="n"><bdi>${fmtExpShort(c.expiry)} · ${strikeTxt(c)}${c.type}${twoRoots() ? ` · ${esc(c.root)}` : ''}</bdi></td><td class="n"><b>${money(c.m.capDollars)}</b></td>
     <td><span class="pill p${c.m.grade}">${GRADE_TXT[c.m.grade]}</span></td><td class="n"><bdi>${fmtP(c.m.spreadPct)}</bdi></td>
@@ -630,13 +727,15 @@ async function render() {
   const chosen = new Set(exps)
   const exRows = ex.map((e) => `<tr class="${chosen.has(e.expiry) ? 'hl' : ''}">
     <td class="n"><bdi>${fmtExp(e.expiry)}</bdi>${e.monthly ? ' · شهري' : ''}</td><td class="n">${e.dte}</td><td class="n"><b>${money(e.capacity)}</b></td>
-    <td class="n"><bdi>${fmtP(e.medianSpread)}</bdi></td><td class="n">${fmtN(e.oi)}</td></tr>`).join('')
+    <td class="n"><bdi>${fmtP(e.medianSpread)}</bdi></td><td class="n">${fmtN(e.oi)}</td>
+    <td class="n"><bdi>${term.has(e.expiry) ? (term.get(e.expiry).iv * 100).toFixed(0) + '%' : '—'}</bdi></td><td class="n"><bdi>${term.has(e.expiry) ? '$' + (term.get(e.expiry).perDay * 100).toFixed(2) : '—'}</bdi></td></tr>`).join('')
 
   $('out').innerHTML = `${ageNote}
     <div class="verdict ${cls}">${tierLine}<div class="t">${head}</div>${body ? `<p>${body}</p>` : ''}</div>
     ${nudge}
     ${a.legs.length ? `<div class="legs">${legsHtml}</div>
       <div class="tip">📤 <b>وقت البيع:</b> Limit عند المنتصف، ولو ما نفذ انزل خطوة سعر وحدة كل دقيقة — بس لا تنزل تحت المنتصف ناقص ربع السبريد (احسبه من أسعار وقت البيع)، وبعدها انتظر. لا تبيع بأمر Market. <a href="#spread">ليش؟</a></div>` : ''}
+    ${adviceHtml}
     ${notes.map((w) => `<p class="note">${w}</p>`).join('')}
     <details class="more"><summary>التفاصيل وطريقة الحساب</summary>
       <h3>كيف ينحسب «الحد المريح»</h3>
@@ -644,10 +743,16 @@ async function render() {
       ① <b>طريق الخروج</b> = الأكبر بين: ${adv.pctAdv}% من متوسط تداوله اليومي، أو المشترين المعروضين على البيد الحين — بس بحد أقصى تداول يوم واحد عادي (لأن الصانع يسحب عرضه بعد أول ضربة). المتوسط من آخر 20 جلسة بدون الأيام الشاذة: اليوم اللي تداول فيه العقد أكثر من 10 أضعاف يومه المعتاد (وأكثر من 20 عقد) صفقة كبيرة وحدة، مو تداول تقدر تبيع فيه — نستبعد أكبر 3 أيام منها بحد أقصى، لأن أكثر من كذا يعني إن هذا أسلوب تداوله.<br>
       ② <b>بس</b> ما تملك أكثر من ${adv.pctOi}% من كل العقود المفتوحة عليه — عشان ما تصير أنت السوق.<br>
       الأصغر من ① و② هو حد العقد. العقود اللي سبريدها فوق ${adv.maxSpread}% مستبعدة. والحد المريح للمدة = مجموع أفضل ${adv.maxLegs} عقود (دلتا ${adv.dMin}–${adv.dMax}).</p>
+      <h3>كيف تنحسب «أي عقد آخذ؟»</h3>
+      <p class="note" style="margin-top:0">الأشكال حسب الدلتا (كم يتحرك العقد لكل $1 في السهم): من العميق داخل السعر إلى البعيد جدًا خارجه.<br>
+      <b>القيمة العادلة</b> لكل عقد = سعره لو كان تقلّبه الضمني على المنحنى اللي ترسمه السترايكات اللي حوله في نفس التاريخ (لين ثلاثة من كل جهة، واللي سبريده أضيق وزنه أكبر، وهو نفسه خارج الحساب). <b>ونطاقها</b> = اللي تتركه أسعار جيرانه نفسها: أقل شي يرسمه الـ Bid حقهم وأعلى شي يرسمه الـ Ask حقهم، بكل الجيران ومع استبعاد أي واحد منهم. لو النطاق أوسع من 2% لأي جهة (جيران سبريدهم واسع، أو واحد منهم سعره شاذ) ما نعطيه قيمة عادلة، ونقارن الـ Ask بالمنتصف بدالها. هذي مقارنة بين السترايكات، مو تقييم للسهم ولا توقع لاتجاهه.<br>
+      <b>رخيص</b>: الـ Ask تحت قيمته العادلة بـ 1% أو أكثر، وتحت كل النطاق: يعني أرخص حتى من اللي يرسمه الـ Bid حق جيرانه. <b>غالي</b>: الـ Bid فوقها بنفس الشرط. هذا نادر جدًا على أسعار الإغلاق، لأن السوق يصحح هالفروقات بسرعة: الغالب إنك ما تشوف ولا عقد، وهذا طبيعي.<br>
+      <b>تكلفة اليوم</b> = القيمة الزمنية للعقد (سعر الـ Ask ناقص قيمته لو انتهى الحين) مقسومة على الأيام الباقية. عقود المؤشرات الأوروبية (مثل SPX) ما تتنفذ قبل الانتهاء، فقيمتها الحقيقية محسوبة على السعر الآجل للمؤشر. <b>الرافعة</b> = الدلتا × سعر السهم ÷ سعر العقد: كم % يتحرك العقد لكل 1% في السهم.<br>
+      المختار في كل شكل هو أقل عقد تدفع فيه فوق قيمته العادلة بالـ Ask، مع تقديم اللي حده المريح يكفي مبلغك، ثم اللي له مخرج، ثم الباقي.</p>
       <h3>أفضل العقود هنا${old ? ` (أسعار جلسة ${fmtExp(sessDay)})` : ''}</h3>
       ${top.length ? `<div class="tbl"><table><thead><tr><th>العقد</th><th>حده</th><th>تقييم</th><th>سبريد</th><th>Bid / Ask</th><th>على البيد</th><th>OI</th><th>حجم/يوم</th><th>المحدِّد</th></tr></thead><tbody>${candRows}</tbody></table></div>` : '<p class="note">ما فيه عقود مناسبة.</p>'}
       <h3>كل التواريخ — ${typeName}</h3>
-      <div class="tbl"><table><thead><tr><th>التاريخ</th><th>أيام</th><th>يتحمّل</th><th>سبريد وسطي</th><th>العقود المفتوحة</th></tr></thead><tbody>${exRows}</tbody></table></div>
+      <div class="tbl"><table><thead><tr><th>التاريخ</th><th>أيام</th><th>يتحمّل</th><th>سبريد وسطي</th><th>العقود المفتوحة</th><th>تقلب ضمني</th><th>تكلفة اليوم (عند السعر)</th></tr></thead><tbody>${exRows}</tbody></table></div>
       <h3>الإعدادات</h3>
       <div class="adv">
         <label>% من الحجم اليومي<input data-adv="pctAdv" type="number" min="1" max="50" value="${adv.pctAdv}"></label>
