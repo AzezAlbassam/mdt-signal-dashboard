@@ -103,6 +103,8 @@ const mk = (i) => {
   extra.push({ ...mk(11), sym: 'NASDAQ:SECZ', fav: false, statements: 'sec', peNow: null, bp: { at: '2026-12-02', filing: { form: '10-Q', accn: '0000000011-26-000020', filed: '2026-11-05', period: '2026-09-30', url: 'https://www.sec.gov/Archives/edgar/data/11/000000001126000020/secz-20260930.htm' }, rem: null, prog: null, none: 'Its 10-Q for the period ended 2026-09-30 (filed 2026-11-05) states no amount remaining for repurchases, and no authorised programme is found in it or in its 8-K press releases of the last five years' }, q: { ...mk(11).q, description: 'Secz Mining Inc', earnings_per_share_diluted_ttm: null, price_earnings_ttm: null },
     fair: { ...mk(11).fair, values: { ...mk(11).fair.values, pe: null, peg: null, graham: null } },
     sec: { at: '2026-12-01T10:13:25.280Z', latest: { form: '10-Q', end: '2026-09-30', filed: '2026-11-05', accn: 'x' }, ebitda: 'EBITDA = operating income + depreciation and amortisation + impairment charges, from the SEC filings', why: { eps: SEC_EPS } } })
+  // plan B10: a foreign filer on SEC statements (its latest report a 6-K), for the stock file
+  extra.push({ ...mk(15), sym: 'NYSE:FRNZ', fav: false, statements: 'sec', sec: { at: '2026-12-01T10:13:25.280Z', latest: { form: '6-K', end: '2026-09-30', filed: '2026-11-17', accn: 'x' } } })
   // plan B4 (scripts/site/dividend.js): a stock on SEC statements with 7 fiscal years of dividends (2019-2025) and its
   // quarters from 2025, so it gets the dividend-yield panel; every other fixture stock has no SEC dividends
   const dvYears = Object.fromEntries([2019, 2020, 2021, 2022, 2023, 2024, 2025].map((y, k) => [y, { end: `${y}-12-31`, dps: { v: +(2 + 0.2 * k).toFixed(1) } }]))
@@ -659,6 +661,62 @@ const mk = (i) => {
       }
       await open(snap.stocks.find((o) => o.sym === DL_SUCC))
       check(`${tag}: a normal stock's page has no such line and all its panels`, !(await page.isVisible('#dlLine')) && (await page.locator('#stockView section.panel:visible').count()) > 5)
+      // plan B10 (2026-12-06): the stock file, five pages printed as a PDF in Arabic (right to left) or English, from the
+      // numbers the stock's page holds. Five kinds of stock, both languages: every page there, no text out of its page or
+      // cut by its box, nothing unformatted, the key numbers the same as on the stock's page, and the page put back after
+      // printing (the page shows the last row of a ticker two fixture stocks share, so each kind is picked as lastOf picks it).
+      // window.print is stubbed; the desktop visit also prints the first one to a real PDF.
+      const sfKinds = [['a full stock', first], ['a Saudi stock', lastOf((o) => o.m === 'sa')], ['a stock with no 2008-2009 record', lastOf((o) => o.m === 'us' && detailOf(o.sym).rc?.none && o.sh === 'm' && o.sym !== first.sym)],
+        ['a stock that is not permissible', lastOf((o) => o.sh === 'x')], ['a foreign filer', lastOf((o) => o.sym === 'NYSE:FRNZ')]]
+      const sfLogs = logs.length
+      for (const [kind, o] of sfKinds) for (const lang of ['ar', 'en']) {
+        const dt = detailOf(o.sym)
+        await open(o)
+        await page.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed += 1 } })
+        const shown = await page.isVisible(lang === 'ar' ? '#sfAr' : '#sfEn')
+        await page.click(lang === 'ar' ? '#sfAr' : '#sfEn'); await page.waitForTimeout(250)
+        await page.emulateMedia({ media: 'print' })
+        const f = await page.evaluate(() => {
+          const out = [], box = document.getElementById('sfile'), pages = [...box.querySelectorAll('.sfp')], q = (s) => box.querySelector(s)?.textContent.trim() ?? null
+          pages.forEach((pg, n) => {
+            const R = pg.getBoundingClientRect(), main = pg.querySelector('.sfmain')
+            if (Math.round(R.width) !== 1280 || Math.round(R.height) !== 720) out.push(`p${n + 1} is ${R.width}x${R.height}`)
+            if (main.scrollHeight > main.clientHeight + 1) out.push(`p${n + 1} overflows by ${main.scrollHeight - main.clientHeight}px`)
+            const tw = document.createTreeWalker(pg, NodeFilter.SHOW_TEXT)
+            for (let t = tw.nextNode(); t; t = tw.nextNode()) {
+              if (!t.textContent.trim()) continue
+              const rg = document.createRange(); rg.selectNodeContents(t); const rs = [...rg.getClientRects()].filter((r) => r.width)
+              const outside = (B, pad = 1) => rs.some((r) => r.left < B.left - pad || r.right > B.right + pad || r.top < B.top - pad || r.bottom > B.bottom + pad)
+              if (outside(R)) out.push(`p${n + 1} out of its page: ${t.textContent.slice(0, 30)}`)
+              const ch = t.parentElement.closest('.chart'); if (ch && rs.some((r) => r.left < ch.getBoundingClientRect().left - 1 || r.right > ch.getBoundingClientRect().right + 1)) out.push(`p${n + 1} out of its chart's column: ${t.textContent.slice(0, 30)}`)
+              for (let el = t.parentElement; el && el !== pg; el = el.parentElement) if (el.tagName === 'foreignObject' || getComputedStyle(el).overflow === 'hidden') { if (outside(el.getBoundingClientRect())) out.push(`p${n + 1} cut: ${t.textContent.slice(0, 30)}`); break }
+            }
+          })
+          return { n: pages.length, out, dir: box.dir, printed: window.__printed, leak: (box.textContent.match(/undefined|NaN|\bnull\b|\[object/) ?? [null])[0], text: box.textContent, foot: q('.sfp footer'),
+            price: q('[data-k=price] b'), az: q('[data-k=az] b'), shEm: q('[data-k=sh] em'), purBig: q('[data-k=pur] > b'), ratio: q('[data-k=ratio] b'), buy: q('[data-k=buy] b'), mid: q('[data-k=t-mid] b'), none: [...pages].map((pg) => !!pg.querySelector('.sfnone')) }
+        })
+        await page.emulateMedia({ media: 'screen' })
+        const sp = await page.evaluate(() => ({ px: document.querySelector('#hubPx b')?.textContent ?? null, card: document.getElementById('sfv').textContent, pur: document.querySelector('#shRows [data-r=pur] .mv')?.textContent ?? null, purAr: document.querySelector('#shRows [data-r=pur] .ar')?.textContent ?? '', rc: document.getElementById('rcTitle').textContent, mid: document.querySelector('#valWhatBody .zc.on span')?.textContent ?? '' }))
+        const t2 = `${tag}: the stock file of ${kind} ($${o.s}), ${lang === 'ar' ? 'Arabic' : 'English'}`
+        check(`${t2}: the button prints five pages of 1280×720, ${lang === 'ar' ? 'right to left' : 'left to right'}, nothing out of its page, cut or unformatted`, shown && f.printed === 1 && f.n === 5 && f.dir === (lang === 'ar' ? 'rtl' : 'ltr') && !f.out.length && f.leak === null && (lang === 'en' || /[؀-ۿ]/.test(f.foot)), { ...f, text: undefined })
+        const purNum = sp.pur?.match(/\$[\d.]+/)?.[0]
+        check(`${t2}: its price, Aziz Value and purification are the stock page's own`, (o.c > 0 ? f.price === sp.px : true) && (o.az > 0 ? sp.card.includes(f.az) : true) && (purNum ? f.text.includes(purNum) && (o.sh !== 'm' || (f.purBig.includes(purNum) && sp.purAr.includes(f.ratio))) : true) && (!f.buy || sp.rc.includes(f.buy)) && (!f.mid || sp.mid.startsWith(f.mid)), { f: { price: f.price, az: f.az, purBig: f.purBig, ratio: f.ratio, buy: f.buy, mid: f.mid }, sp })
+        if (kind === 'a Saudi stock') check(`${t2}: the pages it has no data for say why, and its verdict is the stocks page's own sentence`, f.none[1] && f.none[3] && f.text.includes(dt.shariah.why) && (lang === 'ar' || f.text.includes(dt.rc.none)), f.none)
+        if (kind === 'a stock with no 2008-2009 record') check(`${t2}: its recession page says why, in the site's words, and it is compliant with a purification ratio`, f.none[3] && (lang === 'ar' || f.text.includes(dt.rc.none)) && /^\d[\d.]*%$/.test(f.ratio ?? ''), { none: f.none, ratio: f.ratio })
+        if (kind === 'a stock that is not permissible') check(`${t2}: it says plainly it is not permissible, with no purification figure in the accent`, f.purBig === null && f.shEm.includes(lang === 'ar' ? 'غير جائز، والتطهير ما يجعله جائز' : 'Not compliant: purification does not make it permissible'), f.shEm)
+        if (kind === 'a foreign filer') check(`${t2}: its statements are named as the 6-K it filed`, /6-K/.test(f.foot) && f.ratio != null, f.foot)
+        if (kind === 'a full stock' && vp.width > 600) {
+          await page.emulateMedia({ media: 'print' })
+          const pdf = await page.pdf({ printBackground: true, preferCSSPageSize: true })
+          const pages = (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).length
+          check(`${t2}: Chromium prints it as a 5-page PDF, and the page is put back afterwards`, pages === 5 && (await page.evaluate(() => !document.documentElement.classList.contains('sfile') && !document.getElementById('sfile').innerHTML)), pages)
+          await page.emulateMedia({ media: 'screen' })
+        } else {
+          await page.evaluate(() => window.dispatchEvent(new Event('afterprint')))
+          check(`${t2}: after printing the page is put back, with no sideways scroll`, await page.evaluate(() => !document.documentElement.classList.contains('sfile') && !document.getElementById('sfile').innerHTML) && (await noScroll()))
+        }
+      }
+      check(`${tag}: the stock files raised no page error`, logs.length === sfLogs, logs.slice(sfLogs))
       await page.evaluate(() => { location.hash = 'all' }); await page.waitForTimeout(500)
       await page.click('#segMarket button[data-v="us"]'); await page.waitForTimeout(300)
       await page.fill('#search', 'Tgtz'); await page.waitForTimeout(150)

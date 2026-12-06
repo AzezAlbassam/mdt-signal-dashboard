@@ -1137,3 +1137,38 @@ worked by hand); browser check "the growth block and the 2008-2009 block" in `te
 - Checks of that build: npm test (all pass), azizvalue-check 426 ok (1280 and 390px), Shariah parity "No difference",
   golden 30/30, the foreign golden line in full, reader errors 0; real-data screenshots of three favourites' panels.
 
+
+## The stock file: five pages as a PDF, Arabic or English (2026-12-06, plan B10)
+
+- What the owner sees: on every stock's page, under "Save the card as an image", "The stock file, five pages, as a PDF:"
+  with two buttons, «عربي» and "English". A tap opens the browser's print dialog with the file laid out as five 16:9
+  slides; "Save as PDF" (computer) or Share > Save to Files (phone) keeps it. Hidden on a delisted stock's page. Funds
+  have no stock page (they live in the Funds tab), so there is no fund file.
+- The pages: 1 cover (ticker and name, the claim: price against Aziz Value, the zone and the Shariah verdict verbatim;
+  cards for price, Aziz Value, grade, zone and Shariah with the purification line; the A-F scale); 2 valuation (the
+  P/E or P/S history with its zones and today's what-if prices, or the reason and the measures); 3 growth (5 and 10
+  year rates, B8); 4 the 2008-2009 recession (B8, with the recession buy price when there is one); 5 Shariah and debt
+  (activity, the two ratios against their limits, the purification box). A footer on each: source line and
+  "Page i of 5". No numbered contents line (the owner did not follow it).
+- Everything comes from what the stock's page already holds (the snapshot row and its details document); nothing is
+  computed afresh. The Shariah verdict, its sentence and the purification are the stocks page's own: the amount is
+  the `pur` row's value, and the ratio is the "% من سعر السهم" read from that row's own Arabic line. The big orange
+  amount and ratio appear only on a compliant verdict («مختلط جائز»); «حلال (نقي)» says no purification is needed;
+  «غير جائز» says purification does not make it permissible (the quarter's amount as a plain line, with Al Rajhi's
+  sell rule); «ما ينحكم» stays «ما ينحكم» and any amount is "for reference". A page with no data says why in the
+  site's words. English reasons with no Arabic wording yet (`AR_WHY` in the template) are shown in English in the
+  Arabic file, marked «(بالإنجليزي كما في الموقع)».
+- How: `printFile(lang)` in `site/azizvalue.template.html` writes the five `section.sfp` into `#sfile`, sets its `dir`,
+  swaps the `@page` rule to 1280x720 with no margin, adds `html.sfile` (print shows only `#sfile`) and calls
+  `window.print()`; `afterprint` puts the page back (the card's own print keeps its own `@page`). Arabic uses Playpen
+  Sans Arabic (Google Fonts); Latin numbers and tickers inside Arabic sit in `<bdi dir="ltr">`. The charts follow the
+  owner's five-c-charts rule (one orange accent, grey context, dashed benchmark, direct labels, claim titles computed
+  from the data, three tiles, a source line).
+- Limits: iPhone Safari ignores the `@page` size and fits the slides onto its paper size (still five pages, smaller).
+  New reasons added to the site in English read in English in the Arabic file until `AR_WHY` gets their wording.
+- Checks: `test/pages/azizvalue-check.cjs` prints the file of five fixture stocks (a full one, a Saudi one, one with no
+  2008-2009 record, one not permissible, a foreign filer on a 6-K) in both languages at 1280 and 390 px: five pages of
+  1280x720, the right direction, no text out of its page or cut by its box, nothing unformatted, price, Aziz Value,
+  purification amount and ratio, recession buy price and what-if price equal to the stock's page, a real 5-page PDF
+  from Chromium, the page put back after printing, no page error. A scratchpad harness did the same on the real
+  snapshot for eight varied stocks and the pages were looked at.
