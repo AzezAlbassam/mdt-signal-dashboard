@@ -1,7 +1,8 @@
 // Browser check of options.html against its data, as served (GitHub Pages or AzizValue): every type and duration
 // for each ticker given, the tips section, saved states, the list, and the phone width. Exit 1 on any failure.
 //   ROOT=<folder with options.html, options/engine.js, data/options/> PASS=<passphrase> node options/check-page.mjs TICKERS...
-import { chromium } from 'playwright'
+import { createRequire } from 'node:module'
+const { chromium } = createRequire(import.meta.url)('playwright') // the global install: a bare ESM import only looks in node_modules
 import { readFileSync, existsSync } from 'node:fs'
 const ROOT = process.env.ROOT, PASS = process.env.PASS ?? ''
 const { BUCKETS, daysToExpiry, nyDate } = await import(`${ROOT}/options/engine.js`)
