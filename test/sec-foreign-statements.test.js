@@ -134,8 +134,8 @@ const DOCS = {
 };
 // (POST-HOC 2026-12-02, fourth round) three companies whose golden figures need the annual XBRL and the 6-K balance sheets: checked by
 // the run itself (foreign-statements.js writes golden-foreign.json) and on their quoted rows by test/sec-foreign-round4.test.js
-const RUN_ONLY = ['GRAB', 'DLO', 'ONON'];
-test('golden fixture: fourteen companies, every value with its document and line', () => {
+const RUN_ONLY = ['GRAB', 'DLO', 'ONON', 'DNN', 'TIMB', 'FUFU', 'BP', 'VIST']; // (POST-HOC 2026-12-06, fifth round: the last five, read by hand; their rows in test/sec-foreign-round5.test.js)
+test('golden fixture: nineteen companies, every value with its document and line', () => {
   assert.deepEqual(Object.keys(golden).sort(), [...Object.keys(DOCS), ...RUN_ONLY].sort());
   for (const [t, g] of Object.entries(golden)) for (const v of g.values) assert.match(v.where, /\S/, `${t} ${v.field}`);
 });

@@ -77,7 +77,8 @@ test('GRAB, DLO, ONON: purchases or additions of intangible assets are capex bes
   const cf = cfOf({ PaymentsToAcquirePropertyPlantAndEquipment: { units: { USD: [fact({ ...q, val: 24e6 })] } }, PaymentsToAcquireIntangibleAssets: { units: { USD: [fact({ ...q, val: 22e6 })] } } });
   const capex = (o) => buildStatements(cf, o).fq.series.capex.at(-1).value;
   assert.equal(capex({ intangibles: true }), 46e6); // GRAB Q3 2026: 'Acquisition of property, plant and equipment' 24 + 'Purchase of intangible assets' 22
-  assert.equal(capex({}), 24e6); // (a US 10-K/10-Q filer's capex is unchanged)
+  assert.equal(capex({}), 46e6); // (POST-HOC 2026-12-06: the same rule for a US 10-K/10-Q filer, test/sec-capex-1206.test.js; it was 24)
+  assert.equal(capex({ intangibles: false }), 24e6);
 });
 
 test('ONON: Class A-equivalent shares where Class B earns a tenth (FY2025 203.7 / 333.86M = 0.610, printed 0.61)', () => {

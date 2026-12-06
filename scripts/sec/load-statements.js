@@ -61,7 +61,7 @@ import { readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync } from 
 import { fileURLToPath } from 'node:url';
 import { secGet } from './fetch.js';
 import { join } from 'node:path';
-import { buildStatements, filerType, mergePredecessor, rowsOf, firstReport, releaseEps, releaseRows, applyReleases, TAGS, span, addDays, announcedSplit } from './statements.js';
+import { buildStatements, filerType, mergePredecessor, rowsOf, firstReport, releaseEps, releaseRows, applyReleases, TAGS, span, addDays, announcedSplit, intangiblesWhyNot } from './statements.js';
 import { parseInstance, parseCalc, parseLabels, candidates, mapCandidates, inject, capexLines, capexSums, gainPlacement, statementRevenueTag, debtFace, needsMembers, DEBT_LINES } from './xbrl.js';
 import { balanceAt } from '../site/debt.js';
 
@@ -398,6 +398,9 @@ export function loadOne(t, cik, get, years = 4, cacheDir = null, hand = new Set(
     opts.gains = gainPlacement(c10); opts.revenueTag = statementRevenueTag(c10, TAGS.revenue);
     // its balance sheet's borrowing lines, and those it files per segment only, added up (POST-HOC, fifth round)
     opts.face = debtFace(c10);
+    // purchases of intangible assets are capex unless its own label says they are a business acquisition (POST-HOC 2026-12-06, statements.js)
+    const notCapex = intangiblesWhyNot(c10.labels?.['us-gaap:PaymentsToAcquireIntangibleAssets']);
+    if (notCapex) { opts.intangibles = false; opts.intangiblesWhy = notCapex; }
     const x10 = mapCandidates(c10, READ, t, OWN), per = inject(cf, [{ ...x10, facts: x10.facts.filter((f) => f.members) }], keep(holdsFor(cf)));
     if (per.added.length) cf = per.cf;
   }
@@ -430,6 +433,7 @@ export function loadOne(t, cik, get, years = 4, cacheDir = null, hand = new Set(
   const bare = tenKsWithoutFacts(sub, cfNow, s.fin.ends.at(-1) ?? '');
   if (bare.length) { s.tenKNoXbrl = bare; s.notes.push(`10-K filed without XBRL data (not in company facts): ${bare.map((k) => `${k.accn} for the year ended ${k.period}, filed ${k.filed}`).join('; ')}`); }
   if (tra.length) s.notes.push(`payables under a Tax Receivable Agreement tagged as notes payable, not borrowing, left out: ${tra.map((x) => `${x.tag} in ${x.accn} ("${x.label}")`).join('; ')}`);
+  if (opts.intangiblesWhy) s.notes.push(`purchases of intangible assets left out of capex: ${opts.intangiblesWhy}`);
   s.src = src;
   return { row: { cik, type, name: s.name, sic: s.sic, kind: s.kind, quarters: s.fq.labels.length, years: s.fin.labels.length, ...(old ? { predecessor: s.predecessor.cik } : {}) }, s };
 }

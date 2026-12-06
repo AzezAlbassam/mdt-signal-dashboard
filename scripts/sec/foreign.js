@@ -77,18 +77,20 @@ export function textTables(html) {
 function textRows(hdr, body, n, split = false) {
   const rows = [hdr]; let lab = [], run = [];
   const push = (label, figs) => {
+    label = label.replace(/\s*(?:\.{3,}|…+)[\s\d,]*$/, ''); // (dot leaders and a note number: POST-HOC 2026-12-06)
     const m = split && (/^(.*\S)\s+(basic|diluted)$/i.exec(label) ?? /^((?:[Bb]asic|[Dd]iluted) (?:earnings|net income|income|loss) per (?:ordinary )?(?:share|ADS))\s+([A-Z].*)$/.exec(label));
     if (m && !/:$/.test(m[1])) { rows.push([{ t: m[1], c0: 0, c1: 0 }]); label = m[2]; }
     rows.push([{ t: label, c0: 0, c1: 0 }, ...figs.map((t, i) => ({ t, c0: i + 1, c1: i + 1 }))]);
   };
   const flush = () => {
-    if (run.length === n || (run.length === n + 1 && /^\d$/.test(run[0]))) push([...lab, ...run.slice(0, run.length - n)].join(' '), run.slice(-n));
+    if (run.length === n || (run.length === n + 1 && /^\d{1,2}$/.test(run[0]))) push([...lab, ...run.slice(0, run.length - n)].join(' '), run.slice(-n));
     else if (run.length) rows.push([{ t: '?', c0: 0, c1: 0 }]); // figures that do not fit the columns: drop the row, reset the heading
     else if (lab.length) rows.push([{ t: lab.join(' '), c0: 0, c1: 0 }]);
     lab = []; run = [];
   };
   const SECTION = /^cash flows? (from|used in|provided by) (operating|investing|financing) activities$/i;
   for (const t of body.split(' ').filter(Boolean)) {
+    if (/^(\$|US\$|C\$|€|£)$/.test(t)) continue; // (POST-HOC 2026-12-06: 'Diluted ... 18 $ (0.19) $ (0.25)', a payments company's text layer)
     if (NUMTOK.test(t)) run.push(t);
     else { // 'per share amounts:' and 'Cash flows from investing activities' head the rows below
       if (run.length) flush(); lab.push(t);
@@ -139,7 +141,8 @@ export function deckTables(html) {
     } else body = b.slice(lastEnd);
     const stop = body.search(/\(unaudited\)|\b(three|six|nine|twelve) months ended\b/i);
     if (stop >= 0) body = body.slice(0, stop);
-    const unit = /\((?:amounts )?in [^)]*\)/i.exec(b)?.[0] ?? '';
+    // (POST-HOC 2026-12-06: or 'USD millions, except per share amounts' right before the dates, a payments company's interim report)
+    const unit = /\((?:amounts )?in [^)]*\)/i.exec(b)?.[0] ?? /\b(?:USD|EUR)\s+(?:thousands|millions|billions)\b/i.exec(b.slice(Math.max(0, cl[0].index - 200), cl[0].index))?.[0] ?? '';
     out.push({ rows: textRows(hdr, body, cl.length, true), pre: unit, n: `deck${out.length}`, text: true });
   }
   return out;
@@ -199,8 +202,12 @@ export function period(h, fyeMonth = 12) {
     const q = +(qy[1] ?? qy[3] ?? qy[6]), fy = y4(qy[2] ?? qy[4] ?? qy[5]);
     const m = ((fyeMonth + 3 * q - 1) % 12) + 1, y = m > fyeMonth ? fy - 1 : fy; // quarter q of the fiscal year ending in fyeMonth of fy
     end = iso(y, m, lastDay(y, m)); months ??= 3;
-  } else if (/\b(3|6|9|12)M[ -]?(20\d\d)\b/.test(s)) { // Novo Nordisk's '9M 2026': the months from the fiscal year's start
-    const [, n, fy] = /\b(3|6|9|12)M[ -]?(20\d\d)\b/.exec(s), m = ((fyeMonth + +n - 1) % 12) + 1, y = m > fyeMonth ? +fy - 1 : +fy;
+  } else if (/\b(first|second|third|fourth) quarter (20\d\d)\b/i.test(s)) { // (POST-HOC 2026-12-06, fifth round: an oil major's 'Third quarter 2026')
+    const [, o, fy] = /\b(first|second|third|fourth) quarter (20\d\d)\b/i.exec(s), q = ['first', 'second', 'third', 'fourth'].indexOf(o.toLowerCase()) + 1;
+    const m = ((fyeMonth + 3 * q - 1) % 12) + 1, y = m > fyeMonth ? +fy - 1 : +fy;
+    end = iso(y, m, lastDay(y, m)); months = 3;
+  } else if (/\b(3|6|9|12)M[ -]?(20\d\d)\b/.test(s) || /^\s*(three|six|nine|twelve) months (20\d\d)\s*$/i.test(s)) { // Novo Nordisk's '9M 2026': the months from the fiscal year's start (and 'Nine months 2026', POST-HOC 2026-12-06)
+    const w = /^\s*(three|six|nine|twelve) months (20\d\d)\s*$/i.exec(s), [, n, fy] = w ? [, { three: 3, six: 6, nine: 9, twelve: 12 }[w[1].toLowerCase()], w[2]] : /\b(3|6|9|12)M[ -]?(20\d\d)\b/.exec(s), m = ((fyeMonth + +n - 1) % 12) + 1, y = m > fyeMonth ? +fy - 1 : +fy;
     end = iso(y, m, lastDay(y, m)); months ??= +n;
   } else {
     const hy = /\bH([12])[ -]?(20\d\d)\b/i.exec(s), fy = /\b(?:FY ?|year )(20\d\d|\d\d)\b/i.exec(s);
@@ -213,7 +220,7 @@ export function period(h, fyeMonth = 12) {
 }
 
 // 'in thousands' / 'NT$ million' / '$Cdn thousands' / 'in € millions' -> 1e3 / 1e6; 'expressed in dollars' -> 1; else null
-const SCALE = /(?:\bin|\bof|\(|\$|\bunit:?|\bRMB|€|\bCdn|\beuros?|\bdollars?)\s*(?:NT\$|US\$|RMB|€|\$|Cdn)?\s*(thousand|million|billion)s?\b/gi;
+const SCALE = /(?:\bin|\bof|\(|\$|\bunit:?|\bRMB|\bUSD|\bEUR|€|\bCdn|\beuros?|\bdollars?)\s*(?:NT\$|US\$|RMB|€|\$|Cdn)?\s*(thousand|million|billion)s?\b/gi;
 export function scaleOf(s) {
   // (POST-HOC 2026-12-02, third round) the unit an 'except ...' clause gives the share counts is not the amounts': '($ in
   // millions, except for share amounts which are reflected in thousands and per share data)' (a ride-hailing company's
@@ -264,7 +271,7 @@ export function unitCurrency(t) {
 
 // Which line a row is. ctx = the section heading above it + its own label (TSM: 'NET INCOME ATTRIBUTABLE TO:' +
 // 'Shareholders of the parent'; PDD: 'Earnings per ADS (4 ordinary shares equals 1 ADS):' + '-Diluted').
-export const clean = (l) => l.replace(/\(notes? [^)]*\)/gi, '').replace(/^[-–—•\s]+/, '')
+export const clean = (l) => l.replace(/\s*(?:\.{3,}|…+)[\s\d,]*$/, '').replace(/\(notes? [^)]*\)/gi, '').replace(/^[-–—•\s]+/, '') // (dot leaders and the note numbers after them: POST-HOC 2026-12-06)
   .replace(/\s*\/?\s*\((loss|losses|income|gain|unaudited)\)\s*|\s*\/\s*(loss|income)\b/gi, ' ') // 'Net income/(loss)', 'Profit/loss'
   .replace(/[:\s]+$/, '').replace(/\s+\d$|\s*\(\d{1,2}\)$/, '').trim(); // (POST-HOC 2026-12-02: and '(3)', a footnote: 'Weighted number of outstanding shares(3)')
 // ponytail: English label patterns, first statement in a document wins; a company whose lines read otherwise (no
@@ -307,9 +314,20 @@ export function concept(heading, label) {
   if (/^adjusted weighted average (number of )?(outstanding )?(ordinary |common )?shares( outstanding)?( \(in shares\))?$/i.test(l)) return 'shares_diluted';
   if (/^denominator (of|for) diluted (eps|earnings per share)( from continuing( operations)?( and discontinued( operations)?)?)?$/i.test(l)) return 'shares_diluted';
   if (/^denominator (of|for) basic (eps|earnings per share)( from continuing( operations)?( and discontinued( operations)?)?)?$/i.test(l)) return 'shares_basic';
+  // (POST-HOC 2026-12-06, fifth round) one line for both, 'Net (loss)/income and total comprehensive (loss)/income' (a bitcoin miner's
+  // interim statements: no other comprehensive income), is the net income
+  if (l && !/non-?(gaap|ifrs)|adjusted|pro ?forma|segment/i.test(ctx) && /^net\s+((income|earnings|profit|loss)\s+)?(and|&)\s+(total\s+)?comprehensive(\s+(income|loss|profit))?$/i.test(l)) return 'net_income';
+  // (POST-HOC 2026-12-06, fifth round) a block headed 'ATTRIBUTABLE FINANCIAL' (a silver miner's share of its joint venture added in,
+  // revenue 3,776 against its statements' 3,619 for 2025) or 'proportionate' is a non-GAAP measure
+  if (/^(attributable|proportionate|proportional)( financial| basis| results)?\b(?! to\b)/i.test(clean(heading))) return null;
   if (!l || /non-?(gaap|ifrs)|adjusted|pro ?forma|comprehensive|segment/i.test(ctx)) return null;
   const epsLike = /per (ordinary |common )?(share|ads|adr)\b|earnings per|income per|\beps\b/i;
   const count = /weighted|number of|shares used|shares outstanding/i;
+  // (POST-HOC 2026-12-06, fifth round) an EPS line named by its share class under an EPS heading, 'Ordinary shares –diluted*' and
+  // 'Ordinary shares – diluted ($)' under '(Loss)/ Earnings per share:' (a bitcoin miner's statements and releases), is the EPS, not
+  // the count printed under 'Weighted average shares outstanding used in calculating ...'
+  if (epsLike.test(heading) && !count.test(heading) && /^(ordinary|common|class [a-z])( shares?)?\s*[–—-]\s*(basic|diluted)\b/i.test(l))
+    return /dilut/i.test(l) ? (/\bAD[SR]s?\b/.test(ctx) ? 'eps_diluted_ads' : 'eps_diluted') : null;
   if (/^net (income|earnings|profit)( \(loss\))? (used|for use) (in|for) (the )?(computation|calculation) of diluted\b/i.test(l)) return 'net_income_diluted';
   if (/^net (income|earnings|profit|loss)( \(loss\))? from discontinued operations( attributable to (?!non-?controlling|minority)|$)/i.test(l)) return 'disc_ops';
   if (/dilut/i.test(l) && /continuing operations/i.test(l) && epsLike.test(l) && !count.test(l) && !/discontinued/i.test(l)) return /\bAD[SR]s?\b|ADR unit/i.test(ctx) ? 'eps_cont_diluted_ads' : 'eps_cont_diluted';
@@ -415,7 +433,7 @@ const DATED_COL = /\b(19|20)\d\d\b|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|no
 const ALT_TITLE = /managerial|non-?(gaap|ifrs)\b/i, STATEMENT_TITLE = /consolidated (statements?|balance|income)|statements? of (income|operations|profit|comprehensive|earnings)|(income|operations|earnings) statements?/i;
 const titleOf = (pre) => pre.split(/(?<=[a-z]{3}|\d)[.!?;]\s+(?=[A-Z0-9(])|:\s+(?=[A-Z0-9(])/).at(-1) ?? ''; // (not at 'U.S.' or 'S.A.')
 export function extract(html, { fyeMonth = 12, ccy = null } = {}) {
-  const facts = [], conv = [], noUnit = [], seen = new Set(), known = new Map(), classes = [];
+  const facts = [], conv = [], noUnit = [], seen = new Set(), known = new Map(), classes = [], ytd = new Set();
   const tbs = tables(html);
   // (POST-HOC 2026-12-02, third round) a statement cut into two tables, the second with no header of its own ('Profit/ (loss)
   // attributable to: / Owners of the Company | 171 | 27 | 268 | (105)' right below a ride-hailing company's income statement):
@@ -423,7 +441,17 @@ export function extract(html, { fyeMonth = 12, ccy = null } = {}) {
   // same number of columns
   const width = (t) => Math.max(...t.rows.flat().map((c) => c.c1)) + 1, dated = (rows) => rows.flat().some((c) => c.t && (period(c.t, fyeMonth).end || period(c.t, fyeMonth).months));
   let last = null;
-  for (const tb of [...tbs, ...textTables(html), ...(tbs.length ? [] : deckTables(html))]) {
+  // (POST-HOC 2026-12-06, fifth round) a second header inside a table, a row of years alone after rows of figures ('2025 | 2025 | 2025 |
+  // 2024' over 'Q3 | Q2 | Q1 | Q4': a uranium miner's quarterly summary prints two years in one table), starts a table of its own: its
+  // rows were read under the first header, and the year before's larger revenue replaced the quarter's as a 'total'
+  const yearRow = (r) => !r[0]?.t && r.filter((c) => c.t).length >= 2 && r.filter((c) => c.t).every((c) => /^(19|20)\d\d$/.test(c.t.trim()));
+  const blocks = (tb) => {
+    // (with the header rows just above the years, 'Three months ended March 31,' over '2025 | 2024': a silver miner's results table)
+    const up = (k) => (k > 1 && !tb.rows[k - 1][0]?.t && !rowValues(tb.rows[k - 1]).vals.some((v) => !isYear(v)) ? up(k - 1) : k);
+    const cut = [...new Set(tb.rows.map((r, k) => k).filter((k) => k > 1 && yearRow(tb.rows[k]) && tb.rows.slice(0, k).some((r) => rowValues(r).label && rowValues(r).vals.some((v) => !isYear(v)))).map(up))];
+    return cut.length ? [0, ...cut].map((k, i) => ({ ...tb, rows: tb.rows.slice(k, cut[i] ?? tb.rows.length) })) : [tb];
+  };
+  for (const tb of [...tbs.flatMap(blocks), ...textTables(html), ...(tbs.length ? [] : deckTables(html))]) {
     let first = tb.rows.findIndex((r) => { const { label, vals } = rowValues(r); return label && vals.some((v) => !isYear(v)); });
     const prev = last; last = null;
     const tail = prev && prev.tb.n === tb.n - 1 ? prev.tb.rows.at(-1).map((c) => c.t).filter(Boolean).join(' ') : null;
@@ -452,6 +480,12 @@ export function extract(html, { fyeMonth = 12, ccy = null } = {}) {
     const sharesIn = { thousands: 1e3, millions: 1e6 }[/\([^()]*\bexcept\b[^()]*\bshares?\b[^()]*\bin (thousands|millions)\b[^()]*\)/i.exec(all)?.[1]?.toLowerCase()] ?? null;
     const exceptShares = /except[^)]*\b(shares?|ADSs?)\b(?! amounts| data)|except (share|ADS)/i.test(all); // ('except ADS and per ADS data': Daqo)
     const title = `${titleOf(tb.pre)} ${hdr.flat().map((c) => c.t).join(' ')}`, altTitle = ALT_TITLE.test(title) && !STATEMENT_TITLE.test(title);
+    // (POST-HOC 2026-12-06, fifth round) a balance sheet gives no flows: a Brazilian telecom's 'BALANCE SHEETS' under 'March 2025 |
+    // December 2024' print 'Profit for the period 597,622' in equity, read as the quarter's net income (797,622 in its statement of income)
+    if (/\bbalance sheets?\b|statements? of financial position/i.test(title) && !/\b(income|operations|profit or loss|cash flows?|comprehensive|earnings)\b/i.test(title)) continue;
+    // (and the parent company's own statements, headed 'Parent Company' with no consolidated column: the same telecom prints them before
+    // its consolidated ones since it has subsidiaries, revenue 7,007,333 against the group's 7,069,367 for 3Q26)
+    if (hdr.flat().some((c) => /^(parent company|individual)$/i.test(c.t.trim())) && !hdr.flat().some((c) => /\bconsolidated\b/i.test(c.t))) continue;
     // one segment's table (POST-HOC 2026-12-06): its header names the segment, or the sentence above says it holds that segment's figures
     if ((SEGMENT_TITLE.test(hdr.flat().map((c) => c.t).join(' ')) || SEGMENT_OF.test(titleOf(tb.pre))) && !STATEMENT_TITLE.test(title)) { last = null; continue; }
     const over = headerOver(cont ? prev.tb : tb, hdr);
@@ -493,18 +527,27 @@ export function extract(html, { fyeMonth = 12, ccy = null } = {}) {
     // revenue rows, with the same columns) heads the rows below it: a figure there is not the duration of the header above
     // (a retailer's nine months' 'Total net revenues' 971,688 had replaced the quarter's 309,593 as a larger total)
     let blockMonths = null, prevVals = true;
+    const qHere = new Set();
+    const epsKinds = new Set(tb.rows.slice(first).map((r) => /^(basic|diluted)\b.*\bper (ordinary |common )?share\b/i.exec(clean(rowValues(r).label ?? ''))?.[1]?.toLowerCase()).filter(Boolean));
+    const onlyDiluted = epsKinds.size === 1 && epsKinds.has('diluted');
+    // (POST-HOC 2026-12-06, fifth round) a column headed by a month alone ('September 2025') beside a quarter ending that month ('3Q25')
+    // is the year to date: a Brazilian telecom's statements of income print '3Q25 | September 2025 | 3Q24 | September 2024', and its EPS
+    // note then heads the nine months 'September 2025 | September 2024' alone; the document reads every such month alike
+    for (const c of hdr.flat()) { const q = period(c.t, fyeMonth); if (q.months === 3 && q.end) qHere.add(q.end); }
     for (const r of tb.rows.slice(first)) {
       const { label, vals } = rowValues(r);
       // (POST-HOC 2026-12-02) a bare 'Attributable to:' heading under a profit line names that line's split (Nokia: 'Profit for
       // the period' then 'Attributable to:' / 'Equity holders of the parent'): the heading carries the profit line's name
       // (POST-HOC 2026-12-02, third round: an EPS heading over a sub-heading, 'Earnings per share attributable to the equity holders
       // ... (note 8)' / 'Net income' / 'Basic | Diluted' (a gold miner's statements), keeps the EPS words for the rows below)
-      if (!vals.length) { if (label) { heading = /^attributable to:?$/i.test(clean(label)) && /profit|net (income|earnings|loss)|loss for the/i.test(prevLabel) ? `${prevLabel} attributable to:` : !prevVals && /earnings per|per share|income per/i.test(heading) && !/per share|earnings per/i.test(label) ? `${heading} ${label}` : label; if (period(label).months || period(label).end) block++; if (period(label).months) blockMonths = period(label).months; prevVals = false; } continue; }
+      if (!vals.length) { if (label) { heading = /^(whereof |of which )?attributable to:?$/i.test(clean(label)) && /profit|net (income|earnings|loss)|loss for the/i.test(prevLabel) ? `${prevLabel} attributable to:` : !prevVals && /earnings per|per share|income per/i.test(heading) && !/per share|earnings per/i.test(label) ? `${heading} ${label}` : label; if (period(label).months || period(label).end) block++; if (period(label).months) blockMonths = period(label).months; prevVals = false; } continue; }
       // 'Weighted average number of shares' right under the basic or diluted EPS line is that line's count (Tower)
       // (and a plain weighted count is the basic one: SK hynix's 'Weighted average number of outstanding ordinary shares')
       prevVals = vals.length > 0;
       // (POST-HOC 2026-12-02: 'Weighted number of outstanding shares', no 'average': a shoe maker's two-class reconciliation)
-      const c = concept(heading, label) ?? (/^weighted (average )?(number of )?(outstanding )?(ordinary |common )?shares( outstanding)?$/i.test(clean(label)) ? (/^diluted\b/i.test(prevLabel) ? 'shares_diluted' : 'shares_basic') : null);
+      // (POST-HOC 2026-12-06, fifth round: 'Weighted average number of shares issued (thousands)' in a note table whose only EPS line is
+      // 'Diluted earnings per share (in R$)' is the diluted count: a Brazilian telecom's note 33 (b), its basic count in (a)'s own table)
+      const c = concept(heading, label) ?? (/^weighted (average )?(number of )?(outstanding )?(ordinary |common )?shares( outstanding| issued)?( \((in )?(thousands|millions)\))?$/i.test(clean(label)) ? (/^diluted\b/i.test(prevLabel) || onlyDiluted ? 'shares_diluted' : 'shares_basic') : null);
       prevLabel = label;
       if (!c || (c === 'revenue' && (altTitle || partOf(heading)))) continue;
       const own = /\((?:in )?(thousands?|millions?)( shares)?\)|\((000'?s|'000)\)/i.exec(`${heading} ${label}`);
@@ -535,6 +578,9 @@ export function extract(html, { fyeMonth = 12, ccy = null } = {}) {
         // where the cells sit off the header's columns (a payments company's 'Diluted Earnings per share | 14 | 0.56 | ...' read 14)
         if (/^eps/.test(c) && /^\d{1,2}$/.test(v.raw) && +v.raw <= 60 && /\bnotes?\b/i.test(hdr.flat().map((x) => x.t).join(' '))) continue;
         let p = period(header, fyeMonth);
+        if (!p.months && p.end && /^\s*((jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? 20\d\d|(0[1-9]|1[0-2])\/20\d\d)\s*$/i.test(header) && (qHere.has(p.end) || ytd.has(p.end))) {
+          ytd.add(p.end); p = { ...p, months: ((+p.end.slice(5, 7) - fyeMonth + 11) % 12) + 1 };
+        }
         if (!p.months && p.end && quarterCols) p = { ...p, months: 3 };
         // (a date the column gives itself wins over the title's: Sigma Lithium's '3/31/2025' under '... ended March 31 2026 and 2025')
         if (!p.months && dur && /\b20\d\d\b/.test(header)) { const q = period(`${dur} ${header}`, fyeMonth); p = { ...q, end: p.end ?? q.end }; }
@@ -563,7 +609,9 @@ export function extract(html, { fyeMonth = 12, ccy = null } = {}) {
           firstCls ??= cls;
           if (cls !== firstCls) continue;
         }
-        if (p.months && p.end) rows.push({ c: col ? `shares_${col}` : c, v, p, label, header, own, r: tb.rows.indexOf(r), block });
+        // (POST-HOC 2026-12-06, fifth round: an EPS 'Per ordinary share (cents)', an oil major's, is a hundredth of its currency)
+        const cents = /^eps/.test(c) && /\b(cents|pence)\b/i.test(`${heading} ${label}`);
+        if (p.months && p.end) rows.push({ c: col ? `shares_${col}` : c, v, p, label, header, own, r: tb.rows.indexOf(r), block, cents });
       }
     }
     // (POST-HOC 2026-12-02, third round) dots as thousands separators: a table with a stated unit of thousands or millions whose
@@ -596,9 +644,9 @@ export function extract(html, { fyeMonth = 12, ccy = null } = {}) {
       return /^shares_/.test(c) && k > 1 && v * k > 2e11 ? 1 : k; // a count printed in units under a 'millions, except per share' title (STMicro)
     };
     for (const x of classes.filter((y) => y.table === tb.n && y.value == null)) x.value = +(x.v * unitOf(x.concept, x.v, x.own)).toPrecision(15);
-    for (const { c, v, p, label, header, own, r, block } of rows) {
+    for (const { c, v, p, label, header, own, r, block, cents } of rows) {
       const k = unitOf(c, v.v, own);
-      const f = { concept: c, months: p.months, end: p.end, ccy: p.ccy ?? ccy, value: +(v.v * k).toPrecision(15), raw: v.raw, scale: k, label, header, table: tb.n, ...(/\bas (corrected|restated|revised)\b/i.test(header) ? { corrected: true } : {}) };
+      const f = { concept: c, months: p.months, end: p.end, ccy: p.ccy ?? ccy, value: +((v.v * k) / (cents ? 100 : 1)).toPrecision(15), raw: v.raw, scale: k, label: cents ? `${label} (cents)` : label, header, table: tb.n, ...(/\bas (corrected|restated|revised)\b/i.test(header) ? { corrected: true } : {}) };
       if (!unit && MONEY.has(c)) { noUnit.push(f); continue; } // an amount whose unit the document does not give is not used
       const isConv = !!(p.ccy && ccy && p.ccy !== ccy), key = `${c}|${p.months}|${p.end}`;
       // a revenue total below its parts in the same table wins over them (STMicro: 'Net sales' 3,748 + 'Other revenues' 9 =

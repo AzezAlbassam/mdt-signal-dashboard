@@ -65,7 +65,7 @@
 //   NOT capex: principal paid on finance leases (FinanceLeasePrincipalPayments: a debt repayment, in financing),
 //           capex incurred but not yet paid (non-cash), equipment bought to lease to customers
 //           (PaymentsToAcquireEquipmentOnLease: CAT's finance arm, an investment like a loan), businesses acquired,
-//           intangible assets bought (PaymentsToAcquireIntangibleAssets), securities.
+//           intangible assets bought (PaymentsToAcquireIntangibleAssets: capex since POST-HOC 2026-12-06, below), securities.
 //   A negative capex fact (a net proceeds figure) is not read.
 //
 // POST-HOC, after the first run on the owner's list (2026-11-30) and the coordinator's EPS / TradingView research of the
@@ -248,7 +248,7 @@
 //   intangibles   buildStatements({ intangibles: true }) adds purchases of intangible assets (PaymentsToAcquireIntangibleAssets)
 //                 to capex beside the plain PP&E tag, as capitalised software is: used for the foreign filers only
 //                 (scripts/sec/foreign-statements.js), whose cash-flow statements print 'Purchase of intangible assets' where a US
-//                 filer tags software; a US 10-K/10-Q filer's capex is unchanged.
+//                 filer tags software; a US 10-K/10-Q filer's capex is unchanged. (Replaced by the one rule of POST-HOC 2026-12-06.)
 //
 // POST-HOC, 2026-12-02, after checking the fourth round's share-count rule against the filings (tests in
 // test/sec-posthoc-1202.test.js):
@@ -280,6 +280,36 @@
 //                 is the rule, not the exception, and the site smooths no one's). TradingView counts them too.
 //                 Not for a miner that tags the same element (a gold miner's royalty payments to a streamer, 2011-2014: an
 //                 obligation, not an asset bought), hence the list.
+//
+// POST-HOC 2026-12-06, capex: ONE rule for US and foreign filers (tests in test/sec-capex-1206.test.js). Before, the foreign reader
+// added purchases of intangible assets to capex (as the first of software and intangibles: a company that printed both lost one)
+// and a US filer's capex left them out, so the same line of two companies' cash flows counted on one side only.
+//   capex         = purchases of PP&E + software + other intangible assets (capex_intangible: PaymentsToAcquireIntangibleAssets; a
+//                 foreign filer's ifrs-full:PurchaseOfIntangibleAssetsClassifiedAsInvestingActivities or 6-K line 'Purchase of
+//                 intangible assets'), each its own line, beside the plain PP&E tag or the investing section's PP&E lines (never
+//                 beside PaymentsToAcquireProductiveAssets, which holds them already). buildStatements({ intangibles }) is true for
+//                 every filer.
+//   evidence      the US GAAP taxonomy's own capex aggregate, PaymentsToAcquireProductiveAssets (read as capex here for the
+//                 companies that tag it): 'The cash outflow for purchases of and capital improvements on property, plant and
+//                 equipment (capital expenditures), software, and other intangible assets'; IAS 7.16(a) names 'payments to acquire
+//                 property, plant and equipment, intangibles and other long-term assets ... including those relating to
+//                 capitalised development costs' as one class of investing payment. Companies: ASML 20-F 2025 (0001628280-26-011378),
+//                 'Free cash flow ... is defined as net cash provided by operating activities ... minus purchase of property, plant
+//                 and equipment ... and purchase of intangible assets'; Zillow 10-K 2025 (0001617640-26-000015), 'Adjusted free cash
+//                 flow as net cash provided by operating activities adjusted for purchases of property and equipment, purchases of
+//                 intangible assets, ...'; Comcast 10-K 2025 (0001628280-26-004994), 'funding our capital expenditures and cash
+//                 paid for intangible assets', its line 'Cash paid for intangible assets ( 2,658 )' being 'software development';
+//                 a CDN company tags its 'Capitalized internal-use software' under PaymentsToAcquireIntangibleAssets, so the
+//                 owner's software rule (2026-12-01) was not applied to it. TradingView's capital expenditures include 'other
+//                 assets'. Against: a wireless carrier's own free cash flow leaves its spectrum purchases out (T-Mobile 10-K 2025);
+//                 they are counted here, as the licences its network cannot run without. The site's models value cash after the
+//                 reinvestment that keeps the business running: a capitalised development cost or licence leaves cash from
+//                 operations exactly as a machine does, and a company that capitalises the work would otherwise look richer than
+//                 one that expenses it (the owner's reason for software).
+//   NOT capex     the line where the company's own label names a business acquisition (intangiblesWhyNot: 'Acquisitions, net of
+//                 cash acquired', a chip-design software company's 16,681,257 thousand for FY2025, 10-K 0000883241-25-000028), and
+//                 at a company that tags crypto assets (CryptoAsset*): its intangible purchases are digital assets held as
+//                 investments (a bitcoin treasury's 22,072,759,000 for 2024).
 //
 // POST-HOC, 2026-12-06, after the site build of 6 December (tests in test/sec-posthoc-1206.test.js):
 //   split ledger  a split is dated only by filings on its new basis (a pair of filings, a jump, the ratio tag), so a split
@@ -330,6 +360,7 @@ export const TAGS = {
     'PaymentsToExploreAndDevelopOilAndGasProperties', 'PaymentsForCapitalImprovements', 'PaymentsToAcquireOtherPropertyPlantAndEquipment'],
   capex_other_ppe: ['PaymentsToAcquireOtherPropertyPlantAndEquipment'],
   capex_software: ['PaymentsToDevelopSoftware', 'PaymentsForSoftware', 'PaymentsToAcquireSoftware'],
+  capex_intangible: ['PaymentsToAcquireIntangibleAssets'], // (POST-HOC 2026-12-06: capex for every filer, header)
   equipment_on_lease: ['PaymentsToAcquireEquipmentOnLease', 'PaymentsToAcquireLeasesHeldForInvestment'],
   capex_stream: ['PaymentsToAcquireRoyaltyInterestsInMiningProperties', 'PaymentsToAcquireMineralRights'], // STREAMERS only (POST-HOC 2026-12-06)
   da: ['DepreciationDepletionAndAmortization', 'DepreciationAmortizationAndAccretionNet', 'DepreciationAndAmortization', 'Depreciation'],
@@ -369,12 +400,12 @@ const AVG = new Set(['diluted_shares']);
 const PER_SHARE = new Set(['eps', 'eps_continuing']); // filed only, never de-cumulated
 // the fields kept in the output, in this order
 export const FIELDS = ['revenue', 'revenue_gross', 'cost_of_revenue', 'gross_profit', 'operating_income', 'net_income', 'net_income_common', 'income_continuing',
-  'eps', 'eps_continuing', 'diluted_shares', 'shares_outstanding', 'cfo', 'cfo_continuing', 'capex', 'capex_ppe', 'capex_software', 'equipment_on_lease', 'fcf',
+  'eps', 'eps_continuing', 'diluted_shares', 'shares_outstanding', 'cfo', 'cfo_continuing', 'capex', 'capex_ppe', 'capex_software', 'capex_intangible', 'equipment_on_lease', 'fcf',
   'fcf_continuing', 'da', 'ebitda', 'dps', 'total_debt', 'leases', 'cash_sti', 'total_equity', 'total_assets', 'total_liabilities', 'liabilities_and_equity',
   'mezzanine', 'preferred_dividends', 'impairment', 'disposal_gains', 'discontinued'];
 const FLOWS = ['revenue', 'revenue_fin', 'net_interest_income', 'noninterest_income', 'interest_income', 'cost_of_revenue', 'gross_profit', 'operating_income',
   'net_income', 'profit_loss', 'nci', 'net_income_common', 'nic_basic', 'income_continuing', 'eps', 'eps_continuing', 'diluted_shares', 'cfo_total', 'cfo_continuing', 'cfo_discontinued',
-  'capex_ppe', 'capex_other_ppe', 'capex_software', 'equipment_on_lease', 'capex_stream', 'da', 'dps', 'preferred_dividends', 'impairment', 'imp_goodwill', 'imp_intangible',
+  'capex_ppe', 'capex_other_ppe', 'capex_software', 'capex_intangible', 'equipment_on_lease', 'capex_stream', 'da', 'dps', 'preferred_dividends', 'impairment', 'imp_goodwill', 'imp_intangible',
   'imp_longlived', 'imp_other', 'opex', 'sga', 'rnd', 'other_opex', 'restructuring', 'claims', 'imp_combined', 'selling', 'disc_ops', ...GAIN_TAGS.map((t) => `gain:${t}`)];
 // lines a quarter of which cannot be most of the year, nor negative when derived (POST-HOC 2026-12-01)
 const SANE_QUARTER = new Set(['revenue', 'revenue_fin', 'cost_of_revenue']);
@@ -854,10 +885,18 @@ const ok = (x) => x != null && Number.isFinite(x.value);
 const both = (a, b) => ok(a) && ok(b);
 const sumOf = (xs, derived) => ({ value: xs.reduce((a, x) => a + x.value, 0), start: xs[0].start, end: xs[0].end, derived, from: xs.map(cut) });
 /** the row of one period from its raw fields: the output fields, derived where the header says */
-export function derive(r, kind, { gains = null, streamer = null } = {}) {
+/** POST-HOC 2026-12-06 (header, capex): why a company's PaymentsToAcquireIntangibleAssets is not capex, from the labels its latest
+ *  annual report gives that element (xbrl.js extract `labels`), or null: a label naming a business acquisition ('Acquisitions, net of
+ *  cash acquired', 'Acquisition of Van's', 'business'), or digital assets. */
+export function intangiblesWhyNot(labels) {
+  const own = [].concat(labels ?? []).filter((l) => !/^payments? to acquire intangible assets$/i.test(l.trim()));
+  const hit = own.find((l) => /net of cash acquired|\bbusiness(es)?\b|\bacquisitions?,? net\b|^acquisitions?$|^acquisition of [A-Z][\w.&-]*(['’]s)?$|digital assets?|crypto|bitcoin/i.test(l.trim()) && !/intangib|licen[cs]|spectrum|patent|software|rights?\b|IPR&D|intellectual|technology/i.test(l));
+  return hit ? `the company's own label for PaymentsToAcquireIntangibleAssets is '${hit}': a business acquisition, not capex` : null;
+}
+export function derive(r, kind, { gains = null, streamer = null, intangibles = true } = {}) {
   const out = {};
   for (const f of ['cost_of_revenue', 'gross_profit', 'operating_income', 'net_income', 'net_income_common', 'income_continuing', 'eps_continuing', 'diluted_shares',
-    'shares_outstanding', 'cfo_continuing', 'capex_ppe', 'capex_software', 'equipment_on_lease', 'da', 'dps', 'total_debt', 'leases', 'cash_sti', 'total_equity',
+    'shares_outstanding', 'cfo_continuing', 'capex_ppe', 'capex_software', 'capex_intangible', 'equipment_on_lease', 'da', 'dps', 'total_debt', 'leases', 'cash_sti', 'total_equity',
     'total_assets', 'total_liabilities', 'liabilities_and_equity', 'mezzanine', 'preferred_dividends']) if (r[f]) out[f] = r[f];
   // (POST-HOC 2026-12-02, Job C) a net income "restated" by a filing that tags its own net income to common stockholders
   // for the period at the figure filed before is that filing's tag error, not a restatement: the figure filed before
@@ -924,7 +963,10 @@ export function derive(r, kind, { gains = null, streamer = null } = {}) {
   if (ppe) {
     // software beside the plain PP&E tag, or beside the investing section's PP&E lines read from the filings (POST-HOC,
     // second round: those lines are PP&E only)
-    const add = [r.capex_software && (ppe.tag === 'PaymentsToAcquirePropertyPlantAndEquipment' || ppe.tag === 'loader:CapexAllLines') && r.capex_software.end === ppe.end ? r.capex_software : null,
+    const plain = ppe.tag === 'PaymentsToAcquirePropertyPlantAndEquipment' || ppe.tag === 'loader:CapexAllLines';
+    // (POST-HOC 2026-12-06, header: purchases of intangible assets beside them, as software, for every filer)
+    const add = [r.capex_software && plain && r.capex_software.end === ppe.end ? r.capex_software : null,
+      intangibles && r.capex_intangible?.value > 0 && plain && r.capex_intangible.end === ppe.end ? r.capex_intangible : null,
       OIL_GAS.has(ppe.tag) && r.capex_other_ppe?.end === ppe.end ? r.capex_other_ppe : null,
       r.equipment_on_lease?.end === ppe.end ? r.equipment_on_lease : null].filter(Boolean);
     out.capex = add.length ? sumOf([ppe, ...add], [ppe, ...add].map((x) => x.tag).join(' + ')) : ppe;
@@ -1041,7 +1083,7 @@ export function fiscalQuarterOf(cf, end) {
 
 /** The statements of one company: { cik, name, kind, splits, fq, fin, meta, notes }. sic: from its submissions; ipo: the
  *  period end of its first 10-Q/10-K as a public company (earlier periods are flagged preIpo). */
-export function buildStatements(cf0, { sic = null, ipo = null, listed = null, gains = null, revenueTag = null, face = null, intangibles = false, announced = [] } = {}) {
+export function buildStatements(cf0, { sic = null, ipo = null, listed = null, gains = null, revenueTag = null, face = null, intangibles = true, announced = [] } = {}) {
   const kind = kindOf(sic), notes = [], refused = [];
   const { cf, fixed: scaled } = fixShareScale(cf0);
   if (scaled.length) notes.push(`share counts tagged at the wrong scale (thousands, millions, or 1,000 times too big), put back: ${scaled.length} facts (x ${[...new Set(scaled.map((x) => x.factor))].join(', ')})`);
@@ -1054,7 +1096,11 @@ export function buildStatements(cf0, { sic = null, ipo = null, listed = null, ga
   // the revenue tag of the latest 10-K's income statement first (POST-HOC, second round; not for banks): a tag the
   // statement does not use is a note's figure; a broker's net-revenue chain takes it in place of Revenues
   const tags = { ...TAGS };
-  if (intangibles) tags.capex_software = [...TAGS.capex_software, 'PaymentsToAcquireIntangibleAssets']; // (POST-HOC 2026-12-02: foreign filers only)
+  // (POST-HOC 2026-12-06) a company that holds crypto assets: its PaymentsToAcquireIntangibleAssets are digital assets bought, not capex
+  if (intangibles && Object.keys(cf.facts?.['us-gaap'] ?? {}).some((t) => /^CryptoAsset/.test(t)) && rowsOf(cf, 'PaymentsToAcquireIntangibleAssets').length) {
+    intangibles = false;
+    notes.push('purchases of intangible assets (PaymentsToAcquireIntangibleAssets) left out of capex: the company holds crypto assets (it tags CryptoAsset elements), so the line is digital assets bought, not assets for its operations');
+  }
   if (revenueTag && kind !== 'bank') {
     tags.revenue = [revenueTag, ...TAGS.revenue.filter((t) => t !== revenueTag)];
     if (revenueTag !== 'Revenues' && revenueTag !== 'RevenuesNetOfInterestExpense') tags.revenue_fin = ['RevenuesNetOfInterestExpense', revenueTag];
@@ -1075,7 +1121,7 @@ export function buildStatements(cf0, { sic = null, ipo = null, listed = null, ga
     const finl = b.debt?.leaseIn ? null : b.finl;
     if (b.opl || finl) r.leases = { value: (b.opl?.v ?? 0) + (finl?.v ?? 0), end, tag: [b.opl && 'operating', finl && 'finance'].filter(Boolean).join(' + '), from: fromParts([...(b.opl?.parts ?? []), ...(finl?.parts ?? [])]), ...(b.debt?.leaseIn && b.finl ? { financeInDebt: b.finl.v } : {}) };
     if (b.cash) r.cash_sti = { value: b.cash.v, end, tag: b.cash.parts.map((p) => p.tag).join(' + '), from: fromParts(b.cash.parts) };
-    const row = derive(r, kind, { gains, streamer });
+    const row = derive(r, kind, { gains, streamer, intangibles });
     if (ipo && end < ipo) for (const v of Object.values(row)) v.preIpo = true;
     return { end, row };
   });

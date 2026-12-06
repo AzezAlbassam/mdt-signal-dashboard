@@ -144,6 +144,24 @@
 //   33 older     (POST-HOC 2026-12-02, after Job B; htmlDocs, verifyExtra, test/sec-loader-1202b.test.js) the four quarters'
 //                releases before the eight are read as `extra` documents that only fill, each verified against a newer release
 //                (see verifyExtra's note).
+//
+// POST-HOC 2026-12-06, fifth round, the release formats that kept companies off (each with its test in test/sec-foreign-round5.test.js,
+// built from the filings' quoted lines; the run that put 58 of the 106 on the site, out-6, is the before):
+//   34 periods     (fiscalYearsOnly) no period that ends off the fiscal quarters' months: an investee's three months to 28 February,
+//                  'recorded one month in arrears' in a uranium miner's note, made a second first quarter of 2026.
+//   35 balance     (foreign.js extract) a balance sheet or statement of financial position gives no flows: a Brazilian telecom's
+//                  equity line 'Profit for the period 597,622' was its first quarter's net income (797,622 in its statement of income).
+//   36 counts      a weighted count in a table whose only EPS line is the diluted one is the diluted count ('Weighted average number
+//                  of shares issued (thousands)', the same telecom's EPS note); a month-only column ('September 2025') beside the
+//                  quarter ending that month ('3Q25') is the year to date, there and in the rest of the document.
+//   37 EPS lines   'Ordinary shares –diluted ($)' under an EPS heading is the diluted EPS, not a count (a bitcoin miner); one line
+//                  'Net (loss)/income and total comprehensive (loss)/income' is the net income; EPS 'Per ordinary share (cents)' is
+//                  read in the currency (an oil major's 29.89 cents = 0.2989).
+//   38 headers     'Third quarter 2026', 'Nine months 2026' (an oil major's group income statement); a text layer's dot leaders and
+//                  the note numbers after them, a lone '$' between its figures, 'USD millions' before its dates and 'Whereof
+//                  attributable to:' (a payments company's interim report).
+//   capex          purchases of intangible assets: one rule for every filer (statements.js header, POST-HOC 2026-12-06), each line
+//                  its own (software and other intangibles both), so `intangibles` here is the default.
 //   Diluted EPS stays the site's EPS for every stock, also where diluted EPS only removes a derivative's fair-value gain (a
 //   ride-hailing company's convertible notes): the owner's standard, noted in progress/AZIZVALUE-SITE.md.
 import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
@@ -443,7 +461,10 @@ export function twoClass(docs, merged) {
   }) };
 }
 
-export const fiscalYearsOnly = (merged, fye) => merged.filter((x) => x.months !== 12 || +x.end.slice(5, 7) === fye);
+// (POST-HOC 2026-12-06, fifth round, item 34) and no period of any length that ends off the fiscal quarters' months: an investee's
+// 'Three Months Ended February 28 2026', 'recorded one month in arrears' in a uranium miner's note on its joint venture, made a
+// second first quarter of 2026 beside its own to 31 March (a December year's quarters end in March, June, September, December)
+export const fiscalYearsOnly = (merged, fye) => merged.filter((x) => (x.months !== 12 || +x.end.slice(5, 7) === fye) && (+x.end.slice(5, 7) - fye + 12) % 3 === 0);
 
 /** POST-HOC 2026-12-02 (third round, item 20): a re-presentation in a later year's reports. Where the latest print of a period's
  *  figure comes from a report filed 300 days or more after the period ended (a later year's comparative column) and differs from
@@ -1004,7 +1025,7 @@ export function foreignStatements(cik, sub, cf, { get, fx, today = new Date().to
     bals = htmlBalances(docs);
   } else ads = adsFor(cik, sub, get, today)();
   if (!ads.k) return none('the US-listed security is an ADS whose ratio to the ordinary shares is not stated in the 20-F cover, the 6-Ks or the 8-A12B');
-  const st = q4Checks(epsChecks(overlayBalances(buildStatements(local, { sic, intangibles: true }), bals), merged, ads.k), local);
+  const st = q4Checks(epsChecks(overlayBalances(buildStatements(local, { sic }), bals), merged, ads.k), local); // (intangibles in capex: the rule for every filer, POST-HOC 2026-12-06)
   // the inputs of a derived value (Q3 = 9M - H1) keep the exhibit and line they were read from too, and every figure
   // its own form's name again (6-K, 20-F / 40-F: the site names the latest filing read)
   const annualForm = annualOf(sub)?.form ?? '20-F', own = (x) => { if (x && typeof x === 'object' && x.form) x.form = /^10-Q/.test(x.form) ? x.form.replace('10-Q', '6-K') : x.form.replace('10-K', annualForm); };
