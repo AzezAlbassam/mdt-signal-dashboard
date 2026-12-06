@@ -290,8 +290,23 @@ then deploy and check the live page.
 
 ## Part C: checking, before anything is called finished
 
-- [ ] C1. An outside comparison for each number family, on five favourites the owner picks: P/E and P/S history against
+- [x] C1 (2026-12-06). An outside comparison for each number family, on five favourites the owner picks: P/E and P/S history against
   TradingView's own chart, share counts against the latest 10-K, the two lines against a hand calculation.
+  2026-12-06, DONE on the five C1 picks (snapshot of 0fcafb7; detail and scripts in the scratchpad c1/, names there only;
+  2 TradingView Pine calls, the second returned nothing). (1) An independent script (c1/hand.mjs, no repo code) rebuilt
+  the valuation history from the SEC's 10-K figures by zones.js's written rule: of the three picks with a history, two
+  within 0.1% month by month (zone edges within 0.4%), the third off by the fault below. Against TradingView (close / its
+  quarterly TTM diluted EPS; P/S on every share class): today's P/E and P/S within 1.2% for four; history differs by up to ~20% in some months because the site draws a straight line between fiscal-year figures
+  (zones.js "history") where TradingView steps quarter by quarter, and reads the figure at the month's first day against
+  the month's close (up to ~5% near a year end). Not changed: a method choice for the owner (quarterly TTM is now
+  available from the SEC quarters). (2) Shares: four US filers equal the 10-Q cover within 0.001%; the foreign filer's
+  market value uses TradingView's saved count of an older quarter, 7.2% under its latest 6-K (P/S understated as much).
+  Its P/E (over 300 on either side) differs from TradingView's by its fourth-quarter EPS derivation; not a fault.
+  (3) The growth and risk lines (pace.js) recomputed from TradingView closes and FRED CPIAUCSL: equal on all five
+  (rounding only). FAULT FOUND AND FIXED (8006223, test first): the SEC loader took a 10-Q's trailing-twelve-month
+  figures as fiscal years (one pick: 71 "years", its years table showing quarters, its P/E history shifted 3 months; 20
+  US filers lose 1-54 such columns). NEEDS A REBUILD (statements, compute, snapshot, seal); after it, re-make that
+  pick's azdeep row (its 2008 "year" is a trailing figure).
 - [ ] C2. An independent review of `scripts/site/*.js` by reviewers who did not write it, each trying to refute one
   rule (zones, listing dates, signals, pace, buybacks); confirmed findings fixed with a test first.
 - [ ] C3. The owner's own checks on his phone: sign-in, the image card, the PDF, every checkbox.
