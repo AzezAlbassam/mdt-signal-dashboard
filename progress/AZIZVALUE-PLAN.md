@@ -214,7 +214,7 @@ then deploy and check the live page.
   the page shows which one each number is. The forward line is drawn from `azfwd` once it holds 20 readings.
   BLOCKED 2026-12-06 (A2): Pine has no consensus for the year after the current one, nor for the year in progress; the
   blend cannot be built for the list. Only the quote's year-in-progress figure remains (as the page names it now).
-- [ ] B7. A choice of starting date for the growth and risk lines (the verdict changes with it: the Nasdaq from
+- [x] B7. A choice of starting date for the growth and risk lines (the verdict changes with it: the Nasdaq from
   January 2000 is behind, from most other dates it is not), and the owner's option of Cramer's sheet to the letter.
   2026-12-01: the starting date is BUILT: a "Start both lines from" menu on every stock's growth panel and on each index
   (its first month, then each January leaving 13 months or more); the page redraws both lines, the claim and the tiles
@@ -223,6 +223,9 @@ then deploy and check the live page.
   from the first month (the page says so). On the real data the Nasdaq Composite reads "grew 7.0% a year since Jan 2000,
   behind" and "12.9% since Jan 2003, ahead". NOT done: Cramer's sheet to the letter (added, not compounded; the risk line
   on the gain since day one) as the owner's option.
+  CLOSED 2026-12-07: the owner dropped the "to the letter" option («امسح المؤشر لان الصدق مايفيدني ابد»; the video cannot be
+  opened here: YouTube's bot check, not worked around). The analyst's call he asked for: compounding is what the sheet's own
+  words "8% CAGR" mean, and a fall from the peak is measured on the value at the peak, so the lines stay as built.
 - [x] B8 (2026-12-06). Recession buy price and growth beside the zones (his #2 and #3; needs A1 and A7 for the 2008 to 2009 years).
   DONE 2026-12-06: `scripts/site/recession.js` (rules RC1-RC8 and G1-G4 in its header, written before the first run on the
   list; one POST-HOC wording fix of RC2, marked there), `test/site-recession.test.js` (hand-worked synthetic stock), the
