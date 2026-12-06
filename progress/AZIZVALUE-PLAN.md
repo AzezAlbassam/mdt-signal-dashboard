@@ -322,6 +322,10 @@ can take weeks; with the paid add-on (500 calls a day) all of Part A fits in two
   32.93. Fix on Sunday: (a) part A must store the screenshot byte-exact (one write, no re-encoding; check its size and
   CRC before writing), or (b) let B save a header reading without the image check, with the image kept for missed days
   only. Decide with evidence; part A re-reads missed days within 30 days, so nothing is lost meanwhile.
+- Pring fixed 2026-12-06 (POST-HOC, progress/PRING-DAILY.md "Why no image"): the reader was right; 3 Dec's image was
+  2 Dec's chart (Chrome's cache). $RHCOMPQ was not read off by one: StockCharts revises each day once at the next update
+  (EMA(20) proves it). A sends numbers only; B ties each day to the day before exactly (`checkHeader`). Saved: Pring 1-3
+  Dec `h`; $RHCOMPQ 19 Oct-3 Dec (33 days). 4 Dec is read by A's next run as a missed day. The owner pastes the new part A.
 - $SPMO (the owner, 2026-12-03; he calls it a dream fund, but the site marks it not compliant: many banks, 8% to purify):
   1. Check the site's holdings of $SPMO against Invesco's own complete holdings file of 1 Dec 2026, saved in
      data/inbox/spmo-holdings-2026-12-01.xlsx. Any difference is a fault in our fund data: find and fix the cause.
