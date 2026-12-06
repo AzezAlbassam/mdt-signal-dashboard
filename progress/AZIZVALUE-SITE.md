@@ -398,7 +398,7 @@ threshold or reason is written a second time in `scripts/site/` or in the templa
    the foreign filers (20-F/40-F/6-K, since 2026-12-01), ALWAYS, on the same folder, after the US loader:
    `node scripts/sec/foreign-statements.js <scratchpad>/secstmt/out-6 <scratchpad>/secstmt/cache` (SEC_USER_AGENT;
    FRED's daily rates; about 30 minutes from an empty cache, a few minutes from the cache). It must end with
-   "golden: TSM 7/7, ASML 8/8, BABA 7/7, NVO 8/8, SPOT 9/9, GLOB 2/2, DQ 4/4, HIMX 3/3, SKM 3/3, PBR 5/5, B 4/4, GRAB 11/11, DLO 8/8, ONON 8/8" (the hand-read figures of
+   "golden: TSM 7/7, ASML 8/8, BABA 7/7, NVO 8/8, SPOT 9/9, GLOB 2/2, DQ 4/4, HIMX 3/3, SKM 3/3, PBR 5/5, B 4/4, GRAB 11/11, DLO 8/8, ONON 8/8, DNN 6/6, TIMB 6/6, FUFU 6/6, BP 6/6, VIST 4/4" (the hand-read figures of
    test/fixtures/sec-foreign/golden-statements.json); a golden miss: stop and report, and delete the foreign files from
    `<out>/stocks` (`<out>/foreign.json` lists them under `site: true`) so the site keeps TradingView's saves for them.
    The golden line does NOT catch a timeout: a FRED or SEC fetch that fails for one company is kept as that company's
@@ -665,6 +665,40 @@ filing, a decided definition, or a value missing in the SEC data that the page n
   and deposits, its 20-F note 4.2; a chip foundry's include time deposits over three months, about 2% of its cash). The Shariah
   inputs of the foreign filers (foreign-shariah.js, read by the weekly refresh) change with the balance-sheet fixes at the next
   refresh: five of 72 move (Grab's and dLocal's 6-K debt, which their screen does not use; On and two others now with a balance sheet).
+  FIFTH ROUND, 2026-12-06 (`scripts/sec/foreign-statements.js` header items 34-38, foreign.js inline POST-HOC notes, tests in
+  `test/sec-foreign-round5.test.js` from the filings' quoted lines; DNN, TIMB, FUFU, BP and VIST added to the golden fixture, read by
+  hand): 62 of the 106 on their SEC statements (58 before), the same folder out-6, built as build-fx1206 in the scratchpad. Joined:
+  Denison (an investee's quarter to 28 February in a note made a second Q1 2026; two years in one quarterly table), TIM (its
+  balance sheet's equity line 'Profit for the period 597,622' was read as Q1 2025 net income, 797,622; month-only year-to-date
+  columns beside '3Q25'; its parent company's own statements printed before the consolidated ones since 2026: revenue 7,007,333
+  for the group's 7,069,367), BitFuFu (EPS lines 'Ordinary shares – diluted ($)' read as share counts; one line for net income and
+  comprehensive income) and BP ('Third quarter 2026' / 'Nine months 2026' headers; EPS 'Per ordinary share (cents)'). Also: a weighted
+  count in a table whose only EPS line is diluted is the diluted count (Vista now has its quarters' counts), a text layer's dot
+  leaders and note numbers (Klarna's statements now read; its Q4 2025 EPS is still missing: that release is an image), 'ATTRIBUTABLE
+  FINANCIAL' blocks are not revenue (Pan American). Side effect: Pan American's Q4 2022 (the oldest of its 16 quarters) lost its
+  EPS: its Q4 2023 release's newly read results block now gives that document's revenue first, so the statement table below it
+  no longer fills the old quarter (verifyExtra). The 44 still off, by cause: 12 with no quarter or half year read from their 6-Ks
+  since 20 May (most file annual and half-year reports only; AngloGold and Vizsla print quarters in a form not read); 9 half-year
+  reporters with a gap (two of them a split between the halves); 13 quarterly with a quarter's EPS empty (a numerator the 6-K does
+  not print: Honda, GFL, GDS, VNET, NexGen; counts not consistent: ZenaTech, Equinox, Almonty, Toyo; a renewables partnership's EPS
+  per LP unit; Klarna's image release; GlobalFoundries' statements whose cells sit off their header; Wix's misread counts); 6
+  quarterly with revenue or net income missing (Nokia's one-cell statements, SK hynix with no annual report yet, Lufax, three small
+  ones); 3 refused because their quarters do not add up to the annual report (Bitdeer, Bullish, Suncor's segment tables); 1 currency
+  FRED lacks (Kaspi, tenge).
+  CAPEX, ONE RULE (POST-HOC 2026-12-06, scripts/sec/statements.js header, test/sec-capex-1206.test.js): purchases of intangible
+  assets are capex for EVERY filer, beside PP&E and software, each line its own. Before, only the foreign reader counted them (and
+  only the first of software and intangibles); a US filer's never: a CDN company's 'Capitalized internal-use software' tagged as
+  intangible assets was left out against the owner's software rule. Evidence quoted in the header: the US GAAP taxonomy's
+  PaymentsToAcquireProductiveAssets ('property, plant and equipment (capital expenditures), software, and other intangible
+  assets'), IAS 7.16(a), ASML's and Zillow's own free-cash-flow definitions, Comcast's 'Cash paid for intangible assets' (software
+  development). Not capex: a line the company's own label names a business acquisition ('Acquisitions, net of cash acquired', a
+  chip-design software company's $16.7B), allowances bought to be surrendered ('Purchases of environmental allowances', a power
+  producer's $1.19B), and anything at a company that holds crypto assets (a bitcoin treasury's $22.1B of 2024). 152 US filers'
+  capex moved in some year, 58 of them in the latest year or four quarters; the largest TTM free-cash-flow moves: Verizon -20%
+  (wireless licences; its own FCF leaves them out), Comcast -13%, Zillow -12%, Cloudflare -10%, Campbell's -8%, CrowdStrike -7%,
+  SLB -6%, T-Mobile -5% (spectrum). Aziz Value moved for 51 stocks (scratchpad fxw/azcmp.txt), mostly under 2%; Cloudflare +69%,
+  Globalstar +29%, BlackBerry +17% and Zillow +10% because their lower DCF or P/FCF fell under a third of their models' median and
+  is left out (aziz.js's outlier guard), CrowdStrike -6%; BP +13%, BitFuFu, TIM and Denison by joining their SEC statements.
   The foreign filers not on it keep TradingView's saved statements, each with its reason in `<out>/foreign.json`:
   half-year reporters (their half years are in `<out>/foreign/<sym>.json` `fh`; shadow.js reads quarters only), and the
   ones whose tables could not be read reliably. Saudi stocks keep TradingView's too. Prices, market value, P/B, ROE, dividends, forecasts and the EV/EBITDA key number stay the
