@@ -7,7 +7,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseFormIndex, parseCurrentFeed, isResults, itemsOf, watchSet, candidates, fromSubmissions, resultsSince, loadState, prune,
-  addPending, settle, nextDates, dueReport, MAX_TRIES } from '../scripts/watch/new-filings.js';
+  addPending, settle, nextDates, dueReport, MAX_TRIES, siteAdd, siteCheck } from '../scripts/watch/new-filings.js';
 import { canon, mergeCompany, settleFilings, secxChanges, readSecx } from '../scripts/watch/refresh.js';
 import { secxDocs } from '../scripts/shariah/sec-lib.js';
 
@@ -211,4 +211,18 @@ test('secx documents: only the bucket of the changed stock is rewritten, a new s
   const r2 = secxChanges(old, rows, 3);
   assert.ok(r2.changed.includes(r2.docs.findIndex((d) => Object.values(d.rows).some((x) => x.t === 'MSFT'))));
   assert.equal(r2.docs.reduce((n, d) => n + Object.keys(d.rows).length, 0), 5);   // no stock lost
+});
+
+test('a filing the site already holds is not queued for the site again while it waits in pending', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'site-')), acc = '0000320193-26-000001';
+  mkdirSync(`${dir}/stocks`);
+  writeFileSync(`${dir}/index.json`, JSON.stringify({ 'NASDAQ:AAPL': { type: 'domestic' } }));
+  writeFileSync(`${dir}/stocks/NASDAQ_AAPL.json`, JSON.stringify({ src: { filings: [{ accn: acc }] } }));
+  const state = loadState(join(dir, 'none.json'), '2026-12-06'), syms = { 320193: ['NASDAQ:AAPL'] };
+  state.pending[acc] = { cik: 320193, form: '10-Q', date: '2026-12-01' };
+  siteAdd(state, state.pending, syms);
+  assert.ok(state.site[acc]);
+  assert.deepEqual(siteCheck(state, dir, '2026-12-06').held, [acc]);
+  siteAdd(state, state.pending, syms);   // the next run: still pending (company facts lag), already on the site
+  assert.equal(state.site[acc], undefined);
 });

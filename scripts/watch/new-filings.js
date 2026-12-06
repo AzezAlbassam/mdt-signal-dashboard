@@ -121,11 +121,12 @@ export function resultsSince(sub, from) {
 export function loadState(file, today, since = null) {
   const s = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
   // without a state (the first run, or a cleared scratchpad): the last 3 days, the weekly refresh covers what is older
-  return { lastIndexDay: since ? addDays(since, -1) : s.lastIndexDay ?? addDays(today, -4), seen: s.seen ?? {}, pending: s.pending ?? {}, last: s.last ?? {}, next: s.next ?? {}, site: s.site ?? {} };
+  return { lastIndexDay: since ? addDays(since, -1) : s.lastIndexDay ?? addDays(today, -4), seen: s.seen ?? {}, pending: s.pending ?? {}, last: s.last ?? {}, next: s.next ?? {}, site: s.site ?? {}, siteDone: s.siteDone ?? {} };
 }
 export function prune(state, today) {
   const from = addDays(today, -SEEN_DAYS);
   for (const [a, x] of Object.entries(state.seen)) if ((x.date ?? x) < from) delete state.seen[a];
+  for (const [a, d] of Object.entries(state.siteDone ?? {})) if (d < from) delete state.siteDone[a];
   return state;
 }
 const newer = (a, b) => (!a || (b.date ?? '') >= (a.date ?? '') ? b : a);
@@ -159,9 +160,10 @@ export function siteSymbols(dir, cikOf) {
   }
   return by;
 }
-/** pending results filings (not 8-Ks) of site stocks go into state.site, once */
+/** pending results filings (not 8-Ks) of site stocks go into state.site, once: one the site already held or gave up on
+ *  (state.siteDone, set by siteCheck) is not added again while it waits in pending (fixed 2026-12-06) */
 export function siteAdd(state, pending, symsByCik) {
-  for (const [acc, p] of Object.entries(pending)) if (RESULTS_FORM.test(p.form) && symsByCik[p.cik]?.length && !state.site[acc])
+  for (const [acc, p] of Object.entries(pending)) if (RESULTS_FORM.test(p.form) && symsByCik[p.cik]?.length && !state.site[acc] && !state.siteDone?.[acc])
     state.site[acc] = { cik: p.cik, form: p.form, date: p.date, syms: symsByCik[p.cik] };
 }
 /** whether the statements folder holds a site filing for every symbol of it (see the header) */
@@ -180,7 +182,7 @@ export function siteCheck(state, dir, today) {
   for (const [acc, f] of Object.entries(state.site)) {
     const k = siteHeld(dir, f, acc) ? 'held' : f.date < addDays(today, -SITE_DAYS) ? 'gaveUp' : 'waiting';
     out[k].push(acc);
-    if (k !== 'waiting') delete state.site[acc];
+    if (k !== 'waiting') { delete state.site[acc]; (state.siteDone ??= {})[acc] = f.date; }
   }
   return out;
 }
