@@ -40,6 +40,11 @@
 // fetch.js kept both for ever and the loader rebuilt every company from its first run's records. Each statements file
 // carries `src.filings`: the results filings of its submissions in that window, and for the XBRL originals whether company
 // facts hold them (`facts`), which the earnings watcher reads to know the site holds a filing (scripts/watch/new-filings.js).
+// POST-HOC (2026-12-02, after Job B; test/sec-loader-1202b.test.js): a 10-Q or 10-K with XBRL of the window (WINDOW quarters
+// back) of which company facts hold no fact at all (filingsNotInFacts) is read whole: every us-gaap line the loader reads,
+// from the filing's extract, for the periods company facts lack. A utility's 10-Qs of July and October 2026 were missing from
+// its company facts read on 2 December: their EPS came in through the gaps' reading, their net income ("NET INCOME
+// ATTRIBUTABLE TO NEE | 4,775") stayed empty. `ext.notInFacts` lists such filings.
 import { readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { secGet } from './fetch.js';
@@ -182,6 +187,16 @@ const READ = new Set([...Object.values(TAGS).flat(), 'LongTermDebtNoncurrent', '
 const DEBT_TAGS = ['LongTermDebtNoncurrent', 'LongTermDebtAndCapitalLeaseObligations', 'LongTermNotesPayable', 'DebtCurrent', 'LongTermDebtCurrent', 'LongTermDebtAndCapitalLeaseObligationsCurrent',
   'NotesPayableCurrent', 'ShortTermBorrowings', 'CommercialPaper', 'OtherShortTermBorrowings', 'LongTermDebt', 'LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities', 'DebtLongtermAndShorttermCombinedAmount'];
 const OWN = new Set([...TAGS.revenue, ...TAGS.revenue_fin, ...TAGS.capex_ppe, ...TAGS.eps, ...DEBT_TAGS, ...DEBT_LINES].map((t) => `us-gaap:${t}`));
+// (POST-HOC 2026-12-02) a filing company facts do not hold at all: every us-gaap line the loader reads, from its instance
+const OWN_ALL = new Set([...OWN, ...Object.values(TAGS).flat().filter((t) => !t.includes(':')).map((t) => `us-gaap:${t}`)]);
+/** The 10-Q and 10-K originals with XBRL of the site's window (report date on or after `from`) of which company facts hold
+ *  no fact at all (POST-HOC 2026-12-02: a utility's 10-Qs of July and October 2026 were missing from its company facts read
+ *  on 2 December, so its quarters had EPS, from the filings' own XBRL, and no net income): [{ accn, form, report, filed }] */
+export function filingsNotInFacts(sub, cf, from) {
+  const have = accnsOf(cf), r = sub?.filings?.recent, out = [];
+  r?.form?.forEach((f, i) => { if (/^10-[KQ]$/.test(f) && +(r.isXBRL?.[i] ?? 1) && (r.reportDate?.[i] ?? '') >= from && !have.has(r.accessionNumber[i])) out.push({ accn: r.accessionNumber[i], form: f, report: r.reportDate[i], filed: r.filingDate[i], primary: r.primaryDocument?.[i] }); });
+  return out;
+}
 
 /** One filing's candidates (xbrl.js candidates: its statements' facts, labels and calculation arcs), from the cache or
  *  read from its instance and linkbases (then cached) */
@@ -208,9 +223,9 @@ export function filingCandidates(cik, f, get, cacheDir) {
   return out;
 }
 /** One filing's values for the standard lines (xbrl.js mapCandidates) */
-export function filingExtract(cik, f, ticker, get, cacheDir) {
+export function filingExtract(cik, f, ticker, get, cacheDir, own = OWN) {
   const c = filingCandidates(cik, f, get, cacheDir);
-  return c.none ? c : mapCandidates(c, READ, ticker, OWN);
+  return c.none ? c : mapCandidates(c, READ, ticker, own);
 }
 
 /** whether the loader already holds a value for (tag's line, period): the line's whole tag list, or a balance sheet's debt.
@@ -328,13 +343,14 @@ export function loadOne(t, cik, get, years = 4, cacheDir = null, hand = new Set(
   let s = buildStatements(cf, opts), cfNow = cf;
   // the gaps, from the filings' own XBRL
   // (a second round when the first one changes what is a gap: borrowings found in a 10-K make its 10-Qs' missing ones gaps)
-  const gaps = gapsOf(s);
-  if (gaps.length && process.env.XBRL !== '0') {
-    const read = new Map(), holds = holdsFor(cf);
+  // (and every line of a filing of the window that company facts lack altogether, POST-HOC 2026-12-02: filingsNotInFacts)
+  const gaps = gapsOf(s), absent = process.env.XBRL !== '0' ? filingsNotInFacts(sub, cf, addDays(new Date().toISOString().slice(0, 10), -WINDOW * 92)) : [];
+  if ((gaps.length || absent.length) && process.env.XBRL !== '0') {
+    const read = new Map(absent.map((f) => [f.accn, filingExtract(cik, f, t, get, cacheDir, OWN_ALL)])), holds = holdsFor(cf);
     let left = gaps, added = [];
-    for (let round = 0; round < 2 && left.length; round++) {
+    for (let round = 0; round < 2 && (left.length || (round === 0 && absent.length)); round++) {
       const fresh = filingsFor(left, s, sub).filter((f) => !read.has(f.accn));
-      if (!fresh.length) break;
+      if (!fresh.length && (round || !absent.length)) break;
       for (const f of fresh) read.set(f.accn, filingExtract(cik, f, t, get, cacheDir));
       const r = inject(cf, [...read.values()], holds);
       added = r.added;
@@ -343,7 +359,7 @@ export function loadOne(t, cik, get, years = 4, cacheDir = null, hand = new Set(
     }
     const count = (gs) => gs.reduce((c, g) => ({ ...c, [g.field]: (c[g.field] ?? 0) + 1 }), {}), extracts = [...read.values()];
     s.ext = { gaps: count(gaps), filings: extracts.length, unread: extracts.filter((x) => x.none).length, added: added.length, maps: [...new Map(extracts.flatMap((x) => x.maps ?? []).map((m) => [`${m.line}|${m.element}`, m])).values()],
-      classes: [...new Set(extracts.map((x) => x.class).filter(Boolean))], remaining: count(left) };
+      classes: [...new Set(extracts.map((x) => x.class).filter(Boolean))], remaining: count(left), ...(absent.length ? { notInFacts: absent.map((f) => f.accn) } : {}) };
   }
   // capex: every purchase-of-PP&E line of the investing section, when the latest 10-K's lines add up to more than the
   // loader's tags give for that year (POST-HOC, second round)
