@@ -328,6 +328,15 @@
 // (Q4 = FY - 9M, day-weighted) is refused when it is not positive, or more than 2.5 times the largest or under 0.4 times the
 // smallest of the filed quarters just before and after it (countBounds): a microcap's 10-K re-filed its 2023 count unadjusted for
 // its 1-for-5 reverse split of 2024, so the year less the nine months mixed two share bases (-5.8 million and 10.0 million shares).
+//
+// POST-HOC 2026-12-06, EPS in cents (test in test/sec-eps-cents-1206.test.js), found when Rio Tinto's Aziz Value fell 16% on
+// moving to its SEC statements: epsAgrees reads a filed EPS that is 100 times net income to common / diluted shares, within 1%,
+// as cents tagged under USD/shares, and divides it by 100 (note `cents`). Rio Tinto prints EPS in US cents and its 20-Fs of
+// 2018-2020 tag them so (ifrs-full:DilutedEarningsLossPerShare 2015 -47.5, 2016 255.3, 2017 486.919 against
+// -866 / 1,824.7 = -0.475, 4,617 / 1,808.6 = 2.553, 8,762 / 1,799.5 = 4.869): they were refused, so its history kept no EPS
+// and no share count for 2015-2017 and its 10-year average earnings stood on 8 years. Within 1% only: a steelmaker's Q3
+// 2014, 97.7 times, stays refused. Over the whole list on 2026-12-06 it changes these three and one year of a minerals
+// developer that is not on its SEC statements (FY2024 -527 against net income / shares -5.27).
 import { balanceAt } from '../site/debt.js';
 import { GAIN_TAGS } from './xbrl.js';
 
@@ -1330,6 +1339,8 @@ export function epsAgrees(p) {
     const ni = p.series.net_income?.[i]?.value;
     const k = Number.isFinite(ni) && ni !== 0 && Math.abs(nic / ni) > 0.1 ? null : [1e3, 1e6].find((f) => Math.abs((nic * f) / sh / e.value - 1) <= 0.02);
     if (k) return { ...e, unrounded: (nic * k) / sh, numerator: `net income to common is tagged ${nic}, ${k === 1e3 ? 'a thousand' : 'a million'} times below its value: ${nic} x ${k} / ${Math.round(sh)} = ${((nic * k) / sh).toFixed(4)} agrees with the filed EPS` };
+    // (POST-HOC 2026-12-06, header "EPS in cents") cents tagged as dollars per share: 100 times net income / shares within 1%
+    if (r > 0 && Math.abs((u * 100) / e.value - 1) <= 0.01) return { ...e, value: Math.round(e.value * 1e4) / 1e6, unrounded: u, cents: `the filed EPS ${e.value} is in cents, tagged as dollars per share: ${nic} / ${Math.round(sh)} = ${u.toFixed(4)} agrees with ${e.value} / 100` };
     return { value: null, start: e.start, end: e.end, tag: e.tag, accn: e.accn ?? null, was: e.value, refused: `the filed EPS ${e.value} disagrees with the period's net income to common / diluted shares (${nic} / ${Math.round(sh)} = ${u.toFixed(2)}): ${r < 0 ? 'opposite sign' : 'over 10 times apart'}, a tag error in the filings` };
   });
   return p;
