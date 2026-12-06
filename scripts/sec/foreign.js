@@ -327,12 +327,13 @@ export function concept(heading, label) {
   if (/^denominator (of|for) basic (eps|earnings per share)( from continuing( operations)?( and discontinued( operations)?)?)?$/i.test(l)) return 'shares_basic';
   // (POST-HOC 2026-12-06, fifth round) one line for both, 'Net (loss)/income and total comprehensive (loss)/income' (a bitcoin miner's
   // interim statements: no other comprehensive income), is the net income
-  if (l && !/non-?(gaap|ifrs)|adjusted|pro ?forma|segment/i.test(ctx) && /^net\s+((income|earnings|profit|loss)\s+)?(and|&)\s+(total\s+)?comprehensive(\s+(income|loss|profit))?$/i.test(l)) return 'net_income';
+  if (l && !/non-?(gaap|ifrs)|adjusted|pro ?forma|segment/i.test(ctx) && /^net\s+((income|earnings|profit|loss)\s+)?(and|&)\s+(total\s+)?comprehensive(\s+(income|loss|profit))?(\s+for\s+the\s+(period|year|quarter))?$/i.test(l)) return 'net_income'; // ('Net loss and comprehensive loss for the period', a quantum-security company's statements, POST-HOC 2026-12-07)
   // (POST-HOC 2026-12-06, fifth round) a block headed 'ATTRIBUTABLE FINANCIAL' (a silver miner's share of its joint venture added in,
   // revenue 3,776 against its statements' 3,619 for 2025) or 'proportionate' is a non-GAAP measure
   if (/^(attributable|proportionate|proportional)( financial| basis| results)?\b(?! to\b)/i.test(clean(heading))) return null;
   if (!l || /non-?(gaap|ifrs)|adjusted|pro ?forma|comprehensive|segment/i.test(ctx)) return null;
-  const epsLike = /per (ordinary |common )?(share|ads|adr)\b|earnings per|income per|\beps\b/i;
+  // (POST-HOC 2026-12-07: 'Basic and diluted loss per LP unit (2)', a renewables partnership's highlights, beside its 'income (loss) per LP unit')
+  const epsLike = /per (ordinary |common )?(share|ads|adr)\b|earnings per|income per|\bloss per lp unit\b|\beps\b/i;
   const count = /weighted|number of|shares used|shares outstanding/i;
   // (POST-HOC 2026-12-06, fifth round) an EPS line named by its share class under an EPS heading, 'Ordinary shares –diluted*' and
   // 'Ordinary shares – diluted ($)' under '(Loss)/ Earnings per share:' (a bitcoin miner's statements and releases), is the EPS, not

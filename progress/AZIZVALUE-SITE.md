@@ -754,7 +754,7 @@ filing, a decided definition, or a value missing in the SEC data that the page n
   date from an MD&A detail table, foreign-shariah.js), Nebius's Q4 2024 net income -133.2 (re-presented). A half year's cells are
   named by their own form (6-K, not 10-Q). The joiners' Aziz Value lost its DCF: their 6-K capex is not read in most quarters, so no
   12-month free cash flow (as for 47 of the 67): Wix -18.5%, Rio Tinto -16.4%, GlobalFoundries -9.5%; the gold miners +1% (Equinox in
-  their medians). The 39 still off: 12 with no quarter or half year read since 20 May (AngloGold's H1 6-K: its 'Six months / ended
+  their medians). The 39 still off (33 after the seventh round, 2026-12-07, below): 12 with no quarter or half year read since 20 May (AngloGold's H1 6-K: its 'Six months / ended
   / June / 2026' header gives no duration, 'US Dollar millions', 'Revenue from product sales', an obligor-group table read as the
   group's: next round); 8 half-year reporters with a gap (two a split between the halves); 9 quarterly with a quarter's diluted EPS
   empty (a numerator the 6-K does not print or a diluted EPS that removes a fair-value gain: Honda, GFL, GDS, VNET, NexGen; a
@@ -847,6 +847,34 @@ filing, a decided definition, or a value missing in the SEC data that the page n
   in its interim statements, exhibit 99.2), $BABA (its bridge line excludes office-campus land use rights and construction; the
   total capex is in prose only, intangibles not stated), $PDD, $QFIN, $BZ (cash flows as three totals only), $SE (totals only; its
   PP&E purchases in prose for nine months only).
+  FOREIGN FILERS, SEVENTH ROUND, 2026-12-07 (POST-HOC; foreign-statements.js header items 55-60, tests in
+  test/sec-foreign-round7.test.js from trimmed real filings, each failing on the code before; AU added to the golden fixture, read
+  by hand; folders `<scratchpad>/secstmt/out-r7` (AU) and `out-r7b` (the rest), out-tb the before): 73 of the 106 on their SEC
+  statements (70 before), reader errors 0, golden 34 companies in full. $AU: its columns 'Quarter / ended / Sep / 2026' and 'Six
+  months / ended / June / 2026' are read (the month's last day; the duration in words wins), an 'Obligor Group' table (S-X 13-01) no
+  longer read as the group's, 'Revenue from product sales', 'Dilutive weighted average number of ordinary shares', 'Capital
+  expenditure on tangible and intangible assets'; by hand, revenue / net income to shareholders / EPS / OCF / capex in $M: Q3 2026
+  2,619 / 787 / 1.54 / 1,380 / 497, Q2 3,104 / 1,002 / 1.96 / 1,432 / 487, Q1 3,236 / 1,281 / 2.51 / 1,709 / 428, Q4 2025 3,068 /
+  855 / 1.68 / 1,622 / 454 (2025's revenue 9,893 and capex 1,449 are the sums of its quarters); no quarterly count is printed, so no
+  dated count for the market value. $HMC (item 59): where a period of a company printing one EPS, basic and diluted, has no count,
+  the count is net income to the parent / EPS when the EPS's rounding is within 0.5% (its quarterly reports print no count): Q3 2026
+  EPS 16.91 yen = 132.75 - 115.84 as printed. $BEP: 'Basic and diluted loss per LP unit' is its EPS (Q1-Q3 2026 -0.40, -0.37,
+  -0.52, summing to the printed nine months' -1.29). $BTQ: 'Net loss and comprehensive loss for the period' is read (Q1-Q3 2026),
+  but it stays off: its 2025 annual report (40-F of 31 Mar 2026 and the 40-F/A of 30 Apr 2026) gives no figures in SEC's company
+  facts (404 when fetched fresh), so no Q4 2025. Side effects, checked: dLocal's 'Three months ended 31 of December' read (Q4 2022
+  added; Q2/Q3 2023 net income to owners 44,697 / 40,308, was the group profit), Frontline's 2022 Q4 and 2023 Q2 counts filled by
+  item 59 (223.4M and 221.8M, within the 0.5% bound of its 222.6M). The ADR count left open in the RIO paragraph ($EH): its 20-F
+  prints 150,242,174 ordinary shares at 31 Dec 2025 (111,215,614 Class A + 39,026,560 Class B = 75,121,087 ADS-equivalents at two
+  shares an ADS; TradingView's 111.7M is the Class A issued count taken as ADSs); none of its 2026 6-Ks prints a count, and a 2025
+  count is older than the quote's quarter (quotes.js newerCount), so it stays open with that reason. The 33 still off: 11 with no
+  quarter or half year since 20 May (VZLA, ARQQ, BLRX, BSP, CLIK, CRML, DKI, HUBC, IPX, LNKS, RZLV); 8 half-year reporters with a
+  gap (TMDE, ANL, SHMD: no two consecutive halves; AIXI, SMX: revenue; LAES: EPS; RAYA, UCAR: counts that differ between halves);
+  SK hynix (no 2025 diluted EPS or count: its summary prints basic only), Toyo and ZenaTech (inconsistent prints), Klarna (image
+  release, quarters' net income to common -275 against the year's -294): each a Q4 2025 EPS; GFL (2025 comparatives revised in 2026
+  for an associate, the year printed on the old basis only, so Q4 2025 would mix bases); Lufax ('Total income' not read, quarters
+  missing); Nokia (net income not read, its one-cell statements; not re-examined this round); Webull (BULL: revenue and net income
+  of three quarters not read; not examined this round); ADUR (its year to 31 May 2026 has no figures in company facts; the MD&A
+  summary has no unit); BTQ (above); 3 refused (Bitdeer, Bullish, Suncor); Kaspi (tenge).
   CAPEX, ONE RULE (POST-HOC 2026-12-06, scripts/sec/statements.js header, test/sec-capex-1206.test.js): purchases of intangible
   assets are capex for EVERY filer, beside PP&E and software, each line its own. Before, only the foreign reader counted them (and
   only the first of software and intangibles); a US filer's never: a CDN company's 'Capitalized internal-use software' tagged as

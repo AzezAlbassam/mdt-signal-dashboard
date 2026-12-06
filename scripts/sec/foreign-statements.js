@@ -229,6 +229,11 @@
 //                  ordinary shares' under a diluted EPS line is the basic one where the table prints a diluted count of its own.
 //   58 lines       'Revenue from product sales' (its annual report's revenue line) is revenue; 'Capital expenditure on tangible and
 //                  intangible assets' is PP&E and intangibles in one line (capex_all, item 45).
+//   59 counts      (htmlExtracts) item 42 carried on: where a period of a company that prints one EPS, basic and diluted, has no count
+//                  printed at all, the diluted count is its net income to the parent / that EPS, when the EPS's rounding is within 0.5%
+//                  (a carmaker prints counts in its half-year and annual reports only, so no quarter between them could be worked out).
+//   60 lines       'Basic and diluted loss per LP unit' (a renewables partnership's highlights) is its EPS; 'Net loss and comprehensive
+//                  loss for the period' (a quantum-security company's statements) is the net income (item 37 with 'for the period').
 import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -479,6 +484,18 @@ export function htmlExtracts(merged, { ads = null, starts = [] } = {}) {
   // (only for a period whose EPS line says so: a company that prints both elsewhere keeps its own diluted count there)
   const oneEps = new Set(merged.filter((x) => x.concept === 'eps_diluted' && /basic (and|&) diluted|diluted (and|&) basic/i.test(`${x.label} ${x.heading ?? ''}`)).map((x) => `${x.months}|${x.end}`));
   if (oneEps.size) { const dil = has('shares_diluted'); merged = [...merged, ...merged.filter((x) => x.concept === 'shares_basic' && oneEps.has(`${x.months}|${x.end}`) && !dil.has(`${x.months}|${x.end}`)).map((x) => ({ ...x, concept: 'shares_diluted', label: `${x.label} (the company prints one EPS, basic and diluted)` }))]; }
+  // (POST-HOC 2026-12-07, item 59: item 42 for any period of a company that prints one EPS, basic and diluted) where the period has no count
+  // at all, count = its net income to the parent / that EPS, when the EPS's rounding is within 0.5%: a carmaker prints counts in its half-year
+  // report only, so no quarter between two of them could be worked out (its Q1 FY2027 'Owners of the parent 450,915' / 'Basic and diluted
+  // 115.84' = 3,892.6 million shares, beside the half year's printed 3,892,829,649)
+  if (oneEps.size) {
+    const cnt = new Set([...has('shares_diluted'), ...has('shares_basic')]);
+    const dec = (r) => (/\.(\d+)/.exec(String(r ?? '').replace(/[^\d.]/g, ''))?.[1].length ?? 0);
+    merged = [...merged, ...merged.filter((x) => x.concept === 'eps_diluted' && oneEps.has(`${x.months}|${x.end}`) && !cnt.has(`${x.months}|${x.end}`)).flatMap((x) => {
+      const ni = of('net_income_parent', x) ?? of('net_income', x), prec = (0.5 * 10 ** -dec(x.raw)) / Math.abs(x.value);
+      return ni && x.value && Math.sign(ni) === Math.sign(x.value) && prec <= 0.005 ? [{ ...x, concept: 'shares_diluted', value: Math.round(ni / x.value), raw: null, label: `net income to the parent ${ni} / '${x.label}' ${x.value} (no count printed for the period; one EPS, basic and diluted)` }] : [];
+    })];
+  }
   for (const x of merged) {
     let tag = HTML_TAGS[x.concept], val = x.value, note = '';
     // (POST-HOC 2026-12-02) a count printed in ADSs, x the ratio, where no count of ordinary shares is printed (a chip designer)

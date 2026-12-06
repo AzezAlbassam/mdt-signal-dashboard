@@ -82,3 +82,41 @@ test('AU: "Capital expenditure on tangible and intangible assets" is PP&E and in
   assert.equal(concept('Cash flows from investing activities', 'Capital expenditure on tangible and intangible assets'), 'capex_all');
   assert.equal(concept('', 'Capital expenditure'), 'capex_other'); // (a bare MD&A line stays apart)
 });
+
+test('HMC: one EPS, basic and diluted, and no count printed for the period: count = net income to the parent / EPS (item 59)', async () => {
+  const { htmlExtracts } = await import('../scripts/sec/foreign-statements.js');
+  // Honda 6-K 0001193125-26-333722 (d371554d6k.htm), condensed consolidated statements of income, three months ended June 30, 2026:
+  // 'Owners of the parent 196,670 450,915' and 'Basic and diluted 46.80 115.84' (yen); its quarterly reports print no share count, only
+  // the half-year report does ('Weighted average number of common shares outstanding, basic (shares) 4,087,037,741 3,892,829,649')
+  const f = (concept, months, end, value, label, raw = null) => ({ concept, months, end, value, raw, label, header: 'h', table: 20, doc: 'https://www.sec.gov/Archives/edgar/data/715153/000119312526333722/d371554d6k.htm', filed: '2026-08-05', disagree: [] });
+  const ex = htmlExtracts([f('net_income_parent', 3, '2026-06-30', 450915e6, 'Owners of the parent'), f('eps_diluted', 3, '2026-06-30', 115.84, 'Basic and diluted', '115.84'),
+    f('net_income_parent', 6, '2026-09-30', 516761e6, 'Owners of the parent'), f('eps_diluted', 6, '2026-09-30', 132.75, 'Basic and diluted', '132.75'), f('shares_basic', 6, '2026-09-30', 3892829649, 'Weighted average number of common shares outstanding, basic (shares)'),
+    // a company that prints its diluted EPS apart from the basic one gets no such count
+    f('net_income_parent', 3, '2026-03-31', 100e6, 'Owners of the parent'), f('eps_diluted', 3, '2026-03-31', 0.5, 'Diluted', '0.50')]);
+  const dil = ex.flatMap((e) => e.facts).filter((x) => x.tag === 'WeightedAverageNumberOfDilutedSharesOutstanding').map((x) => [x.end, x.val]).sort();
+  assert.deepEqual(dil, [['2026-06-30', 3892567334], ['2026-09-30', 3892829649]]);
+  // (the half year less the quarter: 516,761 - 450,915 = 65,846 million yen over (3,892,829,649 x 183 - 3,892,567,334 x 91) / 92 shares
+  // = 16.91 yen, as 132.75 - 115.84)
+});
+
+test('BEP: "Basic and diluted loss per LP unit" is the EPS (item 60)', () => {
+  // 6-K of 2026-11 (bepq32026-ex991.htm), highlights: 'Basic and diluted loss per LP unit (2) (0.52) (0.23) (1.29) (0.81)'
+  const html = '<p>Brookfield Renewable Partners L.P. Consolidated Statements of Operating Results</p><table>'
+    + tr('UNAUDITED (MILLIONS, EXCEPT AS NOTED)', 'For the three months ended September 30', '', 'For the nine months ended September 30', '')
+    + tr('', '2026', '2025', '2026', '2025')
+    + tr('Basic and diluted loss per LP unit (2)', '(0.52)', '(0.23)', '(1.29)', '(0.81)') + '</table>';
+  const { facts } = extract(html, { ccy: 'USD' });
+  assert.deepEqual(get(facts, 'eps_diluted', 3, '2026-09-30'), [-0.52]);
+  assert.deepEqual(get(facts, 'eps_diluted', 9, '2026-09-30'), [-1.29]);
+});
+
+test('BTQ: "Net loss and comprehensive loss for the period" is the net income (item 60)', () => {
+  // 6-K 0001062993-26-004344 (exhibit99-1.htm), condensed interim statements of loss and comprehensive loss
+  assert.equal(concept('Condensed Interim Consolidated Statements of Loss and Comprehensive Loss', 'Net loss and comprehensive loss for the period'), 'net_income');
+  const html = '<p>Condensed Interim Consolidated Statements of Loss and Comprehensive Loss (Expressed in Canadian dollars)</p><table>'
+    + tr('', 'Three months ended June 30, 2026', 'Three months ended June 30, 2025', 'Six months ended June 30, 2026', 'Six months ended June 30, 2025')
+    + tr('Net loss and comprehensive loss for the period', '(16,745,152)', '(1,946,618)', '(36,673,087)', '(3,758,598)') + '</table>';
+  const { facts } = extract(html, { ccy: 'CAD' });
+  assert.deepEqual(get(facts, 'net_income', 3, '2026-06-30'), [-16745152]);
+  assert.deepEqual(get(facts, 'net_income', 6, '2026-06-30'), [-36673087]);
+});
