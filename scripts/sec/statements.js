@@ -1195,7 +1195,7 @@ export function buildStatements(cf0, { sic = null, ipo = null, listed = null, ga
     if (b.cash) r.cash_sti = { value: b.cash.v, end, tag: b.cash.parts.map((p) => p.tag).join(' + '), from: fromParts(b.cash.parts) };
     const row = derive(r, kind, { gains, streamer, intangibles });
     if (ipo && end < ipo) for (const v of Object.values(row)) v.preIpo = true;
-    return { end, row };
+    return { end, row, all };
   });
   const shape = (rows, labelOf) => ({
     labels: rows.map((x) => labelOf(x.end)), ends: rows.map((x) => x.end),
@@ -1214,6 +1214,9 @@ export function buildStatements(cf0, { sic = null, ipo = null, listed = null, ga
   const qRows = build('q'), yAll = build('y').filter((x) => fyDay(x.end)), yRows = listed ? yAll.filter((x) => x.end >= addDays(listed, -7)) : yAll;
   if (yRows.length < yAll.length) notes.push(`${yAll.length - yRows.length} fiscal year(s) ending before its first 10-K (for the year ended ${listed}) left out`);
   const fq = shape(qRows, qLabel), fin = shape(yRows, yLabel);
+  // POST-HOC 2026-12-06 (the owner's decision on the valuation history, scripts/site/zones.js header "history"): the day each
+  // period was first published, as the earliest filing of a results form holding any figure for it (firstFiled)
+  { const first = firstFiled(cf); for (const [p, rows] of [[fq, qRows], [fin, yRows]]) p.filed = rows.map((x) => x.all.map((e) => first.get(e)).filter(Boolean).sort()[0] ?? null); }
   // a broker whose revenue is the gross sales of assets in some periods: a period without the cost of those assets is
   // not on the same basis, and is left empty with the reason (POST-HOC, second round), never the gross figure
   if ([...fq.series.revenue, ...fin.series.revenue].some((x) => x.net)) for (const p of [fq, fin]) p.series.revenue = p.series.revenue.map((x, i) => (x.value == null || x.net || !TAGS.revenue.includes(x.tag) || x.tag === 'RevenuesNetOfInterestExpense' ? x
@@ -1240,6 +1243,19 @@ export function buildStatements(cf0, { sic = null, ipo = null, listed = null, ga
   for (const [p, nm] of [[fq, 'Q'], [fin, 'FY']]) for (const [f, v] of Object.entries(p.series)) v.forEach((x, i) => { if (x?.refused) refused.push({ field: f, period: `${nm === 'FY' ? 'FY ' : ''}${p.labels[i]}`, end: p.ends[i], was: x.was ?? null, accn: x.accn ?? null, reason: x.refused }); });
   return { cik: cf.cik == null ? null : String(cf.cik).padStart(10, '0'), name: cf.entityName ?? null, sic, kind, splits, notes, twoClass, refused, ...(scaled.length ? { scaled } : {}), ...(brk ? { basisBreak: brk } : {}),
     ...(ipo ? { ipo } : {}), ...(listed ? { listed } : {}), ...(cf.predecessor ? { predecessor: cf.predecessor } : {}), fq, fin, meta };
+}
+
+/** POST-HOC 2026-12-06: Map period end -> the earliest filing date of a 10-K, 10-Q, 20-F, 40-F or 6-K (amendments too) holding a
+ *  fact for a period ending that day: when the period's figures were first public. A fact filed before its period ended
+ *  (a future-dated context) does not count. A period first seen in a later filing's comparative columns (no XBRL original,
+ *  before 2011, or a year before the listing) gets that later date: never earlier than it was public. */
+export function firstFiled(cf) {
+  const out = new Map();
+  for (const ns of Object.values(cf?.facts ?? {})) for (const t of Object.values(ns)) for (const rows of Object.values(t.units ?? {})) for (const x of rows) {
+    if (!x.end || !x.filed || x.filed < x.end || !/^(10-[QK]|20-F|40-F|6-K)/.test(x.form ?? '')) continue;
+    const f = out.get(x.end); if (!f || x.filed < f) out.set(x.end, x.filed);
+  }
+  return out;
 }
 
 /** Fiscal Q4 EPS with no filed figure (POST-HOC 2026-12-01; second round, the coordinator's decision 5): the derived

@@ -330,6 +330,9 @@ then deploy and check the live page.
   counts taken from their 6-Ks when newer (AZIZVALUE-SITE.md "A foreign filer's share count today"). The US filers'
   stray-dated 12-month 10-K facts (duplicate fiscal years) FIXED 2026-12-06 (POST-HOC; fiscal-year ends from the
   company's own filing index; AZIZVALUE-SITE.md "Fiscal-year ends"; azdeep/2026-12-06-r3); rebuilt and sealed.
+  2026-12-06, the owner chose the quarterly history («نعتمد الربعية مدامها الاصح»): zones.js rule "history, quarterly"
+  (POST-HOC to the zones protocol; AZIZVALUE-SITE.md "Quarterly history"), TTM as filed by each month's end; one
+  company's fiscal years before its first 10-K dropped (azdeep/2026-12-06-r4, with `replaces`). Rebuilt and sealed.
 - [ ] C2. An independent review of `scripts/site/*.js` by reviewers who did not write it, each trying to refute one
   rule (zones, listing dates, signals, pace, buybacks); confirmed findings fixed with a test first.
 - [ ] C3. The owner's own checks on his phone: sign-in, the image card, the PDF, every checkbox.
@@ -459,6 +462,8 @@ Done and deployed, each with its checks (npm test, azizvalue-check, Shariah pari
 - Added 6 stocks and 20 funds (6d067fa); logos checked, `rejected` restored (bc98301).
 - Stock card (rule K1 letter), Market-cap list, sector P/E cards from 2009-2010; rotation graph removed (af855b3).
 - Quarter averages for 136 near-line companies: 84 stock and 4 fund verdicts settled, $SPUS now mixed-compliant (0ee97ee).
+- Foreign filers 62 -> 67 (sixth round, AZIZVALUE-SITE.md "SIXTH ROUND"): $RIO $GFS $EQX $ALM $WIX joined, read by hand and
+  in the golden line; 39 left, each with its reason. Next: 6-K capex (the joiners have no DCF), $AU's H1 6-K.
 Left: 24 quarter averages (next quota day); recent-bars refresh moved to Mon 06:23 UTC; A8 to Tue 13:47 UTC; Pine tests
 today 09:17 UTC; Saudi market values (TradingView and FMP refuse: next week with the Saudi work); B9; the Fable review
 of the whole site (the owner switches the model; prompt in the disabled scheduled task "Sunday review of the whole site").

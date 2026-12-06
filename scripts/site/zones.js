@@ -3,7 +3,9 @@
 // itself was listed, as with a SPAC such as RKLB).
 // Rules (first written before any result; revised the same day after the first run on the real list, marked POST-HOC):
 //   metric    no sales yet: no chart. A loss over the last 12 months: P/S. Otherwise P/E. A metric with under 36
-//             usable months falls back P/E -> P/FCF -> P/S.
+//             usable months falls back P/E -> P/FCF -> P/S. POST-HOC 2026-12-06 (the review of the first quarterly
+//             list): today's multiple over 200 falls back the same way, as a month over 200 is a gap; with none left,
+//             no chart, and the sentence says why (a P/E of 660 was placed "very expensive" on a history cut at 200).
 //             POST-HOC: the first rule also read some stocks on this fiscal year's forecast P/E against their trailing
 //             history. That compares two different things (a forecast P/E is lower for any growing company), so it
 //             was dropped: the zone is always on the same trailing basis as the history, and the forecast multiple is
@@ -13,9 +15,44 @@
 //             last one and today's 12-month figure). POST-HOC: the first rule held the last full year's figure flat
 //             until the next January, which made every growing company's past look dearer than today's reading (39%
 //             of the stocks came out "very cheap"). A multiple over 200 or not positive is a gap. From 2000.
-//   shares    P/S and P/FCF need the share count: each fiscal year's average count, placed at the middle of its year,
-//             and today's count. In the year a company lists, the average is diluted by the months before the listing,
-//             so the first full year's count is used from the listing on.
+//             REPLACED 2026-12-06 by the rule "history, quarterly" below.
+//   history, quarterly   owner decision 2026-12-06 («نعتمد الربعية مدامها الاصح»); POST-HOC to the zones protocol. Each
+//             month's close over the 12-month figure AS INVESTORS HAD IT at the month's end: the twelve months of the latest
+//             quarterly or annual report filed on or before the month's last day.
+//             quarterly  (the SEC filers: compute.cjs `ttmq`, from shadow.js ttmSteps) the sum of the last four quarters,
+//                        Q4 being the fiscal year less Q1-Q3 where only the annual report gives it: the same secTtm that
+//                        makes today's twelve months. A quarter is public from the earliest 10-Q, 10-K, 20-F, 40-F or 6-K
+//                        holding a figure for it (statements.js firstFiled); with none, from its end + 45 days, + 75 for a
+//                        fiscal year's last quarter (the 10-K / 20-F).
+//             annual     (the older Pine years in `deep`, half-year reporters, TradingView's saved statements) the fiscal
+//                        year's figure is a STEP from its end + 75 days, never a line between years.
+//             both       at a month's end the public step with the later period end is used; on the same end, the quarters'.
+//                        Quarterly steps are used from the first fiscal year the site keeps (fullHist) on, so the SEC's
+//                        longer quarters do not lengthen the history by themselves (shadow.js "window").
+//             today      a bar whose month has not ended yet is on today's 12-month figure (the quote's), as before.
+//             stale      POST-HOC 2026-12-06, after the first run on the list: a figure (or share count) whose period ended
+//                        over 15 months (456 days) before the month's end is no figure: that month is a gap. A fiscal
+//                        year's figure is current until the next one is due (12 months + 75 days). The first run read
+//                        one payments company's fiscal 2008 EPS for every month to 2020, its EPS of 2009-2019 being
+//                        refused in its statements; the straight line before had run across those 12 years.
+//             basis      POST-HOC 2026-12-06, after the review of the first list: a step whose share count is under a
+//                        fifth of the nearest counts on both sides (on one side at either end) is on another per-share
+//                        basis (an ADS ratio or a split not restated, a misread EPS that makes net income / EPS tiny):
+//                        its figure and count are a gap until the next step, never an older figure. Found on a foreign
+//                        filer's 2010 year (4.4 million "shares" against 355 million) and on a 6-K quarter read as EPS
+//                        375,940. A month whose multiple rounds to 0.00 is a gap too.
+//             Why: the straight line between fiscal-year ends used, mid-year, the part of a fiscal year not yet published
+//             (look-ahead) and smoothed quarterly jumps (C1, 2026-12-06: up to 16-23% from TradingView's quarterly P/E on
+//             some months of a large platform company; the hand check gave the site's line to 0.08%, so it was the method).
+//   shares    P/S and P/FCF need the share count: read like the figure (history, quarterly), from its own steps: the
+//             twelve months' net income / EPS, as a fiscal year's average count is (POST-HOC 2026-12-06, after the first
+//             run: the last quarter's diluted count first let in counts tagged in thousands; it is now used only where
+//             the twelve months' EPS is under 0.05 or missing, and that quarter has an EPS); today's count for the
+//             month not ended. A count whose period
+//             began before the listing is diluted by the months before it, so from the listing on the first count of a
+//             period wholly after the listing is used instead when it is over 1.25 times larger (the shares that exist
+//             at a listing are in its prospectus, not a later report). POST-HOC 2026-12-06 with "history, quarterly":
+//             before, each fiscal year's average sat at the middle of its year and the line ran between them.
 //             POST-HOC 2026-12-01 (the independent code review of that day, finding 1): today's count is every share
 //             class, the market value over the close (models.js sharesOf), as the yearly counts (net income / EPS) are;
 //             TradingView's total_shares_outstanding, read first before, is one listed class only (GOOGL, BRK.B).
@@ -64,24 +101,10 @@ export function listing(s) {
   return { i: 0, from: months[0], kind: whole ? 'window' : 'first', was: null, src: null }
 }
 
-// the straight line through [[t, v], ...]; null outside it
-function lineAt(nodes, t) {
-  const j = nodes.findIndex((n) => n[0] >= t)
-  if (j < 0 || (j === 0 && nodes[0][0] > t)) return null
-  if (j === 0) return nodes[0][1]
-  const [a, b] = [nodes[j - 1], nodes[j]]
-  return a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0])
-}
-
-// the share count at t: see "shares" above
-function sharesAt(nodes, t, listT) {
-  if (!nodes.length) return null
-  let j = nodes.findIndex((n) => n[0] > t)
-  if (j < 0) return nodes.at(-1)[1]
-  const stepped = (k) => k > 0 && k < nodes.length && nodes[k][1] / nodes[k - 1][1] > 1.25 && nodes[k - 1][0] < listT + YEAR
-  if (listT != null && t >= listT && (stepped(j) || (j === 0 && stepped(1)))) { while (stepped(j + 1)) j += 1; return nodes[j][1] }
-  return j === 0 ? nodes[0][1] : nodes[j - 1][1] + (nodes[j][1] - nodes[j - 1][1]) * (t - nodes[j - 1][0]) / (nodes[j][0] - nodes[j - 1][0])
-}
+const DAY = 86400
+const unix = (d) => Date.parse(d + 'T00:00:00Z') / 1000
+// the last day of the month of bar t (00:00 UTC): a filing dated that day is public at that month's close
+const monthEnd = (t) => { const d = new Date(t * 1000); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0) / 1000 }
 
 /** The saved fiscal years, with older ones in front when a deeper fetch holds them (the stock page keeps 16 years;
  *  TradingView has 20). s.deep is { year: [sales, net income, EPS, free cash flow] }. The older years are used only when
@@ -100,25 +123,49 @@ export function fullHist(s) {
 export const NAMES = { pe: 'P/E', ps: 'P/S', pfcf: 'P/FCF' }
 const FIELD = { pe: 'eps', ps: 'rev', pfcf: 'fcf' }, TTM = { pe: 'earnings_per_share_diluted_ttm', ps: 'total_revenue_ttm', pfcf: 'free_cash_flow_ttm' }
 
+/** The steps of metric k ("history, quarterly"): [{ t: public from, end: period end, key: the end that orders them, v: the
+ *  12-month figure, n: the share count, p: the count's period in days }]: the fiscal years, and the quarters' twelve months. */
+export function steps(s, k) {
+  const hist = fullHist(s)
+  if (!hist.length) return []
+  const last = hist.at(-1).y, end = (y) => (s.fyEnd ?? Date.UTC(last, 11, 31) / 1000) - (last - y) * YEAR, near = (a, b) => Math.abs(a - b) < 20 * DAY
+  const q = (s.ttmq ?? []).map((x) => ({ t: unix(x.d), end: unix(x.end), key: unix(x.end), v: x[k], n: pos(x.n) ? x.n : null, p: 91 })).filter((x) => x.end >= end(hist[0].y) - 20 * DAY)
+  // a fiscal year is public from end + 75 days, or from its annual report's day where the quarters know it (their last
+  // quarter's first filing); it orders 10 days before its end, so the quarters' twelve months to the same day win
+  const a = hist.map((r) => ({ t: q.find((x) => near(x.end, end(r.y)))?.t ?? end(r.y) + 75 * DAY, end: end(r.y), key: end(r.y) - 10 * DAY, v: r[FIELD[k]], n: pos(r.shares) ? r.shares : null, p: 365 }))
+  // basis (POST-HOC 2026-12-06): a count under a fifth of the nearest counts on both sides (one side at an end) is
+  // another per-share basis; the step is kept as a gap (v and n null) so that no older figure stands in for it
+  const all = [...a, ...q].sort((x, y) => x.key - y.key), ns = all.filter((x) => x.n)
+  ns.forEach((x, i) => {
+    const near = [ns[i - 1]?.n, ns[i + 1]?.n].filter(Boolean)
+    if (near.length && x.n < Math.min(...near) / 5) Object.assign(x, { v: null, n: null, bad: true })
+  })
+  return all
+}
+// the step public at T with the latest period, not older than STALE (null when none: see "stale" in the header)
+const STALE = 456 * DAY
+const latest = (st, T) => st.reduce((b, x) => (x.t <= T && x.end >= T - STALE && (!b || x.key > b.key) ? x : b), null)
+
 /** { points: [[YYYY-MM, multiple], ...], list } for metric k: the stock's own months only. */
 export function multipleHistory(s, k) {
   const px = s.px, out = [], closes = []
   if (!px?.t?.length || !s.hist?.length) return { points: out, closes, list: null }
-  const list = listing(s), q = s.q ?? {}, now = (s.quoteAt ?? 0) / 1000, hist = fullHist(s)
-  const last = hist.at(-1).y, end = (y) => (s.fyEnd ?? Date.UTC(last, 11, 31) / 1000) - (last - y) * YEAR
-  const nodes = (get, today, shift = 0) => {
-    const v = hist.filter((r) => Number.isFinite(get(r))).map((r) => [end(r.y) - shift, get(r)])
-    if (Number.isFinite(today) && v.length && now > v.at(-1)[0] + 45 * 86400) v.push([now, today])
-    return v
-  }
-  const fig = nodes((r) => r[FIELD[k]], q[TTM[k]])
-  const count = k === 'pe' ? null : nodes((r) => (pos(r.shares) ? r.shares : NaN), sharesOf(s) ?? NaN, YEAR / 2)
+  const list = listing(s), q = s.q ?? {}, now = s.quoteAt ? s.quoteAt / 1000 : Infinity, st = steps(s, k) // (no quote date: no month is today's)
+  const figs = st.filter((x) => x.bad || Number.isFinite(x.v)), counts = st.filter((x) => x.bad || x.n)
   const listT = list.kind === 'window' ? null : px.t[list.i]
+  const clean = listT == null ? null : counts.filter((x) => x.end - x.p * DAY >= listT - 10 * DAY).sort((a, b) => a.end - b.end)[0] ?? null
+  const countAt = (T) => {
+    const c = latest(counts, T)
+    if (c && clean && T >= listT && c.end - c.p * DAY < listT - 10 * DAY && clean.n / c.n > 1.25) return clean.n
+    return c?.n ?? null
+  }
+  const today = Number.isFinite(q[TTM[k]]) ? q[TTM[k]] : null, todayN = sharesOf(s) ?? null
   for (let i = list.i; i < px.t.length; i += 1) {
-    const t = px.t[i], c = px.c[i]
+    const t = px.t[i], c = px.c[i], T = monthEnd(t)
     if (t < FROM || !pos(c)) continue
-    const x = lineAt(fig, t), n = count ? sharesAt(count, t, listT) : 1, m = pos(x) && pos(n) ? (c * n) / x : null
-    if (pos(m) && m <= CAP) { out.push([ym(t), +m.toFixed(2)]); closes.push(+c.toPrecision(6)) }
+    const open = T >= now && today != null // the month not ended yet: today's figure
+    const x = open ? today : latest(figs, T)?.v, n = k === 'pe' ? 1 : open && todayN ? todayN : countAt(T), m = pos(x) && pos(n) ? (c * n) / x : null
+    if (pos(m) && m <= CAP && m >= 0.005) { out.push([ym(t), +m.toFixed(2)]); closes.push(+c.toPrecision(6)) }
   }
   return { points: out, closes, list }
 }
@@ -161,14 +208,19 @@ export function valuationChart(s) {
   let k = lost ? 'ps' : 'pe'
   let why = lost ? 'It is not profitable yet, so it is read on its sales.' : f.profile === 'Financial' ? 'A bank or insurer is read on its earnings.' : 'It is profitable, so it is read on its earnings.'
   let h = multipleHistory(s, k)
+  const tooHigh = (x) => x > CAP // today's multiple over 200 is no reading, as a month over 200 is a gap (POST-HOC 2026-12-06)
   for (const alt of k === 'pe' ? ['pfcf', 'ps'] : []) {
-    if (h.points.length >= MIN && now[k]) break
+    if (h.points.length >= MIN && now[k] && !tooHigh(now[k])) break
     const ha = multipleHistory(s, alt)
-    if (ha.points.length >= MIN && now[alt]) { why = `It has only ${h.points.length} months with a usable ${NAMES[k]}, so it is read on its ${NAMES[alt]} instead.`; k = alt; h = ha }
+    if (ha.points.length >= MIN && now[alt] && !tooHigh(now[alt])) {
+      why = tooHigh(now[k]) ? `Its ${NAMES[k]} today (${+now[k].toFixed(1)}×) is over 200, where a multiple says nothing about its range, so it is read on its ${NAMES[alt]} instead.` : `It has only ${h.points.length} months with a usable ${NAMES[k]}, so it is read on its ${NAMES[alt]} instead.`
+      k = alt; h = ha
+    }
   }
   const list = h.list && { from: h.list.from, kind: h.list.kind, was: h.list.was, src: h.list.src, cut: h.list.i, ...(h.list.note ? { note: h.list.note } : {}) }
   if (h.points.length < MIN) return { none: `Only ${h.points.length} months with a usable ${NAMES[k]}${list && list.kind !== 'window' ? ` since it began trading as itself (${list.from})` : ''}: too few to know its usual range (36 are needed)`, table, list }
   if (!now[k]) return { none: `It has no ${NAMES[k]} today to place on its history`, table, list }
+  if (tooHigh(now[k])) return { none: `Its ${NAMES[k]} today (${+now[k].toFixed(1)}×) is over 200, where a multiple says nothing about its range (its months over 200 are gaps too)`, table, list }
   const sorted = h.points.map((p) => p[1]).sort((a, b) => a - b), bands = [0.2, 0.4, 0.6, 0.8].map((p) => +quantile(sorted, p).toFixed(2))
   const per = q.close / now[k] // today's per-share figure behind the multiple
   return { k, name: NAMES[k], why, table, list, points: h.points, closes: h.closes, bands, levels: bands.map((b) => +(b * per).toPrecision(5)), median: +quantile(sorted, 0.5).toFixed(2),

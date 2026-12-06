@@ -246,6 +246,8 @@ html = html.replace(HOOK, () => '  window.__az = { state, compute, putQuote, wea
   // the saved quarterly results (documents q/<sym>, written by the stocks page from TradingView) for the "Interesting" signal
   // POST-HOC 2026-12-06: and every SEC quarter, for the stock card's quarterly chart (card.js K3)
   if (SHADOW) for (const s of out.stocks) if (SHADOW.qall[s.sym] && s.statements === 'sec') s.qall = SHADOW.qall[s.sym]
+  // POST-HOC 2026-12-06 (the owner's decision): the twelve months as investors had them, for the valuation history (zones.js "history")
+  if (SHADOW) for (const s of out.stocks) if (SHADOW.steps[s.sym]?.length && s.statements === 'sec') s.ttmq = SHADOW.steps[s.sym]
   for (const s of out.stocks) { const d = store[`q/${s.sym}`]; s.quarters = d?.fq?.labels?.length ? { labels: d.fq.labels, eps: (d.fq.series?.eps ?? []).map((x) => x?.value ?? null), rev: (d.fq.series?.revenue ?? []).map((x) => x?.value ?? null), end: d.fqEnd ?? null, fetched: d.fetchedAt ?? null } : null }
   if (logs.length) { console.error(logs.slice(0, 5).join('\n')); process.exit(1) }
   fs.writeFileSync(outFile, JSON.stringify({ computedAt: new Date().toISOString(), ...out }))

@@ -213,6 +213,35 @@ export function secTtm(fq, free = false) {
   }
 }
 
+/** POST-HOC 2026-12-06 (the owner's decision on the valuation history; the rule is in scripts/site/zones.js, "history"): the
+ *  twelve-month figures as investors had them, one step a day a results filing first made a quarter public (`fq.filed`,
+ *  statements.js firstFiled; none: the quarter's end + 45 days, or + 75 for a fiscal year's last quarter), each step the
+ *  secTtm above of the quarters public by that day. A step: { d: public from (YYYY-MM-DD), end: its last quarter's end,
+ *  pe: EPS, ps: revenue, pfcf: free cash flow (the twelve months'), n: the share count, the twelve months' net income /
+ *  EPS as a fiscal year's count is (EPS at least 0.05 either way), else the last quarter's diluted count when that
+ *  quarter's EPS stands beside it (POST-HOC 2026-12-06, after the first run on the list: a count with no EPS was a count
+ *  tagged in thousands, 23,075 for 23 million shares) }. A half-year reporter: none. */
+export function ttmSteps(sec) {
+  const fq = sec?.fq
+  if (!fq?.labels?.length || !fq.ends || isHalf(sec)) return []
+  const free = debtFree(sec), fy = (sec.fin?.ends ?? []).map(toUnix), plus = (e, n) => new Date((toUnix(e) + n * 86400) * 1000).toISOString().slice(0, 10)
+  const day = fq.ends.map((e, i) => fq.filed?.[i] ?? plus(e, fy.some((f) => Math.abs(f - toUnix(e)) < 8 * 86400) ? 75 : 45))
+  const out = []
+  for (const d of [...new Set(day)].sort()) {
+    const keep = day.map((x, i) => (x <= d ? i : -1)).filter((i) => i >= 0)
+    const sub = { labels: keep.map((i) => fq.labels[i]), ends: keep.map((i) => fq.ends[i]), series: Object.fromEntries(Object.entries(fq.series).map(([k, v]) => [k, keep.map((i) => v[i])])) }
+    const t = secTtm(sub, free)
+    if (!t.secTtm) continue
+    const j = sub.labels.lastIndexOf(t.secTtm.to), c = cell('diluted_shares', sub.series, j, free), ni = t.net_income_ttm, e = t.earnings_per_share_diluted_ttm
+    const n = ni && Math.abs(e) >= 0.05 && ni / e > 0 ? ni / e : c.value > 0 && !c.notEpsBasis && epsValue(sub.series.eps?.[j]) != null ? c.value : null
+    const x = { d, end: t.secTtm.end, pe: e, ps: t.total_revenue_ttm, pfcf: t.free_cash_flow_ttm, n }
+    const p = out.at(-1)
+    if (p && p.end === x.end && ['pe', 'ps', 'pfcf', 'n'].every((k) => p[k] === x[k])) continue // a later filing that changed nothing
+    out.push(x)
+  }
+  return out
+}
+
 export const isHalf = (sec) => sec?.foreign?.freq === 'half-year' && !!sec.fh
 const HALF_LINES = new Set(['revenue', 'gross_profit', 'net_income', 'eps', 'fcf', 'operating_income'])
 /** POST-HOC (2026-12-02): the quote's twelve-month figures of a half-year reporter: its last two half years (consecutive,
@@ -249,15 +278,17 @@ export function overlayQuote(q, o) {
 
 /** Puts the SEC statements of <dir>/stocks into the export `store` (compute.cjs); returns { syms, ttm: { sym: o },
  *  info: { sym: secInfo }, qall: { sym: { labels, ends, rev, eps } } (every quarter, for the stock card),
- *  basis: { sym: { splits, shares } } (quotes.js splitBasis), counts: { sym: sharesNow } (quotes.js newerCount) }. */
+ *  basis: { sym: { splits, shares } } (quotes.js splitBasis), counts: { sym: sharesNow } (quotes.js newerCount),
+ *  steps: { sym: ttmSteps } (zones.js multipleHistory) }. */
 export function applyStatements(store, dir) {
-  const syms = [], ttm = {}, info = {}, qall = {}, basis = {}, counts = {}
+  const syms = [], ttm = {}, info = {}, qall = {}, basis = {}, counts = {}, steps = {}
   for (const f of fs.readdirSync(path.join(dir, 'stocks')).filter((x) => x.endsWith('.json'))) {
     const sec = JSON.parse(fs.readFileSync(path.join(dir, 'stocks', f), 'utf8')), sym = sec.sym
     if (!sym || !sec.fin || !sec.fq) continue
     const { q, cache } = secDocs(sym, store[`q/${sym}`], store[`cache/${sym}`], sec)
     store[`q/${sym}`] = q; store[`cache/${sym}`] = cache
     ttm[sym] = isHalf(sec) ? halfTtm(sec, debtFree(sec)) : secTtm(sec.fq, debtFree(sec))
+    steps[sym] = ttmSteps(sec) // POST-HOC 2026-12-06: the valuation history's twelve months as investors had them (zones.js)
     info[sym] = secInfo(sec)
     // POST-HOC 2026-12-06 (the stock card's quarterly chart, card.js K3): every SEC quarter, not only the saved window
     if (!isHalf(sec)) { const h = shape(sec.fq, sec.fq.labels.map((_, i) => i), debtFree(sec)); qall[sym] = { labels: h.labels, ends: sec.fq.ends, rev: h.series.revenue.map(val), eps: h.series.eps.map(val) } }
@@ -267,5 +298,5 @@ export function applyStatements(store, dir) {
     if (sec.sharesNow?.v > 0) counts[sym] = sec.sharesNow // a foreign filer's dated count (POST-HOC 2026-12-06, quotes.js newerCount)
     syms.push(sym)
   }
-  return { syms, ttm, info, qall, basis, counts }
+  return { syms, ttm, info, qall, basis, counts, steps }
 }
