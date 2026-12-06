@@ -533,7 +533,11 @@ Steps (one heavy job at a time):
       record: 50 rule variants, chosen in-sample, judged out-of-sample. None qualified (E2 S15 1/7 vs base 34.6%;
       E4 T-3/Q60/up-trend 7/9 vs 80.3%; E5 low125 14/26 vs 60.2%); E1 descriptive only. Protocol rules stay; nearest
       cases stay compared with the daily reading (the owner). Results: scratchpad signals/ADDENDUM-1.md.
-- [ ] E5. The owner: StockCharts history for $BPINFO (and $BKX, $UST10Y, $UST3M for the cross-check); the new Mac prompt.
+- [ ] E5. (2026-12-06: his SC3 screenshots came, 25-50 years daily. $BKX 4 Dec O/H/L/C equal TradingView exactly;
+      $UST10Y/$UST3M within 0.01 of FRED. Screenshots show where $BPINFO and Pring dip but not exact days, so a one-time
+      Mac job reads the dips by pointing: $BPINFO runs <= 15, Pring runs <= -30, saved to collection `azbackfill`
+      (prompt: scratchpad signals/mac-backfill-once.md). Pring data starts 2008. $RHCOMPQ shows zero days in 1988,
+      2003 and 2008-09 that look like data faults: not used.) The owner: StockCharts history for $BPINFO (and $BKX, $UST10Y, $UST3M for the cross-check); the new Mac prompt.
 - [ ] E6. $BPINFO record (incl. his eight dates since 2000 and whether 30 Mar 2026 signalled).
 - [ ] E7. Publish after his approval; daily update in the existing routine (cloud: FRED/TradingView after the US close;
       Mac: StockCharts symbols); odd or missing value -> not published, the owner warned.
