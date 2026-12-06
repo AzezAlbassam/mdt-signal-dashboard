@@ -45,11 +45,23 @@
 // from the filing's extract, for the periods company facts lack. A utility's 10-Qs of July and October 2026 were missing from
 // its company facts read on 2 December: their EPS came in through the gaps' reading, their net income ("NET INCOME
 // ATTRIBUTABLE TO NEE | 4,775") stayed empty. `ext.notInFacts` lists such filings.
+// POST-HOC (2026-12-06, after the site build of 6 December; test/sec-posthoc-1206.test.js):
+//   splits      the item 5.03 8-Ks filed after the latest 10-Q / 10-K are read (splitEightKs): one that effects a stock split
+//               dates it for the statements (statements.js header, "split ledger", POST-HOC 2026-12-06). A flash-memory
+//               maker's 8-for-1 split of 19 November 2026 was in no filing's share counts yet.
+//   TRA         a company whose latest 10-K names a Tax Receivable Agreement (an Up-C) has each of its us-gaap notes- and
+//               loans-payable facts of the last YEARS years checked against the label its own filing gives the element
+//               (traFacts): one labelled as a Tax Receivable Agreement payable is not borrowing and is left out of the
+//               company facts (dropFacts), and not put back from a filing's extract. An oilfield-power company's 10-Qs of
+//               2023-2024 tag "Current portion of payables related to Tax Receivable Agreement | 2,684" as
+//               NotesPayableCurrent and "Payables related to Tax Receivable Agreement" as LongTermNotesPayable.
+//   shares      a filing read whole (filingsNotInFacts) is read in format 6, which keeps its weighted share counts
+//               (xbrl.js header): the utility's June and September 2026 quarters had no diluted share count.
 import { readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { secGet } from './fetch.js';
 import { join } from 'node:path';
-import { buildStatements, filerType, mergePredecessor, rowsOf, firstReport, releaseEps, releaseRows, applyReleases, TAGS, span, addDays } from './statements.js';
+import { buildStatements, filerType, mergePredecessor, rowsOf, firstReport, releaseEps, releaseRows, applyReleases, TAGS, span, addDays, announcedSplit } from './statements.js';
 import { parseInstance, parseCalc, parseLabels, candidates, mapCandidates, inject, capexLines, capexSums, gainPlacement, statementRevenueTag, debtFace, needsMembers, DEBT_LINES } from './xbrl.js';
 import { balanceAt } from '../site/debt.js';
 
@@ -103,6 +115,49 @@ export function releasesFor(s, sub, get, years = 4) {
     }
   }
   return out;
+}
+
+/** POST-HOC 2026-12-06 (header "splits"): the stock splits effected by the item 5.03 8-Ks filed after the latest 10-Q or
+ *  10-K: [{ ratio, date (the 8-K's filing date), accn, quote }] */
+export function splitEightKs(cik, sub, get) {
+  const r = sub?.filings?.recent, out = [];
+  if (!r?.form) return out;
+  const last = r.form.reduce((d, f, i) => (/^10-[QK]/.test(f) && r.filingDate[i] > d ? r.filingDate[i] : d), '');
+  r.form.forEach((f, i) => {
+    if (f !== '8-K' || !/(^|,)\s*5\.03/.test(r.items?.[i] ?? '') || r.filingDate[i] <= last) return;
+    const html = get(`https://www.sec.gov/Archives/edgar/data/${+cik}/${r.accessionNumber[i].replace(/-/g, '')}/${r.primaryDocument[i]}`, false), text = html ? htmlToRows(html) : '';
+    const ratio = announcedSplit(text);
+    if (ratio) out.push({ ratio, date: r.filingDate[i], accn: r.accessionNumber[i], quote: /[^.]*\bstock split\b[^.]*/i.exec(text)?.[0].trim().slice(0, 300) ?? '' });
+  });
+  return out;
+}
+
+export const TRA = /tax receivable agreements?\b|\bTRA\b/i;
+/** POST-HOC 2026-12-06 (header "TRA"): [{ tag, accn, label }], the company-facts borrowing facts its own filing labels as a
+ *  Tax Receivable Agreement payable, for a company whose latest 10-K's extract (`c10`) names such an agreement.
+ *  ponytail: notes- and loans-payable tags only (where the filings put them); a TRA filed under a debt-named tag is not looked for */
+export function traFacts(cf, c10, candidatesOf, sub, from) {
+  if (!c10 || c10.none || !Object.values(c10.labels ?? {}).flat().some((l) => TRA.test(l))) return [];
+  const r = sub?.filings?.recent ?? {}, report = new Map((r.accessionNumber ?? []).map((a, i) => [a, r.reportDate?.[i]])), out = [], read = new Map();
+  for (const [tag, t] of Object.entries(cf.facts?.['us-gaap'] ?? {})) {
+    if (!(DEBT_LINES.has(tag) || DEBT_TAGS.includes(tag)) || !/Notes|Loans/.test(tag)) continue;
+    for (const x of t.units?.USD ?? []) {
+      if (x.start || x.end < from || !/^10-[KQ]/.test(x.form) || out.some((o) => o.tag === tag && o.accn === x.accn)) continue;
+      if (!read.has(x.accn)) read.set(x.accn, candidatesOf({ accn: x.accn, form: x.form.replace(/\/A$/, ''), filed: x.filed, report: report.get(x.accn) ?? x.end }));
+      const label = [].concat(read.get(x.accn)?.labels?.[`us-gaap:${tag}`] ?? []).find((l) => TRA.test(l));
+      if (label) out.push({ tag, accn: x.accn, label });
+    }
+  }
+  return out;
+}
+/** company facts without the facts of `list` ([{ tag, accn }]) */
+export function dropFacts(cf, list) {
+  const g = { ...cf.facts['us-gaap'] };
+  for (const tag of new Set(list.map((x) => x.tag))) {
+    const bad = new Set(list.filter((x) => x.tag === tag).map((x) => x.accn));
+    g[tag] = { ...g[tag], units: { ...g[tag].units, USD: g[tag].units.USD.filter((x) => !bad.has(x.accn)) } };
+  }
+  return { ...cf, facts: { ...cf.facts, 'us-gaap': g } };
 }
 
 /** The company's first annual report (10-K, 10-K405, 10-KSB, 10-KT) in its submissions, older pages read when the recent
@@ -200,12 +255,13 @@ export function filingsNotInFacts(sub, cf, from) {
 
 /** One filing's candidates (xbrl.js candidates: its statements' facts, labels and calculation arcs), from the cache or
  *  read from its instance and linkbases (then cached) */
-export function filingCandidates(cik, f, get, cacheDir) {
+export function filingCandidates(cik, f, get, cacheDir, shares = false) {
   const acc = f.accn.replace(/-/g, ''), file = cacheDir ? join(cacheDir, `xbrlx_${+cik}_${acc}.json`) : null;
   // v2 with a class: no class rows kept, read again; v3 whose balance sheet shows a borrowing line with no total: read
   // again for its members (POST-HOC, fifth round, xbrl.js candidates); v4 whose balance sheet shows a company borrowing
   // line with no plain fact: read again (POST-HOC 2026-12-02, Job B, format 5; its other rules apply to v4 at mapping)
-  if (file && existsSync(file)) { const c = JSON.parse(readFileSync(file, 'utf8')); if (c.v === 5 || ((c.v === 4 || c.v === 3) && !needsMembers(c)) || (c.v === 2 && !c.class)) return c; }
+  const old = file && existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
+  if (old && (old.v === 6 || (!shares && (old.v === 5 || ((old.v === 4 || old.v === 3) && !needsMembers(old)) || (old.v === 2 && !old.class))))) return old;
   const base = `https://www.sec.gov/Archives/edgar/data/${+cik}/${acc}/`, idx = get(`${base}index.json`);
   const names = (idx?.directory?.item ?? []).map((x) => x.name);
   const inst = names.find((n) => /_htm\.xml$/i.test(n)) ?? names.find((n) => /\.xml$/i.test(n) && !/(_cal|_def|_lab|_pre)\.xml$|FilingSummary|MetaLinks/i.test(n));
@@ -219,12 +275,13 @@ export function filingCandidates(cik, f, get, cacheDir) {
     const arcs = parseCalc(calText), labels = parseLabels(labText);
     out = candidates(parseInstance(xml ?? ''), arcs, labels, { accn: f.accn, form: f.form, filed: f.filed, report: f.report, instance: inst });
   }
+  if (out.none && old?.v === 5) return old; // (read again for its share counts and not there now: the format-5 extract stands)
   if (file) writeFileSync(file, JSON.stringify(out));
   return out;
 }
 /** One filing's values for the standard lines (xbrl.js mapCandidates) */
 export function filingExtract(cik, f, ticker, get, cacheDir, own = OWN) {
-  const c = filingCandidates(cik, f, get, cacheDir);
+  const c = filingCandidates(cik, f, get, cacheDir, own === OWN_ALL); // (a filing read whole: its share counts too, format 6)
   return c.none ? c : mapCandidates(c, READ, ticker, own);
 }
 
@@ -330,14 +387,18 @@ export function loadOne(t, cik, get, years = 4, cacheDir = null, hand = new Set(
   if (!cf?.facts) return { row: { cik, type: 'no XBRL facts', name: sub?.name ?? null } };
   const old = predecessorOf(cf, get);
   if (old) cf = mergePredecessor(cf, old);
-  const listed = firstTenK(sub, get)?.period ?? null, opts = { sic: sub?.sic ?? null, ipo: firstReport(sub), listed };
+  const listed = firstTenK(sub, get)?.period ?? null, opts = { sic: sub?.sic ?? null, ipo: firstReport(sub), listed, announced: splitEightKs(cik, sub, get) };
   // the latest 10-K's own XBRL (POST-HOC, second round): where its gains on disposals sit, and its capex lines
   const k10 = process.env.XBRL !== '0' ? latestTenK(sub) : null, c10 = k10 ? filingCandidates(cik, k10, get, cacheDir) : null;
+  // payables under a Tax Receivable Agreement tagged as notes payable (POST-HOC 2026-12-06): out, and not put back from an extract
+  const tra = traFacts(cf, c10, (f) => filingCandidates(cik, f, get, cacheDir), sub, addDays(new Date().toISOString().slice(0, 10), -YEARS * 366));
+  if (tra.length) cf = dropFacts(cf, tra);
+  const gone = new Set(tra.map((x) => x.tag)), keep = (h) => (tag, unit, start, end, el) => (!start && gone.has(tag) && el === `us-gaap:${tag}`) || h(tag, unit, start, end, el);
   if (c10 && !c10.none) {
     opts.gains = gainPlacement(c10); opts.revenueTag = statementRevenueTag(c10, TAGS.revenue);
     // its balance sheet's borrowing lines, and those it files per segment only, added up (POST-HOC, fifth round)
     opts.face = debtFace(c10);
-    const x10 = mapCandidates(c10, READ, t, OWN), per = inject(cf, [{ ...x10, facts: x10.facts.filter((f) => f.members) }], holdsFor(cf));
+    const x10 = mapCandidates(c10, READ, t, OWN), per = inject(cf, [{ ...x10, facts: x10.facts.filter((f) => f.members) }], keep(holdsFor(cf)));
     if (per.added.length) cf = per.cf;
   }
   let s = buildStatements(cf, opts), cfNow = cf;
@@ -346,7 +407,7 @@ export function loadOne(t, cik, get, years = 4, cacheDir = null, hand = new Set(
   // (and every line of a filing of the window that company facts lack altogether, POST-HOC 2026-12-02: filingsNotInFacts)
   const gaps = gapsOf(s), absent = process.env.XBRL !== '0' ? filingsNotInFacts(sub, cf, addDays(new Date().toISOString().slice(0, 10), -WINDOW * 92)) : [];
   if ((gaps.length || absent.length) && process.env.XBRL !== '0') {
-    const read = new Map(absent.map((f) => [f.accn, filingExtract(cik, f, t, get, cacheDir, OWN_ALL)])), holds = holdsFor(cf);
+    const read = new Map(absent.map((f) => [f.accn, filingExtract(cik, f, t, get, cacheDir, OWN_ALL)])), holds = keep(holdsFor(cf));
     let left = gaps, added = [];
     for (let round = 0; round < 2 && (left.length || (round === 0 && absent.length)); round++) {
       const fresh = filingsFor(left, s, sub).filter((f) => !read.has(f.accn));
@@ -368,6 +429,7 @@ export function loadOne(t, cik, get, years = 4, cacheDir = null, hand = new Set(
   if (years) applyReleases(s, (s.releases = releasesFor(s, sub, get, years)));
   const bare = tenKsWithoutFacts(sub, cfNow, s.fin.ends.at(-1) ?? '');
   if (bare.length) { s.tenKNoXbrl = bare; s.notes.push(`10-K filed without XBRL data (not in company facts): ${bare.map((k) => `${k.accn} for the year ended ${k.period}, filed ${k.filed}`).join('; ')}`); }
+  if (tra.length) s.notes.push(`payables under a Tax Receivable Agreement tagged as notes payable, not borrowing, left out: ${tra.map((x) => `${x.tag} in ${x.accn} ("${x.label}")`).join('; ')}`);
   s.src = src;
   return { row: { cik, type, name: s.name, sic: s.sic, kind: s.kind, quarters: s.fq.labels.length, years: s.fin.labels.length, ...(old ? { predecessor: s.predecessor.cik } : {}) }, s };
 }

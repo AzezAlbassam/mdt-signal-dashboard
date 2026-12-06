@@ -594,6 +594,12 @@ test('logos: a re-run keeps the entries already in the map (TradingView\'s own l
   assert.deepEqual(pending(stocks, { 'NYSE:A': 'tv-own-id' }).map((s) => s.sym), ['NYSE:B'])
 })
 
+test('logos (POST-HOC 2026-12-06): a symbol under `rejected` is never tried by name again', async () => {
+  const { pending } = await import('../scripts/site/logos.js')
+  const stocks = [{ sym: 'NYSE:A', q: { description: 'A Inc' } }, { sym: 'NYSE:B', q: { description: 'B Inc' } }]
+  assert.deepEqual(pending(stocks, {}, { 'NYSE:A': 'another company' }).map((s) => s.sym), ['NYSE:B'])
+})
+
 test('SEC statements (the switch): a model or key number whose input is missing in the SEC data says the SEC reason; the source is named', () => {
   const EPS = 'In its SEC filings, diluted EPS for Q4 2025 is left empty: Q4 diluted shares derived as 7 (4 x FY - Q1 - Q2 - Q3): below the 9 shares outstanding'
   const sec = { at: '2026-12-01T10:00:00Z', latest: { form: '10-Q', end: '2026-09-30', filed: '2026-11-05', accn: 'x' }, ebitda: 'EBITDA = operating income + D&A, from the SEC filings', why: { eps: EPS } }

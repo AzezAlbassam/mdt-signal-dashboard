@@ -146,7 +146,14 @@ export function balanceAt(cf, end, face = null, notes = false) {
   // (and a line company facts tag at the mapped line's own figure is that line, tagged twice: a company's
   // OtherNotesPayableCurrent 125,341 mapped, beside NotesPayableCurrent 125,341)
   const lineOnly = !!within?.element && within.element !== 'us-gaap:DebtCurrent', inWithin = (x) => lineOnly && x !== within && (String(within.element).split(' + ').includes(`us-gaap:${x.tag}`) || Math.abs(x.v - within.v) <= 0.001 * Math.max(Math.abs(within.v), 1))
-  const lines = after ? (within && !lineOnly ? [after, within] : [...all(after, within, maturing), ...short].filter((x) => !inWithin(x))) : null, whole1 = face && !face.ext
+  // (POST-HOC 2026-12-06) likewise a LongTermDebtNoncurrent mapped from a filing's own lines (its element names them) is
+  // those lines, not the whole: a us-gaap non-current line of the chain it does not name is added beside it (a mining
+  // company's related-party note of 0, read once "related party" no longer kept its label out, had taken the place of
+  // "Notes payable, net of current portion | 6,500,000" at 31 March 2025)
+  const afterOnly = !!after?.element && after.element !== `us-gaap:${after.tag}`
+  const nextTo = afterOnly ? ['LongTermDebtAndCapitalLeaseObligations', 'LongTermNotesPayable', ...(notes ? ['LongTermNotesAndLoans'] : [])].map(I)
+    .filter((x) => x && !String(after.element).split(' + ').includes(`us-gaap:${x.tag}`) && Math.abs(x.v - after.v) > 0.001 * Math.max(Math.abs(after.v), 1)) : []
+  const lines = after ? (within && !lineOnly ? [after, ...nextTo, within] : [...all(after, ...nextTo, within, maturing), ...short].filter((x) => !inWithin(x))) : null, whole1 = face && !face.ext
   let debt = null
   if (comb && !(lines && sum(lines) > comb.v)) debt = { how: 'its own total of long- and short-term debt', parts: [comb] }
   else if (after && !within && !maturing && total && total.v > after.v) debt = { how: 'all long-term debt plus short-term borrowings', parts: [total, ...short] }

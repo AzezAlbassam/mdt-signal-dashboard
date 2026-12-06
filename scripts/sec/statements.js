@@ -280,6 +280,17 @@
 //                 is the rule, not the exception, and the site smooths no one's). TradingView counts them too.
 //                 Not for a miner that tags the same element (a gold miner's royalty payments to a streamer, 2011-2014: an
 //                 obligation, not an asset bought), hence the list.
+//
+// POST-HOC, 2026-12-06, after the site build of 6 December (tests in test/sec-posthoc-1206.test.js):
+//   split ledger  a split is dated only by filings on its new basis (a pair of filings, a jump, the ratio tag), so a split
+//                 effected after the latest 10-Q or 10-K was in no ledger until the next 10-Q: a flash-memory maker's 8-K of
+//                 19 November 2026 (0001628280-26-075127, item 5.03, "to effect the previously announced 8-for-1 forward
+//                 stock split") left its statements on the old basis beside post-split prices (Aziz Value 3.4 times the
+//                 price, unranked). Now an item 5.03 8-K filed after the latest 10-Q / 10-K whose text effects an
+//                 "N-for-M (forward | reverse) stock split" (announcedSplit; read by load-statements.js splitEightKs) is a
+//                 split dated by that 8-K's filing date (buildStatements `announced`). A ledger split of the same ratio
+//                 whose window holds that date, or dated by a filing up to 100 days before it (a 10-Q already on the new
+//                 basis, the 8-K filed after it), is the same split: not added again.
 import { balanceAt } from '../site/debt.js';
 import { GAIN_TAGS } from './xbrl.js';
 
@@ -464,6 +475,22 @@ export function detectSplits(cf) {
   const out = events.map((e) => ({ ratio: e.ratio, date: e.by, window: [e.after, e.by], evidence: { pairs: e.pairs, jumps: e.jumps }, confirmed: isTagged(e.ratio) }));
   const unplaced = [...new Set(tagged.map((t) => t.val))].filter((v) => v > 0 && !out.some((e) => sameRatio(v, e.ratio)));
   return { splits: out.sort((a, b) => a.date.localeCompare(b.date)), unplaced, unconfirmed };
+}
+const NUMW = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50, hundred: 100 };
+/** POST-HOC 2026-12-06 (header "split ledger"): the ratio of the stock split a text effects ("8-for-1 forward stock split"
+ *  8, "1-for-20 reverse stock split" 1/20, "two-for-one stock split" 2), or null */
+export function announcedSplit(text) {
+  const n = '(\\d{1,3}|' + Object.keys(NUMW).join('|') + ')', m = new RegExp(`\\b${n}[- ]for[- ]${n}\\s+(?:forward\\s+|reverse\\s+)?(?:common\\s+)?(?:stock|share)\\s+split\\b`, 'i').exec(String(text));
+  const v = (x) => NUMW[x.toLowerCase()] ?? +x, r = m ? v(m[1]) / v(m[2]) : null;
+  return r > 0 && r !== 1 ? splitRatio(r) : null;
+}
+/** the ledger with the 8-K splits not yet on any filing's basis added (header "split ledger", POST-HOC 2026-12-06) */
+export function withAnnounced(splits, announced = []) {
+  // (the same ratio dated by filings up to a quarter before the 8-K is that split too: a 10-Q filed before a late 8-K already on
+  // the new basis, an AI company's 1-for-48 reverse split dated by its 10-Q of 13 November 2026, the 8-K filed on the 16th)
+  const add = announced.filter((a) => !splits.some((x) => sameRatio(x.ratio, a.ratio) && x.window[0] <= a.date && (a.date <= x.window[1] || span(x.date, a.date) <= 100)))
+    .map((a) => ({ ratio: a.ratio, date: a.date, window: [a.date, a.date], evidence: { eightK: a.accn, quote: a.quote }, confirmed: false }));
+  return [...splits, ...add].sort((a, b) => a.date.localeCompare(b.date));
 }
 /** the factor that puts a share count filed on `filed` on today's basis */
 export const splitFactor = (filed, splits) => splits.reduce((f, s) => (filed < s.date ? f * s.ratio : f), 1);
@@ -1014,11 +1041,12 @@ export function fiscalQuarterOf(cf, end) {
 
 /** The statements of one company: { cik, name, kind, splits, fq, fin, meta, notes }. sic: from its submissions; ipo: the
  *  period end of its first 10-Q/10-K as a public company (earlier periods are flagged preIpo). */
-export function buildStatements(cf0, { sic = null, ipo = null, listed = null, gains = null, revenueTag = null, face = null, intangibles = false } = {}) {
+export function buildStatements(cf0, { sic = null, ipo = null, listed = null, gains = null, revenueTag = null, face = null, intangibles = false, announced = [] } = {}) {
   const kind = kindOf(sic), notes = [], refused = [];
   const { cf, fixed: scaled } = fixShareScale(cf0);
   if (scaled.length) notes.push(`share counts tagged at the wrong scale (thousands, millions, or 1,000 times too big), put back: ${scaled.length} facts (x ${[...new Set(scaled.map((x) => x.factor))].join(', ')})`);
-  const { splits, unplaced, unconfirmed } = detectSplits(cf), brk = basisBreak(cf, splits);
+  const found = detectSplits(cf), { unplaced, unconfirmed } = found, splits = withAnnounced(found.splits, announced), brk = basisBreak(cf, splits);
+  for (const x of splits) if (x.evidence.eightK) notes.push(`split of ${x.ratio} effected by the 8-K ${x.evidence.eightK} filed ${x.date} ("${x.evidence.quote}"), before any 10-Q on the new basis: applied to everything filed before it`);
   if (brk) notes.push(brk.reason);
   if (unplaced.length) notes.push(`split ratio tagged but not dated by any pair of filings: ${unplaced.join(', ')} (not applied)`);
   if (unconfirmed.length) notes.push(`share-count jumps no split confirms: ${unconfirmed.map((u) => `${u.ratio} (${u.window.join('..')})`).join(', ')} (not applied)`);

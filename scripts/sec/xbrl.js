@@ -81,6 +81,18 @@
 //                   Value") is left out before the borrowing tests, never the element's name: a lithium developer's 10-Q line
 //                   "Convertible debt measured at fair value (Note 9) | 98,859" (us-gaap:ConvertibleDebtNoncurrent) was never
 //                   read beside its "Convertible debt and conversion feature | 112,608" and "DOE Loan | 1,196,267".
+// POST-HOC (2026-12-06, after the site build; test/sec-posthoc-1206.test.js):
+//   related parties  who lent is no part of what a line is, as how it is carried is not (fair value, above): "... to related
+//                   parties" and "Related Party" are left out of a label and of a company element's name before the
+//                   borrowing tests, and an element name's trailing "At Fair Value" too (only with "at": a us-gaap
+//                   LongTermDebtFairValue disclosure stays out). A medical-device maker's 10-Q for September 2026 shows
+//                   "Convertible and promissory notes payable to related parties | 3,743 | 4,560" and "Convertible loans
+//                   payable at fair value | 7,877" (ext:LoansPayableRelatedPartyAtFairValue): neither was read. Amounts "due
+//                   to related parties" and accounts payable to them name no borrowing and stay out.
+//   share counts    candidates keeps the plain weighted share counts (diluted, basic, basic and diluted; no calculation
+//                   holds them): a utility's 10-Qs of June and September 2026, read whole because company facts lacked them
+//                   (load-statements.js filingsNotInFacts), gave net income and EPS but no diluted share count. Format 6;
+//                   a format-5 extract is read again only where the shares are wanted (load-statements.js filingCandidates).
 const NUM = /^-?\d+(\.\d+)?([eE][-+]?\d+)?$/;
 const local = (q) => q.slice(q.indexOf(':') + 1);
 const attr = (s, name) => { const m = new RegExp(`\\b${name.replace(':', '\\:')}="([^"]*)"`).exec(s); return m ? m[1] : null; };
@@ -171,6 +183,8 @@ const lineText = (x) => String(x).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' '
 // Value") says how the line is carried, not what it is: left out of a LABEL before the borrowing tests (never of the element's
 // name, so a us-gaap LongTermDebtFairValue disclosure stays out)
 const FV_BASIS = /,?\s+(?:(?:measured|carried|recorded|stated|reported)\s+)?(?:at\s+|under\s+(?:the\s+)?)?fair value(?:\s+option)?$/i;
+const RELATED = /,?\s+(?:payable\s+(?:to|from)\s+)?(?:a\s+)?related[- ]part(?:y|ies)\b/gi, AT_FV = /\s+at\s+fair\s+value$/i;
+const debtLabel = (x) => x.replace(RELATED, '').replace(FV_BASIS, ''), debtName = (x) => x.replace(RELATED, '').replace(AT_FV, '');
 const NOT_DEBT = /cash|extinguishment|expense|costs?\b|gain|loss|other than|excluding (long-term )?debt|other liabilities|lease|interest|related part|warrant|derivative|preferred|contingent|tax|pension|due (to|from)|deferred|accrued|issuance cost|discount|receivable|payable to|asset|investment|fair value|securit|available.for.sale|held.to.maturity|loans? (and leases )?receivable|deposit/i;
 const CURRENT = /\bcurrent\b|short-term|commercial paper|within one year/i, NOT_CURRENT = /(net of|less|excluding)\s+(the\s+)?current|non-?current/i;
 const EPS_DILUTED = /diluted/i;
@@ -213,7 +227,7 @@ export function mapElements({ arcs, labels, facts }, readTags = new Set()) {
       out.push({ line: 'revenue_part', target: 'Revenues', element: el, label: t, parent: ps.find((p) => p.kind === 'income' && p.parent && p.weight === 1).parent, how: 'a revenue line added (+1) in the income statement calculation' });
     else if (us.has('USD') && (t = hit(CAPEX, NOT_CAPEX)) && !texts.some((x) => /\bof [A-Z]{2,}\b/.test(x)) && ps.some((p) => p.kind === 'cashflow' && p.weight === -1 && /investing/i.test(`${p.parent} ${lab(p.parent)}`)))
       out.push({ line: 'capex', target: 'PaymentsToAcquirePropertyPlantAndEquipment', element: el, label: t, how: 'subtracted in the cash-flow statement calculation, a purchase of property, plant or equipment' });
-    else if (us.has('USD') && !NOT_DEBT.test(words) && (t = (texts.map((x) => x.replace(FV_BASIS, '')).find((x) => DEBT.test(x) && !NOT_DEBT.test(x)))) && !texts.some((x) => NOT_DEBT.test(x.replace(FV_BASIS, ''))) && ps.some((p) => p.kind === 'balance' && p.parent && /liabilit/i.test(`${p.parent} ${lab(p.parent)}`))) {
+    else if (us.has('USD') && !NOT_DEBT.test(debtName(words)) && (t = (texts.map(debtLabel).find((x) => DEBT.test(x) && !NOT_DEBT.test(x)))) && !texts.some((x) => NOT_DEBT.test(debtLabel(x))) && ps.some((p) => p.kind === 'balance' && p.parent && /liabilit/i.test(`${p.parent} ${lab(p.parent)}`))) {
       const parents = ps.filter((p) => p.kind === 'balance' && p.parent).map((p) => p.parent), plab = parents.map(lab).join(' ');
       const current = parents.includes('us-gaap:LiabilitiesNoncurrent') ? false : parents.includes('us-gaap:LiabilitiesCurrent') || /^(total )?current liabilities/i.test(plab) || (CURRENT.test(t) && !NOT_CURRENT.test(t));
       // a line under a debt total is part of it: skipped (the total stands for it)
@@ -279,7 +293,7 @@ export function candidates(inst, arcs, labels, meta) {
   const inCalc = new Set(st.flatMap((a) => [a.from, a.to])), facts = [], els = new Set();
   for (const f of inst.facts) {
     const c = inst.contexts.get(f.ctx);
-    if (!c || Object.keys(c.dims).length || c.typed || !f.unit || !(inCalc.has(f.el) || f.unit === 'USD/shares')) continue;
+    if (!c || Object.keys(c.dims).length || c.typed || !f.unit || !(inCalc.has(f.el) || f.unit === 'USD/shares' || (f.unit === 'shares' && SHARE_COUNTS.has(f.el)))) continue;
     facts.push({ el: f.el, start: c.instant ? null : c.start, end: c.end, val: f.val, unit: f.unit });
     els.add(f.el);
   }
@@ -313,7 +327,7 @@ export function candidates(inst, arcs, labels, meta) {
   }
   for (const a of st) { if (els.has(a.to)) els.add(a.from); }
   const fy = inst.facts.find((f) => f.el === 'dei:DocumentFiscalYearFocus')?.val, fp = inst.facts.find((f) => f.el === 'dei:DocumentFiscalPeriodFocus')?.val;
-  const out = { v: 5, ...meta, fy: fy ? +fy : null, fp: fp ?? null, facts, labels: Object.fromEntries([...els].filter((e) => labels.has(e)).map((e) => [e, labels.get(e)])), arcs: st.filter((a) => els.has(a.to) || els.has(a.from) || face.has(a.to)) };
+  const out = { v: 6, ...meta, fy: fy ? +fy : null, fp: fp ?? null, facts, labels: Object.fromEntries([...els].filter((e) => labels.has(e)).map((e) => [e, labels.get(e)])), arcs: st.filter((a) => els.has(a.to) || els.has(a.from) || face.has(a.to)) };
   // per share class: the dei trading symbols of each class, and EPS and weighted shares filed per class (resolved for the
   // listed ticker at mapping time, classFacts, so one cached filing serves Berkshire's two tickers)
   const one = (f) => { const c = inst.contexts.get(f.ctx); return c && Object.keys(c.dims).length === 1 ? c.dims.StatementClassOfStockAxis : null; };
@@ -323,6 +337,7 @@ export function candidates(inst, arcs, labels, meta) {
   out.anyDiluted = inst.facts.some((f) => /^us-gaap:(EarningsPerShare(Diluted|BasicAndDiluted)|WeightedAverageNumberOfDilutedSharesOutstanding)$/.test(f.el));
   return out;
 }
+const SHARE_COUNTS = new Set(['WeightedAverageNumberOfDilutedSharesOutstanding', 'WeightedAverageNumberOfSharesOutstandingBasic', 'WeightedAverageNumberOfShareOutstandingBasicAndDiluted'].map((t) => `us-gaap:${t}`));
 const CLASS_ROWS = new Set(['us-gaap:EarningsPerShareDiluted', 'us-gaap:EarningsPerShareBasicAndDiluted', 'us-gaap:EarningsPerShareBasic', 'us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding',
   'us-gaap:WeightedAverageNumberOfSharesOutstandingBasic']);
 

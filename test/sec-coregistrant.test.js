@@ -77,7 +77,7 @@ test('debt lines named by their recourse, net of financing costs, are borrowings
   const arcs = parseCalc(calc('ConsolidatedBalanceSheets', [['us-gaap:Liabilities', 'ext:LongTermDebtWithFullRecourseNoncurrent'], ['us-gaap:Liabilities', 'ext:LimitedAndNonRecourse'],
     ['us-gaap:Liabilities', 'us-gaap:ConvertibleLongTermNotesPayable'], ['us-gaap:Liabilities', 'ext:FullRecourseLessDeferredFinancingCosts']]));
   const c = candidates(inst, arcs, labels, meta), x = mapCandidates(c, new Set(), null, OWN);
-  assert.equal(c.v, 5);
+  assert.equal(c.v, 6); // (format 6, POST-HOC 2026-12-06: share counts kept)
   assert.deepEqual(x.facts.map((f) => [f.tag, f.val]).sort(), [['ConvertibleLongTermNotesPayable', 421957], ['LongTermDebtNoncurrent', 691934 + 484078 + 841210]]);
   // a cached format-4 extract whose balance sheet shows a company borrowing line with no plain fact is read again
   const v4 = { ...c, v: 4, facts: c.facts.filter((f) => !f.members) };
