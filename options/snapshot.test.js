@@ -325,7 +325,7 @@ test('the schedule follows the exchange calendar and the 15-minute feed lag', ()
   assert.equal(staleAfter(at('2026-11-25T14:50:00Z')), '2026-11-27T19:00:00.000Z', 'Thanksgiving skipped; the half day counts')
 })
 
-test('MarketData chains: delta from the price when the Greeks are missing, closing quotes marked', () => {
+test("MarketData chains: delta from the price, never the source's own, closing quotes marked", () => {
   const at16 = Date.parse('2026-11-20T21:00:00Z') / 1000 // 16:00 New York: the close
   const raw = fromMarketData({
     s: 'ok', optionSymbol: ['ABC271217C00100000', 'ABC271217P00100000'], bid: [13, 9], ask: [13.4, 9.4], bidSize: [5, 7],
@@ -342,7 +342,16 @@ test('MarketData chains: delta from the price when the Greeks are missing, closi
   assert.equal(fromMarketData({ s: 'no_data' }).data.options.length, 0)
   const intraday = fromMarketData({ s: 'ok', optionSymbol: ['ABC271217C00100000'], bid: [1], ask: [1.1], delta: [0.4], underlyingPrice: [90], updated: [Date.parse('2026-11-20T18:00:00Z') / 1000] })
   assert.equal(intraday.eod, false)
-  assert.equal(intraday.data.options[0].delta, 0.4, "the source's own delta is kept")
+  const own = intraday.data.options[0].delta
+  assert.ok(own > 0.05 && own < 0.3, `a 1.05 call 10% out of the money a year out is not the 0.4 the source said: ${own}`)
+  // A put 23 dollars in the money on a 1.83 stock: the source says -0.83 (read from its wide quote alone), it is -1.
+  const col = (xs) => xs
+  const deep = fromMarketData({
+    s: 'ok', optionSymbol: ['ABC270115C00002000', 'ABC270115P00002000', 'ABC270115P00001500', 'ABC270115C00002500', 'ABC270115P00025000'],
+    bid: col([0.3, 0.45, 0.2, 0.15, 22.9]), ask: col([0.34, 0.5, 0.24, 0.19, 23.45]), delta: col([0.5, -0.5, -0.3, 0.3, -0.8303]),
+    underlyingPrice: col([1.83, 1.83, 1.83, 1.83, 1.83]), updated: col([at16, at16, at16, at16, at16]),
+  })
+  assert.ok(deep.data.options[4].delta < -0.98, `deep put ${deep.data.options[4].delta}`)
 })
 
 test('a refused account is an outage: nothing is erased, little is asked, the run fails', async () => {

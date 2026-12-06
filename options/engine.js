@@ -219,8 +219,10 @@ function volAt(smile, x) {
  * margin, 150 to 94); strikes where delta turns the wrong way by over 0.02 from 5,956 to 2.
  * ponytail: one flat rate, dividends spread evenly to expiry (a dividend calendar would place them).
  */
-// Cash-settled index options exercise only at expiry: no tree, no early-exercise premium.
-export const EUROPEAN = new Set(['SPX', 'SPXW', 'XSP', 'NDX', 'NDXP', 'XND', 'RUT', 'RUTW', 'MRUT', 'DJX', 'VIX', 'VIXW'])
+// Cash-settled index options exercise only at expiry: no tree, no early-exercise premium. And an
+// index pays a yield, not dollars: it moves with its forward, so delta is e^(-qT)·N(d1), the
+// share of the index left after the dividends parity reads ((S - D) / S, never over 1).
+export const EUROPEAN = new Set(['SPX', 'SPXW', 'XSP', 'XSPW', 'NDX', 'NDXP', 'RUT', 'RUTW'])
 
 export function chainDeltas(options, S) {
   if (!(S > 0)) return options.map(() => null)
@@ -246,7 +248,7 @@ export function chainDeltas(options, S) {
       else {
         const v = own.get(o) ?? volAt(src.smile, Math.log(o.strike / S))
         const call = ncdf(bsD1(S - b.D, o.strike, o.T, v))
-        deltas.set(o, b.european ? (o.type === 'C' ? call : call - 1)
+        deltas.set(o, b.european ? Math.min(1, (S - b.D) / S) * (o.type === 'C' ? call : call - 1)
           : o.type === 'P' || b.D > 0 ? american(S - b.D, b.D, o.strike, o.T, v, o.type).delta : call)
       }
     }

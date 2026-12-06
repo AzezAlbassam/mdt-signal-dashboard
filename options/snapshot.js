@@ -215,9 +215,10 @@ function parityPrice(priced, day) {
 }
 
 /**
- * MarketData's columnar chain as the rows chainRows reads. End-of-day chains (the free and
- * trial plans) carry no Greeks, so delta comes from chainDeltas: each expiry's smile and
- * dividends, read from its own quotes. The chain's time
+ * MarketData's columnar chain as the rows chainRows reads. Delta always comes from chainDeltas:
+ * each expiry's smile and dividends, read from its own quotes (measured 2026-12-06 on 8 chains:
+ * the source's deltas turn the wrong way between strikes 469 times, chainDeltas' never, and they
+ * differ by over 0.1 on 16% of MSTR's and 21% of EOSE's contracts). The chain's time
  * is its newest quote; quotes stamped at or after the close are closing quotes (eod), which
  * are wider than the session's and are labelled so. chainSize is every symbol returned (what
  * the request cost), before any is dropped. `deltas` is chainDeltas; a test passes its own to
@@ -249,10 +250,10 @@ export function fromMarketData(j, deltas = chainDeltas) {
   }
   const estimated = S == null && newest ? parityPrice(priced, nyDate(new Date(newest * 1000))) : null
   S ??= estimated
-  if (options.some((o) => o.delta == null)) {
-    const computed = deltas(priced, S)
-    options.forEach((o, i) => { o.delta ??= computed[i] })
-  }
+  // The source's own deltas, when it sends them, are read contract by contract from each quote:
+  // a deep put on a wide quote reads -0.85 where it is -1 and lands in the band. Never used.
+  const computed = deltas(priced, S)
+  options.forEach((o, i) => { o.delta = computed[i] })
   const time = newest ? new Date(newest * 1000) : null
   const c = time && nyClock(time)
   return {
@@ -463,7 +464,9 @@ export async function main() {
     await rm(join(dataDir, `${t}.json`), { force: true }) // the page must not find it and show it as current
   }
   // --sync a.json,b.json: every ticker on the site's lists joins, except one removed by hand.
-  const synced = siteTickers(await Promise.all(arg('--sync').split(',').filter(Boolean).map((f) => readFile(f, 'utf8').then(JSON.parse))))
+  // A list that cannot be read costs the day's additions, never the day's data.
+  const synced = siteTickers(await Promise.all(arg('--sync').split(',').filter(Boolean).map((f) =>
+    readFile(f, 'utf8').then(JSON.parse).catch((e) => { console.log(`sync skipped ${f}: ${e.message}`); return null }))))
   const watchlist = [...new Set([...seed, ...stored, ...add, ...synced])].filter((t) => !removed.has(t))
   await writeFile(join(dataDir, 'watchlist.json'), JSON.stringify(watchlist))
   await writeFile(join(dataDir, 'removed.json'), JSON.stringify([...removed]))
