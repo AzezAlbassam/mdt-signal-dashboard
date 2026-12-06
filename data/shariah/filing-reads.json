@@ -235,6 +235,18 @@
    "read": "2026-12-07",
    "checked": "2026-12-07"
   },
+  "0001015650": {
+   "t": "SKM",
+   "end": "2026-06-30",
+   "acc": "0001193125-26-392477",
+   "form": "6-K",
+   "debt": {
+    "v": 5664405532,
+    "where": "6-K filed for the quarter ended 2026-06-30, 6-K filed 2026-09-16 'Semi-Annual Business Report (From January 1, 2026 to June 30, 2026)', Condensed Consolidated Interim Statements of Financial Position as of June 30, 2026 (In millions of won); Note 15 Borrowings and Debentures: “Short-term borrowings 15,28,29 | 130,000 | 130,000 | ... Current portion of long-term debt, net 15,28,29 | 1,060,277 | 1,122,584 | ... Debentures, excluding current portion, net 15,28,29 | 7,282,641 | 7,294,445 | Long-te” (KRW at 0.000646 USD); third look: reader B did not find the June balance sheet; it is in the semi-annual report 6-K the engine used (d141168d6k.htm, consolidated statement of financial position), checked line by line"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
   "0001051627": {
    "t": "AXTI",
    "end": "2026-09-30",
