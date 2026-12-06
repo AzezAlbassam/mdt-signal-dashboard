@@ -145,7 +145,7 @@ then deploy and check the live page.
   the zones (S&P 500 18% above accumulation, 24% under risk). The S&P 500 recount (28 entries, 178 months) matched a
   separate script written from the protocol text, and the chart's 28 numbered dots. To refresh: the three calls again,
   ingest, rebuild.
-- [ ] B2. The rotation graph of the sectors (needs A5). The JdK RS-Ratio and RS-Momentum formulas are StockCharts'
+- [x] B2. (2026-12-06: replaced at the owner's word, line 364: graph removed in af855b3, sector valuation cards instead) The rotation graph of the sectors (needs A5). The JdK RS-Ratio and RS-Momentum formulas are StockCharts'
   own and unpublished: ours is an approximation, written on the page (relative strength against SPY, smoothed, set
   around 100; its rate of change, set around 100), with the four quadrants and a tail of weeks.
   Done when: the owner compares one week with StockCharts and the quadrant of each sector matches for at least 9 of
@@ -527,13 +527,15 @@ Steps (one heavy job at a time):
       An indicator that fails is not published; the reason goes to the owner.
 - [x] E3. (2026-12-06: JS and Python agree exactly; E1 2/2 + 1 pending, no signal before 1990 or 2020 under his rule;
       E2 1/3; E4 7/12 + 1 pending (base 77.5%); E5 26/60 (base 61.3%)) Track records for E1, E2, E4, E5 (every signal; two independent computations must agree).
-- [ ] E4. (2026-12-06: mock-up built from the computed data in the scratchpad, 1280 and 390 px; waits for his approval)
+- [x] E4. (2026-12-06: mock-up built, 1280 and 390 px; the owner asked for the site's own colours and design, orange circles
+      on the major bottoms and rule lines; published in afa88e6)
       Design mock-up of the indicators page; screenshot to the owner for approval BEFORE publishing.
 - [x] E3b. (2026-12-06, POST-HOC, commit 9f4f88d PROTOCOL-MARKET-SIGNALS-ADDENDUM-1.md) The owner wants an excellent
       record: 50 rule variants, chosen in-sample, judged out-of-sample. None qualified (E2 S15 1/7 vs base 34.6%;
       E4 T-3/Q60/up-trend 7/9 vs 80.3%; E5 low125 14/26 vs 60.2%); E1 descriptive only. Protocol rules stay; nearest
       cases stay compared with the daily reading (the owner). Results: scratchpad signals/ADDENDUM-1.md.
-- [ ] E5. (2026-12-06: his SC3 screenshots came, 25-50 years daily. $BKX 4 Dec O/H/L/C equal TradingView exactly;
+- [ ] E5. (Left: the owner pastes scratchpad signals/mac-prompt-final.md into the iMac task; it is device-bound, so the
+      cloud cannot change it.) (2026-12-06: his SC3 screenshots came, 25-50 years daily. $BKX 4 Dec O/H/L/C equal TradingView exactly;
       $UST10Y/$UST3M within 0.01 of FRED. Screenshots show where $BPINFO and Pring dip but not exact days, so a one-time
       Mac job reads the dips by pointing: $BPINFO runs <= 15, Pring runs <= -30, saved to collection `azbackfill`
       (prompt: scratchpad signals/mac-backfill-once.md). Pring data starts 2008. $RHCOMPQ shows zero days in 1988,
@@ -554,7 +556,8 @@ Steps (one heavy job at a time):
       28.0% / 32.2%): chosen A-CURVE (curve not inverted) = the same signals as Pring alone, OOS 3/3 under 5 events: none
       qualified, "promising, tracked live" (frozen today). No composite beats Pring alone out of sample. Pring + drawdown
       >= 10% and Pring + VIX >= 30 were 7/7 but had 4 IS events, so not choosable (description only).
-- [ ] E7. Publish after his approval; daily update in the existing routine (cloud: FRED/TradingView after the US close;
+- [x] E7. (2026-12-06: deployed, afa88e6, workflow run 47701649433; site 200, signed-out Firestore 403; daily task updated
+      with step 1f; only the Mac prompt paste is left, tracked under E5) Publish after his approval; daily update in the existing routine (cloud: FRED/TradingView after the US close;
       Mac: StockCharts symbols); odd or missing value -> not published, the owner warned.
       2026-12-06, built on branch e7-indicators, NOT deployed (the parent session reviews and deploys): the tab
       «المؤشرات» / Indicators (AZIZVALUE-SITE.md "The Indicators tab"), addendum 3 (POST-HOC: Pring's 12-month view, the
@@ -569,5 +572,6 @@ Steps (one heavy job at a time):
 
 The owner's separate "Options" session (branch `marketdata`) builds an options contracts and liquidity project. When it
 is finished, a request may arrive at any time to add it to the site as a page, so he can check a stock's options
-liquidity before buying. Nothing to do until it arrives. When it does, first ask that session what data it has and in
+liquidity before buying. Nothing to do until it arrives. (2026-12-06: the options session added /options.html and its nav link itself, 9ffca0a;
+live, 200.) When it does, first ask that session what data it has and in
 what form, then plan the page here before building anything.
