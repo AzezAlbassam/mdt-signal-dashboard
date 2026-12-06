@@ -1589,7 +1589,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     }
     const row = (id) => h.rows.find((r) => r.id === id), lim = (id) => lat(row(id)?.lim).replace('الحد', '').trim(), j = h.judge, because = shBecause(o, h)
     $('shTitle').innerHTML = `${esc(S)} ${shLab(h.state, 1)} (<bdi lang="ar">${esc(h.state)}</bdi>): ${esc(because)}`
-    $('shSub').textContent = 'The stocks page’s Shariah screen: Al Rajhi Capital’s method applied to the company’s SEC filings. A permissible activity, interest-bearing debt (leases left out) at most 30% of the quarter’s average market value, and interest income at most 5% of revenue'
+    $('shSub').textContent = 'The stocks page’s Shariah screen: Al Rajhi Capital’s method applied to the company’s SEC filings. A permissible activity, interest-bearing debt (leases left out) at most 30% of the quarter’s average market value, and interest income at most 5% of revenue. It applies a published method mechanically; it is not a fatwa.'
     $('shWhy').innerHTML = arp(h.why) + (h.sell ? '<p class="sub">Al Rajhi’s rule: when a share you hold stops complying, it is sold as soon as possible, within 90 days of knowing at most.</p>' : '')
     if (h.rows.length) $('shRows').innerHTML = '<div class="shr th"><span>Reading</span><span>Value</span><span>Against its limit</span></div>' + h.rows.map((r) => {
       const [w, c] = r.id === 'pur' ? ['', ''] : (r.id === 'act' ? SH_ACT : SH_MARK)[r.mark] ?? ['not settled', '']
@@ -1823,7 +1823,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     if (!h) { title5 = t(`ما فيه حكم شرعي محفوظ لـ ${SS}`, `No Shariah verdict is saved for ${S}`); body5 = `<div class="sfnone"><p>${t('صفحة الأسهم ما تعرض حكم له: مو من الشركات اللي يقرأ الفحص قوائمها في SEC. عدم الحكم مو إجازة.', 'The stocks page shows no verdict for it: it is not among the companies whose SEC filings the screen has read. No verdict is not a pass.')}</p></div>` }
     else {
       title5 = ar ? `${SS}: «${esc(h.state)}»` : `${S} ${shLab(h.state, 1)} (<bdi lang="ar">${esc(h.state)}</bdi>): ${esc(shBecause(o, h))}`
-      sub5 = ar ? esc(h.why) : 'The stocks page’s Shariah screen: Al Rajhi Capital’s method applied to the company’s SEC filings.'
+      sub5 = ar ? esc(h.why) : 'The stocks page’s Shariah screen: Al Rajhi Capital’s method applied to the company’s SEC filings. It is not a fatwa.'
       const act = row('act'), dr = row('debt'), ir = row('int'), lim = (x) => lat(x?.lim).replace('الحد', '').trim(), rv = (x) => (ar ? String(x?.v ?? '').replace(/٪/g, '%') : lat(x?.v))
       const left = h.rows.length ? `${act ? `<div class="sfact"><span>${t('النشاط', 'Activity')}</span><b class="${act.mark === '✓' ? 'acc' : ''}">${ar ? esc(act.x) : (SH_ACT[act.mark] ?? ['not settled'])[0]}</b><em>${ar ? esc(act.det ?? '') : h.activityName ? `its SEC industry: ${esc(h.activityName)}` : ''}</em></div>` : ''}
           ${dr && Number.isFinite(J.debtRatio) ? meter('debt', J.debtRatio, 0.30, t('الديون الربوية ÷ القيمة السوقية', 'Interest-bearing debt ÷ market value'), rv(dr), lim(dr)) : dr ? `<div class="mh"><span>${t('الديون الربوية ÷ القيمة السوقية', 'Interest-bearing debt ÷ market value')}</span><b>${L(rv(dr))}</b></div>` : ''}

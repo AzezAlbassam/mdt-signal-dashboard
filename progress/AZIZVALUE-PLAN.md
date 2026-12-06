@@ -24,7 +24,9 @@ Rules that hold for every step (the owner's, repeated here because a mistake in 
 
 One run does as many steps as TradingView allows, in this order, and stops at the first refusal.
 
-- [ ] A1. Favourites' fiscal years 2006 to 2009. ONE `mcp-tv-get-symbol-data-batch` call: the favourites whose first
+- [x] A1. (2026-12-06 audit: the site builds since 16:36 UTC carry azdeep; in the uploaded snapshot $FSLR's P/E chart
+  starts 2008-03 and $ETN's 2007-03 (both A1 stocks, statements from 2006). Seeing it signed in is the owner's, C3.)
+  Favourites' fiscal years 2006 to 2009. ONE `mcp-tv-get-symbol-data-batch` call: the favourites whose first
   price bar is before 2010-07 and whose statements start in 2010 or later (31 on 2026-11-29); columns
   `fiscal_period_fy`, `total_revenue_fy_h`, `net_income_fy_h`, `earnings_per_share_diluted_fy_h`,
   `free_cash_flow_fy_h` (newest first; index i is fiscal year `fiscal_period_fy - i`). Save the years before the saved
@@ -245,7 +247,9 @@ then deploy and check the live page.
   Arabic (right to left) or English, from the numbers the page already holds; a page with no data says why in the
   site's words. How it is built: AZIZVALUE-SITE.md, "The stock file".
 
-- [ ] B11. Oracle ($ORCL), asked for on 2026-11-29 to start the next day: he calls it one of the most important stocks
+- [x] B11. (2026-12-06 audit: done on 2026-12-01: scripts/site/data/studies.json "NYSE:ORCL", 7 tiles from its
+  10-Q/10-K/8-K, incl. $288B of leases signed, not yet begun; capex/CFO chart by quarter; CDS: no reachable source, the
+  bond spread instead; study in scratchpad orcl/STUDY.md) Oracle ($ORCL), asked for on 2026-11-29 to start the next day: he calls it one of the most important stocks
   to measure because its debt is very large, people fear it cannot meet its contracts, and its CDS keeps making new
   highs. To measure, each from a source read that day and named: total and net debt and the lease commitments, the
   maturities coming due, interest paid against operating profit and against cash flow, capital spending against cash

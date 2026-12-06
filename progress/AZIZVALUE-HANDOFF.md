@@ -157,8 +157,9 @@ starting date for the two lines (B7), gold for "This year so far" (A4), the stag
   (what it takes: AZIZVALUE-SITE.md "Statements from the SEC").
 - (Answered 2026-11-30, «وسع قائمة SEC ويكون مواكب اي شي نضيفه»: the weekly run now also loads the US stocks of his
   list outside data/fq into the stocks page's database, `secx`; progress/SHARIAH-REFRESH.md step 3b.)
-- Add "not a fatwa" wording to the Shariah panel (the original plan asks for it; neither page has it).
-- Add Oracle's "leases not yet commenced" ($288B, from the text of its 10-Q) to its debt panel by hand.
+- (Done 2026-12-06: the site panel, the file's page 5 and the stocks page's method note.) Add "not a fatwa" wording to the Shariah panel (the original plan asks for it; neither page has it).
+- (Done 2026-12-01: the $288B tile "Leases signed, not yet begun" in studies.json.) Add Oracle's "leases not yet
+  commenced" ($288B, from the text of its 10-Q) to its debt panel by hand.
 - The paid TradingView add-on (500 calls a day) or the slow free allowance for A5 and A8.
 - Al Rajhi Capital has not answered his email on the open Shariah questions (`progress/SHARIAH-PLAN.md` lists them).
   Until it does: keep the cautious reading the screen already applies, show those points as awaiting their answer,

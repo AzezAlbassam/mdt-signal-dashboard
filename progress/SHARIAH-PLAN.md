@@ -53,6 +53,10 @@ failing rule named; `ما ينحكم` any input missing. A missing input never p
 
 ## C. Step 0 — data and document gate (no code before this passes)
 
+(2026-12-06 audit: the boxes in C, D and E were never ticked, but the work they describe was done and published;
+the record is in the dated sections K to M3 and after, and in SHARIAH-REFRESH.md. Kept unticked as written, not
+re-checked item by item.)
+
 - [ ] 0.1 Read every document in Al Rajhi Capital's Shariah regulations folder (types one/two/three, funds,
       ETFs if any, their published lists of compliant companies for Saudi and US markets). Quote the rules
       into part A. If Al Rajhi publishes a compliant list, it becomes the authority for those stocks and our
