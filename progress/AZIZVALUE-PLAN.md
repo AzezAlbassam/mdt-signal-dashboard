@@ -551,8 +551,8 @@ Steps (one heavy job at a time):
       record: 50 rule variants, chosen in-sample, judged out-of-sample. None qualified (E2 S15 1/7 vs base 34.6%;
       E4 T-3/Q60/up-trend 7/9 vs 80.3%; E5 low125 14/26 vs 60.2%); E1 descriptive only. Protocol rules stay; nearest
       cases stay compared with the daily reading (the owner). Results: scratchpad signals/ADDENDUM-1.md.
-- [ ] E5. (Left: the owner pastes scratchpad signals/mac-prompt-final.md into the iMac task; it is device-bound, so the
-      cloud cannot change it.) (2026-12-06: his SC3 screenshots came, 25-50 years daily. $BKX 4 Dec O/H/L/C equal TradingView exactly;
+- [x] E5. (2026-12-07: the iMac task holds the new prompt, pasted by the owner on 6 Dec 20:53 UTC, step 5b with $BPINFO;
+      first run Tue 02:41 Riyadh.) (2026-12-06: his SC3 screenshots came, 25-50 years daily. $BKX 4 Dec O/H/L/C equal TradingView exactly;
       $UST10Y/$UST3M within 0.01 of FRED. Screenshots show where $BPINFO and Pring dip but not exact days, so a one-time
       Mac job reads the dips by pointing: $BPINFO runs <= 15, Pring runs <= -30, saved to collection `azbackfill`
       (prompt: scratchpad signals/mac-backfill-once.md). Pring data starts 2008. $RHCOMPQ shows zero days in 1988,
