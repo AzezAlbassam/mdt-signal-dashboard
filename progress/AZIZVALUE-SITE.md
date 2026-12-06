@@ -941,3 +941,29 @@ export, a fresh SEC cache, no TradingView call, nothing written to the database,
   the times from an empty cache, and the checks with their counts. The handoff's counts now point here.
 - The statements folder's name changes with each foreign round (out-foreign3, 4, 5 in one day); every command of step 3,
   EARNINGS-WATCH.md step 11 and sector.js's list must change with it in the same commit.
+
+## The owner's phone notes, C3 (2026-12-06)
+
+- Filters: the list offers six signals (Interesting, Shariah, accumulation zones, dividend yield high for it, buying back,
+  deep under its real peak); a stock's own page still reads all thirteen.
+- "What is Aziz Value?" is a `<details>`, closed by default. "Families" became "approaches" in every page text.
+- Rule V (POST-HOC, `scripts/site/every.js`, tests `test/site-every.test.js`): a value for every stock the rules leave
+  without one. V1: a value over 3 times or under a third of the price is held back only when its share counts disagree
+  (market value against net income ÷ EPS, over 25%) or no industry multiple confirms it; otherwise it is ranked. V2: rule
+  S or E with no value of its own takes the general method. V3: B, D, N, M's developers and P with sales are valued on
+  their sales models alone. V4: rule L with no peer list takes its industry's P/S (latest quarter × 4 when 12 months do
+  not add up). V5: the rest keep their reason. Each step's sentence (`fb`) is under the card on the stock's page.
+- Rule S's one-model reason (the line under the card, `#sfvNote`, with the backtest's figures) is now a highlighted box.
+- Beside each stock in the list: add to or remove from favourites, delete (asks first; put back from under the list).
+  The hosted site cannot reach the stocks page's artifact database (`lists/us`, `meta/favorites`: only the claude.ai
+  runtime reaches it), so the owner's edits are ONE Firestore document, `site/edits` ({ ops: [{ s, fav?, del? }], at }),
+  the only document the rules let his account write; the page lays it over the snapshot on every load. Not yet copied
+  into `lists/us` / `meta/favorites`: nothing outside his browser can read `site/edits` (Firestore refuses everyone else).
+- Index zones chart: two thin lines (accumulation in the accent, risk dashed grey), the index in ink, unnumbered entry
+  dots, the last 25 years by default with "All years".
+- Valuation chart: the dotted lines are gone; the dashed line is named; an extreme month on trough earnings is dated,
+  not priced on today's figure (`zones.js` hiLo; the pre-registered test chose to keep the extremes: scratchpad
+  notes/hilo/PLAN.md).
+- Rule H f (`change.js`): a rename read by hand as a change of business, its month from the SEC former names; $RIOT from
+  2017-10 (hand entry in `change/hand.json`; row saved to `azchange/rows` version 3). `change.js ... only=T1,T2` redoes
+  only those stocks and keeps the other rows.

@@ -103,7 +103,8 @@ test('rules B, D, N: no Aziz Value, every model gives the reason; the panel hold
   assert.equal(cashPanel({ ...s, sector: { ...row, cfo12: { v: 1e8 } } }).months, null) // not burning: no runway
   const snap = buildSnapshot({ stocks: [s, cyc({ sector: { rule: 'E' } })] }, Date.UTC(2026, 10, 28))
   const o = snap.stocks.find((x) => x.s === 'BIOX'), d = snap.details[bucketOf(o.sym)][o.sym]
-  assert.deepEqual([o.az, o.pr, o.note, d.sc.months], [null, 'B', NOTE.B, 24])
+  // rule V3 (every.js, POST-HOC 2026-12-06): with sales it is valued on its sales models alone; the cash panel stays
+  assert.deepEqual([o.az, o.pr, o.note, o.fb[0].k, d.sc.months], [30, 'B', null, 'V3', 24])
   assert.equal(snap.stocks.find((x) => x.s === 'OILY').pr, 'E')
 })
 

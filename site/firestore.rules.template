@@ -1,14 +1,22 @@
 rules_version = '2';
-// AzizValue is one person's private notebook. Only the owner's Google account reads; nobody writes from a browser
-// (the deploy workflow writes with the service account, which the rules do not bind).
+// AzizValue is one person's private notebook. Only the owner's Google account reads. The deploy workflow writes the data
+// with the service account, which the rules do not bind. POST-HOC 2026-12-06 (the owner's note C3.5: delete a stock, add
+// or remove a favourite, beside each stock in the list): his account may write ONE document, site/edits, his own edits to
+// his list, and only in its shape: { ops: a list of at most 3000 entries, at: a number }. Nothing else is writable.
 // __OWNER_EMAIL__ is filled in by the deploy workflow from the OWNER_EMAIL secret, so the address is never in this repository.
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /site/{doc} {
-      allow read: if request.auth != null
+    function isOwner() {
+      return request.auth != null
         && request.auth.token.email_verified == true
         && request.auth.token.email.lower() == "__OWNER_EMAIL__";
-      allow write: if false;
+    }
+    match /site/{doc} {
+      allow read: if isOwner();
+      allow write: if doc == 'edits' && isOwner()
+        && request.resource.data.keys().hasOnly(['ops', 'at'])
+        && request.resource.data.ops is list && request.resource.data.ops.size() <= 3000
+        && request.resource.data.at is number;
     }
     match /{document=**} {
       allow read, write: if false;

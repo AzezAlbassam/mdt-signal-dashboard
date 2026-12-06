@@ -119,7 +119,7 @@ test('the snapshot has a short row per stock, its details in its bucket, and doe
   assert.ok(Math.abs(a.az - 117.5) < 0.001)
   assert.equal(a.nf, 3)
   assert.equal(s.sus, true)
-  assert.match(s.note, /over 3 times the price/)
+  assert.match(s.note, /11\.8 times the price, and its share count cannot be checked \(no market value is saved\)/) // rule V1 (every.js)
   assert.equal(sa.az, null)
   assert.equal(sa.cur, 'SAR')
   assert.equal(sa.note, 'No saved price for this stock yet')
@@ -205,9 +205,9 @@ test('a key number is a value or a reason, never a blank', () => {
 test('the hosted page carries no data, asks for sign-in, and keeps every build mark', () => {
   const template = fs.readFileSync('site/azizvalue.template.html', 'utf8')
   const page = hostedPage(template)
-  assert.ok(page.includes('window.azStart = (SNAP, getDetail) => {'))
   assert.ok(!page.includes('/*DATA*/') && !page.includes('/*DETAILS*/') && !page.includes('Design preview') && !page.includes('first preview') && !page.includes('jsdelivr'))
   assert.ok(page.includes('[hidden]{display:none!important}')) // .wrap and .gate set display, which would un-hide them
+  assert.ok(page.includes('window.azStart = (SNAP, getDetail, STORE = null) => {') && page.includes("db.doc('site/edits').set({ ops, at: Date.now() })"))
   assert.ok(page.includes('id="app" hidden') && page.includes("doc('site/snapshot')") && page.includes("doc('site/d-' + bucketOf(sym))") && page.includes('/__/firebase/init.js'))
   assert.throws(() => hostedPage(template.replace('<!--PILL-->', '')), /build mark/)
   for (const m of page.matchAll(/<script>\n([\s\S]*?)<\/script>/g)) assert.doesNotThrow(() => new Function(m[1])) // the scripts still parse
@@ -215,7 +215,9 @@ test('the hosted page carries no data, asks for sign-in, and keeps every build m
 
 test('the rules template gives the site documents to the owner only', () => {
   const rules = fs.readFileSync('site/firestore.rules.template', 'utf8')
-  assert.match(rules, /match \/site\/\{doc\}[\s\S]*email_verified == true[\s\S]*== "__OWNER_EMAIL__"[\s\S]*allow write: if false/)
+  assert.match(rules, /function isOwner\(\) \{[\s\S]*email_verified == true[\s\S]*== "__OWNER_EMAIL__"/)
+  assert.match(rules, /match \/site\/\{doc\} \{\s*allow read: if isOwner\(\);\s*allow write: if doc == 'edits' && isOwner\(\)\s*&& request\.resource\.data\.keys\(\)\.hasOnly\(\['ops', 'at'\]\)/) // POST-HOC 2026-12-06: his edits only
+  assert.equal((rules.match(/allow write/g) ?? []).length, 1) // the edits document only; the catch-all refuses the rest
   assert.match(rules, /match \/\{document=\*\*\}[\s\S]*allow read, write: if false/)
 })
 

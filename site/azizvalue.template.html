@@ -85,6 +85,13 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{ou
 .field input,.field select{font:500 14px var(--f);color:var(--ink);background:var(--paper);border:0;padding:6px 10px;max-width:100%}
 .field input{width:210px}
 .pstart{margin:2px 0 8px;align-items:flex-start}
+.howp>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;min-height:24px}
+.howp>summary::-webkit-details-marker{display:none}
+.howp>summary::after{content:'';width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin-top:-4px;transition:transform .15s}
+.howp[open]>summary::after{transform:rotate(-135deg);margin-top:4px}
+.howp>summary:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+.whyv{margin:8px 0 0;padding:10px 12px;background:var(--paper);box-shadow:inset 3px 0 0 var(--acc);font:500 14px/1.55 var(--f);color:var(--ink)}
+.whyv p{margin:0}.whyv p+p{margin-top:6px}.whyv b{font-weight:700}
 .sigs{display:flex;flex-wrap:wrap;gap:6px 8px;margin-top:10px}
 .sigs label{display:inline-flex;align-items:center;gap:6px;font:500 13px var(--f);color:var(--mut);padding:4px 10px;background:var(--paper);cursor:pointer}
 .sigs label:has(input:checked){color:var(--ink);font-weight:700;box-shadow:inset 0 -2px 0 var(--acc)}
@@ -114,6 +121,13 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{ou
 .rows{display:flex;flex-direction:column;margin-top:8px}
 .row{all:unset;box-sizing:border-box;display:grid;grid-template-columns:minmax(76px,auto) minmax(0,1fr) auto;align-items:center;gap:10px;padding:7px 0;cursor:pointer;border-bottom:1px solid var(--axis);font:400 14px var(--f)}
 .row:last-child{border-bottom:0}
+.roww{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;border-bottom:1px solid var(--axis)}
+.roww:last-child{border-bottom:0}.roww .row{border-bottom:0}
+.acts{display:flex;gap:2px}
+.act{all:unset;box-sizing:border-box;display:inline-grid;place-items:center;width:36px;height:36px;cursor:pointer;font:600 18px/1 'Segoe UI',Tahoma,sans-serif;color:var(--mut)}
+.act[aria-pressed="true"]{color:var(--acc)}
+.act:hover{background:var(--paper)}.act:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+.restore{all:unset;cursor:pointer;text-decoration:underline;color:var(--ink)}
 .row:hover{background:color-mix(in srgb,var(--paper) 55%,transparent)}
 .row:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
 .row .t{font:800 15px var(--f);display:flex;align-items:center;gap:7px}
@@ -350,19 +364,19 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       <div class="src" id="histcap"></div>
     </section>
 
-    <section class="panel s12">
-      <div class="eyebrow">What is Aziz Value?</div>
+    <details class="panel s12 howp">
+      <summary class="eyebrow">What is Aziz Value?</summary>
       <div class="how">
         <div>
           <h3>One number from every model that fits</h3>
           <ul>
-            <li>We value each stock with <b>17 models</b> in <b>5 families</b>. A family's value is the plain average of its models; the Aziz Value is the average of the families.</li>
-            <li>Families, because six models built on earnings are one opinion repeated, and would outvote everything else.</li>
+            <li>We value each stock with <b>17 models</b> in <b>5 approaches</b>. An approach's value is the plain average of its models; the Aziz Value is the average of the approaches.</li>
+            <li>Approaches, because six models built on earnings are one opinion repeated, and would outvote everything else.</li>
             <li>A model with no value for a stock always says why. One far from the rest (over 3 times their middle value, or under a third) is left out, and the stock's page says so.</li>
           </ul>
         </div>
         <div>
-          <h3>The 5 families</h3>
+          <h3>The 5 approaches</h3>
           <ul>
             <li><b>Earnings:</b> <span class="m">P/E</span> on its history, on 5-year earnings and on this fiscal year's forecast, <span class="m">PEG</span>, <span class="m">Graham</span>, <span class="m">earnings power</span></li>
             <li><b>Cash flow:</b> <span class="m">DCF</span>, <span class="m">P/FCF</span>, <span class="m">EV/EBITDA</span>, <span class="m">dividend discount</span>, and for loss-makers a <span class="m">sales DCF at a target margin</span></li>
@@ -372,8 +386,8 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
           </ul>
         </div>
       </div>
-      <p class="sub" id="howTest">What it is not: in a test of every model here, their families and blends on 2010–2025, none beat today's price as a guide to the price a year later, and none reliably ranked the next year's returns. Aziz Value says whether a stock is cheap or dear against its own history and its peers, not where the price will go. For semiconductors alone, gross profit against its own history came closer to the later price than the average of the models, so it is their Aziz Value.</p>
-    </section>
+      <p class="sub" id="howTest">What it is not: in a test of every model here, their approaches and blends on 2010–2025, none beat today's price as a guide to the price a year later, and none reliably ranked the next year's returns. Aziz Value says whether a stock is cheap or dear against its own history and its peers, not where the price will go. For semiconductors alone, gross profit against its own history came closer to the later price than the average of the models, so it is their Aziz Value.</p>
+    </details>
 
     <section class="panel s12" id="tablePanel">
       <div class="eyebrow" id="tableTag">All stocks</div>
@@ -402,6 +416,8 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       <div class="rows" id="rows"></div>
       <div class="src" id="rowsCap"></div>
       <div class="src" id="goneCap"></div>
+      <div class="src" id="delCap"></div>
+      <p class="src" id="editMsg" role="status" aria-live="polite"></p>
       <button class="more" id="more" type="button">Show 50 more</button>
     </section>
   </main>
@@ -475,8 +491,9 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       <p class="dlline" id="dlLine" hidden></p>
       <div id="vwBar" hidden><div class="seg" id="vwSeg" role="group" aria-label="How the card values the stock"></div><span class="dim">Ranks, lists and signals stay on Aziz Value. No second option: since the test was corrected for a look-ahead (1 Dec 2026), no method passes its rule for one in any sector.</span></div>
       <article class="fv big" id="sfv"></article>
-      <p class="sub" id="sfvNote" hidden>For semiconductors, Aziz Value is gross profit against its own history: in a 15-year test it came closest to the price a year later (a typical miss of 57%, against 71% before). It does not pick winners.</p>
+      <p class="sub whyv" id="sfvNote" hidden>For semiconductors, Aziz Value is gross profit against its own history: in a 15-year test it came closest to the price a year later (a typical miss of 57%, against 71% before). It does not pick winners.</p>
       <p class="sub" id="mvLine" hidden></p>
+      <div class="whyv" id="whyLine" hidden></div>
       <div id="vwDet" hidden></div>
       <div class="btns">
         <button class="btn" id="shot" type="button">Save the card as an image</button>
@@ -671,7 +688,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
 
 <script>
 ;(() => {
-  const SNAP = /*DATA*/null, DETAILS = /*DETAILS*/null
+  const SNAP = /*DATA*/null, DETAILS = /*DETAILS*/null, STORE = null // the preview has nowhere to save edits
   const getDetail = async (sym) => DETAILS?.[bucketOf(sym)]?.[sym] ?? null
   const HANDLE = '@AzizzUnited'
   const $ = (id) => document.getElementById(id)
@@ -724,6 +741,9 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   const slug = (o) => o.sym.replace(/[^A-Za-z0-9]/g, '-')
   // delisted, acquired and renamed companies already swapped out of the lists (scripts/site/delisted.js): each has a page
   // with its explanation only
+  // the owner's edits to his list (site/edits; scripts/site/build.js): per symbol { s, fav?, del? }, the last word on each
+  const EDIT = STORE ? new Map((STORE.ops ?? []).filter((e) => typeof e?.s === 'string').map((e) => [e.s, { ...(typeof e.fav === 'boolean' ? { fav: e.fav } : {}), ...(e.del === true ? { del: true } : {}) }])) : null
+  if (EDIT) for (const o of ALL) { const e = EDIT.get(o.sym); if (e && 'fav' in e) o.fav = e.fav; if (e?.del) o.del = true }
   const GONE = (SNAP.gone ?? []).map((o) => ({ ...o, g: null, d: null }))
   const SLUG = new Map([...ALL, ...GONE].map((o) => [slug(o), o]))
   const low = (o) => o.g >= 0 // priced below its Aziz Value: the side that takes the accent
@@ -737,16 +757,18 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   const tapeOf = ALL.filter((o) => o.fav && o.c > 0)
   const tapeHtml = tapeOf.map((o) => `<span><b>$${esc(o.s)}</b> ${o.c.toFixed(2)}${o.ch == null ? '' : ` ${o.ch >= 0 ? '▲' : '▼'}${Math.abs(o.ch).toFixed(1)}%`}</span>`).join('')
   $('tape').innerHTML = tapeHtml + tapeHtml
-  $('foot').textContent = `${/*PREVIEW*/'This is a first preview of how the site will look. '}Aziz Value is the average of five families of valuation models. Nine models come from the tested engine of the stocks page; the eight added on 29 Nov are standard formulas that have not been backtested.${lastPrice ? ` Prices were last updated ${day(lastPrice)}.` : ''} My own opinion, not advice.`
+  $('foot').textContent = `${/*PREVIEW*/'This is a first preview of how the site will look. '}Aziz Value is the average of five approaches of valuation models. Nine models come from the tested engine of the stocks page; the eight added on 29 Nov are standard formulas that have not been backtested.${lastPrice ? ` Prices were last updated ${day(lastPrice)}.` : ''} My own opinion, not advice.`
 
   // ---- what is shown: the page (all stocks or favourites), the market, the filters
   const view = { fav: false, market: 'us', kind: 'all', q: '', sort: 'gap', shown: 50, stock: null, sig: [] }
-  const scope = () => ALL.filter((o) => (view.fav ? o.fav : o.m === view.market))
+  const scope = () => ALL.filter((o) => !o.del && (view.fav ? o.fav : o.m === view.market))
   const valued = () => scope().filter((o) => o.g != null)
   const scopeWord = () => (view.fav ? 'favourites' : view.market === 'sa' ? 'Saudi stocks' : 'US stocks')
   let sel = null, pinnedUntil = 0, ring = [], cycle = []
 
   // ---- the Aziz Value card (the list's small one and the stock page's big one). Its title is its claim.
+  const fbK = (o) => (o.fb ?? []).find((f) => f.k !== 'V1')?.k ?? null // rule V's step (scripts/site/every.js), V1 aside
+  const ruled = (o, r) => o.pr === r && !fbK(o) // the stock is valued by sector rule r itself
   const early = (o) => o.pr === 'L' && o.az > 0 && o.c > 0 // rule L: an early valuation, shown with its gap, not ranked
   const cardClaim = (o) => (early(o) ? (Math.abs(o.c / o.az - 1) < 0.005 ? `$${o.s} is priced at its early valuation of ${money(o, o.az)}` : `$${o.s} is priced ${pc0(o.c / o.az - 1)} ${o.c < o.az ? 'below' : 'above'} its early valuation of ${money(o, o.az)}`)
     : o.g == null ? (o.sus ? `$${o.s} is not ranked against its Aziz Value` : `$${o.s} has no Aziz Value`)
@@ -756,9 +778,9 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     const head = `<div class="eyebrow">Aziz Value</div><h2 class="claim">${esc(cardClaim(o))}</h2><div class="nm nmrow">${logoHtml(o)}<span>${esc(o.n)}</span></div>`
     if (o.g == null) return `${head}<p class="sub">${esc(o.note ?? 'No Aziz Value for this stock')}.</p><div class="tiles">${tilesHtml([o.c > 0 ? [money(o, o.c), from] : null, o.az > 0 ? [money(o, o.az), o.pr === 'L' ? 'its early valuation against listed peers, not ranked' : 'the value the models compute, not ranked'] : null])}</div>${open}`
     return `${head}
-      <p class="sub">${o.pr === 'S' ? 'Aziz Value is gross profit against its own history; the other models are shown, not counted' : o.pr === 'E' ? `Aziz Value is the plain average of its ${o.u} through-cycle ${plural(o.u, 'model')} (rule E: 10-year average earnings, 10-year average margin, its own P/S); the rest are shown, not counted` : `Aziz Value is the average of ${o.nf} ${plural(o.nf, 'family', 'families')} of valuation models; ${o.u} ${plural(o.u, 'model counts', 'models count')} for this stock`}</p>
+      <p class="sub">${ruled(o, 'S') ? 'Aziz Value is gross profit against its own history; the other models are shown, not counted' : ruled(o, 'E') ? `Aziz Value is the plain average of its ${o.u} through-cycle ${plural(o.u, 'model')} (rule E: 10-year average earnings, 10-year average margin, its own P/S); the rest are shown, not counted` : `Aziz Value is the average of ${o.nf} ${plural(o.nf, 'approach', 'approaches')} of valuation models; ${o.u} ${plural(o.u, 'model counts', 'models count')} for this stock`}</p>
       <svg class="gauge" role="img" aria-label="Price against Aziz Value"></svg>
-      <div class="tiles">${tilesHtml([[money(o, o.c), from], [`${o.u}`, `valuation ${plural(o.u, 'model counts', 'models count')} for it`], [`${o.nf} of ${FAM.length}`, `model families give it a value`]])}</div>
+      <div class="tiles">${tilesHtml([[money(o, o.c), from], [`${o.u}`, `valuation ${plural(o.u, 'model counts', 'models count')} for it`], [`${o.nf} of ${FAM.length}`, `valuation approaches give it a value`]])}</div>
       <div class="src">${o.p ? 'Profitable over the last 12 months' : o.p === false ? 'Not yet profitable over the last 12 months' : 'Its profit is not reported'}.</div>${open}`
   }
   // one line from zero: the price as the focus dot, the Aziz Value as the dashed benchmark, the gap between them drawn
@@ -822,12 +844,14 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     const items = rowsNow(), n = items.length, ranked = items.filter((o) => o.g != null).length, k = view.sig.length
     $('tableTitle').textContent = k ? (n ? `${n} ${plural(n, 'stock meets', 'stocks meet')} the ${k === 1 ? 'ticked signal' : `${k} ticked signals`}` : `No stock meets the ${k === 1 ? 'ticked signal' : `${k} ticked signals`}`)
       : n ? `${n} ${scopeWord()} listed, ${ranked} of them with a ranked Aziz Value` : `No ${scopeWord()} match the search and the filters`
-    $('rows').innerHTML = items.slice(0, view.shown).map((o) => rowHtml(o)).join('')
+    $('rows').innerHTML = items.slice(0, view.shown).map((o) => (EDIT ? `<div class="roww">${rowHtml(o)}${actsHtml(o)}</div>` : rowHtml(o))).join('')
     const shN = (cs) => scope().filter((o) => cs.includes(o.sh ?? '-')).length // what the Shariah box leaves out, by verdict
     $('rowsCap').textContent = (items.length ? `Showing ${Math.min(view.shown, items.length)} of ${items.length}. Each row: price → Aziz Value, and how far the price is below or above it.` : 'No stock matches. Clear the search or pick another filter.')
       + (view.sig.includes('sh') ? ` Shariah verdicts of all ${scope().length} ${scopeWord()}: ${shN('pm')} compliant, ${shN('x')} not compliant, ${shN('u')} cannot be judged, ${shN('-')} with no verdict.` : '')
     $('more').hidden = items.length <= view.shown
     const gone = view.fav ? [] : GONE.filter((o) => o.m === view.market)
+    const mine = EDIT ? ALL.filter((o) => o.del && (view.fav ? o.fav : o.m === view.market)) : []
+    $('delCap').innerHTML = mine.length ? `Deleted from my list: ${mine.map((o) => `<button type="button" class="restore" data-restore="${esc(o.sym)}" aria-label="Put $${esc(o.s)} back on my list">$${esc(o.s)}</button>`).join(' · ')}. Tap one to put it back.` : ''
     $('goneCap').innerHTML = gone.length ? `No longer traded, kept to say what happened: ${gone.map((o) => `<a href="#s-${slug(o)}">$${esc(o.s)}</a> (${esc(o.note.replace(/^No longer trades[^:]*: /, ''))})`).join(' · ')}.` : ''
   }
   const seg = (id, key) => {
@@ -838,6 +862,25 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   $('search').addEventListener('input', (e) => { view.q = e.target.value; view.shown = 50; drawRows() })
   $('sort').addEventListener('change', (e) => { view.sort = e.target.value; drawRows() })
   $('more').addEventListener('click', () => { view.shown += 50; drawRows() })
+  // beside each stock: add to or remove from favourites, delete from my list (saved to site/edits; undone on a failed save)
+  const actsHtml = (o) => `<span class="acts"><button type="button" class="act" data-act="fav" data-sym="${esc(o.sym)}" aria-pressed="${!!o.fav}" aria-label="${o.fav ? 'Remove' : 'Add'} $${esc(o.s)} ${o.fav ? 'from' : 'to'} favourites" title="${o.fav ? 'Remove from favourites' : 'Add to favourites'}">${o.fav ? '★' : '☆'}</button><button type="button" class="act" data-act="del" data-sym="${esc(o.sym)}" aria-label="Delete $${esc(o.s)} from my list" title="Delete from my list">✕</button></span>`
+  async function edit(sym, change, said) {
+    const o = BY.get(sym); if (!o || !EDIT) return
+    const was = { fav: o.fav, del: !!o.del }, before = EDIT.get(sym), cur = { ...(before ?? {}) }
+    const put = (x) => { o.fav = x.fav; if (x.del) o.del = true; else delete o.del }
+    if ('fav' in change) cur.fav = change.fav
+    if (change.del) cur.del = true; else if ('del' in change) delete cur.del
+    EDIT.set(sym, cur); put({ fav: cur.fav ?? o.fav, del: !!cur.del }); drawList()
+    try { await STORE.save([...EDIT].map(([s, e]) => ({ s, ...e }))); $('editMsg').textContent = said }
+    catch (e) { put(was); before ? EDIT.set(sym, before) : EDIT.delete(sym); drawList(); $('editMsg').textContent = `Could not save that change, so nothing changed: ${e.message}` }
+  }
+  $('rows').addEventListener('click', (e) => {
+    const b = e.target.closest('button.act'); if (!b) return
+    e.preventDefault(); const o = BY.get(b.dataset.sym); if (!o) return
+    if (b.dataset.act === 'fav') edit(o.sym, { fav: !o.fav }, `$${o.s} ${o.fav ? 'removed from' : 'added to'} favourites.`)
+    else if (confirm(`Delete $${o.s} from your list? You can put it back from under the list.`)) edit(o.sym, { del: true }, `$${o.s} deleted from your list.`)
+  })
+  $('delCap').addEventListener('click', (e) => { const b = e.target.closest('button.restore'); if (b) { const o = BY.get(b.dataset.restore); if (o) edit(o.sym, { del: false }, `$${o.s} is back on your list.`) } })
 
   function drawList() {
     $('tabAll').setAttribute('aria-current', view.fav ? 'false' : 'page'); $('tabFav').setAttribute('aria-current', view.fav ? 'page' : 'false')
@@ -954,6 +997,8 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     // a stock that moved its listing between exchanges (scripts/site/delisted.js R10): one line under the card; it keeps its value
     $('mvLine').hidden = !o.mv
     if (o.mv) $('mvLine').innerHTML = `${esc(o.mv.line)}${o.mv.src?.url ? ` <a href="${esc(o.mv.src.url)}" target="_blank" rel="noopener">Read the filing</a>.` : ''}`
+    const whys = [...(o.fb ?? []).map((f) => `<b>${f.k === 'V1' ? 'Far from its price' : f.k === 'V2' ? 'Why the general method' : f.k === 'V3' ? 'Why on its sales alone' : 'Why its industry'}.</b> ${esc(f.line)}.`)].filter(Boolean)
+    $('whyLine').hidden = !whys.length; $('whyLine').innerHTML = whys.map((x) => `<p>${x}</p>`).join('')
     $('shot').hidden = o.g == null
     $('shot').disabled = true // until its models are loaded, which the image lists
     for (const id of ['modelsCap', 'modelsTiles', 'models', 'modelsSrc', 'sigTitle', 'sigTiles', 'sigList', 'shTitle', 'shSub', 'shWhy', 'shRows', 'shCalc', 'shSrc', 'shNotes', 'debtTitle', 'debtSub', 'debtTiles', 'debtSrc', 'stEye', 'stTitle', 'stSub', 'stTiles', 'stCds', 'stSrc', 'tgTitle', 'tgSub', 'tgTiles', 'tgTable', 'tgSrc', 'ctTitle', 'ctSub', 'ctTiles', 'ctPeers', 'ctSrc', 'trTitle', 'trSub', 'trTiles', 'trSrc', 'lyTitle', 'lySub', 'lyDisc', 'lyTiles', 'lyPeers', 'lySrc', 'paceBox', 'valTitle', 'valSub', 'valTiles', 'zbar', 'valCap', 'valTable', 'dyTitle', 'dySub', 'dyTiles', 'dySrc', 'bbTitle', 'bbSub', 'bbTiles', 'bbCap', 'keysTitle', 'keys', 'yearsTitle', 'yearsSub', 'yearsTiles', 'yearsCap']) $(id).innerHTML = ''
@@ -1030,10 +1075,10 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       svg.innerHTML = s + words
     }
     const nOff = d.models.length - n
-    $('modelsTiles').innerHTML = tilesHtml([o.az > 0 ? [money(o, o.az), o.pr === 'L' ? `Early valuation: the plain mean of its ${n} counted ${plural(n, 'leg')} against listed peers (rule L), not ranked` : o.pr === 'S' ? 'Aziz Value: gross profit against its own history, the one counted model for a semiconductor maker' : o.pr === 'E' ? `Aziz Value: the plain average of its ${n} counted through-cycle ${plural(n, 'model')} (rule E)` : `Aziz Value: the average of ${d.fams.length} ${plural(d.fams.length, 'family', 'families')}, from the ${n} counted ${plural(n, 'model')}`] : null,
+    $('modelsTiles').innerHTML = tilesHtml([o.az > 0 ? [money(o, o.az), o.pr === 'L' ? `Early valuation: the plain mean of its ${n} counted ${plural(n, 'leg')} against listed peers (rule L), not ranked` : ruled(o, 'S') ? 'Aziz Value: gross profit against its own history, the one counted model for a semiconductor maker' : ruled(o, 'E') ? `Aziz Value: the plain average of its ${n} counted through-cycle ${plural(n, 'model')} (rule E)` : `Aziz Value: the average of ${d.fams.length} ${plural(d.fams.length, 'approach', 'approaches')}, from the ${n} counted ${plural(n, 'model')}`] : null,
       n > 1 ? [`${money(o, used.at(-1).v)} to ${money(o, used[0].v)}`, 'from the lowest counted model to the highest'] : n ? [money(o, used[0].v), 'the only counted model'] : null,
       [`${nOff} of ${d.models.length}`, `${plural(nOff, 'model is', 'models are')} not counted; each says why in the table`]])
-    $('models').innerHTML = FAM.map(([k, name]) => { const f = d.fams.find((x) => x.k === k); return `<div class="fam"><b>${name}</b><span>${f ? (o.pr === 'E' ? `${f.n} counted model${f.n === 1 ? '' : 's'}; rule E averages the models, not the families` : `${money(o, f.v)} from ${f.n} model${f.n === 1 ? '' : 's'}`) : 'no model of this family counts for it'}</span></div>` +
+    $('models').innerHTML = FAM.map(([k, name]) => { const f = d.fams.find((x) => x.k === k); return `<div class="fam"><b>${name}</b><span>${f ? (ruled(o, 'E') ? `${f.n} counted model${f.n === 1 ? '' : 's'}; rule E averages the models, not the approaches` : `${money(o, f.v)} from ${f.n} model${f.n === 1 ? '' : 's'}`) : 'no model of this approach counts for it'}</span></div>` +
       d.models.map((m) => (m.fam !== k ? '' : `<div class="model${m.used ? '' : ' off'}"><b>${esc(m.name)}</b>${m.v == null ? '<span></span><span></span>' : `<span class="mv${m.used && priced && m.v >= o.c ? ' hi' : ''}">${money(o, m.v)}</span><span class="st">${m.used ? 'counted' : 'not counted'}</span>`}${m.why ? `<div class="mwhy">${esc(m.why)}</div>` : ''}</div>`)).join('') }).join('')
     $('modelsSrc').textContent = `${priced ? `Orange: the model's value is at or above today's price${o.at ? ` (${day(o.at)})` : ''}; grey: below it. ` : ''}${d.blend ? `The stocks page's weighted method gets ${money(o, d.blend)}.` : ''}${stmtSrc(d.src)}`
   }
@@ -1097,13 +1142,14 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       <p class="sub">On today's ${fig} of the last 12 months, if they stay as they are: a multiple times today's figure. It says nothing about when, or whether, the price gets there.</p>
       <div class="ztable">${tg.map((t) => `<div class="zc${t.k === 'mid' ? ' on' : ''}"><b>${TGT[t.k]}</b><span>${money(o, t.p)} · ${chg(t.c)}</span><em>${v.name} ${times(t.m)}</em></div>`).join('')}</div>`
     // the chart: the multiple in grey, today as the one accent mark, its middle value dashed, the zone it is in tinted
-    const W = box(svg, innerWidth < 700 ? 250 : 300), H = svg.clientHeight, small = W < 560, L = 40, R = small ? 104 : 160, T0 = 12, B = H - 26
+    const W = box(svg, innerWidth < 700 ? 250 : 300), H = svg.clientHeight, small = W < 560, L = 40, R = small ? 104 : 160, T0 = 22, B = H - 26
     const sorted = v.points.map((p) => p[1]).sort((a, b) => a - b), hi = Math.max(sorted[Math.floor((n - 1) * 0.98)], v.now, v.median) * 1.06
     const m0 = idxOf(first), m1 = Math.max(idxOf(v.points[n - 1][0]), o.at ? idxOf(o.at.slice(0, 7)) : 0)
     const X = (m) => L + (W - L - R) * (m - m0) / Math.max(1, m1 - m0), Y = (x) => T0 + (B - T0) * (hi - Math.min(hi, x)) / hi
     const edges = [0, ...v.bands, hi], top = Y(edges[v.zone + 1]), bot = Y(edges[v.zone]), step = nice(hi / 2)
-    const per = o.c / v.now, top3 = v.points.reduce((b, p) => (p[1] > b.m ? { m: p[1], at: p[0] } : b), { m: -1 }), low3 = v.points.reduce((b, p) => (p[1] < b.m ? { m: p[1], at: p[0] } : b), { m: Infinity })
-    const hiLo = [top3, low3].map((p) => `<line x1="${f1(X(idxOf(p.at)))}" x2="${W - R}" y1="${f1(Y(Math.min(hi, p.m)))}" y2="${f1(Y(Math.min(hi, p.m)))}" stroke="${C.ctx}" stroke-dasharray="2 4"/><circle cx="${f1(X(idxOf(p.at)))}" cy="${f1(Y(Math.min(hi, p.m)))}" r="3" fill="${C.ctx}"/>`).join('')
+    const per = o.c / v.now, top3 = v.hl?.hi ?? v.points.reduce((b, p) => (p[1] > b.m ? { m: p[1], at: p[0] } : b), { m: -1 }), low3 = v.hl?.lo ?? v.points.reduce((b, p) => (p[1] < b.m ? { m: p[1], at: p[0] } : b), { m: Infinity })
+    // its highest and lowest month, named at the right; one from trough earnings is dated, not priced on today's figure (zones.js hiLo)
+    const hlLab = (p, w) => [`Its ${w} ${times(p.m)}`, p.trough ? (small ? `${mon(p.at).slice(0, 3)} ’${p.at.slice(2, 4)} trough` : `${mon(p.at)}, a trough`) : `= ${mR(o, p.m * per)} today`]
     let lines = '', seg = []
     const flush = () => { if (seg.length > 1) lines += `<path d="${P(seg)}" fill="none" stroke="${C.ctx}" stroke-width="1.6" stroke-linejoin="round"/>`; else if (seg.length) lines += `<circle cx="${f1(seg[0][0])}" cy="${f1(seg[0][1])}" r="1.6" fill="${C.ctx}"/>`; seg = [] }
     v.points.forEach((p, i) => { if (i && idxOf(p[0]) - idxOf(v.points[i - 1][0]) > 1) flush(); seg.push([X(idxOf(p[0])), Y(p[1])]) }); flush() // broken where months are missing (a loss, or a multiple too large to mean anything)
@@ -1113,8 +1159,8 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       ${T(L + 8, Math.min(B - 5, Math.max(T0 + 12, top + 16)), 'zone halo', `${ZONES[v.zone]}: ${range(v.zone, (p, m) => times(m))}`)}
       <line class="cross" y1="${T0}" y2="${B}" stroke="${C.bench}" visibility="hidden"/><circle class="hov" r="4" fill="${C.ink}" visibility="hidden"/>
       <circle cx="${f1(X(m1))}" cy="${f1(Y(v.now))}" r="5.5" fill="${C.acc}"/>
-      ${hiLo}${endLabels(W - R + 10, [{ y: Y(v.now), cls: 'focus', lines: [`Today ${times(v.now)}`] }, { y: Y(v.median), cls: 'bench', lines: [`${small ? 'Middle' : 'Middle value'} ${times(v.median)}`] }, { y: Y(Math.min(hi, top3.m)), cls: 'ctxl', lines: [`Its high ${times(top3.m)}`, `= ${mR(o, top3.m * per)} today`] }, { y: Y(low3.m), cls: 'ctxl', lines: [`Its low ${times(low3.m)}`, `= ${mR(o, low3.m * per)} today`] }], T0, B)}${yearTicks(m0, m1, (m) => X(m), W - L - R, H - 6)}`
-    $('valCap').textContent = `${pv ? `The shaded band is its usual range in dollars each month: it moves with its ${fig}. The dashed step is the move since the last month-end. ` : `The dotted lines carry its highest and lowest ${v.name} to the right, with the price each would mean on today's ${fig}. `}Each zone holds a fifth of its months: the lowest fifth is the accumulation side, the highest the selling side. The prices in the table are what each zone means on today's ${fig}. ${sorted[n - 1] > hi ? `Months above ${times(hi)} are drawn at the top edge of the chart. ` : ''}${v.fwd ? `On analysts' forecast for the fiscal year in progress${v.fwdEnd ? ` (it ends ${mon(v.fwdEnd)})` : ''} its ${v.name} would be ${times(v.fwd)}. Part of that year is already behind us, and no forecast is saved as it stood on past dates, so that number is not given a zone. ` : ''}${listNote(v.list, first)} A cheap zone says the price is low against its own past, not that the business is sound.${o.at ? ` Price from ${day(o.at)}.` : ''}`
+      ${endLabels(W - R + 10, [{ y: Y(v.now), cls: 'focus', lines: [`Today ${times(v.now)}`] }, { y: Y(v.median), cls: 'bench', lines: [`${small ? 'Middle' : 'Middle value'} ${times(v.median)}`] }, { y: Y(Math.min(hi, top3.m)), cls: 'ctxl', lines: hlLab(top3, 'high') }, { y: Y(low3.m), cls: 'ctxl', lines: hlLab(low3, 'low') }], T0, B)}${yearTicks(m0, m1, (m) => X(m), W - L - R, H - 6)}`
+    $('valCap').textContent = `${pv ? `The shaded band is its usual range in dollars each month: it moves with its ${fig}. The dashed step is the move since the last month-end. ` : `The dashed line is its middle value: half its months were above it, half below. At the right, its highest and lowest ${v.name}, each with the price it would mean on today's ${fig}${[top3, low3].some((p) => p.trough) ? `; a month whose ${fig} was under half its usual level (a trough) is dated instead, because a multiple of trough earnings says nothing about today's price` : ''}. `}Each zone holds a fifth of its months: the lowest fifth is the accumulation side, the highest the selling side. The prices in the table are what each zone means on today's ${fig}. ${sorted[n - 1] > hi ? `Months above ${times(hi)} are drawn at the top edge of the chart. ` : ''}${v.fwd ? `On analysts' forecast for the fiscal year in progress${v.fwdEnd ? ` (it ends ${mon(v.fwdEnd)})` : ''} its ${v.name} would be ${times(v.fwd)}. Part of that year is already behind us, and no forecast is saved as it stood on past dates, so that number is not given a zone. ` : ''}${listNote(v.list, first)} A cheap zone says the price is low against its own past, not that the business is sound.${o.at ? ` Price from ${day(o.at)}.` : ''}`
     // pointing at a month names it
     if (pv) { // the share price, with the prices its usual range gave each month (the band moves with the business's figure)
       const Wp = box(svg, innerWidth < 700 ? 250 : 300), Hp = svg.clientHeight, sm = Wp < 560, Lp = 52, Rp = sm ? 104 : 160, Bp = Hp - 26
@@ -1187,7 +1233,8 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   }
   const ORDER = ['int', 'sh', 'ret', 'g8', 'mom', 'steady', 'acc', 'dy', 'bb', 'sell', 'cyc', 'dd40', 'debt']
   const WARN = new Set(['sell', 'cyc', 'dd40', 'debt']) // the four that count against a stock when they apply
-  $('sigs').innerHTML = ORDER.map((k) => `<label><input type="checkbox" data-k="${k}"> ${SIG[k].name}</label>`).join('')
+  const LIST_SIGS = ['int', 'sh', 'acc', 'dy', 'bb', 'dd40'] // the list's filter (the owner's note of 2026-12-02); the stock page reads all of ORDER
+  $('sigs').innerHTML = LIST_SIGS.map((k) => `<label><input type="checkbox" data-k="${k}"> ${SIG[k].name}</label>`).join('')
   $('sigs').addEventListener('change', () => { view.sig = [...$('sigs').querySelectorAll('input:checked')].map((i) => i.dataset.k); view.shown = 50; drawSigWhy(); drawRows() })
   function drawSigWhy() { $('sigWhy').innerHTML = view.sig.length ? view.sig.map((k) => `<div><b>${SIG[k].name}.</b> ${esc(SIG[k].rule)}</div>`).join('') : 'Tick a signal to see only the stocks it applies to, each with its own numbers. Tick two and both must apply.' }
   drawSigWhy()
@@ -1581,11 +1628,12 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     $('scPanel').hidden = !p
     if (!p) return
     const m = p.months, cfo = p.cfo12, n = (x) => Math.round(x).toLocaleString('en-US')
-    $('scEye').textContent = o.note ?? ''
+    $('scEye').textContent = o.note ?? `Cash and runway: its ${SC_ON[p.rule]} is not priced by its filings`
     $('scTitle').textContent = m != null ? `${S} has ${m >= 60 ? `${n(m / 12)} years` : `${n(m)} ${plural(Math.round(m), 'month')}`} of cash at its last 12 months' burn`
       : p.cashPS == null ? `${S} is valued on its ${SC_ON[p.rule]}, and its cash is not read from its filings`
         : !p.burning && cfo ? `${S} is not burning cash: its operations brought in ${usd(cfo.v)} over the 12 months to ${on(cfo)}` : `${S} holds ${money(o, p.cashPS)} a share in cash and short-term investments`
-    $('scSub').textContent = `${S} is ${p.who}, so it is valued on its ${SC_ON[p.rule]}, which its filings do not price: it has no Aziz Value and is not ranked. What the filings do show is the cash it holds and how long that lasts.`
+    $('scSub').textContent = fbK(o) === 'V3' ? `${S} is ${p.who}: its ${SC_ON[p.rule]} is not priced by its filings, so its Aziz Value counts its sales alone (rule V3). What the filings also show is the cash it holds and how long that lasts.`
+      : `${S} is ${p.who}, so it is valued on its ${SC_ON[p.rule]}, which its filings do not price: it has no Aziz Value and is not ranked. What the filings do show is the cash it holds and how long that lasts.`
     const sh = p.shares?.v ? `${(p.shares.v / 1e6).toFixed(1)}M shares` : 'its shares'
     $('scTiles').innerHTML = tilesHtml([
       p.cashPS != null ? [money(o, p.cashPS), `cash and short-term investments a share: ${usd(p.cash.v)} at ${on(p.cash)} over ${sh}`] : [null, 'Cash and short-term investments: not read from its filings'],
@@ -1809,7 +1857,7 @@ function pace(months, closes, cpi) {
     const prev = b.episodes.filter((d) => d < b.p.at(-22)?.[0]), lastPrev = prev.at(-1)
     const sub = b.sc ? `StockCharts' own figure ($RHCOMPQ), not ours: the Nasdaq's new 52-week highs as a percent of its new highs and new lows, as StockCharts counts them, each trading day since ${esc(longDay(b.from))}.`
       : `New 52-week highs ÷ (new highs + new lows) among Nasdaq stocks, each trading day since ${esc(longDay(b.from))}. On ${esc(day(b.to))}: ${b.h} new highs, ${b.l} new lows.`
-    const src = b.sc ? `Source: StockCharts, Nasdaq Record High Percent ($RHCOMPQ, end of day). The value is StockCharts' own figure${b.headerAt ? `, read from its chart's header on ${esc(longDay(b.headerAt))}` : ''}; a day not read exactly is digitized from its one-year chart image. The ${b.line} line is the owner's reading from his post of 22 Nov 2026 ("under 20 = heavy selling"). Before StockCharts was read every day this panel drew a rebuild from TradingView's counts, which count differently (on 20 Nov 2026 they gave 1.29 where StockCharts read 2.88), so the two are not joined. A low reading says sellers dominate; it does not say when they stop.`
+    const src = b.sc ? `Source: StockCharts, Nasdaq Record High Percent ($RHCOMPQ, end of day). The value is StockCharts' own figure${b.headerAt ? `, read from its chart's header on ${esc(longDay(b.headerAt))}` : ''}. Each day is read in the owner's browser as numbers only, no image: from StockCharts' header, or for a missed day by pointing at that day on its chart, and tied to the day before by exact arithmetic (StockCharts revises each day once, at the next day's update, and its 20-day average follows only the revised figure). The ${b.line} line is the owner's reading from his post of 22 Nov 2026 ("under 20 = heavy selling"). Before StockCharts was read every day this panel drew a rebuild from TradingView's counts, which count differently (on 20 Nov 2026 they gave 1.29 where StockCharts read 2.88), so the two are not joined. A low reading says sellers dominate; it does not say when they stop.`
       : `Source: ${esc(b.src)}, fetched ${esc(b.fetched)}. The ${b.line} line is the owner's reading from his post of 22 Nov 2026 ("under 20 = heavy selling"). That post read StockCharts' Nasdaq Record High Percent ($RHCOMPQ), which counts differently: on 20 Nov 2026 it read 2.88 where these counts give 1.29. A low reading says sellers dominate; it does not say when they stop.`
     el.innerHTML = `<h2 class="claim">${esc(title)}</h2><p class="sub">${sub}</p>
       <div class="seg" id="brSeg" role="group" aria-label="How far back"><button type="button" data-v="y1" aria-pressed="${brSpan === 'y1'}">Last 12 months</button><button type="button" data-v="all" aria-pressed="${brSpan === 'all'}">Since ${b.from.slice(0, 4)}</button></div>
@@ -1976,7 +2024,7 @@ function pace(months, closes, cpi) {
   }
   // ---- the index zones, tested on past years (plan B1; scripts/site/zones-index.js, PROTOCOL-INDEX-ZONES.md). Each month's
   // boxes come from the months before it only. Accumulation takes the accent (the site's below-value side); risk is grey.
-  let izKey = null
+  let izKey = null, izSpan = 'y25' // the chart's years: the last 25 (the default, readable on a phone) or all
   function drawIz() {
     const el = $('izBox'), z = SNAP.izones
     $('izPanel').hidden = !z
@@ -2000,31 +2048,38 @@ function pace(months, closes, cpi) {
     el.innerHTML = `<h2 class="claim">${esc(title)}</h2>
       <p class="sub">Accumulation: at least 20% under its inflation-adjusted peak and at or under its 10-year growth path (deep: 40% under the peak and 20% under the path). Risk: within 5% of that peak and at least 25% over the path (high risk: 50% over). Each month's boxes are built from the months before it only, as they stood at the time.</p>
       ${seg}
-      <svg class="chart" role="img" aria-label="The ${esc(g.name)}'s monthly close since ${esc(mon(g.from))} on a log scale, with the accumulation and risk boxes of each month and each entry into accumulation numbered"></svg>
+      <svg class="chart" role="img" aria-label="The ${esc(g.name)}'s monthly close since ${esc(mon(g.from))} on a log scale, with its accumulation line and its risk line as each month had them, and each entry into ${ZN[focus.k]} marked"></svg>
+      <p class="src izkey">Black: the ${esc(g.name)} at each month-end (log scale). Orange line: the top of its accumulation zone, as each month had it; grey dashes: the bottom of its risk zone. ${focus === A ? 'Orange dots' : 'Black dots'}: the months it entered ${ZN[focus.k]}, all ${focus.at.length} listed below the table.</p>
+      <div class="seg" id="izSpan" role="group" aria-label="How many years"><button type="button" data-v="y25" aria-pressed="${izSpan === 'y25'}">Last 25 years</button><button type="button" data-v="all" aria-pressed="${izSpan === 'all'}">All years</button></div>
       <div class="tiles">${tilesHtml([tile(A, 36), tile(Rk, 36), [vz.works === 'works' ? 'Works' : vz.works === 'mixed' ? 'Mixed' : 'Does not work', `the ${vname} zone, by the test written before the run: better than a random month at 12 and 36 months in at least 2 of the ${vz.of} indexes (here ${vz.both})`]])}</div>
       <div class="ptable"><div class="th">Zone</div><div class="th">Times entered</div><div class="th">12 months later: median, range</div><div class="th">36 months later: median, range</div><div class="th">Against a random month (12 / 36)</div>
         ${g.table.map((t) => { const me = t.now ? ' class="me"' : ''; return `<div${me}>${cap(ZN[t.k])}${t.now ? ' (now)' : ''}</div><div>${t.n}</div><div>${cell(t.h12, t)}</div><div>${cell(t.h36, t)}</div><div>${word[t.h12.read]} / ${word[t.h36.read]}</div>` }).join('')}
         <div>Any month</div><div>${n} months</div><div>${A.h12.base == null ? 'not yet' : full(A.h12.base)}</div><div>${A.h36.base == null ? 'not yet' : full(A.h36.base)}</div><div>the benchmark</div></div>
-      <details class="more"><summary>The ${focus.at.length} ${plural(focus.at.length, 'entry', 'entries')} into ${ZN[focus.k]}, numbered as on the chart</summary><p class="sub" style="margin-top:8px">${focus.at.map((m, j) => `${j + 1}. ${mon(m)}`).join(' · ') || 'None yet.'}</p></details>
+      <details class="more"><summary>The ${focus.at.length} ${plural(focus.at.length, 'entry', 'entries')} into ${ZN[focus.k]}, the dots on the chart</summary><p class="sub" style="margin-top:8px">${focus.at.map((m) => mon(m)).join(' · ') || 'None yet.'}</p></details>
       <div class="src">"Entered": a month whose close is inside the box built for it, when the month before closed outside. Changes are of the price index (no dividends), from that month's close. "Against a random month": ${z.draws.toLocaleString('en-US')} random draws of as many months from the same years; "better" when at most ${Math.round(100 * z.pMax)}% of them did as well (accumulation: higher, risk: lower), "too few" under 3 entries with a result. The three indexes move together, so they are not three separate tests. Rules written down and committed before the first run on these prices (PROTOCOL-INDEX-ZONES.md). Prices: ${esc(g.src)}; consumer prices: ${esc(z.cpiSrc ?? '')}. Boxes from ${esc(mon(g.from))}; the last box is ${esc(mon(g.now.live))}'s, from the closes up to ${esc(mon(g.now.m))}. How the zones did in the past, not a forecast.</div>`
     el.querySelector('#izSeg').onclick = izClick
+    el.querySelector('#izSpan').onclick = (e) => { const v = e.target.closest('button')?.dataset.v; if (v && v !== izSpan) { izSpan = v; drawIz() } }
     const svg = el.querySelector('svg'), W = box(svg, innerWidth < 700 ? 280 : 360), H = svg.clientHeight, small = W < 560, L = 50, R = small ? 96 : 120, T0 = 10, B = H - 26
-    const m0 = idxOf(g.from), X = (i) => L + (W - L - R) * i / (n + 1) // month i spans X(i) to X(i + 1); its close sits at X(i + 1)
-    const lc = g.c.map(Math.log), lo = Math.min(...lc) - 0.25, hi = Math.max(...lc) + 0.25, Y = (v) => T0 + (B - T0) * (hi - Math.log(v)) / (hi - lo), cl = (y) => Math.max(T0, Math.min(B, y))
-    const band = (edge, toTop) => { const top = []; edge.forEach((e, i) => { if (e != null) { const y = cl(Y(e)); top.push([X(i), y], [X(i + 1), y]) } }); return top.length ? `M${f1(top[0][0])} ${toTop ? T0 : B}${P(top).replace(/^M/, 'L')}L${f1(top.at(-1)[0])} ${toTop ? T0 : B}Z` : '' }
-    let s = `<path d="${band(g.b.acc)}" fill="${C.acc}" fill-opacity="0.13"/><path d="${band(g.b.deep)}" fill="${C.acc}" fill-opacity="0.22"/><path d="${band(g.b.risk, true)}" fill="${C.ctx}" fill-opacity="0.22"/><path d="${band(g.b.high, true)}" fill="${C.ctx}" fill-opacity="0.32"/>`
-    const tk = [1, 10, 100, 1000, 10000, 100000].filter((v) => Y(v) > T0 + 8 && Y(v) < B - 4)
+    const i0 = izSpan === 'y25' ? Math.max(0, n - 300) : 0, m0 = idxOf(g.from) + i0, X = (i) => L + (W - L - R) * (i - i0) / (n + 1 - i0) // month i spans X(i) to X(i + 1); its close sits at X(i + 1)
+    // POST-HOC 2026-12-06 (the owner's note C3.6, "not clear at all"; five-c-charts): the zones are two thin lines, not two
+    // filled areas: the accumulation line in the accent, the risk line a grey dash; the index in ink; the entries into the
+    // zone the claim is about are small dots, unnumbered (their months are listed under the table); today is the one end mark.
+    const cw = g.c.slice(i0), aw = g.b.acc.slice(i0), rw = g.b.risk.slice(i0), shown = focus.at.filter((m) => idxOf(m) - idxOf(g.from) >= i0)
+    const lc = cw.map(Math.log), lo = Math.min(...lc, ...aw.filter((x) => x > 0).map(Math.log)) - 0.08, hi = Math.max(...lc, ...rw.filter((x) => x > 0).map(Math.log)) + 0.08
+    const Y = (v) => T0 + (B - T0) * (hi - Math.log(v)) / (hi - lo)
+    const edge = (e) => { let d = '', on = false; e.forEach((v, i) => { if (i >= i0 && v > 0) { d += `${on ? 'L' : 'M'}${f1(X(i + 0.5))} ${f1(Y(v))}`; on = true } else on = false }); return d }
+    let s = ''
+    const tk = [1, 10, 100, 1000, 10000, 100000, 2, 20, 200, 2000, 20000, 5, 50, 500, 5000, 50000].filter((v) => Y(v) > T0 + 8 && Y(v) < B - 4).sort((a, b) => a - b).filter((v, j, a) => a.length < 4 || /^1/.test(String(v)))
     for (const v of (tk.length > 3 ? tk.filter((_, j) => j % 2 === (tk.length - 1) % 2) : tk)) s += T(L - 8, Y(v) + 4, 'ax', v.toLocaleString('en-US'), 'end')
-    s += yearTicks(m0, m0 + n, (m) => X(m - m0), W - L - R, H - 6)
-    s += `<line x1="${f1(X(n))}" x2="${f1(X(n))}" y1="${T0}" y2="${B}" stroke="${C.bench}" stroke-dasharray="3 4"/>` // the month in progress: its boxes are today's
-    s += `<path d="${P(g.c.map((c, i) => [X(i + 1), Y(c)]))}" fill="none" stroke="${C.ink}" stroke-width="1.6" stroke-linejoin="round"/>`
-    const at = (m) => idxOf(m) - m0
-    for (const m of (focus === A ? Rk : A).at) { const i = at(m); s += `<circle cx="${f1(X(i + 1))}" cy="${f1(Y(g.c[i]))}" r="3" fill="none" stroke="${C.bench}" stroke-width="1.2"/>` }
-    focus.at.forEach((m, j) => { const i = at(m), x = X(i + 1), y = Y(g.c[i]); s += `<circle cx="${f1(x)}" cy="${f1(y)}" r="4.5" fill="${C.acc}"/>` + T(x, y + 17, 'zone halo', j + 1, 'middle') })
-    s += `<circle cx="${f1(X(n))}" cy="${f1(Y(g.now.c))}" r="4" fill="${C.ink}"/>`
+    s += yearTicks(m0, m0 - i0 + n, (m) => X(m - m0 + i0), W - L - R, H - 6)
+    s += `<path d="${edge(g.b.risk)}" fill="none" stroke="${C.bench}" stroke-width="1.2" stroke-dasharray="5 4"/><path d="${edge(g.b.acc)}" fill="none" stroke="${C.acc}" stroke-width="1.5"/>`
+    s += `<path d="${P(cw.map((c, i) => [X(i0 + i + 1), Y(c)]))}" fill="none" stroke="${C.ink}" stroke-width="1.6" stroke-linejoin="round"/>`
+    const at = (m) => idxOf(m) - idxOf(g.from)
+    shown.forEach((m) => { const i = at(m); s += `<circle cx="${f1(X(i + 1))}" cy="${f1(Y(g.c[i]))}" r="3.2" fill="${focus === A ? C.acc : C.ink}" stroke="${C.card ?? '#F4EAD2'}" stroke-width="1"/>` })
+    s += `<circle cx="${f1(X(n))}" cy="${f1(Y(g.now.c))}" r="5" fill="${C.acc}"/>`
     const ends = [{ y: Y(g.now.c), cls: 'now', lines: [mon(g.now.m), lvl(g.now.c)] }]
-    if (Y(g.b.acc[last]) < B - 10) ends.push({ y: Math.max(Y(g.b.acc[last]) + 14, Y(g.now.c) + 34), cls: 'zone', lines: ['Accumulation', `under ${lvl(g.b.acc[last])}`] })
-    if (Y(g.b.risk[last]) > T0 + 10) ends.push({ y: Math.min(Y(g.b.risk[last]) - 20, Y(g.now.c) - 34), cls: 'ctxl', lines: ['Risk', `over ${lvl(g.b.risk[last])}`] })
+    if (g.b.risk[last] > 0) ends.push({ y: Y(g.b.risk[last]), cls: 'ctxl', lines: [small ? 'Risk over' : 'Risk zone over', lvl(g.b.risk[last])] })
+    if (g.b.acc[last] > 0) ends.push({ y: Y(g.b.acc[last]), cls: 'zone', lines: [small ? 'Accumulation' : 'Accumulation under', small ? `under ${lvl(g.b.acc[last])}` : lvl(g.b.acc[last])] })
     svg.innerHTML = s + endLabels(X(n + 1) + 8, ends, T0, B)
   }
   function izClick(e) { const v = e.target.closest('button')?.dataset.v; if (v && v !== izKey) { izKey = v; drawIz() } }
@@ -2153,10 +2208,10 @@ function pace(months, closes, cpi) {
     g.fillStyle = tone; g.beginPath(); g.arc(x(o.c), gy, 13, 0, 7); g.fill(); mid(`Price ${money(o, o.c)}`, o.c, gy + 62, 32, tone, 700)
     // the three numbers, then the families
     // rule E averages its counted models, not its families (review 2026-12-01, finding 8): its card lists those models
-    const fams = d?.fams ?? [], ty = gy + 190, byModel = o.pr === 'E'
+    const fams = d?.fams ?? [], ty = gy + 190, byModel = ruled(o, 'E')
     const rows = byModel ? (d?.models ?? []).filter((m) => m.used).map((m) => [m.name, m.v]) : fams.map((f) => [`${famName(f.k)} · ${f.n} ${plural(f.n, 'model')}`, f.v])
-    ;[[money(o, o.c), 'price'], [money(o, o.az), 'Aziz Value'], [`${o.u}`, byModel ? `${plural(o.u, 'model')} averaged (rule E)` : `${plural(o.u, 'model')} in ${fams.length} ${plural(fams.length, 'family', 'families')}`]].forEach(([n, t], i) => { const tx = M + i * (W - 2 * M) / 3; text(n, tx, ty, 50, C.ink, 700); text(t, tx, ty + 44, 25, C.mut, 400) })
-    if (rows.length) text(byModel ? 'The models it averages' : 'Value by family of models', M, ty + 128, 26, C.ink, 700)
+    ;[[money(o, o.c), 'price'], [money(o, o.az), 'Aziz Value'], [`${o.u}`, byModel ? `${plural(o.u, 'model')} averaged (rule E)` : `${plural(o.u, 'model')} in ${fams.length} ${plural(fams.length, 'approach', 'approaches')}`]].forEach(([n, t], i) => { const tx = M + i * (W - 2 * M) / 3; text(n, tx, ty, 50, C.ink, 700); text(t, tx, ty + 44, 25, C.mut, 400) })
+    if (rows.length) text(byModel ? 'The models it averages' : 'Value by valuation approach', M, ty + 128, 26, C.ink, 700)
     rows.forEach(([label, v], i) => { const fy = ty + 182 + i * 52; text(label, M, fy, 28, C.mut, 400); text(money(o, v), W - M, fy, 30, C.ink, 700, 'right'); g.fillStyle = C.axis; g.fillRect(M, fy + 14, W - 2 * M, 1.5) })
     text('Not advice', W - M, 1272, 26, C.axt, 500, 'right')
     if (withHandle) {

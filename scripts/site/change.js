@@ -71,6 +71,16 @@
 //          One general cloud entered on its note's "AI-Native Cloud" wording although the note describes
 //          infrastructure, core cloud services, inference, data and agents, and its revenue is not split by AI: the
 //          hand file now rejects it with that reason, so it stays on the normal models.
+//     POST-HOC 2026-12-06 (the owner approved cutting $RIOT's history at 2017-10, plan "C3"; rules a-e missed it: its medical
+//     sales were under c1's $20M floor, and a rename is not a sale):
+//     f. a change of business by rename: a former SEC name of the registrant under which it ran ANOTHER business, named
+//        in the hand file (`rename: { was, why, src }`: the former name, the company's own words for the change, and the
+//        filing they come from). The month is read from the SEC record, never typed: the month the next SEC name began
+//        (else the month after the former name ended). Every month, fiscal year and quarter before it is cut (as c: the
+//        statements before are the old business). A rename alone is not evidence of a new business (a company renames to
+//        a new brand without changing what it sells), so the judgement is a hand read, quoted; the date is the record's.
+//        A hand entry whose name is not among the SEC former names gives no change and says so.
+//     The run can redo only some stocks: `only=T1,T2` recomputes those and keeps every other row of the rows file.
 //   H2 What is cut: every month before the change month and every fiscal year (and quarter) ending before it, in the
 //     valuation panel (zones.js), the stocks page's own engine (compute.cjs runs it again on the cut history: its
 //     P/E, P/E on average earnings, P/S, EV/EBITDA, growth for PEG and DCF, 5-year average earnings), models.js
@@ -178,6 +188,17 @@ export function reverseMerger(sub, first, older = []) {
     if (was) return { kind: 'b', from: k.d.slice(0, 7), until: k.d.slice(0, 7), was: nice(was.name), src: `form ${k.f} filed ${k.d} (items ${k.it}; ${k.acc}); its SEC name "${was.name}" ended ${day(was.to)}` }
   }
   return null
+}
+
+/** Rule f: { kind: 'f', from, until, was, src } from the SEC former names and the hand read h = { was, why, src }; or
+ *  { none } when no former name matches h.was. */
+export function renamedBusiness(sub, h) {
+  const names = [...(sub?.formerNames ?? [])].filter((n) => n.to).sort((a, b) => (a.from < b.from ? -1 : 1))
+  const old = names.find((n) => stem(n.name).includes(stem(h.was)))
+  if (!old) return { none: `no former SEC name matches "${h.was}"` }
+  const next = names.find((n) => day(n.from) > day(old.to)), now = next?.name ?? sub.name
+  const from = next ? day(next.from).slice(0, 7) : im(mi(day(old.to).slice(0, 7)) + 1)
+  return { kind: 'f', from, until: from, was: nice(old.name), now: nice(now), src: `its SEC name "${old.name}" ended ${day(old.to)}${next ? ` and "${next.name}" began ${day(next.from)}` : ''}; ${h.why}${h.src ? ` (${h.src})` : ''}` }
 }
 
 /** The first month of trading after a suspension that holds `event` (YYYY-MM-DD) or ends within 12 months after it:
@@ -302,7 +323,7 @@ export function changeSentence(ch, name, atMs) {
   return `${was}${co} has traded as itself for ${n} months since ${mon(ch.from)}${ch.kind === 'b' ? ', after a reverse merger' : ''}: ${TOO}`
 }
 /** One short line for the valuation panel's source line when the history is long enough. */
-export const changeNote = (ch) => (!ch?.from ? '' : `Its history here starts in ${mon(ch.from)}, when its present business did (${({ a: 'it began trading as itself', b: `a reverse merger${ch.was ? ` into ${ch.was}` : ''}`, c: `the sale of most of the business${ch.was ? ` it was as ${ch.was}` : ''}`, d: 'AI and data-centre revenue first passed half of its sales', e: `it became ${/^[AEIOU]/.test(ch.coin ?? 'crypto') ? 'an' : 'a'} ${ch.coin ?? 'crypto'} treasury company` })[ch.kind]}).${ch.src ? ` From its SEC record: ${ch.src}.` : ''}`)
+export const changeNote = (ch) => (!ch?.from ? '' : `Its history here starts in ${mon(ch.from)}, when its present business did (${({ a: 'it began trading as itself', b: `a reverse merger${ch.was ? ` into ${ch.was}` : ''}`, c: `the sale of most of the business${ch.was ? ` it was as ${ch.was}` : ''}`, f: `it changed its business${ch.was ? ` from the one it ran as ${ch.was}` : ''}${ch.now ? ` and renamed itself ${ch.now}` : ''}`, d: 'AI and data-centre revenue first passed half of its sales', e: `it became ${/^[AEIOU]/.test(ch.coin ?? 'crypto') ? 'an' : 'a'} ${ch.coin ?? 'crypto'} treasury company` })[ch.kind]}).${ch.src ? ` From its SEC record: ${ch.src}.` : ''}`)
 
 const fyEndOf = (s, y) => { const last = s.hist?.at(-1)?.y; return (s.fyEnd ?? Date.UTC(last, 11, 31) / 1000) - (last - y) * 365.25 * 86400 }
 /** H2: the stock with every month, fiscal year and quarter before its change month taken out (unchanged without one). */
@@ -367,7 +388,8 @@ export function navOf(tr, prices, date, close) {
 
 // ======================================================================================== the run (network: sec.gov)
 async function main() {
-  const [file, dir, handFile, work = `${dir}/../change`] = process.argv.slice(2)
+  const args = process.argv.slice(2), onlyArg = args.find((x) => x.startsWith('only=')), only = onlyArg ? new Set(onlyArg.slice(5).split(',')) : null
+  const [file, dir, handFile, work = `${dir}/../change`] = args.filter((x) => x !== onlyArg)
   if (!file || !dir || !handFile) { console.error('usage: node scripts/site/change.js <computed.json> <export dir> <hand.json> [work dir]'); process.exit(1) }
   const { secGet, cacheKey } = await import('../sec/fetch.js'), { deSpac, SHELL } = await import('./listing.js'), { balanceAt } = await import('./debt.js')
   const S = join(dir, '..'), caches = [`${S}/secstmt/cache`, `${S}/sec`, `${S}/sec-facts`].filter(existsSync)
@@ -395,7 +417,7 @@ async function main() {
   }
   const ym = (t) => new Date(t * 1000).toISOString().slice(0, 10)
   const rows = {}, report = { changes: [], checked: [], ai: [], aiNo: [], tr: [], trNo: [], errors: [] }
-  const us = computed.stocks.filter((s) => s.market === 'us')
+  const us = computed.stocks.filter((s) => s.market === 'us' && (!only || only.has(s.sym.split(':')[1])))
   let k = 0
   for (const s of us) {
     k += 1
@@ -423,6 +445,8 @@ async function main() {
       // b
       const rm = reverseMerger(sub, first, older)
       if (rm) found.push(SHELL.test(rm.was ?? '') || /items [^)]*5\.06/.test(rm.src) ? { ...rm, kind: 'a', years: true } : rm) // POST-HOC b1
+      // f (POST-HOC 2026-12-06): a rename the hand file reads as a change of business
+      if (H.rename) { const f = renamedBusiness(sub, H.rename); if (f.none) signals.push(`hand rename: ${f.none}`); else found.push(f) }
       // c
       const events = []
       for (const n of (sub.formerNames ?? []).filter((n) => n.to && day(n.to) > first && stem(n.name) !== stem(sub.name))) { events.push({ d: day(n.to), how: `its SEC name "${n.name}" ended ${day(n.to)}`, sale: false, was: n.name }); signals.push(`former name ${n.name} to ${day(n.to)}`) }
@@ -498,7 +522,8 @@ async function main() {
     } catch (e) { report.errors.push(`${T}: ${e.message}`); if (/refused|did not answer/.test(e.message)) throw e }
   }
   mkdirSync(`${dir}/azchange`, { recursive: true })
-  writeFileSync(`${dir}/azchange/rows.json`, JSON.stringify({ at: Date.now(), rows }))
+  const kept = only && existsSync(`${dir}/azchange/rows.json`) ? Object.fromEntries(Object.entries(JSON.parse(readFileSync(`${dir}/azchange/rows.json`, 'utf8')).rows ?? {}).filter(([sym]) => !only.has(sym.split(':')[1]))) : {}
+  writeFileSync(`${dir}/azchange/rows.json`, JSON.stringify({ at: Date.now(), rows: { ...kept, ...rows } }))
   writeFileSync(`${work}/report.json`, JSON.stringify(report, null, 1))
   console.log(`${us.length} US stocks; ${net} SEC requests. Changes ${report.changes.length}; checked, no change ${report.checked.length}; AI profile ${report.ai.length}; not in it after a look ${report.aiNo.length}; treasury ${report.tr.length}; errors ${report.errors.length}`)
 }
