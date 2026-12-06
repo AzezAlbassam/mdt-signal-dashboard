@@ -1,5 +1,5 @@
 {
- "built": "2026-12-06T03:58:28.750Z",
+ "built": "2026-12-06T06:47:32.984Z",
  "source": "daily closes, split-adjusted, averaged over the company's own latest quarter: FMP historical-price-eod-light or TradingView 1D bars (per entry)",
  "prices": {
   "BA": {
@@ -3933,106 +3933,5 @@
    "asOf": "2026-12-06"
   }
  },
- "rejected": [
-  {
-   "t": "FICO",
-   "why": "average 1094.86 vs fund-report price 592.47"
-  },
-  {
-   "t": "TKR",
-   "why": "TradingView: quota"
-  },
-  {
-   "t": "RBA",
-   "why": "TradingView: quota"
-  },
-  {
-   "t": "MTZ",
-   "why": "TradingView: quota"
-  },
-  {
-   "t": "LAMR",
-   "why": "TradingView: quota"
-  },
-  {
-   "t": "HXL",
-   "why": "TradingView: quota"
-  },
-  {
-   "t": "SOLS",
-   "why": "TradingView: quota"
-  },
-  {
-   "t": "H",
-   "why": "TradingView: quota"
-  },
-  {
-   "t": "EQH",
-   "why": "TradingView: quota"
-  },
-  {
-   "t": "OPCH",
-   "why": "TradingView: quota"
-  },
-  {
-   "t": "ACM",
-   "why": "TradingView: quota"
-  },
-  {
-   "t": "SARO",
-   "why": "TradingView: quota"
-  },
-  {
-   "t": "HAE",
-   "why": "TradingView: quota"
-  },
-  {
-   "t": "EXP",
-   "why": "TradingView: quota"
-  },
-  {
-   "t": "HRB",
-   "why": "TradingView: quota"
-  },
-  {
-   "t": "G",
-   "why": "TradingView: quota"
-  },
-  {
-   "t": "ANF",
-   "why": "TradingView: quota"
-  },
-  {
-   "t": "FCN",
-   "why": "TradingView: quota"
-  },
-  {
-   "t": "FTAI",
-   "why": "TradingView: quota"
-  },
-  {
-   "t": "MUSA",
-   "why": "TradingView: quota"
-  },
-  {
-   "t": "JMKE",
-   "why": "TradingView: quota"
-  },
-  {
-   "t": "PRIM",
-   "why": "TradingView: quota"
-  },
-  {
-   "t": "PBF",
-   "why": "TradingView: quota"
-  },
-  {
-   "t": "DAR",
-   "why": "TradingView: quota"
-  },
-  {
-   "t": "LQDA",
-   "why": "TradingView: quota"
-  }
- ]
+ "rejected": []
 }
