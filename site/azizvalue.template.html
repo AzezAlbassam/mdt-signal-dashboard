@@ -660,6 +660,8 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       <div class="ztable" id="zbar"></div>
       <details class="whatif" id="valWhat"><summary>What if it goes back? The price at each edge of its history</summary><div id="valWhatBody"></div></details>
       <div class="src" id="valCap"></div>
+      <div id="gwBox"><h3 class="h3" id="gwTitle"></h3><p class="sub" id="gwSub"></p><div class="vtable" id="gwTable"></div><div class="src" id="gwSrc"></div></div>
+      <div id="rcBox"><h3 class="h3" id="rcTitle"></h3><p class="sub" id="rcSub"></p><div class="tiles" id="rcTiles"></div><div class="src" id="rcSrc"></div></div>
       <h3 class="h3">Which measure fits it?</h3>
       <div class="vtable" id="valTable"></div>
     </section>
@@ -1204,7 +1206,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       <p class="src">Typical miss: how far the value was from the share price a year later, for the middle stock-date of the test. ${k === 't' ? 'The talk and how each method is built: PROTOCOL-VALUATION-BACKTEST-ADDENDUM-1.md; its results: RESULTS-VALUATION-BACKTEST-ADDENDUM-1.md.' : 'The search and its results: PROTOCOL-VALUATION-BACKTEST-ADDENDUM-2.md and RESULTS-VALUATION-BACKTEST-ADDENDUM-2.md.'} Figures from the company's SEC filings as named; prices as of ${o.at ? day(o.at) : 'the last save'}. Not advice.</p>`
   }
   const paceSrc = (o) => `The scale is in equal steps of growth, so a doubling is the same height everywhere. The latest months use the last consumer-price level published. Consumer prices: ${SNAP.cpiSrc ?? 'no source saved'}${SNAP.marketAt ? `, fetched ${SNAP.marketAt}` : ''}. ${o.at ? `Price from ${day(o.at)}.` : ''}`
-  function drawDetail(o, d) { drawHub(o, d); drawCt(o, d); drawTr(o, d); drawSc(o, d); drawLy(o, d); drawModels(o, d); drawSig(o, d); drawDebt(o, d); drawStudy(o, d); drawTg(o, d); drawSh(o, d); paceBlock($('paceBox'), d.pace, `$${o.s}`, paceSrc(o)); drawVal(o, d); drawDy(o, d); drawBb(o, d); drawBp(o, d); drawKeys(o, d); drawYears(o, d) }
+  function drawDetail(o, d) { drawHub(o, d); drawCt(o, d); drawTr(o, d); drawSc(o, d); drawLy(o, d); drawModels(o, d); drawSig(o, d); drawDebt(o, d); drawStudy(o, d); drawTg(o, d); drawSh(o, d); paceBlock($('paceBox'), d.pace, `$${o.s}`, paceSrc(o)); drawVal(o, d); drawB8(o, d); drawDy(o, d); drawBb(o, d); drawBp(o, d); drawKeys(o, d); drawYears(o, d) }
 
   // ---- every model: the counted ones as bars against today's price, then all of them in a table, each with its value or its reason
   function drawModels(o, d) {
@@ -1261,6 +1263,33 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   const against = (r) => (Math.abs(r - 1) < 0.05 ? 'in line with' : Math.abs(r - 2) < 0.05 ? 'twice' : Math.abs(r - 0.5) < 0.0125 ? 'half' : r > 2 ? `${r.toFixed(1)} times` : `${pc0(r - 1)} ${r < 1 ? 'below' : 'above'}`)
   let valView = 'm' // the multiple by default; the share price on a tap
   $('valSeg').onclick = (e) => { const b = e.target.closest('button'); if (!b || b.dataset.v === valView) return; valView = b.dataset.v; for (const x of $('valSeg').children) x.setAttribute('aria-pressed', String(x.dataset.v === valView)); const o = BY.get(openSym); if (o && openDetail) drawVal(o, openDetail) }
+  // plan B8 (scripts/site/recession.js): the business's growth beside its zones (G1-G4), and its 2008-2009 record with a
+  // recession buy price (RC1-RC8). Text and numbers only: one claim each, computed from the data; no chart.
+  function drawB8(o, d) {
+    const S = `$${o.s}`, g = d.gw, r = d.rc, v = d.val, z = v && !v.none ? v.zone : null
+    const cell = (x) => (x.r != null ? `<b>${rate(x.r)} a year</b>` : `<em>${x.d == null ? 'Not read' : x.d > 0 ? 'Up' : x.d < 0 ? 'Down' : 'Flat'}: ${esc(x.why)}</em>`)
+    $('gwBox').hidden = !g
+    if (g) {
+      const rows = g.rows ?? [], sales = rows[0]?.y5, eps = rows[1]?.y5, word = { growing: 'growing', shrinking: 'shrinking', mixed: 'mixed: one of sales and EPS up, the other down' }[g.kind]
+      const part = (x, n) => (x?.r != null ? `${n} ${rate(x.r)} a year` : x?.d != null ? `${n} ${x.d > 0 ? 'up' : x.d < 0 ? 'down' : 'flat'}` : null)
+      $('gwTitle').textContent = g.none ? `The growth of ${S}'s business cannot be read` : !g.kind ? `The growth of ${S}'s business cannot be read over 5 years` : `${S}'s business is ${g.kind === 'mixed' ? 'mixed' : g.kind} over 5 years: ${[part(sales, 'sales'), part(eps, 'EPS')].filter(Boolean).join(', ')}`
+      $('gwSub').textContent = g.none ? `${g.none}.` : !g.kind ? `${g.why}.` : z == null ? `Its business is ${word}. Its valuation zone cannot be read, so the two are not put together.`
+        : z <= 1 ? (g.kind === 'growing' ? 'Cheap against its own history while the business grows: the low multiple is not coming from a business that is getting smaller.' : g.kind === 'shrinking' ? 'Cheap against its own history, but the business is smaller than 5 years ago: a return to its usual multiple is not enough to count on when the figure under it keeps falling.' : 'Cheap against its own history, with a mixed record: check which of sales and EPS is falling before counting on a return to its usual multiple.')
+        : z >= 3 ? (g.kind === 'growing' ? 'Expensive against its own history while the business grows: growth can carry part of the gap, but the zone still says it costs more than usual.' : 'Expensive against its own history, and the business is not growing on both counts: neither the multiple nor the figures under it support the price.')
+        : `In its usual range against its own history; its business is ${word}.`
+      $('gwTable').innerHTML = g.none ? '' : `<div class="th">Measure, fiscal ${g.last}</div><div class="th">Over 5 years (from fiscal ${g.last - 5})</div><div class="th">Over 10 years (from fiscal ${g.last - 10})</div>` + rows.map((x) => `<div><b>${esc(x.name)}</b></div><div>${cell(x.y5)}</div><div>${cell(x.y10)}</div>`).join('')
+      $('gwSrc').textContent = g.none ? '' : `From its saved fiscal years (its SEC filings; older years from TradingView, read through Pine and checked against the SEC's). A rate a year needs both ends above zero; otherwise only the direction is given. Free cash flow a share is that year's free cash flow over its diluted share count. The record, not a forecast.`
+    }
+    $('rcBox').hidden = !r
+    if (!r) return
+    const N = r.k === 'pe' ? 'P/E' : 'P/S', e = r.eps, px = r.px, b = r.buy, M = (x) => money(o, x)
+    const record = e && px ? `In 2008-2009 its EPS went from ${M(e.peak.v)} in fiscal ${e.peak.y} to ${M(e.low.v)} in fiscal ${e.low.y} (${pct(e.c)}), and its price from ${M(px.hi.c)} at the end of ${mon(px.hi.m)} to ${M(px.lo.c)} at the end of ${mon(px.lo.m)} (${pct(px.c)}).` : ''
+    $('rcTitle').textContent = r.none ? `${S}'s record in the 2008-2009 recession cannot be read` : b ? `${S}'s recession buy price is ${M(b.p)}, ${pct(b.chg)} from today's ${M(o.c)}` : r.fell ? `${S}'s EPS fell ${pct(e.c).replace('−', '')} in 2008-2009, but no recession buy price can be set` : `${S}'s earnings held up in 2008-2009: EPS ${pct(e.c)} from fiscal ${e.peak.y} to its lowest year after it`
+    $('rcSub').textContent = r.none ? `${r.none}.` : b ? `${record} The price is today's ${r.k === 'pe' ? 'EPS' : 'sales a share'} of ${M(b.per)}${b.cut < 0 ? ` cut by the same ${pct(b.cut).replace('−', '')}` : ' (its sales did not fall then, so not cut)'}, times its middle ${N} of ${times(b.mid)} over ${b.n} months. It assumes the next recession cuts its ${r.k === 'pe' ? 'earnings' : 'sales'} as much and the market then pays its usual ${N}; it says nothing about when, or whether.`
+      : `${record} ${r.why}.`
+    $('rcTiles').innerHTML = r.none ? '' : tilesHtml([[pct(e.c), `EPS, fiscal ${e.peak.y} to fiscal ${e.low.y}`], [pct(px.c), `price, ${mon(px.hi.m)} to ${mon(px.lo.m)}`], r.at.x != null ? [times(r.at.x), `its ${N} at the price low, ${mon(r.at.m)}, on the 12 months to then`] : [null, `${N} at the price low: ${r.at.why}`]])
+    $('rcSrc').textContent = `The recession: the NBER's dates, December 2007 to June 2009 (FRED's USREC series, read 6 Dec 2026). Its highest fiscal-year EPS ending in 2007 or 2008, against its lowest after it ending by June 2010; month-end closes, January 2007 to June 2009, split-adjusted. A buy price is set only when EPS fell 10% or more. Not backtested.`
+  }
   function drawVal(o, d) {
     const v = d.val, svg = $('val'), tip = $('valTip'), S = `$${o.s}`
     tip.hidden = true; svg.onpointermove = svg.onpointerleave = null

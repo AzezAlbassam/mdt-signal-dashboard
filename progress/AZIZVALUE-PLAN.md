@@ -221,7 +221,20 @@ then deploy and check the live page.
   from the first month (the page says so). On the real data the Nasdaq Composite reads "grew 7.0% a year since Jan 2000,
   behind" and "12.9% since Jan 2003, ahead". NOT done: Cramer's sheet to the letter (added, not compounded; the risk line
   on the gain since day one) as the owner's option.
-- [ ] B8. Recession buy price and growth beside the zones (his #2 and #3; needs A1 and A7 for the 2008 to 2009 years).
+- [x] B8 (2026-12-06). Recession buy price and growth beside the zones (his #2 and #3; needs A1 and A7 for the 2008 to 2009 years).
+  DONE 2026-12-06: `scripts/site/recession.js` (rules RC1-RC8 and G1-G4 in its header, written before the first run on the
+  list; one POST-HOC wording fix of RC2, marked there), `test/site-recession.test.js` (hand-worked synthetic stock), the
+  snapshot's `gw` and `rc` in each stock's details, and two text blocks under the zones table of the valuation panel
+  (a growth table with a claim that puts the zone and the growth together, and the 2008-2009 record with three tiles).
+  Recession: NBER dates Dec 2007 to Jun 2009 read from FRED's USREC (nber.org is not reachable); highest fiscal-year EPS
+  ending in 2007-2008 against the lowest after it ending by Jun 2010; month-end closes Jan 2007 to Jun 2009; a buy price
+  (today's 12-month EPS, or sales a share, cut by the 2008-2009 fall, times its own middle multiple) only when EPS fell
+  10% or more. First build (6 Dec, 981 stocks): 72 get a recession buy price (8 favourites), 46 held up, 4 fell but have no
+  price (3 a sales year missing, 1 no sales today), 859 cannot be read with the reason (271 Saudi; 349 whose saved prices
+  start after Jan 2007, waiting for A8 or listed later; 104 whose fiscal years start after 2007; 84 changed business, 21
+  listed later per the SEC; 16 a loss before the recession; 7 no prices; 7 an EPS year missing). Growth: 532 growing, 201
+  mixed, 67 shrinking, 163 under 5 saved years, 18 no statements. Hand checks on three favourites against their 10-K XBRL
+  and the month-end closes in AZIZVALUE-SITE.md. Not backtested; the page says so.
   2026-12-06: can start for the 19 favourites in `azdeep/2026-12-06` (2008 and 2009 from Pine or SEC); the other US stocks
   wait for A7 and A8.
 - [ ] B9. Saudi stocks: a consumer-price series for the kingdom, so the two lines and their signals can be read there.

@@ -193,8 +193,8 @@ read from search summaries of his Seeking Alpha articles. The owner then decided
 | # | Idea | His decision | State |
 |---|---|---|---|
 | 1 | Expected 10-year return (sentiment + business returns), buy over 12%, sell under 4% | did not understand it: explain again | explained in chat; awaiting his yes |
-| 2 | Mean reversion is not enough (Coca-Cola video) | liked it | to do: show growth beside the zones |
-| 3 | Cyclicality and a recession buy price | add | needs the 2006-2009 years (deepening) |
+| 2 | Mean reversion is not enough (Coca-Cola video) | liked it | DONE 2026-12-06: growth beside the zones (`scripts/site/recession.js` G1-G4) |
+| 3 | Cyclicality and a recession buy price | add | DONE 2026-12-06: the 2008-2009 record and a recession buy price (`scripts/site/recession.js` RC1-RC8) |
 | 4 | Buybacks: share count over the years, a filter for companies that buy back, and announced programmes | add, and he stressed announced programmes | share count and filter DONE (`scripts/site/buybacks.js`, 129 stocks buying back); announced programmes NOT done (SEC 8-K search, efts.sec.gov is allowed) |
 | 5 | Debt in the valuation | good, but when is it used? | explained in chat; to do with EV-based multiples |
 | 6 | Track record of past picks | no use | dropped |
@@ -1072,3 +1072,36 @@ written before their first run on the list; tests `test/site-card.test.js`; brow
   not ranked, now by V1's other leg (no industry multiple confirms a value over 3 times the price), not by its shares.
   Rebuild of 6 Dec: only that stock's row and page changed; npm test 1,143; azizvalue-check 424 ok; Shariah parity "No
   difference"; golden 30/30, the foreign golden line in full, reader errors 0.
+
+## Growth and the 2008-2009 recession beside the zones (2026-12-06, plan B8, the owner's #2 and #3)
+
+Rules RC1-RC8 (the recession) and G1-G4 (the growth) are in the header of `scripts/site/recession.js`, written before its
+first run on the list (one POST-HOC wording fix of RC2, marked there); test `test/site-recession.test.js` (a synthetic stock
+worked by hand); browser check "the growth block and the 2008-2009 block" in `test/pages/azizvalue-check.cjs`.
+- How it is built: `snapshot.js` adds `gw: growth(s)` and `rc: recession(s)` to each stock's details (after rule H's cut,
+  like the zones). Both read `zones.js` fullHist (the SEC's fiscal years, with the older azdeep years of plan A1/A7 where
+  fullHist accepts them), the saved month-end closes (`s.px`) and zones.js multipleHistory/listing; nothing new is
+  fetched at build time. The page draws them in the valuation panel under the zones table (`drawB8`): text and numbers
+  only, each with a claim computed from the data (five-c-charts skill loaded before the code), and the reason word for
+  word when something cannot be read.
+- Growth (G1-G4): sales, EPS and free cash flow a share, a rate a year over 5 and 10 fiscal years back from the last
+  saved one, only when both ends are above zero (else the direction and the reason). The claim joins it to the zone:
+  cheap and growing, cheap but shrinking ("a return to its usual multiple is not enough to count on"), and so on.
+- Recession (RC1-RC8): the NBER's dates, Dec 2007 to Jun 2009, read on 6 Dec 2026 from FRED's USREC (nber.org cannot be
+  reached from here; FRED's series is the NBER-based indicator). US stocks trading as themselves by Jan 2007, with a
+  fiscal year ending in 2007 and every year to Jun 2010 saved, and every month-end close Jan 2007 to Jun 2009. Shown:
+  EPS peak to low, price high to low, the P/E (or P/S) in the month of the price low. A recession buy price only when
+  EPS fell 10% or more: today's 12-month EPS x (1 + that fall) x its own middle P/E (P/S on today's sales a share when
+  the low year or today is a loss; none for a bank or insurer then).
+- First build (6 Dec, on the statements chain with the 10-Q trailing-twelve-month fix of 8006223): a recession buy price
+  for 72 stocks (8 favourites), 46 held up, 4 fell with no price, 859 "cannot be read" with the reason (counts by reason
+  in AZIZVALUE-PLAN.md B8). Growth readable for 800. Details documents grow by about 30 KB (largest 838 KB of 900).
+- Limits: the US stocks whose saved prices start in 2016 or 2020 (plan A8) and those whose older years were not kept by
+  A1/A7 (R3) cannot be read; the SEC's structured data holds no fiscal year ending in 2007 for any of them (checked 6 Dec).
+  A fiscal year as first filed beside a later restated one can sit in the same comparison (one favourite's 2008 EPS as
+  filed against its 2009 EPS as restated for a change in revenue accounting): the verdict there held either way. One
+  favourite's azdeep "2008" row is a trailing twelve months to March 2009 with no EPS (the C1 finding), so its 2008-2009
+  record says "cannot be read" until its fiscal years are re-read from its 10-Ks.
+- Checks of that build: npm test (all pass), azizvalue-check 426 ok (1280 and 390px), Shariah parity "No difference",
+  golden 30/30, the foreign golden line in full, reader errors 0; real-data screenshots of three favourites' panels.
+
