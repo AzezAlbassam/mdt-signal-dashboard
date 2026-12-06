@@ -360,3 +360,22 @@ can take weeks; with the paid add-on (500 calls a day) all of Part A fits in two
   listed since Jun and Nov 2026 in the site's own data, so marked as recent listings, not private).
 - Sunday order (the owner, 2026-12-05): start at 04:01 Riyadh and do not stop; Opus does the work, then the owner
   switches to Fable for a full review of the site.
+
+## Sunday 2026-12-06: status at 04:30 UTC (Opus run, before the Fable review)
+Done and deployed, each with its checks (npm test, azizvalue-check, Shariah parity, golden, reader errors 0):
+- Pring: numbers-only part A (no images), header readings chained by `checkHeader`; 1-3 Dec and 33 $RHCOMPQ days saved
+  (0f288a8). The owner pastes the new part A on his Mac.
+- Loader: $NEE/$LAC/$NIO (merged WIP), $GM exchange-move carry (5f96a8f); five reader faults $CSIQ/$SEI/$PFSA/$SNDK/
+  $NEE (8999c34); $SNDK split basis of saved quotes (0dfb0ff); $WPM streams as capex (5fba6a6); intangibles in capex
+  for US and foreign alike (4319f49, c8c9617); foreign filers 58 -> 62 (514bdd7).
+- Tweets: the dividend-growth post with two cards, both verifiers (doc 2026-12-06-dividends, 7bd2261).
+- C3 site notes (89e7a30, ce0677a): filters, Aziz Value dropdown, "approaches", a value for every stock (rule V:
+  635 of 704 valued), favourite/delete buttons (Firestore site/edits), index-zones chart, $MU chart, $RIOT cut.
+- $SPMO holdings checked against Invesco's file (our N-PORT of 31 Aug matches exactly; GOOG class fix ade8818); the
+  rivals table (scratchpad spmo/rivals.md).
+- Added 6 stocks and 20 funds (6d067fa); logos checked, `rejected` restored (bc98301).
+- Stock card (rule K1 letter), Market-cap list, sector P/E cards from 2009-2010; rotation graph removed (af855b3).
+- Quarter averages for 136 near-line companies: 84 stock and 4 fund verdicts settled, $SPUS now mixed-compliant (0ee97ee).
+Left: 24 quarter averages (next quota day); recent-bars refresh moved to Mon 06:23 UTC; A8 to Tue 13:47 UTC; Pine tests
+today 09:17 UTC; Saudi market values (TradingView and FMP refuse: next week with the Saudi work); B9; the Fable review
+of the whole site (the owner switches the model; prompt in the disabled scheduled task "Sunday review of the whole site").
