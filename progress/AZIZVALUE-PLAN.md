@@ -537,8 +537,14 @@ Steps (one heavy job at a time):
       $UST10Y/$UST3M within 0.01 of FRED. Screenshots show where $BPINFO and Pring dip but not exact days, so a one-time
       Mac job reads the dips by pointing: $BPINFO runs <= 15, Pring runs <= -30, saved to collection `azbackfill`
       (prompt: scratchpad signals/mac-backfill-once.md). Pring data starts 2008. $RHCOMPQ shows zero days in 1988,
-      2003 and 2008-09 that look like data faults: not used.) The owner: StockCharts history for $BPINFO (and $BKX, $UST10Y, $UST3M for the cross-check); the new Mac prompt.
-- [ ] E6. $BPINFO record (incl. his eight dates since 2000 and whether 30 Mar 2026 signalled).
+      2003 and 2008-09 that look like data faults: not used. Backfill in: 31 $BPINFO years / 26 episodes, 19 Pring
+      years / 15 episodes; all NYSE days, no duplicate conflict, 4 Apr 2025 check PASS; export in scratchpad sc/, never
+      committed.) The owner: StockCharts history for $BPINFO (and $BKX, $UST10Y, $UST3M for the cross-check); the new Mac prompt.
+- [x] E6. (2026-12-06; JS and Python agree exactly; scratchpad signals/RECORDS-E3-PRING.md) $BPINFO record (incl. his eight dates since 2000 and whether 30 Mar 2026 signalled).
+      Rule <= 7: 5 of 7 (base 67.1%), 9 signal days since 2000 (7 counted); <= 8: 5 of 7. 30 Mar 2026: no signal (no close
+      at or under 15 saved before Nov 2026). Addendum-1 grid: up-15 chosen on IS, OOS 4/6 vs base 76.5%: none qualified.
+      Pring <= -30 (POST-HOC addendum 2, commit 2605842): IS 8/10 (base 70.1%), OOS 2/3 (base 75.9%): none qualified
+      (under 5 OOS events). Limit: only runs under the level are known, so no today's reading or full chart line.
 - [ ] E7. Publish after his approval; daily update in the existing routine (cloud: FRED/TradingView after the US close;
       Mac: StockCharts symbols); odd or missing value -> not published, the owner warned.
 
