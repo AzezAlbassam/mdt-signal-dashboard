@@ -323,3 +323,19 @@ test('2026-11-30: the inputs kept in the database are cut to the same fields, wi
   assert.deepEqual(Object.keys(stocks.ZZQA), KEEP);
   assert.deepEqual(avg, {});
 });
+
+test('N4 inputsAt: a company as it stood on a past date: the quarter filed by then, and a withdrawal notice only if filed by then', async () => {
+  const { inputsAt } = await import('../scripts/shariah/sec-lib.js');
+  const q = (s, e, v, filed) => ({ start: s, end: e, val: v, form: '10-Q', filed })
+  const cf = { entityName: 'X', facts: { 'us-gaap': { Revenues: { units: { USD: [q('2026-01-01', '2026-03-31', 100, '2026-05-01'), q('2026-04-01', '2026-06-30', 120, '2026-08-01')] } },
+    InvestmentIncomeInterest: { units: { USD: [q('2026-01-01', '2026-03-31', 1, '2026-05-01'), q('2026-04-01', '2026-06-30', 9, '2026-08-01')] } } } } };
+  const sub = { sic: '3674', sicDescription: 'Semis', filings: { recent: { form: ['8-K'], filingDate: ['2026-07-15'], reportDate: [''], items: ['4.02'] } } };
+  const may = inputsAt('0000000001', cf, sub, '2026-06-15', () => 5);
+  assert.equal(may.period.end, '2026-03-31'); assert.equal(may.revenue, 100); assert.equal(may.illicit, 1); assert.equal(may.nonReliance, undefined);
+  const aug = inputsAt('0000000001', cf, sub, '2026-08-20', () => 5);
+  assert.equal(aug.period.end, '2026-06-30'); assert.equal(aug.illicit, 9); assert.equal(aug.nonReliance, undefined); // the notice came before this quarter's filing
+  const jul = inputsAt('0000000001', cf, sub, '2026-07-20', () => 5);
+  assert.equal(jul.period.end, '2026-03-31'); assert.equal(jul.nonReliance, '2026-07-15');
+  assert.equal(inputsAt('0000000001', cf, sub, '2026-04-01', () => 5).period, null); // nothing filed yet
+  assert.equal(inputsAt('0000000001', cf, sub, '2027-06-01', () => 5).stale, '2026-06-30'); // over 200 days old by then
+});

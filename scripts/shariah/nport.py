@@ -6,6 +6,7 @@
 import json, re, sys, time, urllib.error, urllib.request, os, xml.etree.ElementTree as ET
 
 UA = os.environ['SEC_USER_AGENT']
+LAST = int(os.environ.get('NPORT_LAST', '1'))   # plan N4: the last N reports per fund (the history box); 1 = latest only
 BASE = float(os.environ.get('SEC_BACKOFF_MS', '30000')) / 1000
 
 class Refused(Exception): pass
@@ -39,13 +40,35 @@ def main():
       if not r: print(json.dumps({'fund': sym, 'err': 'not in SEC fund list'})); continue
       cik, sid = r[0], r[1]
       try:
-          atom = get(f'https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={sid}&type=NPORT-P&dateb=&owner=include&count=10&output=atom').decode()
-          acc = re.search(r'<accession-number>([^<]+)', atom); filed = re.search(r'<filing-date>([^<]+)', atom)
-          if not acc: print(json.dumps({'fund': sym, 'series': sid, 'err': 'no NPORT-P'})); continue
-          x = ET.fromstring(get(f'https://www.sec.gov/Archives/edgar/data/{cik}/{acc.group(1).replace("-", "")}/primary_doc.xml'))
+          atom = get(f'https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={sid}&type=NPORT-P&dateb=&owner=include&count={max(10, LAST * 2)}&output=atom').decode()
+          ents = [(re.search(r'<filing-type>([^<]+)', e).group(1), re.search(r'<accession-number>([^<]+)', e).group(1), re.search(r'<filing-date>([^<]+)', e).group(1))
+                  for e in re.findall(r'<entry>(.*?)</entry>', atom, re.S)]
+          if not ents: print(json.dumps({'fund': sym, 'series': sid, 'err': 'no NPORT-P'})); continue
       except Refused: raise
       except Exception as e:
           print(json.dumps({'fund': sym, 'series': sid, 'err': f'fetch failed: {str(e)[:80]}'})); continue
+      # Plan N4 (POST-HOC 2026-12-06): the original reports, one per period, newest first, are the NPORT_LAST periods; an
+      # amendment (NPORT-P/A) replaces its period's report only when it is one of those periods. Before this, an amendment
+      # of an old period filed after the latest report was read as the latest (SOXX: 2025-09-30 amended on 2026-07-13).
+      orig = [x for x in ents if x[0] == 'NPORT-P'][:LAST]
+      if not orig: print(json.dumps({'fund': sym, 'series': sid, 'err': 'no NPORT-P'})); continue
+      def fetch(acc):
+          return ET.fromstring(get(f'https://www.sec.gov/Archives/edgar/data/{cik}/{acc.replace("-", "")}/primary_doc.xml'))
+      period = lambda x: (x.findtext('.//n:repPdDate', namespaces={'n': x.tag.split('}')[0][1:]}) or '').strip()
+      try:
+          got = [(acc, filed, fetch(acc)) for _, acc, filed in orig]
+          want = {period(x): i for i, (_, _, x) in enumerate(got)}
+          for form, acc, filed in ents:   # amendments filed after the oldest report kept, newest first
+              if form != 'NPORT-P/A' or filed < orig[-1][2]: continue
+              x = fetch(acc); i = want.get(period(x))
+              if i is not None and filed > got[i][1]: got[i] = (acc, filed, x)
+      except Refused: raise
+      except Exception as e:
+          # never an older report in place of one that failed: the fund's line says the fetch failed
+          print(json.dumps({'fund': sym, 'series': sid, 'err': f'fetch failed: {str(e)[:80]}'})); continue
+      for acc, filed, x in got: line(sym, sid, cik, acc, filed, x)
+
+def line(sym, sid, cik, acc, filed, x):
       ns = {'n': x.tag.split('}')[0][1:]}
       t = lambda e, p: (e.findtext(p, namespaces=ns) or '').strip()
       num = lambda s: float(s) if re.fullmatch(r'-?\d+(\.\d+)?([eE]-?\d+)?', s or '') else None
@@ -64,7 +87,7 @@ def main():
                        # cash collateral from securities lending is reported either as a Y flag or as a condition block
                        'collateral': flags.get('isCashCollateral') == 'Y' or 'cashCollateralCondition' in flags,
                        'on_loan': flags.get('isLoanByFund') == 'Y'})
-      print(json.dumps({'fund': sym, 'series': sid, 'cik': cik, 'accession': acc.group(1), 'filed': filed.group(1),
+      print(json.dumps({'fund': sym, 'series': sid, 'cik': cik, 'accession': acc, 'filed': filed,
                         'as_of': t(x, './/n:repPdDate'), 'net_assets': num(t(x, './/n:netAssets')), 'holdings': hold}), flush=True)
 
 if __name__ == '__main__':

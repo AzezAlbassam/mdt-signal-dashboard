@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normName, nameKeys, buildMaps, mapHolding, shareTicker, holdingKind, screenHolding, fundSummary, holdingWeight, splitBasis, onShares, needsQuarterAverage, billQuarter, quarterOn } from '../engine/funds.js';
-import { screenStock } from '../engine/shariah.js';
+import { normName, nameKeys, buildMaps, mapHolding, shareTicker, holdingKind, screenHolding, fundSummary, holdingWeight, splitBasis, onShares, needsQuarterAverage, billQuarter, quarterOn, saudiHolding } from '../engine/funds.js';
+import { screenStock, fundVerdict } from '../engine/shariah.js';
 
 const SIC = { fail: [[6020, 6036, 'banks']], review: [[5400, 5499, 'food stores']] };
 
@@ -353,3 +353,15 @@ test('POST-HOC 2026-12-06: a share class keeps its own ticker (SPMO listed GOOG 
   assert.equal(shareTicker(goog, m, '0001754301'), null);                    // never another company's ticker
   assert.equal(shareTicker(goog, m, null), null);
 });
+
+// Plan N2 (POST-HOC 2026-12-06): a Saudi holding is judged by Al Rajhi Capital's own list, found by its ISIN
+test('N2: a Saudi holding takes its verdict from Al Rajhi Capital\'s list by ISIN, and a listed pass counts as compliant weight', () => {
+  const list = { period: 'Q3 2026', rows: [{ code: '1120', ok: true, isin: 'SA0007879113' }, { code: '1180', ok: false, isin: 'SA13L050IE10' }, { code: '9999', ok: true }] }
+  assert.deepEqual(saudiHolding({ country: 'SA', isin: 'SA0007879113', asset: 'EC' }, list), { t: '1120', s: 'متوافق (قائمة الراجحي)', why: [], by: 'alrajhi', pur: null, list: 'Q3 2026' })
+  assert.deepEqual(saudiHolding({ country: 'SA', isin: 'SA13L050IE10', asset: 'EC' }, list), { t: '1180', s: 'غير جائز', why: ['alrajhi'], by: 'alrajhi', pur: null, list: 'Q3 2026' })
+  assert.equal(saudiHolding({ country: 'SA', isin: 'SA0000000000', asset: 'EC' }, list), null) // not on the list: matched as before
+  assert.equal(saudiHolding({ country: 'US', isin: 'SA0007879113', asset: 'EC' }, list), null)
+  assert.equal(saudiHolding({ country: 'SA', isin: 'SA0007879113', asset: 'EC' }, null), null)
+  const v = fundVerdict([{ weight: 0.97, state: 'متوافق (قائمة الراجحي)', illicit: null, marketValue: 1 }, { weight: 0.03, state: 'غير جائز', illicit: null, marketValue: 1 }], 1)
+  assert.equal(v.state, 'مختلط جائز'); assert.equal(v.unknownWeight, 0); assert.equal(v.purificationUnknownWeight, 1)
+})

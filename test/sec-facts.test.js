@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { quarterFacts, instantAt, debtAt, secInputs } from '../engine/sec-facts.js';
+import { quarterFacts, instantAt, debtAt, secInputs, factsAsOf } from '../engine/sec-facts.js';
 
 // companyfacts-shaped helpers
 const f = (start, end, val, o = {}) => ({ start, end, val, form: '10-Q', filed: o.filed ?? end, fy: 2026, fp: 'Q', ...o });
@@ -963,3 +963,15 @@ test('final check: a nuclear decommissioning trust is an interest-earning book i
     DecommissioningFundInvestments: [i(Q[1], 20492)], DecommissioningTrustAssetsAmount: [i(Q[1], 20583)] })), { yieldPct: 5 });
   assert.ok(Math.abs(ceg.illicit - (697 + 500 + 20583) * 0.05 * 91 / 365) < 1e-6, String(ceg.illicit));   // one figure of the two trust tags, on top
 });
+
+// Plan N4 (fund history, 2026-12-06): a past quarter is screened on the figures as they stood then, so a later
+// restatement or a later quarter never leaks into it
+test('N4 factsAsOf: keeps only the facts filed on or before the date, in every namespace and unit', () => {
+  const cf = { entityName: 'X', facts: { 'us-gaap': ns({ Revenues: [f('2026-01-01', '2026-03-31', 10, { filed: '2026-05-01' }), f('2026-04-01', '2026-06-30', 15, { filed: '2026-08-01' }),
+    f('2026-01-01', '2026-03-31', 9, { form: '10-Q/A', filed: '2026-09-01' })] }), dei: { X: { units: { shares: [i('2026-04-20', 7, { filed: '2026-05-01' }), i('2026-07-20', 8, { filed: '2026-08-01' })] } } } } }
+  const old = factsAsOf(cf, '2026-06-15')
+  assert.deepEqual(quarterFacts(old.facts['us-gaap'], ['Revenues']).map((x) => [x.end, x.val]), [['2026-03-31', 10]])
+  assert.deepEqual(old.facts.dei.X.units.shares.map((x) => x.val), [7])
+  assert.equal(old.entityName, 'X')
+  assert.equal(quarterFacts(cf.facts['us-gaap'], ['Revenues']).length, 2) // the original is untouched
+})

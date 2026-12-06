@@ -7,7 +7,7 @@
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { getter, companies, yieldAverager, inputsFor, newErrors, MAX_NEW_ERRORS, lostFunds, canFlip, foreignContext, onUsSecurity } from './sec-lib.js';
-import { buildMaps, mapHolding, shareTicker, holdingKind, screenHolding, fundSummary, holdingWeight, splitBasis, onShares, needsQuarterAverage, billQuarter, quarterOn } from '../../engine/funds.js';
+import { buildMaps, mapHolding, shareTicker, holdingKind, screenHolding, fundSummary, holdingWeight, splitBasis, onShares, needsQuarterAverage, billQuarter, quarterOn, saudiHolding } from '../../engine/funds.js';
 
 const MAX_AGE_DAYS = 150; // A7: holdings up to 150 days old (owner, 2026-11-21)
 const list = JSON.parse(readFileSync('data/shariah/funds-list.json', 'utf8')).funds;
@@ -34,6 +34,7 @@ function barClose(t, date) {
   return i >= 0 && (Date.parse(date) - Date.parse(b.date[i])) / 864e5 <= 5 ? b.close[i] : null;   // that day or the last trading day before
 }
 
+const SAUDI = existsSync('data/shariah/alrajhi-saudi.json') ? JSON.parse(readFileSync('data/shariah/alrajhi-saudi.json', 'utf8')) : null;
 const get = getter();
 const cos = companies(get);
 const tickerOf = new Map();
@@ -128,6 +129,8 @@ for (const f of list) {
     const row = { n: h.name.slice(0, 48), w: holdingWeight(h, r.net_assets), k: kind };
     if (kind === 'debt' || kind === 'cash-fund' || kind === 'collateral') return { ...row, pur: ownInterest(r.as_of) };
     if (kind !== 'equity') return row;
+    const sa = saudiHolding(h, SAUDI); // plan N2: Al Rajhi Capital's own list
+    if (sa) return { ...row, ...sa, foreign: true };
     const m = mapHolding(h, maps);
     const c = m.cik ? byCik.get(m.cik) : null;
     const t = m.cik ? tickerOf.get(m.cik) ?? null : null;

@@ -1,0 +1,2660 @@
+{
+ "source": "https://alrajhi-capital.sa/ar/about%20us/shariah%20group/about%20us%20guidelines",
+ "sourceEn": "https://alrajhi-capital.sa/en/about%20us/shariah%20group/about%20us%20guidelines",
+ "period": "Q3 2026",
+ "periodText": "للإطلاع على الشركات المتوافقة والغير متوافقة للربع الثالث من العام 2026م يرجى مراجعة الجدول التالي",
+ "read": "2026-12-06",
+ "note": "Al Rajhi Capital Shariah group: compliant and non-compliant Saudi companies (TASI and Nomu). The page gives no purification ratios and no publication date.",
+ "rows": [
+  {
+   "code": "1111",
+   "name": "مجموعة تداول",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA15DHKGHBH4"
+  },
+  {
+   "code": "1020",
+   "name": "بنك الجزيرة",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879055"
+  },
+  {
+   "code": "1120",
+   "name": "مصرف الراجحي",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879113"
+  },
+  {
+   "code": "1140",
+   "name": "بنك البلاد",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA000A0D9HK3"
+  },
+  {
+   "code": "1150",
+   "name": "مصرف الإنماء",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA122050HV19"
+  },
+  {
+   "code": "4192",
+   "name": "السيف غاليري",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA15M1PI1G19"
+  },
+  {
+   "code": "4193",
+   "name": "نايس ون",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA1660HI1GH4"
+  },
+  {
+   "code": "4194",
+   "name": "مجموعة منزل التسويق",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA16C1AI1H11"
+  },
+  {
+   "code": "1182",
+   "name": "أملاك",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA153G80IF11"
+  },
+  {
+   "code": "2223",
+   "name": "لوبريف",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA15M1HH2NH5"
+  },
+  {
+   "code": "4142",
+   "name": "كابلات الرياض",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA15LGLI0N19"
+  },
+  {
+   "code": "4143",
+   "name": "تالكو",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA162GLI0NH7"
+  },
+  {
+   "code": "4146",
+   "name": "جاز",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA16D0820P10"
+  },
+  {
+   "code": "4147",
+   "name": "سي جي اس",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA16DG520PH3"
+  },
+  {
+   "code": "4148",
+   "name": "الوسائل الصناعية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA16GG1I0Q10"
+  },
+  {
+   "code": "4145",
+   "name": "العبيكان للزجاج",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA16BGJ20OH1"
+  },
+  {
+   "code": "4144",
+   "name": "رؤوم",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA168J0I0O19"
+  },
+  {
+   "code": "8190",
+   "name": "المتحدة للتأمين",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA121053VV10"
+  },
+  {
+   "code": "1183",
+   "name": "سهل",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA15HG50IFH7"
+  },
+  {
+   "code": "4323",
+   "name": "شركة سمو العقارية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA15SGSI3HH9"
+  },
+  {
+   "code": "4324",
+   "name": "بنان",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA3660423I15"
+  },
+  {
+   "code": "1201",
+   "name": "تكوين",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA130G50IOH8"
+  },
+  {
+   "code": "1202",
+   "name": "مبكو",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA13Q050IP16"
+  },
+  {
+   "code": "1210",
+   "name": "بي سي آي",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA122GF0IT17"
+  },
+  {
+   "code": "1211",
+   "name": "معادن",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA123GA0ITH7"
+  },
+  {
+   "code": "1212",
+   "name": "استرا الصناعية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA11RGL0IU14"
+  },
+  {
+   "code": "1213",
+   "name": "نسيج",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA12GGDGIUH9"
+  },
+  {
+   "code": "1214",
+   "name": "شاكر",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA12I0OGIV12"
+  },
+  {
+   "code": "1301",
+   "name": "أسلاك",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA12RGH0KAH5"
+  },
+  {
+   "code": "1302",
+   "name": "بوان",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA13DG50KB18"
+  },
+  {
+   "code": "8260",
+   "name": "الخليجية العامة",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA12CG541219"
+  },
+  {
+   "code": "1303",
+   "name": "الصناعات الكهربائية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA13LG50KBH9"
+  },
+  {
+   "code": "1304",
+   "name": "اليمامة للحديد",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA1420I0KC11"
+  },
+  {
+   "code": "1320",
+   "name": "أنابيب السعودية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA12B050KK11"
+  },
+  {
+   "code": "1321",
+   "name": "أنابيب الشرق",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA15GH80KKH0"
+  },
+  {
+   "code": "1322",
+   "name": "أماك",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA15HG50KL10"
+  },
+  {
+   "code": "1810",
+   "name": "سيرا",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA132GSGS910"
+  },
+  {
+   "code": "1820",
+   "name": "مجموعة الحكير",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA13IG50SE12"
+  },
+  {
+   "code": "1830",
+   "name": "وقت اللياقة",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA14K0Q0SJ16"
+  },
+  {
+   "code": "1831",
+   "name": "مهارة",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA14QH2GSJH8"
+  },
+  {
+   "code": "1833",
+   "name": "الموارد",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA15QH00SKH0"
+  },
+  {
+   "code": "1834",
+   "name": "سماسكو",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA562G3GSL11"
+  },
+  {
+   "code": "1835",
+   "name": "تمكين",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA165GP0SLH5"
+  },
+  {
+   "code": "1832",
+   "name": "صدر",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA1563RGSK16"
+  },
+  {
+   "code": "2001",
+   "name": "كيمانول",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA124060V8H1"
+  },
+  {
+   "code": "2010",
+   "name": "سابك",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879121"
+  },
+  {
+   "code": "2020",
+   "name": "سابك للمغذيات الزراعية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879139"
+  },
+  {
+   "code": "2030",
+   "name": "المصافي",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879147"
+  },
+  {
+   "code": "2040",
+   "name": "الخزف السعودي",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879154"
+  },
+  {
+   "code": "2050",
+   "name": "مجموعة صافولا",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879162"
+  },
+  {
+   "code": "2060",
+   "name": "التصنيع",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879170"
+  },
+  {
+   "code": "2070",
+   "name": "الدوائية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879188"
+  },
+  {
+   "code": "2080",
+   "name": "الغاز",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879196"
+  },
+  {
+   "code": "2081",
+   "name": "الخريف",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA1591410GH0"
+  },
+  {
+   "code": "2082",
+   "name": "أكوا باور",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA15CGS10H12"
+  },
+  {
+   "code": "2083",
+   "name": "مرافق",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA15L0N10HH3"
+  },
+  {
+   "code": "2084",
+   "name": "مياهنا",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA562G5H0I13"
+  },
+  {
+   "code": "2090",
+   "name": "جبسكو",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879204"
+  },
+  {
+   "code": "2100",
+   "name": "وفرة",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879220"
+  },
+  {
+   "code": "2110",
+   "name": "الكابلات السعودية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879238"
+  },
+  {
+   "code": "2120",
+   "name": "المتطورة",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879246"
+  },
+  {
+   "code": "2130",
+   "name": "صدق",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879253"
+  },
+  {
+   "code": "2140",
+   "name": "أيان",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879261"
+  },
+  {
+   "code": "2150",
+   "name": "زجاج",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879329"
+  },
+  {
+   "code": "2160",
+   "name": "اميانتيت",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879337"
+  },
+  {
+   "code": "2170",
+   "name": "اللجين",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879345"
+  },
+  {
+   "code": "2180",
+   "name": "فيبكو",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879352"
+  },
+  {
+   "code": "2190",
+   "name": "سيسكو",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879360"
+  },
+  {
+   "code": "2200",
+   "name": "أنابيب",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879378"
+  },
+  {
+   "code": "2210",
+   "name": "نماء للكيماويات",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879386"
+  },
+  {
+   "code": "2220",
+   "name": "معدنية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879394"
+  },
+  {
+   "code": "2222",
+   "name": "أرامكو السعودية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA14TG012N13"
+  },
+  {
+   "code": "2230",
+   "name": "الكيميائية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879402"
+  },
+  {
+   "code": "2240",
+   "name": "الزامل للصناعة",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879410"
+  },
+  {
+   "code": "2250",
+   "name": "المجموعة السعودية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA000A0B89Q3"
+  },
+  {
+   "code": "2270",
+   "name": "سدافكو",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA000A0EAXM3"
+  },
+  {
+   "code": "2280",
+   "name": "المراعي",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA000A0ETHT1"
+  },
+  {
+   "code": "2281",
+   "name": "تنمية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA15BH1H3KH5"
+  },
+  {
+   "code": "2283",
+   "name": "المطاحن الأولى",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA15QGU13LH9"
+  },
+  {
+   "code": "2284",
+   "name": "المطاحن الحديثة",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA1610O13M15"
+  },
+  {
+   "code": "2285",
+   "name": "المطاحن العربية للمنتجات الغذائية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA164H113MH2"
+  },
+  {
+   "code": "2286",
+   "name": "المطاحن الرابعة",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA16502H3N15"
+  },
+  {
+   "code": "2282",
+   "name": "نقي",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA15JH2H3L19"
+  },
+  {
+   "code": "2290",
+   "name": "ينساب",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA000A0HNF36"
+  },
+  {
+   "code": "2300",
+   "name": "صناعة الورق",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA000A0JK4U9"
+  },
+  {
+   "code": "2310",
+   "name": "سبكيم العالمية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA000A0KFKK0"
+  },
+  {
+   "code": "2320",
+   "name": "البابطين",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA000A0LEF64"
+  },
+  {
+   "code": "2330",
+   "name": "المتقدمة",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA000A0LE310"
+  },
+  {
+   "code": "2340",
+   "name": "العبد اللطيف",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA000A0LF1T0"
+  },
+  {
+   "code": "2350",
+   "name": "كيان السعودية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA000A0MQCJ2"
+  },
+  {
+   "code": "2360",
+   "name": "الفخارية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA000A0MSQ64"
+  },
+  {
+   "code": "2370",
+   "name": "مسك",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA11TGN15119"
+  },
+  {
+   "code": "2380",
+   "name": "بترو رابغ",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA120GAH5617"
+  },
+  {
+   "code": "2381",
+   "name": "الحفر العربية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA15L1I156H7"
+  },
+  {
+   "code": "2382",
+   "name": "أديس",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA55SG6H5716"
+  },
+  {
+   "code": "3002",
+   "name": "اسمنت نجران",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA132051ET14"
+  },
+  {
+   "code": "3003",
+   "name": "اسمنت المدينة",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA134G51ETH6"
+  },
+  {
+   "code": "3004",
+   "name": "اسمنت الشمالية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA136051EU12"
+  },
+  {
+   "code": "3005",
+   "name": "اسمنت ام القرى",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA13I051EUH6"
+  },
+  {
+   "code": "3007",
+   "name": "الواحة",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA14C0PHEVH7"
+  },
+  {
+   "code": "3008",
+   "name": "الكثيري القابضة",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA14T12HF015"
+  },
+  {
+   "code": "3010",
+   "name": "اسمنت العربية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879915"
+  },
+  {
+   "code": "3020",
+   "name": "اسمنت اليمامة",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879451"
+  },
+  {
+   "code": "3030",
+   "name": "أسمنت السعودية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879469"
+  },
+  {
+   "code": "3040",
+   "name": "اسمنت القصيم",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879493"
+  },
+  {
+   "code": "3050",
+   "name": "اسمنت الجنوب",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879501"
+  },
+  {
+   "code": "3060",
+   "name": "اسمنت ينبع",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879519"
+  },
+  {
+   "code": "3080",
+   "name": "اسمنت الشرقية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879527"
+  },
+  {
+   "code": "3090",
+   "name": "اسمنت تبوك",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879535"
+  },
+  {
+   "code": "3091",
+   "name": "اسمنت الجوف",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA12JG51G9H8"
+  },
+  {
+   "code": "3092",
+   "name": "أسمنت الرياض",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA15TGH1GA14"
+  },
+  {
+   "code": "4001",
+   "name": "أسواق عبد الله العثيم",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA1230K1UGH7"
+  },
+  {
+   "code": "4002",
+   "name": "المواساة",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA12C051UH11"
+  },
+  {
+   "code": "4003",
+   "name": "اكسترا",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA12U0RHUHH8"
+  },
+  {
+   "code": "4004",
+   "name": "دله الصحية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA135G51UI10"
+  },
+  {
+   "code": "4005",
+   "name": "رعاية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA139051UIH0"
+  },
+  {
+   "code": "4006",
+   "name": "أسواق المزرعة",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA13HG51UJ13"
+  },
+  {
+   "code": "4007",
+   "name": "الحمادي",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA13J051UJH4"
+  },
+  {
+   "code": "4008",
+   "name": "ساكو",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA13Q051UK14"
+  },
+  {
+   "code": "4009",
+   "name": "السعودي الألماني الصحية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA141H01UKH9"
+  },
+  {
+   "code": "4011",
+   "name": "لازوردي",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA1430IHULH1"
+  },
+  {
+   "code": "4012",
+   "name": "الأصيل",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA14TGL1UM17"
+  },
+  {
+   "code": "4013",
+   "name": "سليمان الحبيب",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA1510P1UMH1"
+  },
+  {
+   "code": "4014",
+   "name": "دار المعدات",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA15GGQ1UN19"
+  },
+  {
+   "code": "4017",
+   "name": "فقيه الطبية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA562GSHUOH7"
+  },
+  {
+   "code": "4018",
+   "name": "الموسى",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA1661VHUP11"
+  },
+  {
+   "code": "4019",
+   "name": "اس ام سي للرعاية الصحية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA16B0CHUPH2"
+  },
+  {
+   "code": "4015",
+   "name": "جمجوم فارما",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA15QGU1UNH6"
+  },
+  {
+   "code": "4016",
+   "name": "أفالون فارما",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA160G51UO10"
+  },
+  {
+   "code": "4020",
+   "name": "العقارية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007870047"
+  },
+  {
+   "code": "4021",
+   "name": "المركز الكندي الطبي",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA16D04HUQH1"
+  },
+  {
+   "code": "4030",
+   "name": "البحري",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007870054"
+  },
+  {
+   "code": "4031",
+   "name": "الخدمات الأرضية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA13R051UVH9"
+  },
+  {
+   "code": "4040",
+   "name": "سابتكو",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007870062"
+  },
+  {
+   "code": "4050",
+   "name": "ساسكو",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007870070"
+  },
+  {
+   "code": "4051",
+   "name": "باعظيم",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA14TGQHV9H8"
+  },
+  {
+   "code": "4061",
+   "name": "أنعام القابضة",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007870088"
+  },
+  {
+   "code": "4070",
+   "name": "تهامة للاعلان",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007870096"
+  },
+  {
+   "code": "4071",
+   "name": "العربية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA15D1I1VJH7"
+  },
+  {
+   "code": "4080",
+   "name": "سناد القابضة",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007870104"
+  },
+  {
+   "code": "4081",
+   "name": "النايفات",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA15DGH1VOH4"
+  },
+  {
+   "code": "4082",
+   "name": "مرنة",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA15QG71VP17"
+  },
+  {
+   "code": "4083",
+   "name": "المتحدة الدولية القابضة",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA165I21VPH1"
+  },
+  {
+   "code": "4084",
+   "name": "دراية المالية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA1690F1VQ15"
+  },
+  {
+   "code": "4090",
+   "name": "طيبة القابضة",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879790"
+  },
+  {
+   "code": "4100",
+   "name": "مكة",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879659"
+  },
+  {
+   "code": "4110",
+   "name": "باتك",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879808"
+  },
+  {
+   "code": "4130",
+   "name": "الباحة",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879667"
+  },
+  {
+   "code": "4140",
+   "name": "الصادرات",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879675"
+  },
+  {
+   "code": "4141",
+   "name": "العمران",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA153H820MH5"
+  },
+  {
+   "code": "4150",
+   "name": "التعمير",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879683"
+  },
+  {
+   "code": "4160",
+   "name": "ثمار",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879816"
+  },
+  {
+   "code": "4161",
+   "name": "بن داود القابضة",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA154HG210H6"
+  },
+  {
+   "code": "4162",
+   "name": "المنجم",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA15DGU21117"
+  },
+  {
+   "code": "4163",
+   "name": "الدواء",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA15H14I11H6"
+  },
+  {
+   "code": "4164",
+   "name": "النهدي",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA15HG521213"
+  },
+  {
+   "code": "4165",
+   "name": "الماجد للعود",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA164HF212H1"
+  },
+  {
+   "code": "4170",
+   "name": "شمس",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879824"
+  },
+  {
+   "code": "4180",
+   "name": "مجموعة فتيحي",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879832"
+  },
+  {
+   "code": "4190",
+   "name": "جرير للتسويق",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA000A0BLA62"
+  },
+  {
+   "code": "4191",
+   "name": "أبو معطي",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA14TGAI1FH7"
+  },
+  {
+   "code": "4200",
+   "name": "الدريس",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA000A0HNGZ6"
+  },
+  {
+   "code": "4210",
+   "name": "الأبحاث والإعلام",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA000A0JK5M3"
+  },
+  {
+   "code": "4220",
+   "name": "إعمار المدينة الاقتصادية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA000A0KDVM8"
+  },
+  {
+   "code": "4230",
+   "name": "البحر الأحمر",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA000A0KEWM4"
+  },
+  {
+   "code": "4240",
+   "name": "الحكير",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA000A0LB2R6"
+  },
+  {
+   "code": "4250",
+   "name": "جبل عمر للتطوير",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA000A0MR864"
+  },
+  {
+   "code": "4260",
+   "name": "بدجت السعودية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA000A0MWH44"
+  },
+  {
+   "code": "4261",
+   "name": "ذيب لتأجير السيارات",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA159GK22IH4"
+  },
+  {
+   "code": "4262",
+   "name": "لومي",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA15SH122J13"
+  },
+  {
+   "code": "4263",
+   "name": "سال",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA15T1L22JH8"
+  },
+  {
+   "code": "4264",
+   "name": "طيران ناس",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA16AH822K19"
+  },
+  {
+   "code": "4265",
+   "name": "شري",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA16DGE22KH2"
+  },
+  {
+   "code": "4270",
+   "name": "طباعة وتغليف",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA000A0MSX40"
+  },
+  {
+   "code": "4290",
+   "name": "الخليج للتدريب والتعليم",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA11TH0I3111"
+  },
+  {
+   "code": "4291",
+   "name": "الوطنية للتعليم",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA14L09I31H9"
+  },
+  {
+   "code": "4292",
+   "name": "عطاء التعليمية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA11RGEI3218"
+  },
+  {
+   "code": "4300",
+   "name": "دار الأركان",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA11U0S23612"
+  },
+  {
+   "code": "4310",
+   "name": "مدينة المعرفة",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA12IG523B16"
+  },
+  {
+   "code": "4320",
+   "name": "الأندلس العقارية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA13U0923G19"
+  },
+  {
+   "code": "4321",
+   "name": "المراكز",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA14QG523GH3"
+  },
+  {
+   "code": "4322",
+   "name": "رتال",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA15J1S23H17"
+  },
+  {
+   "code": "4330",
+   "name": "الرياض ريت",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA145G523L57"
+  },
+  {
+   "code": "4331",
+   "name": "الجزيرة ريت",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA148G523LL8"
+  },
+  {
+   "code": "4332",
+   "name": "جدوى ريت الحرمين",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA14A0523M59"
+  },
+  {
+   "code": "4333",
+   "name": "تعليم ريت",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA14AG523ML1"
+  },
+  {
+   "code": "4334",
+   "name": "المعذر ريت",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA14BG523N54"
+  },
+  {
+   "code": "4335",
+   "name": "صندوق مشاركة ريت",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA14BG523NL8"
+  },
+  {
+   "code": "4336",
+   "name": "ملكية ريت",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA14CG523O51"
+  },
+  {
+   "code": "4337",
+   "name": "سيكو السعودية ريت",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA14DG523OL4"
+  },
+  {
+   "code": "4338",
+   "name": "صندوق الاهلي ريت 1",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA14E0523P52"
+  },
+  {
+   "code": "4339",
+   "name": "صندوق دراية ريت",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA14E0523PL6"
+  },
+  {
+   "code": "4340",
+   "name": "الراجحي ريت",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA14GG523Q50"
+  },
+  {
+   "code": "4342",
+   "name": "جدوى ريت السعودية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA14GG523R59"
+  },
+  {
+   "code": "4344",
+   "name": "سدكو كابيتال ريت",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA14GG523S58"
+  },
+  {
+   "code": "4345",
+   "name": "الإنماء ريت للتجزئة",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA14HG523SL1"
+  },
+  {
+   "code": "4346",
+   "name": "ميفك ريت",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA14I0523T54"
+  },
+  {
+   "code": "4347",
+   "name": "بنيان ريت",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA14I0523TL9"
+  },
+  {
+   "code": "4348",
+   "name": "الخبير ريت",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA14LG523U13"
+  },
+  {
+   "code": "4349",
+   "name": "الإنماء ريت الفندقي",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA15L0523UH6"
+  },
+  {
+   "code": "4350",
+   "name": "الاستثمار ريت",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA1620523V54"
+  },
+  {
+   "code": "5110",
+   "name": "كهرباء السعودية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879550"
+  },
+  {
+   "code": "6001",
+   "name": "حلواني إخوان",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA1230A2TOH3"
+  },
+  {
+   "code": "6002",
+   "name": "هرفي للأغذية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA12GGPITP13"
+  },
+  {
+   "code": "6004",
+   "name": "كاتريون",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA1330R2TQ16"
+  },
+  {
+   "code": "6010",
+   "name": "نادك",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879568"
+  },
+  {
+   "code": "6012",
+   "name": "ريدان",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA14TG92TU17"
+  },
+  {
+   "code": "6013",
+   "name": "التطويرية الغذائية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA15DG52TUH8"
+  },
+  {
+   "code": "6014",
+   "name": "الآمار",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA15JHPITV18"
+  },
+  {
+   "code": "6020",
+   "name": "جاكو",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879576"
+  },
+  {
+   "code": "6022",
+   "name": "أرماح",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA16K0RIU311"
+  },
+  {
+   "code": "6040",
+   "name": "تبوك الزراعية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879592"
+  },
+  {
+   "code": "6050",
+   "name": "الأسماك",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879600"
+  },
+  {
+   "code": "6060",
+   "name": "الشرقية للتنمية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879618"
+  },
+  {
+   "code": "6070",
+   "name": "الجوف الزراعية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879626"
+  },
+  {
+   "code": "6090",
+   "name": "جازادكو",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879642"
+  },
+  {
+   "code": "7010",
+   "name": "اس تي سي",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA0007879543"
+  },
+  {
+   "code": "7020",
+   "name": "اتحاد الاتصالات",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA000A0DM9P2"
+  },
+  {
+   "code": "7030",
+   "name": "زين السعودية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA121053DR18"
+  },
+  {
+   "code": "7040",
+   "name": "عذيب للإتصالات",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA128G53E019"
+  },
+  {
+   "code": "7200",
+   "name": "ام آي اس",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA14PGMJGG18"
+  },
+  {
+   "code": "7201",
+   "name": "بحر العرب لأنظمة المعلومات",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA1520CJGGH7"
+  },
+  {
+   "code": "7202",
+   "name": "سلوشنز",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA15CIBJGH12"
+  },
+  {
+   "code": "7203",
+   "name": "علم",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA15GG53GHH3"
+  },
+  {
+   "code": "7204",
+   "name": "توبي",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA15LISJGI11"
+  },
+  {
+   "code": "7205",
+   "name": "دي بي اس",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA76IG4JGIH1"
+  },
+  {
+   "code": "7211",
+   "name": "عزم",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA16BGF3GLH0"
+  },
+  {
+   "code": "8010",
+   "name": "التعاونية للتأمين",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA000A0DPSH3"
+  },
+  {
+   "code": "8012",
+   "name": "الجزيرة تكافل",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA13AG53T618"
+  },
+  {
+   "code": "8020",
+   "name": "ملاذ للتأمين",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA000A0MJ2J4"
+  },
+  {
+   "code": "8030",
+   "name": "ميدغلف للتأمين",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA000A0MJ2H8"
+  },
+  {
+   "code": "8050",
+   "name": "سلامة للتأمين",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA000A0MLUE6"
+  },
+  {
+   "code": "8060",
+   "name": "ولاء للتأمين",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA000A0MLUD8"
+  },
+  {
+   "code": "8070",
+   "name": "الدرع العربي للتأمين التعاوني",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA000A0MLUH9"
+  },
+  {
+   "code": "8150",
+   "name": "المجموعة المتحدة للتأمين - أسيج",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA000A0SR838"
+  },
+  {
+   "code": "8160",
+   "name": "التأمين العربية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA11T053VG15"
+  },
+  {
+   "code": "8120",
+   "name": "إتحاد الخليج الأهلية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA000A0MR898"
+  },
+  {
+   "code": "8170",
+   "name": "الاتحاد للتأمين التعاوني",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA11T053VL18"
+  },
+  {
+   "code": "8180",
+   "name": "الصقر للتأمين",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA11T053VQ13"
+  },
+  {
+   "code": "8200",
+   "name": "الإعادة السعودية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA1210540419"
+  },
+  {
+   "code": "8210",
+   "name": "بوبا العربية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA1210540914"
+  },
+  {
+   "code": "8230",
+   "name": "تكافل الراجحي",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA12A0540J14"
+  },
+  {
+   "code": "8240",
+   "name": "شركة تشب العربية للتأمين",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA12A0540O17"
+  },
+  {
+   "code": "8250",
+   "name": "جي آي جي",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA12A0540T12"
+  },
+  {
+   "code": "8280",
+   "name": "ليفا",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA12CG541C16"
+  },
+  {
+   "code": "8300",
+   "name": "الشركة الوطنية للتأمين",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA12HG541M13"
+  },
+  {
+   "code": "8311",
+   "name": "عناية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA12U0541RH2"
+  },
+  {
+   "code": "8313",
+   "name": "رسن",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA162GIK1SH5"
+  },
+  {
+   "code": "6015",
+   "name": "أمريكانا",
+   "market": "TASI",
+   "ok": true,
+   "isin": "AEE01135A222"
+  },
+  {
+   "code": "6016",
+   "name": "برغرايززر",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA1650A2U016"
+  },
+  {
+   "code": "6017",
+   "name": "جاهز",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA1660IIU0H3"
+  },
+  {
+   "code": "6018",
+   "name": "الأندية للرياضة",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA56BG3IU118"
+  },
+  {
+   "code": "6019",
+   "name": "المسار الشامل",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA56DG9IU1H8"
+  },
+  {
+   "code": "2287",
+   "name": "إنتاج",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA1690P13NH3"
+  },
+  {
+   "code": "2288",
+   "name": "نفوذ",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA16GG4H3O15"
+  },
+  {
+   "code": "4325",
+   "name": "مسار",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA169G7I3IH8"
+  },
+  {
+   "code": "4326",
+   "name": "دار الماجد العقارية",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA16C0723J17"
+  },
+  {
+   "code": "4327",
+   "name": "الرمز",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA16E1323JH6"
+  },
+  {
+   "code": "4328",
+   "name": "لدن",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA16K0123K10"
+  },
+  {
+   "code": "1323",
+   "name": "يو سي آي سي",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA16AGP0KLH7"
+  },
+  {
+   "code": "1324",
+   "name": "صالح الراشد",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA16H0MGKM14"
+  },
+  {
+   "code": "1325",
+   "name": "حديد وطني",
+   "market": "TASI",
+   "ok": true,
+   "isin": "SA16L00GKMH4"
+  },
+  {
+   "code": "1010",
+   "name": "بنك الرياض",
+   "market": "TASI",
+   "ok": false,
+   "isin": "SA0007879048"
+  },
+  {
+   "code": "1030",
+   "name": "بنك السعودي للاستثمار",
+   "market": "TASI",
+   "ok": false,
+   "isin": "SA0007879063"
+  },
+  {
+   "code": "1050",
+   "name": "البنك  السعودي الفرنسي",
+   "market": "TASI",
+   "ok": false,
+   "isin": "SA0007879782"
+  },
+  {
+   "code": "1060",
+   "name": "البنك السعودي البريطاني",
+   "market": "TASI",
+   "ok": false,
+   "isin": "SA0007879089"
+  },
+  {
+   "code": "1080",
+   "name": "البنك العربي",
+   "market": "TASI",
+   "ok": false,
+   "isin": "SA0007879105"
+  },
+  {
+   "code": "1180",
+   "name": "البنك الأهلي السعودي",
+   "market": "TASI",
+   "ok": false,
+   "isin": "SA13L050IE10"
+  },
+  {
+   "code": "4072",
+   "name": "مجموعة إم بي سي",
+   "market": "TASI",
+   "ok": false,
+   "isin": "SA15U0CHVK19"
+  },
+  {
+   "code": "4280",
+   "name": "المملكة",
+   "market": "TASI",
+   "ok": false,
+   "isin": "SA31RG522S19"
+  },
+  {
+   "code": "8040",
+   "name": "متكاملة",
+   "market": "TASI",
+   "ok": false,
+   "isin": "SA000A0MLUG1"
+  },
+  {
+   "code": "8100",
+   "name": "سايكو",
+   "market": "TASI",
+   "ok": false,
+   "isin": "SA000A0MR823"
+  },
+  {
+   "code": "8310",
+   "name": "أمانة للتأمين",
+   "market": "TASI",
+   "ok": false,
+   "isin": "SA12HG541R18"
+  },
+  {
+   "code": "9588",
+   "name": "حديد الرياض",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9592",
+   "name": "المجتمع الطبية",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9569",
+   "name": "آل منيف",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9589",
+   "name": "فاد",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9568",
+   "name": "ميار",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9566",
+   "name": "الصناعات الجيرية",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9565",
+   "name": "معيار",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9567",
+   "name": "غذاء السلطان",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9562",
+   "name": "بوابة الاطعمة",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9564",
+   "name": "آفاق الغذاء",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9561",
+   "name": "نولجنت",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9559",
+   "name": "بلدي",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9560",
+   "name": "وجا",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9558",
+   "name": "القمم",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9300",
+   "name": "الواحة ريت",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9557",
+   "name": "إدارات",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9555",
+   "name": "لين الخير",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9553",
+   "name": "ملان",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9552",
+   "name": "قمة السعودية",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9510",
+   "name": "الوطنية للبناء والتسويق",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9514",
+   "name": "الناقول",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9515",
+   "name": "فش فاش",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9516",
+   "name": "غاز",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9517",
+   "name": "موبي",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9521",
+   "name": "إنماء الروابي",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9522",
+   "name": "الحاسوب",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9563",
+   "name": "بناء للصناعات الحديدية",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9523",
+   "name": "جروب فايف",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9524",
+   "name": "آيكتك",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9527",
+   "name": "ألف ميم ياء",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9530",
+   "name": "طبية",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9532",
+   "name": "مياه الجوف",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9533",
+   "name": "المركز الآلي",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9536",
+   "name": "فاديكو",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9537",
+   "name": "أمواج الدولية",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9538",
+   "name": "نسيج للتقنية",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9539",
+   "name": "أقاسيم",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9540",
+   "name": "تدوير",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9541",
+   "name": "أكاديمية التعلم",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9542",
+   "name": "كير",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9543",
+   "name": "نت وركرس",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9544",
+   "name": "الرعاية المستقبلية",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9545",
+   "name": "الدولية",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9546",
+   "name": "نبع الصحة",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9547",
+   "name": "رواسي",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9548",
+   "name": "ابيكو",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9549",
+   "name": "البابطين الغذائية",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9550",
+   "name": "شور",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9551",
+   "name": "برج المعرفة",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9570",
+   "name": "تام التنموية",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9571",
+   "name": "المناولة للشحن",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9572",
+   "name": "الرازي",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9574",
+   "name": "بروميديكس",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9575",
+   "name": "ماربل ديزاين",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9576",
+   "name": "منزل الورق",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9577",
+   "name": "دار المركبة",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9578",
+   "name": "أطلس",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9579",
+   "name": "البخور الذكي",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9580",
+   "name": "الراشد للصناعة",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9581",
+   "name": "كلين لايف",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9583",
+   "name": "المتحدة للتعدين",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9584",
+   "name": "ريال",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9585",
+   "name": "ملكية",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9586",
+   "name": "أصول وبخيت",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9587",
+   "name": "لانا",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9591",
+   "name": "فيو",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9593",
+   "name": "عبر الخليج",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9594",
+   "name": "المداواة",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9595",
+   "name": "وسم",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9596",
+   "name": "كوارا",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9597",
+   "name": "الليف",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9598",
+   "name": "المحافظة للتعليم",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9599",
+   "name": "طاقات",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9600",
+   "name": "كومل",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9601",
+   "name": "الرشيد",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9602",
+   "name": "يقين المالية",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9603",
+   "name": "الأفق التعليمية",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9604",
+   "name": "ميرال",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9605",
+   "name": "نفط الشرق للصناعات الكيماوية",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9606",
+   "name": "الثروة البشرية",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9607",
+   "name": "مصنع عسق للبلاستيك",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9608",
+   "name": "الاشغال الميسرة",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9609",
+   "name": "مصنع بترول ناس",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9610",
+   "name": "الجادة الاولى للتطوير العقاري",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9611",
+   "name": "المتحدة للزجاج المسطح",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9612",
+   "name": "مصنع مياه سما الصحية",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9613",
+   "name": "شلفا",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9614",
+   "name": "نقاوة",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9615",
+   "name": "مفيد",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9616",
+   "name": "جنى",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9617",
+   "name": "ستار العربية",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9618",
+   "name": "الفاخرة",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9619",
+   "name": "الأعمال المتعددة",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9620",
+   "name": "بلسم الطبية",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9621",
+   "name": "دي آر سي",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9622",
+   "name": "شموع الماضي",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9623",
+   "name": "مصنع البتال",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9624",
+   "name": "الشهيلي المعدنية",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9625",
+   "name": "إتمام",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9628",
+   "name": "لمسات",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9626",
+   "name": "سمايل كير",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9627",
+   "name": "طوارئيات",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9630",
+   "name": "ريشيو",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9631",
+   "name": "هضاب الخليج",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9632",
+   "name": "رؤية المستقبل",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9633",
+   "name": "آلات الصيانة",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9634",
+   "name": "أدير",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9635",
+   "name": "دخون",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9636",
+   "name": "الخزامى",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9637",
+   "name": "الحلول المتسارعة",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9639",
+   "name": "أنماط",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9640",
+   "name": "أساس مكين",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9641",
+   "name": "هوية",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9644",
+   "name": "ناف",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9645",
+   "name": "ساين وورلد",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9647",
+   "name": "وجد الحياة",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9648",
+   "name": "حمد محمد بن سعيدان العقارية",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9649",
+   "name": "جمجوم فاشن",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9650",
+   "name": "ساحة المجد",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9651",
+   "name": "التويجري",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9653",
+   "name": "خالد ظافر وإخوانه",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9655",
+   "name": "مسقا",
+   "market": "Nomu",
+   "ok": true
+  },
+  {
+   "code": "9642",
+   "name": "تايم",
+   "market": "Nomu",
+   "ok": false
+  }
+ ],
+ "isinSource": "TradingView symbol data (column isin), read 2026-12-06, for the main-market rows"
+}

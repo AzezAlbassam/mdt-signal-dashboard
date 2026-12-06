@@ -253,6 +253,14 @@ export function debtAt(ns, date, { leaseTotal = true, zero = 0 } = {}) {
 // Inputs for the latest quarter that has revenue. Market value is added by the page (quarter-average price).
 // zeroCoupon: this company's entry in data/shariah/zero-coupon.json, {period, zero}: 0.00% convertible notes read from a
 // filing; it applies from its period on, to no more notes than are tagged (debtAt)
+// Plan N4 (fund history, 2026-12-06): the company's facts as they stood on a date: only what was filed on or before it,
+// so a past quarter is screened without later quarters or restatements
+export function factsAsOf(cf, date) {
+  const facts = Object.fromEntries(Object.entries(cf.facts ?? {}).map(([n, tags]) => [n, Object.fromEntries(Object.entries(tags).map(([t, x]) =>
+    [t, { ...x, units: Object.fromEntries(Object.entries(x.units ?? {}).map(([u, v]) => [u, v.filter((y) => y.filed <= date)])) }]))]))
+  return { ...cf, facts }
+}
+
 export function secInputs(cf, { yieldPct, minEnd = '', sic = null, zeroCoupon = null }) {
   const g = cf.facts?.['us-gaap'] ?? {}, dei = cf.facts?.dei ?? {};
   const rev = quarterFacts(g, REVENUE).at(-1);

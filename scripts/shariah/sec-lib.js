@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { secInputs } from '../../engine/sec-facts.js';
+import { secInputs, factsAsOf } from '../../engine/sec-facts.js';
 import { foreignInputs, fxRates, archiveCache } from '../sec/foreign-shariah.js';
 
 const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -122,6 +122,21 @@ function orForeign(us, cik, sub, cf, fctx) {
   if (us.period || !fctx || !foreignFiler(sub)) return us;
   const f = foreignInputs(cik, sub, cf, fctx);
   return f.period ? f : { ...us, foreignError: f.foreignError ?? 'no quarter', ...(f.foreign ? { foreign: f.foreign } : {}) };
+}
+
+// Plan N4 (fund history, 2026-12-06): one company's inputs as they stood on a past date, from its companyfacts and
+// submissions already fetched: only facts filed by then, a quarter ending within 200 days of it, a withdrawal notice
+// (8-K item 4.02) filed by then and after the quarter's report. No foreign 6-K path (the history reads SEC's data only).
+export function inputsAt(cik, cf, sub, asOf, avgYield) {
+  if (!cf) return { cik, error: 'no XBRL facts', sic: sub?.sic ?? null };
+  const past = factsAsOf(cf, asOf), minEnd = new Date(Date.parse(asOf) - 200 * 864e5).toISOString().slice(0, 10);
+  const probe = secInputs(past, { yieldPct: 0, minEnd });
+  const y = probe.period ? avgYield(probe.period.start, probe.period.end) : null;
+  const r = probe.period ? secInputs(past, { yieldPct: y, minEnd, sic: sub?.sic, zeroCoupon: zeroCouponOf(cik) }) : probe;
+  const rec = sub?.filings?.recent ?? {};
+  const nonReliance = r.period ? (rec.form ?? []).map((f, i) => ({ f, d: rec.filingDate[i], items: rec.items?.[i] ?? '' }))
+    .find((x) => x.f === '8-K' && /(^|,)\s*4\.02\b/.test(x.items) && x.d > r.period.filed && x.d <= asOf)?.d ?? null : null;
+  return { cik, sic: sub?.sic ?? null, sicDescription: sub?.sicDescription ?? null, yieldPct: y, ...r, ...(nonReliance ? { nonReliance } : {}) };
 }
 
 // One company's inputs (or {error}). SEC_CACHE: a folder of companyfacts saved earlier the same day (<cik>.json).

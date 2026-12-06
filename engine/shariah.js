@@ -54,7 +54,8 @@ export function shariahVerdict({ activity, debt, marketValue, bookEquity, illici
 
 // Fund, the owner's proportional rule (A5), not Al Rajhi's: non-compliant weight below 5% passes.
 // Weights are fractions of the fund. Unlisted weight, unknown states and bad weights count as unknown.
-const PASSING = new Set(['حلال (نقي)', 'مختلط جائز']);
+// plan N2 (POST-HOC 2026-12-06): a Saudi company on Al Rajhi Capital's own list as compliant passes too
+const PASSING = new Set(['حلال (نقي)', 'مختلط جائز', 'متوافق (قائمة الراجحي)']);
 // listedTotal: the listed weights with their sign (fundSummary; a swap can be worth less than nothing), for the 100.5%
 // check and the unlisted rest; by default the sum of the weights given.
 export function fundVerdict(holdings, listedTotal) {

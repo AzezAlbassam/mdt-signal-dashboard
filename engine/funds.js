@@ -55,6 +55,15 @@ export function shareTicker(h, { byTicker, byIsin, tickerOfIsin }, cik) {
   return h.isin && byIsin.get(h.isin) === cik ? tickerOfIsin?.get(h.isin) ?? null : null
 }
 
+// Plan N2 (POST-HOC 2026-12-06): a Saudi share is judged by Al Rajhi Capital's own list (data/shariah/alrajhi-saudi.json,
+// its ISINs read from TradingView), not by SEC filings it has none of. The list publishes no purification ratio. A Saudi
+// share not on the list is matched as before (and so stays unjudged).
+export function saudiHolding(h, list) {
+  if (h?.country !== 'SA' || !h.isin || !list?.rows) return null
+  const r = list.rows.find((x) => x.isin === h.isin)
+  return r ? { t: r.code, s: r.ok ? 'متوافق (قائمة الراجحي)' : 'غير جائز', why: r.ok ? [] : ['alrajhi'], by: 'alrajhi', pur: null, list: list.period } : null
+}
+
 export function mapHolding(h, { byTicker, byName, byIsin, titleOf }) {
   const ok = (cik) => cik && agrees(h, titleOf?.get(cik) ?? '')
   if (h.ticker && ok(byTicker.get(h.ticker))) return { cik: byTicker.get(h.ticker), by: 'ticker' }
