@@ -529,6 +529,10 @@ Steps (one heavy job at a time):
       E2 1/3; E4 7/12 + 1 pending (base 77.5%); E5 26/60 (base 61.3%)) Track records for E1, E2, E4, E5 (every signal; two independent computations must agree).
 - [ ] E4. (2026-12-06: mock-up built from the computed data in the scratchpad, 1280 and 390 px; waits for his approval)
       Design mock-up of the indicators page; screenshot to the owner for approval BEFORE publishing.
+- [x] E3b. (2026-12-06, POST-HOC, commit 9f4f88d PROTOCOL-MARKET-SIGNALS-ADDENDUM-1.md) The owner wants an excellent
+      record: 50 rule variants, chosen in-sample, judged out-of-sample. None qualified (E2 S15 1/7 vs base 34.6%;
+      E4 T-3/Q60/up-trend 7/9 vs 80.3%; E5 low125 14/26 vs 60.2%); E1 descriptive only. Protocol rules stay; nearest
+      cases stay compared with the daily reading (the owner). Results: scratchpad signals/ADDENDUM-1.md.
 - [ ] E5. The owner: StockCharts history for $BPINFO (and $BKX, $UST10Y, $UST3M for the cross-check); the new Mac prompt.
 - [ ] E6. $BPINFO record (incl. his eight dates since 2000 and whether 30 Mar 2026 signalled).
 - [ ] E7. Publish after his approval; daily update in the existing routine (cloud: FRED/TradingView after the US close;
