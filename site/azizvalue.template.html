@@ -276,6 +276,71 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
 .caprow .cv{font:700 15px var(--f);text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}.caprow .cv.lo{color:var(--acc)}.caprow .cv.none{font:400 12.5px var(--f);color:var(--axt);white-space:normal;max-width:24ch}
 .caprow .tag{grid-column:3/-1;font:500 12.5px/1.45 var(--f);color:var(--mut)}.caprow .tag b{font-weight:700;color:var(--acc)}
 
+/* the Indicators tab (plan E7): Arabic first, its own English switch; the five Cs as on every panel, the marks of
+   PROTOCOL-MARKET-SIGNALS-ADDENDUM-3.md (orange rings = the market's major bottoms, dashed = the rule's line, dots = signals) */
+#sigView{--fa:'Playpen Sans Arabic','Playpen Sans','Segoe UI',Tahoma,sans-serif}
+#sigView[lang=ar]{font-family:var(--fa)}
+#sigView[lang=ar] :is(.claim,.sub,.eyebrow,.tile span,.src,h1,h3,p,li,td,th,summary,button,.today,.res,.key,.sum,.clip){font-family:var(--fa)}
+#sigView[lang=ar] .eyebrow{letter-spacing:0}
+#sigView bdi{unicode-bidi:isolate}
+#sigView .sghead{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 16px}
+#sigView h1{font:800 30px/1.2 var(--f);margin:0}
+#sigView .lead{font:400 15px/1.6 var(--f);color:var(--mut);margin:4px 0 0;max-width:80ch}
+#sigView .banner{background:var(--card);padding:16px 28px;box-shadow:inset 4px 0 0 var(--acc)}
+#sigView[dir=rtl] .banner{box-shadow:inset -4px 0 0 var(--acc)}
+#sigView .banner h2{font:800 18px/1.4 var(--f);margin:0 0 6px}
+#sigView .banner ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+#sigView .banner li{font:400 14px/1.6 var(--f);color:var(--mut)}
+#sigView .banner li b,#sigView .banner a{color:var(--ink)}
+#sigView .banner a,#sigView .clip,#sigView details>summary{text-decoration:underline;text-decoration-color:var(--acc);text-decoration-thickness:2px;text-underline-offset:4px}
+#sigView .today{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;margin:2px 0 8px;font:500 13.5px var(--f);color:var(--mut)}
+#sigView .today b{font:800 20px var(--f);color:var(--ink);font-variant-numeric:tabular-nums}
+#sigView .today .st{font:700 13.5px/1.5 var(--f);color:var(--ink);text-align:start;white-space:normal;flex:1 1 200px;min-width:0}
+#sigView .today .st.on{color:var(--acc)}
+#sigView .seg{margin:2px 0 6px}
+#sigView .chart{position:relative;direction:ltr}
+#sigView .chart svg{display:block;width:100%;overflow:visible}
+#sigView .chart .ax{font:500 11.5px 'Playpen Sans',sans-serif;fill:var(--axt)}
+#sigView .chart .lab{font:500 12px var(--fa);fill:var(--mut)}
+#sigView .chart .benchl{font:500 12px var(--fa);fill:var(--bench)}
+#sigView .chart .zonel{font:700 12.5px var(--fa);fill:var(--acc)}
+#sigView .dot{cursor:pointer}
+#sigView .dot:focus{outline:none}
+#sigView .dot:focus-visible circle.v,#sigView .dot.sel circle.v{stroke:var(--ink);stroke-width:2.5}
+#sigView .key,#sigView .under{font:400 12.5px/1.5 var(--f);color:var(--axt);margin:6px 0 0}
+#sigView .under{color:var(--mut);font-weight:600}
+#sigView .key i{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:-1px;margin-inline:2px 4px}
+#sigView .res{margin:10px 0 0;padding:10px 14px;background:var(--paper);font:400 14px/1.6 var(--f);color:var(--mut)}
+#sigView .res b{color:var(--ink)}
+#sigView .r-success{color:var(--ink);font-weight:800}
+#sigView .r-fail{color:var(--acc);font-weight:800}
+#sigView .tiles b.acc{color:var(--acc)}
+#sigView .notes{margin:14px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+#sigView .notes li{font:400 14px/1.6 var(--f);color:var(--mut);padding-inline-start:14px;position:relative}
+#sigView .notes li::before{content:'';position:absolute;inset-inline-start:0;top:.7em;width:6px;height:6px;background:var(--acc)}
+#sigView .notes b{color:var(--ink)}
+#sigView h3{font:800 16px var(--f);margin:18px 0 6px}
+#sigView .tw{overflow-x:auto;max-height:430px;overflow-y:auto;border-top:1px solid var(--axis)}
+#sigView table{border-collapse:collapse;width:100%;font:400 13px/1.45 var(--f);font-variant-numeric:tabular-nums}
+#sigView th{position:sticky;top:0;background:var(--card);font-weight:700;color:var(--mut);text-align:start;padding:6px 8px;border-bottom:1px solid var(--axis);white-space:nowrap}
+#sigView td{padding:5px 8px;border-bottom:1px solid #E4D8BC;white-space:nowrap;color:var(--ink)}
+#sigView td.n{direction:ltr;text-align:end}
+#sigView[dir=rtl] td.n{text-align:left}
+#sigView tr.ov td{color:var(--axt)}
+#sigView tr.sel td{background:#EBDDBB}
+#sigView tr[data-i]{cursor:pointer}
+#sigView .sum{font:500 13.5px/1.6 var(--f);color:var(--mut);margin:8px 0 0}
+#sigView .sum b{color:var(--ink)}
+#sigView details{margin-top:10px}
+#sigView details>summary{cursor:pointer;font:700 14px var(--f);color:var(--ink)}
+#sigView .foot{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;margin-top:14px}
+#sigView .clip{font:700 14px var(--f);color:var(--ink)}
+#sigView .foot .src{margin-top:0}
+#sigView .livep{font:400 13.5px/1.6 var(--f);color:var(--mut);margin:14px 0 0;padding:10px 14px;background:var(--paper)}
+#sigView .livep b{color:var(--ink)}
+#sigView .wait{padding:34px 18px;background:var(--paper);text-align:center;font:600 15px/1.6 var(--f);color:var(--mut)}
+@media (max-width:700px){#sigView .banner{padding:16px 16px 14px}#sigView h1{font-size:25px}#sigView .today b{font-size:18px}}
+
 @media (max-width:860px){
   .s5,.s7{grid-column:span 12}
   .core .in{grid-template-columns:minmax(0,1fr);gap:22px}
@@ -410,6 +475,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       <a href="#indexes" id="tabIdx">Market</a>
       <a href="#funds" id="tabFunds">Funds</a>
       <a href="#caps" id="tabCap">Market cap</a>
+      <a href="#indicators" id="tabSig" lang="ar">المؤشرات</a>
       <a href="https://azizvalue.web.app/options.html" id="tabOpt">Options</a>
     </nav>
     <span class="pill live" id="asof"></span>
@@ -561,6 +627,8 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       <div id="capBox"></div>
     </section>
   </main>
+
+  <main id="sigView" hidden lang="ar" dir="rtl"><div id="sigBox" style="display:flex;flex-direction:column;gap:16px"></div></main>
 
   <main id="fundsView" class="grid" hidden>
     <section class="panel s12">
@@ -2709,13 +2777,363 @@ function pace(months, closes, cpi) {
     $('capSeg').onclick = (e) => { const b = e.target.closest('button'); if (b && b.dataset.v !== capv.m) { capv.m = b.dataset.v; capv.shown = 25; drawCaps() } }
     if (rest) $('capMore').onclick = () => { capv.shown += 25; drawCaps() }
   }
-  // ---- pages: #all, #favourites, #indexes, #caps, #s-<stock>
+  // ---- the Indicators tab (plan E7; scripts/site/indicators.js; PROTOCOL-MARKET-SIGNALS.md and addenda 1-3). Arabic
+  // first with its own English switch. Every title and tile is computed from the records of the build; StockCharts'
+  // series ($BPINFO, Pring) reach the page only through the private document site/signals. The marks are addendum 3's:
+  // orange rings = the market's major bottoms (a fall of 20% or more from a record close), a dashed line = the rule's
+  // line, dots = the signals (filled success, ring failure, black pending, small grey overlap).
+  const sigTab = (() => {
+    let D = null, lang = 'ar'
+    try { if (localStorage.getItem('azSigLang') === 'en') lang = 'en' } catch {}
+    const range = {}, sel = {}
+    const CLIPS = { E1: 'https://youtu.be/OnI6CS4wJ88?t=819', E2: 'https://youtu.be/WZAgHtjFJGI?t=2968', E3: 'https://youtu.be/WZAgHtjFJGI?t=1460', E4: 'https://youtu.be/WZAgHtjFJGI?t=875', E5: 'https://youtu.be/CtkHZKc1nJ0?t=55' }
+    const L = (ar, en) => (lang === 'ar' ? ar : en)
+    const B = (s) => `<bdi dir="ltr">${s}</bdi>`
+    const MA = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر']
+    const dt = (d) => { if (!d) return '—'; const [y, m, x] = d.split('-').map(Number); return lang === 'ar' ? `${x} ${MA[m - 1]} ${y}` : `${x} ${MONTHS[m - 1]} ${y}` }
+    const ym = (m) => { const [y, mo] = m.split('-').map(Number); return lang === 'ar' ? `${MA[mo - 1]} ${y}` : `${MONTHS[mo - 1]} ${y}` }
+    const shiftYM = (d, n) => { const k = +d.slice(0, 4) * 12 + +d.slice(5, 7) - 1 + n; return `${Math.floor(k / 12)}-${String(k % 12 + 1).padStart(2, '0')}` }
+    const num = (v, d = 2) => (v == null ? '—' : v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }))
+    const pct = (v, d = 1) => (v == null ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(d) + '%')
+    const sn = (v, d = 2) => (v == null ? '—' : (v < 0 ? '−' : '') + Math.abs(v).toFixed(d))
+    const RES = { success: ['نجحت', 'Success'], fail: ['فشلت', 'Failed'], pending: ['مفتوحة (النافذة لم تنتهِ)', 'Pending (window still open)'], overlap: ['مكررة، لا تُحسب', 'Overlap, not counted'], embargoed: ['خارج الحساب', 'Not counted'] }
+    const res = (r) => L(...(RES[r] ?? [r, r]))
+    const EV = { E1: () => D.E1.events, E2: () => D.E2.events, E3: () => D.E3.rule.events, E4: () => D.E4.events, E5: () => D.E5.events, PRING: () => D.PRING.full.events }
+    const KEY = { E4p: 'E4', E3k: 'E3', PRk: 'PRING' } // a second panel's dots open the same row
+    const lastCounted = (ev) => [...ev].reverse().find((e) => e.status === 'counted')
+    const decided = (ev) => ev.filter((v) => v.status === 'counted' && v.result !== 'pending' && v.result !== 'overlap')
+    const yOn = (pts, d) => { let v = null; for (const p of pts) { if (p[0] > d) break; v = p[1] } return v }
+
+    /* ---------- chart engine: stacked panels on one time axis (the approved mock-up's) ---------- */
+    const T = (d) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10))
+    function chart(host, spec) {
+      const W = host.clientWidth || 700, phone = W < 560, m = { l: 8, r: phone ? 58 : 84, t: 14, b: 24 }, x0 = T(spec.from), x1 = T(spec.to)
+      const X = (d) => m.l + ((T(d) - x0) / (x1 - x0)) * (W - m.l - m.r)
+      let y = m.t, out = ''
+      spec.panels.forEach((p) => {
+        if (p.title) y += 18
+        const h = phone ? p.hp || p.h * 0.8 : p.h, top = y, bot = y + h, f = p.log ? Math.log : (v) => v, lo = f(p.lo), hi = f(p.hi)
+        const Y = (v) => bot - ((f(Math.min(Math.max(v, p.lo), p.hi)) - lo) / (hi - lo)) * h
+        const g = { X, Y, top, bot, W, m, phone,
+          line: (pts, attrs) => { let s = '', pen = false; for (const [d, v] of pts) { if (d < spec.from || d > spec.to || v == null) { pen = false; continue } s += (pen ? 'L' : 'M') + X(d).toFixed(1) + ' ' + Y(v).toFixed(1); pen = true } return `<path d="${s}" fill="none" stroke-linejoin="round" ${attrs}/>` },
+          band: (a, b, fill, op) => `<rect x="${m.l}" y="${Y(b).toFixed(1)}" width="${W - m.l - m.r}" height="${Math.max(1, Y(a) - Y(b)).toFixed(1)}" fill="${fill}" opacity="${op}"/>`,
+          span: (a, b, fill, op) => { const s = a < spec.from ? spec.from : a, e = b > spec.to ? spec.to : b; if (s > e) return ''; return `<rect x="${X(s).toFixed(1)}" y="${top}" width="${Math.max(1.5, X(e) - X(s)).toFixed(1)}" height="${h}" fill="${fill}" opacity="${op}"/>` },
+          hline: (v, attrs, label, cls) => `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" ${attrs}/>` + (label ? `<text x="${W - m.r + 6}" y="${(Y(v) + 4).toFixed(1)}" class="${cls || 'benchl'}">${label}</text>` : '') }
+        out += p.draw(g)
+        const ey = p.end == null ? null : Y(p.end) - 8
+        if (ey !== null) out += `<text x="${W - m.r + 6}" y="${ey.toFixed(1)}" class="lab" font-weight="700">${p.endFmt ? p.endFmt(p.end) : p.end}</text>`
+        for (const t of p.ticks || []) if ((ey === null || Math.abs(Y(t) + 4 - ey) > 15) && !(p.skip || []).some((s) => Math.abs(Y(t) - Y(s)) < 14)) out += `<text x="${W - m.r + 6}" y="${(Y(t) + 4).toFixed(1)}" class="ax">${p.fmt ? p.fmt(t) : t}</text>`
+        if (p.title) out += `<text x="${m.l}" y="${top - 5}" class="lab">${p.title}</text>`
+        y = bot + 16
+      })
+      const yb = y - 16
+      out += `<line x1="${m.l}" x2="${W - m.r}" y1="${yb}" y2="${yb}" stroke="var(--axis)"/>`
+      const ya = +spec.from.slice(0, 4), yz = +spec.to.slice(0, 4), span = yz - ya, step = span > 30 ? (phone ? 10 : 5) : span > 12 ? (phone ? 5 : 2) : 1
+      for (let yr = Math.ceil(ya / step) * step; yr <= yz; yr += step) { const d = `${yr}-01-01`; if (d >= spec.from) out += `<text x="${X(d).toFixed(1)}" y="${yb + 16}" class="ax" text-anchor="middle">${yr}</text>` }
+      host.innerHTML = `<svg viewBox="0 0 ${W} ${yb + m.b}" height="${yb + m.b}" role="img" aria-label="${esc(spec.label)}">${out}</svg>`
+      host.querySelectorAll('.dot').forEach((el) => {
+        const go = () => pick(el.dataset.k, +el.dataset.i)
+        el.addEventListener('click', go)
+        el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go() } })
+      })
+    }
+    // addendum 3 (c): counted success filled orange, failure an orange ring, pending black, overlap small grey
+    function dots(g, events, yOf, key, from, to, labelYear) {
+      let s = '', lastX = -1e9
+      events.forEach((e, i) => {
+        if (e.date < from || e.date > to || yOf(e) == null) return
+        const x = g.X(e.date), y = g.Y(yOf(e)), ov = e.status === 'overlap'
+        const fill = ov ? 'var(--ctx)' : e.result === 'fail' ? 'var(--card)' : e.result === 'pending' ? 'var(--ink)' : 'var(--acc)', stroke = ov ? 'var(--ctx)' : e.result === 'pending' ? 'var(--ink)' : 'var(--acc)'
+        s += `<g class="dot${sel[KEY[key] ?? key] === i ? ' sel' : ''}" data-k="${key}" data-i="${i}" tabindex="0" role="button" aria-label="${esc(dt(e.date) + ', ' + res(e.result))}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="12" fill="transparent"/><circle class="v" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${ov ? 3.2 : g.phone ? 4.6 : 5.5}" fill="${fill}" stroke="${stroke}" stroke-width="2"/>` +
+          (labelYear && !ov && x - lastX > (g.phone ? 30 : 36) && !(g.used ??= []).some((u) => Math.abs(u - x) < (g.phone ? 26 : 30)) && (lastX = x) && g.used.push(x) ? `<text x="${x.toFixed(1)}" y="${(y - 10).toFixed(1)}" text-anchor="middle" class="lab halo">${e.date.slice(0, 4)}</text>` : '') + '</g>'
+      })
+      return s
+    }
+    // addendum 3 (a): the market's major bottoms, an orange ring on the chart's main line, the year under it
+    function rings(g, yAt, from, to) {
+      let s = ''; const r = g.phone ? 9 : 12
+      for (const b of D.marks.bottoms) {
+        if (b.date < from || b.date > to) continue
+        const v = yAt(b); if (v == null) continue
+        const x = g.X(b.date), y = g.Y(v), used = (g.used ??= []), lab = !used.some((u) => Math.abs(u - x) < (g.phone ? 30 : 34)) && used.push(x)
+        s += `<g aria-label="${esc(L(`قاع كبير للسوق ${dt(b.date)}`, `Major market bottom ${dt(b.date)}`))}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" fill="var(--acc)" fill-opacity=".13" stroke="var(--acc)" stroke-width="2"/>${lab ? `<text x="${x.toFixed(1)}" y="${(y + r + 13).toFixed(1)}" text-anchor="middle" class="zonel halo">${b.date.slice(0, 4)}</text>` : ''}</g>`
+      }
+      const o = D.marks.lowSoFar
+      if (o && o.date >= from && o.date <= to && yAt(o) != null) s += `<circle cx="${g.X(o.date).toFixed(1)}" cy="${g.Y(yAt(o)).toFixed(1)}" r="${r}" fill="none" stroke="var(--ctx)" stroke-width="2"/><text x="${g.X(o.date).toFixed(1)}" y="${(g.Y(yAt(o)) + r + 13).toFixed(1)}" text-anchor="middle" class="lab halo">${L('أدنى حتى الآن', 'low so far')}</text>`
+      return s
+    }
+    // StockCharts' known values only (addendum 3 (d)): runs at or under the level, broken where days are missing
+    const runs = (known) => { const out = []; let prev = null; for (const [d, v] of known) { if (prev && (T(d) - T(prev)) / 864e5 > 5) out.push([d, null]); out.push([d, v]); prev = d } return out }
+    const keyLine = () => `<p class="key">${L('النقاط:', 'Dots:')} <i style="background:var(--acc)"></i>${L('نجحت', 'success')} <i style="background:var(--card);box-shadow:inset 0 0 0 2px var(--acc)"></i>${L('فشلت', 'failed')} <i style="background:var(--ink)"></i>${L('مفتوحة', 'pending')} <i style="background:var(--ctx);width:7px;height:7px"></i>${L('مكررة', 'overlap')} · <i style="width:14px;height:14px;background:rgba(242,118,46,.13);box-shadow:inset 0 0 0 2px var(--acc)"></i>${L('قاع كبير لـ S&P 500 (هبوط 20% أو أكثر من قمته)', 'a major S&P 500 bottom (a fall of 20% or more from its record)')} · ${L('اضغط نقطة لترى نتيجتها', 'tap a dot to see its result')}</p>`
+    const fromOf = (key, first) => (range[key] === '5y' ? `${+D.asof.slice(0, 4) - 5}${D.asof.slice(4)}` : first)
+    const rangeSeg = (key) => `<div class="seg" role="group" aria-label="${L('المدة', 'Range')}">${[['all', L('كل التاريخ', 'All history')], ['5y', L('آخر 5 سنوات', 'Last 5 years')]].map(([k, t]) => `<button type="button" data-sk="${key}" data-r="${k}" aria-pressed="${(range[key] ?? 'all') === k}">${t}</button>`).join('')}</div>`
+    const table = (key, events, cols) => `<div class="tw"><table><thead><tr>${cols.map((c) => `<th>${c[0]}</th>`).join('')}</tr></thead><tbody>${events.map((e, i) => `<tr data-k="${key}" data-i="${i}" class="${e.status === 'overlap' ? 'ov' : ''}${sel[key] === i ? ' sel' : ''}">${cols.map((c) => c[1](e)).join('')}</tr>`).join('')}</tbody></table></div>`
+    const tdN = (s) => `<td class="n">${s}</td>`, tdR = (e) => `<td class="r-${e.result}">${res(e.result)}</td>`, tdD = (e) => `<td>${dt(e.date)}</td>`
+    const ddCell = (e) => tdN(`${pct(e.dd.pct)} <bdi style="color:var(--axt)">${e.dd.date ? dt(e.dd.date) : ''}${e.dd.partial ? L(' حتى الآن', ' so far') : ''}</bdi>`)
+    const RET = (keys) => keys.map(([k, ar, en]) => [L(ar, en), (e) => tdN(pct(e.ret[k]))])
+    const summary = (S, base, hz) => `<p class="sum">${L('العدد', 'Signals')} <b>${B(S.events)}</b>${S.overlaps ? ` (${L('و', '+')}${B(S.overlaps)} ${L('مكررة', 'overlaps')})` : ''} · ${L('نسبة النجاح', 'Success rate')} <b>${B(S.rate == null ? '—' : S.rate.toFixed(0) + '%')}</b> (${B(S.successes)} ${L('من', 'of')} ${B(S.decided)}${S.pending ? `${L('، ', ', ')}${B(S.pending)} ${L('مفتوحة', 'pending')}` : ''}) · ${L('متوسط العائد', 'Mean return')} ${hz} <b>${B(pct(S.meanRet))}</b> · ${L('الوسيط', 'median')} <b>${B(pct(S.medianRet))}</b> · ${L('أسوأ حالة', 'worst')} <b>${B(pct(S.worstRet))}</b> · ${L('أعمق هبوط', 'deepest drawdown')} <b>${B(pct(S.worstDD))}</b> · ${L('المعدّل العادي', 'base rate')} <b>${B(base.rate.toFixed(1) + '%')}</b></p>`
+    const resultCard = (key, e, extra) => (e ? `<div class="res" aria-live="polite"><b>${dt(e.date)}</b> · ${extra(e)} · ${L('النتيجة', 'Result')}: <span class="r-${e.result}">${res(e.result)}</span></div>` : '')
+    const foot = (key, src) => `<div class="foot">${CLIPS[key] ? `<a class="clip" href="${CLIPS[key]}" target="_blank" rel="noopener">${L('المقطع من القناة ▸', 'The clip ▸')}</a>` : ''}<span class="src">${src}</span></div>`
+    const tiles = (arr) => `<div class="tiles">${arr.map(([v, t, acc]) => `<div class="tile"><b class="${acc ? 'acc' : ''}">${B(v)}</b><span>${t}</span></div>`).join('')}</div>`
+    const head = (k, eyebrow, claim, sub) => `<section class="panel" id="sig-${k}"><div class="eyebrow">${eyebrow}</div><h2 class="claim">${claim}</h2><p class="sub">${sub}</p>`
+    const pickRow = (k, ev) => { const i = sel[k] ?? ev.indexOf(lastCounted(ev) ?? ev.at(-1)); return ev[i] }
+
+    /* ---------- E1 the curve ---------- */
+    function E1() {
+      const x = D.E1, ev = x.events, t = x.today, e = lastCounted(ev), prior = decided(ev), ok = prior.filter((v) => v.result === 'success')
+      const claim = t.active && e?.result === 'pending'
+        ? L(`المنحنى رجع فوق الصفر في ${dt(e.date)} بعد ${B(e.runLen)} يوم تداول تحته، و${B(ok.length)} من ${B(prior.length)} إشارات سابقة تبعها ركود`, `The curve went back above 0 on ${dt(e.date)} after ${e.runLen} trading days below it; ${ok.length} of ${prior.length} earlier signals were followed by a recession`)
+        : t.value < 0 ? L(`المنحنى تحت الصفر (${B(sn(t.value))})؛ الإشارة تأتي عند أول إغلاق فوقه بعد أكثر من 63 إغلاقاً تحته، و${B(ok.length)} من ${B(prior.length)} إشارات سابقة تبعها ركود`, `The curve is below 0 (${sn(t.value)}); a signal comes at the first close above it after more than 63 closes below; ${ok.length} of ${prior.length} earlier signals were followed by a recession`)
+          : L(`لا إشارة مفتوحة؛ ${B(ok.length)} من ${B(prior.length)} إشارات منذ 1982 تبعها ركود`, `No open signal; ${ok.length} of ${prior.length} signals since 1982 were followed by a recession`)
+      const row = pickRow('E1', ev), okYears = ok.map((v) => v.date.slice(0, 4)).join(L('، ', ', '))
+      return head('E1', L('المؤشر 1 · منحنى العائد: 10 سنوات ناقص 3 أشهر', 'Indicator 1 · Yield curve: 10-year minus 3-month'), claim,
+        L('الفرق بين عائد سندات الخزانة الأمريكية لـ10 سنوات و3 أشهر، يومي (FRED T10Y3M). الإشارة: أول إغلاق فوق الصفر بعد أكثر من 63 إغلاقاً تحته (نحو 3 أشهر). النجاح: يبدأ ركود أمريكي (NBER) خلال 24 شهراً.', '10-year minus 3-month US Treasury yield, daily (FRED T10Y3M). Signal: the first close above 0 after more than 63 closes below it (about 3 months). Success: a US recession (NBER) begins within 24 months.')) +
+        `<div class="today">${L('قراءة اليوم', "Today's reading")} <b>${B(sn(t.value))}</b> ${dt(t.date)} · <span class="st${t.active ? ' on' : ''}">${t.active && e ? L(`إشارة ${dt(e.date)} نافذتها مفتوحة حتى ${ym(shiftYM(e.date, 24))}`, `The ${dt(e.date)} signal's window is open until ${ym(shiftYM(e.date, 24))}`) : L('لا إشارة نشطة', 'No active signal')}</span></div>
+        ${rangeSeg('E1')}<div class="chart" id="sc-E1"></div>${keyLine()}
+        ${resultCard('E1', row, (e) => `${L('المنحنى', 'curve')} ${B(sn(e.value))} · ${L('بعد', 'after')} ${B(e.runLen)} ${L('إغلاقاً تحت الصفر منذ', 'closes below 0 since')} ${dt(e.runStart)} · $SPX ${B(num(e.price))} · ${L('بعد سنتين', 'after 24 months')} ${B(pct(e.ret.m24))} · ${e.recessionStart ? L(`بدأ الركود ${ym(e.recessionStart)}، بعد ${B(e.leadMonths)} شهراً`, `recession began ${ym(e.recessionStart)}, ${e.leadMonths} months later`) : e.result === 'pending' ? L('لم يبدأ ركود حتى الآن', 'no recession so far') : L('لم يبدأ ركود خلال 24 شهراً', 'no recession within 24 months')}`)}
+        ${tiles([[sn(t.value), L(`قراءة اليوم (${dt(t.date)}): ${t.value > 0 ? 'فوق' : 'تحت'} الصفر`, `today (${dt(t.date)}): ${t.value > 0 ? 'above' : 'below'} 0`)], [`${ok.length} / ${prior.length}`, L(`إشارات انتهت نافذتها وتبعها ركود${okYears ? ` (${okYears})` : ''}`, `decided signals followed by a recession${okYears ? ` (${okYears})` : ''}`), true], [x.base.rate.toFixed(1) + '%', L('من كل الأيام تبعها بدء ركود خلال 24 شهراً: المعدّل العادي للمقارنة', 'of all days were followed by a recession start within 24 months: the base rate')]])}
+        <ul class="notes"><li>${L('<b>1990:</b> انقلاب 1989 جاء في أربع قطع (28 و25 و19 و16 إغلاقاً) قطعتها إغلاقات فوق الصفر، فلا توجد إشارة قبل ركود 1990 بقاعدته.', '<b>1990:</b> the 1989 inversion came in four pieces (28, 25, 19 and 16 closes) broken by closes above 0, so there is no signal before the 1990 recession under his rule.')}</li>
+        <li>${L('<b>2020:</b> انقلاب 2019 قطعه إغلاق واحد عند 0.02+ في 23 يوليو 2019، فلا إشارة بقاعدته؛ وركود 2020 سببه الجائحة لا المنحنى.', '<b>2020:</b> the 2019 inversion was broken by one close at +0.02 on 23 Jul 2019, so no signal under his rule; the 2020 recession came from the pandemic, not the curve.')}</li>
+        <li>${L(`<b>العيّنة صغيرة:</b> ${B(prior.length)} إشارات فقط انتهت نافذتها منذ 1982. وقبل 1982 (منحنى DGS10−DTB3، خارج الملخص) نجحت ${B(x.before.summary.successes)} من ${B(x.before.summary.decided)}.`, `<b>Small sample:</b> only ${prior.length} decided signals since 1982. Before 1982 (DGS10−DTB3, not in the summary) ${x.before.summary.successes} of ${x.before.summary.decided} succeeded.`)}</li></ul>
+        <h3>${L('سجل كل الإشارات', 'Every signal')}</h3>
+        ${table('E1', ev, [[L('التاريخ', 'Date'), tdD], [L('المنحنى', 'Curve'), (e) => tdN(sn(e.value))], [L('أيام تحت الصفر', 'Days below 0'), (e) => tdN(e.runLen)], ['$SPX', (e) => tdN(num(e.price))], ...RET([['m1', 'بعد شهر', '1m'], ['m3', '3 أشهر', '3m'], ['m6', '6 أشهر', '6m'], ['m12', 'سنة', '12m'], ['m24', 'سنتان', '24m']]), [L('أقصى هبوط (24 شهراً)', 'Max drawdown (24m)'), ddCell], [L('بدء الركود', 'Recession start'), (e) => `<td>${e.recessionStart ? ym(e.recessionStart) : '—'}</td>`], [L('النتيجة', 'Result'), tdR]])}
+        ${summary(x.summary, x.base, L('بعد سنتين', 'at 24 months'))}
+        <details><summary>${L('قبل 1982 (منحنى DGS10−DTB3، خارج الملخص)', 'Before 1982 (DGS10−DTB3, not in the summary)')}</summary>
+        ${table('E1b', x.before.events, [[L('التاريخ', 'Date'), tdD], [L('المنحنى', 'Curve'), (e) => tdN(sn(e.value))], [L('أيام تحت الصفر', 'Days below 0'), (e) => tdN(e.runLen)], ['$SPX', (e) => tdN(num(e.price))], ...RET([['m24', 'سنتان', '24m']]), [L('بدء الركود', 'Recession start'), (e) => `<td>${e.recessionStart ? ym(e.recessionStart) : '—'}${e.alreadyInRecession ? L(' (الركود قائم وقت الإشارة)', ' (already in recession)') : ''}</td>`], [L('النتيجة', 'Result'), tdR]])}</details>
+        ${foot('E1', L(`المصدر: FRED (T10Y3M، USREC)، وأسعار $SPX من TradingView، حتى ${dt(t.date)}. تواريخ الإشارات مطابقة لمنحنيي FRED الآخرين (DGS10−DGS3MO وDGS10−DTB3). FRED قريب من $UST3M في StockCharts وليس مطابقاً (فرق 0.01 في 20 فبراير 2026).`, `Source: FRED (T10Y3M, USREC); $SPX from TradingView; to ${dt(t.date)}. Signal dates checked against FRED's two other curves (DGS10−DGS3MO, DGS10−DTB3). FRED is close to, not identical with, StockCharts' $UST3M (0.01 apart on 20 Feb 2026).`))}</section>`
+    }
+    function drawE1() {
+      const x = D.E1, from = fromOf('E1', x.curve[0][0]), to = D.asof, vis = x.curve.filter((p) => p[0] >= from).map((p) => p[1]), lo = Math.floor(Math.min(...vis) * 2) / 2, hi = Math.ceil(Math.max(...vis) * 2) / 2
+      chart(document.getElementById('sc-E1'), { from, to, label: L('منحنى العائد', 'Yield curve'), panels: [{
+        h: 300, hp: 230, lo, hi, ticks: [Math.floor(lo), Math.floor(hi)], skip: [0], fmt: (v) => v.toFixed(0), end: x.today.value, endFmt: sn,
+        draw: (g) => D.rec.map(([a, b]) => g.span(a, b, 'var(--ctx)', 0.28)).join('') + g.band(lo, 0, 'var(--acc)', 0.1) +
+          g.hline(0, 'stroke="var(--bench)" stroke-dasharray="4 4"', L('الصفر', 'zero')) + g.line(x.curve, 'stroke="var(--mut)" stroke-width="1.5"') +
+          `<text x="${g.m.l + 4}" y="${g.Y(lo) - 6}" class="zonel">${L('مقلوب (تحت الصفر) · الرمادي: ركود', 'inverted (below 0) · grey: recession')}</text>` +
+          rings(g, (b) => yOn(x.curve, b.date), from, to) + dots(g, x.events, (e) => e.value, 'E1', from, to, true) }] })
+    }
+
+    /* ---------- E2 $BKX ---------- */
+    function E2() {
+      const x = D.E2, ev = x.events, S = x.summary, t = x.today
+      const pos = t.above ? L('فوق المنطقة الحمراء (120–135)', 'above the 120–135 red zone') : t.inZone ? L('داخل المنطقة الحمراء', 'inside the red zone') : L('تحت المنطقة الحمراء', 'below the red zone')
+      const claim = L(`$BKX عند ${B(num(t.value))} ${pos}، و${B(S.successes)} فقط من ${B(S.decided)} دخولات سابقة تبعها هبوط 10% في S&P 500`, `$BKX at ${num(t.value)} is ${pos}; only ${S.successes} of its ${S.decided} entries ${S.successes === 1 ? 'was' : 'were'} followed by a 10% fall in the S&P 500`)
+      const pk = Object.entries(x.peaks), hair = decided(ev).find((v) => v.result === 'fail' && v.dd.pct > -10 && v.dd.pct <= -9)
+      return head('E2', L('المؤشر 2 · مؤشر البنوك KBW ($BKX) مع الفائدة والمنحنى', 'Indicator 2 · KBW Bank Index ($BKX) with the Fed rate and the curve'), claim,
+        L('مؤشر KBW للبنوك، يومي. الإشارة: إغلاق عند 120 أو فوق بعد 20 إغلاقاً على الأقل تحت 120 (دخول المنطقة الحمراء 120–135). النجاح: ينزل S&P 500 بنسبة 10% أو أكثر (إغلاقاً) خلال 12 شهراً.', 'KBW Bank Index, daily. Signal: a close at or above 120 after at least 20 closes below 120 (entering the 120–135 red zone). Success: the S&P 500 falls 10% or more (on closes) within 12 months.')) +
+        `<div class="today">${L('قراءة اليوم', "Today's reading")} <b>${B(num(t.value))}</b> ${dt(t.date)} · <span class="st${t.active ? ' on' : ''}">${t.active ? L('إشارة نافذتها مفتوحة', 'A signal window is open') : pos}</span></div>
+        ${rangeSeg('E2')}<div class="chart" id="sc-E2"></div>${keyLine()}
+        ${resultCard('E2', pickRow('E2', ev), (e) => `$BKX ${B(num(e.value))} · $SPX ${B(num(e.price))} · ${L('بعد سنة', 'after 12 months')} ${B(pct(e.ret.m12))} · ${L('أقل إغلاق لـ$SPX خلال سنة', "$SPX's lowest close within 12 months")} ${B(pct(e.dd.pct))} (${dt(e.dd.date)}) · ${L('أقل إغلاق لـ$BKX', "$BKX's lowest close")} ${B(pct(e.bkxDD.pct))}`)}
+        ${tiles([[num(t.value), L(`قراءة اليوم (${dt(t.date)}): ${pos}`, `today (${dt(t.date)}): ${pos}`)], [`${S.successes} / ${S.decided}`, L('دخولات تبعها هبوط 10% في S&P 500 خلال سنة', 'entries followed by a 10% S&P 500 fall within a year'), true], [x.base.rate.toFixed(1) + '%', L('من كل الأيام منذ 1995 تبعها هبوط 10% خلال سنة: المعدّل العادي', 'of all days since 1995 were followed by a 10% fall within a year: the base rate')]])}
+        <ul class="notes">${hair ? `<li>${L(`<b>${hair.date.slice(0, 4)} فشلت بفارق شعرة:</b> أقل إغلاق لـS&P 500 خلال السنة كان ${B(pct(hair.dd.pct, 2))} (${dt(hair.dd.date)}).`, `<b>${hair.date.slice(0, 4)} failed by a hair:</b> the S&P 500's lowest close in the year was ${pct(hair.dd.pct, 2)} (${dt(hair.dd.date)}).`)}</li>` : ''}
+        <li>${L(`<b>القمم القديمة:</b> ${pk.map(([y, p]) => `${y}: ${B(num(p.close))}${p.reached120 ? '' : ' (لم تصل 120)'}`).join('، ')}.`, `<b>The old peaks:</b> ${pk.map(([y, p]) => `${y}: ${num(p.close)}${p.reached120 ? '' : ' (below 120)'}`).join(', ')}.`)}</li></ul>
+        <h3>${L('سجل كل الإشارات', 'Every signal')}</h3>
+        ${table('E2', ev, [[L('التاريخ', 'Date'), tdD], ['$BKX', (e) => tdN(num(e.value))], ['$SPX', (e) => tdN(num(e.price))], ...RET([['m1', 'بعد شهر', '1m'], ['m3', '3 أشهر', '3m'], ['m6', '6 أشهر', '6m'], ['m12', 'سنة', '12m']]), [L('أقصى هبوط $SPX (سنة)', '$SPX max drawdown (12m)'), ddCell], [L('أقصى هبوط $BKX', '$BKX max drawdown'), (e) => tdN(pct(e.bkxDD.pct))], [L('النتيجة', 'Result'), tdR]])}
+        ${summary(S, x.base, L('بعد سنة', 'at 12 months'))}
+        <details><summary>${L(`بديل مفصّل على الماضي، وليس قاعدته: منطقة ${num(x.alt.zone[0])}–${num(x.alt.zone[1])} من القمم الخمس`, `In-sample alternative, not his rule: a ${num(x.alt.zone[0])}–${num(x.alt.zone[1])} zone from the five peaks`)}</summary>
+        <p class="sub" style="margin-top:8px">${L('رُسمت من نفس القمم التي تُختبر عليها، فنتيجتها لا تثبت شيئاً. تُعرض للمقارنة فقط.', 'Drawn from the same peaks it is tested on, so its result proves nothing; shown for comparison only.')}</p>
+        ${table('E2a', x.alt.events, [[L('التاريخ', 'Date'), tdD], ['$BKX', (e) => tdN(num(e.value))], ['$SPX', (e) => tdN(num(e.price))], ...RET([['m12', 'سنة', '12m']]), [L('أقصى هبوط $SPX', '$SPX max drawdown'), ddCell], [L('النتيجة', 'Result'), tdR]])}
+        ${summary(x.alt.summary, x.base, L('بعد سنة', 'at 12 months'))}</details>
+        ${foot('E2', L(`المصدر: TradingView (NASDAQ:BKX، SP:SPX)، وFRED (FEDFUNDS، T10Y3M)، حتى ${dt(t.date)}. مصدر واحد لـ$BKX؛ يطابق إغلاق StockCharts في 4 أبريل 2025.`, `Source: TradingView (NASDAQ:BKX, SP:SPX), FRED (FEDFUNDS, T10Y3M); to ${dt(t.date)}. One source for $BKX; it matches StockCharts' 4 Apr 2025 close.`))}</section>`
+    }
+    function drawE2() {
+      const x = D.E2, from = fromOf('E2', x.bkx[0][0]), to = D.asof, vis = x.bkx.filter((p) => p[0] >= from).map((p) => p[1]), lo = Math.min(...vis) * 0.9, hi = Math.max(...vis, 135) * 1.08, ffMax = Math.max(...x.ff.map((p) => p[1]))
+      chart(document.getElementById('sc-E2'), { from, to, label: '$BKX', panels: [
+        { h: 280, hp: 220, log: true, lo, hi, ticks: [10, 20, 40, 80, 160].filter((v) => v >= lo && v <= hi), skip: [120, 135], end: x.today.value, endFmt: (v) => num(v), draw: (g) => g.band(120, 135, 'var(--acc)', 0.2) +
+          `<text x="${g.m.l + 4}" y="${g.Y(135) - 5}" class="zonel">${g.phone ? '120–135' : L('المنطقة الحمراء \u2066120–135\u2069', 'Red zone 120–135')}</text>` + g.hline(120, 'stroke="var(--acc)" stroke-dasharray="4 4" stroke-opacity=".7"', '120', 'zonel') +
+          g.line(x.bkx, 'stroke="var(--mut)" stroke-width="1.5"') + rings(g, (b) => yOn(x.bkx, b.date), from, to) + dots(g, x.events, (e) => e.value, 'E2', from, to, true) },
+        { h: 70, hp: 56, lo: 0, hi: Math.ceil(ffMax), ticks: [0, Math.ceil(ffMax)], fmt: (v) => v + '%', title: L('فائدة الفيدرالي', 'Fed funds rate'), draw: (g) => g.line(x.ff, 'stroke="var(--ctx)" stroke-width="1.5"') },
+        { h: 70, hp: 56, lo: -2, hi: 4, ticks: [-2, 4], title: L('منحنى 10 سنوات − 3 أشهر', '10y − 3m curve'), draw: (g) => g.hline(0, 'stroke="var(--bench)" stroke-dasharray="3 3"', '0') + g.line(D.E1.curve, 'stroke="var(--ctx)" stroke-width="1.5"') }] })
+    }
+
+    /* ---------- E3 $BPINFO (StockCharts: runs and daily readings only; the chart is XLK) ---------- */
+    function E3() {
+      const x = D.E3
+      const eyebrow = L('المؤشر 3 · نسبة الصعود لقطاع التقنية ($BPINFO) مع XLK', 'Indicator 3 · Technology bullish percent ($BPINFO) with XLK')
+      if (x.none) return head('E3', eyebrow, L('سجل $BPINFO غير موجود في هذا البناء', "$BPINFO's record is not in this build"), esc(x.none)) + '</section>'
+      const ev = x.rule.events, S = x.rule.summary, t = x.today, e = lastCounted(ev), first = ev.find((v) => v.status === 'counted')
+      const claim = t.signalToday ? L(`$BPINFO نزل إلى ${B(num(t.value))} اليوم (${dt(t.date)}): إشارة؛ بعد ${B(S.decided)} إشارات سابقة كان XLK أعلى بعد 3 أشهر في ${B(S.successes)} منها`, `$BPINFO fell to ${num(t.value)} today (${dt(t.date)}): a signal; after ${S.decided} earlier signals XLK was higher 3 months later ${S.successes} times`)
+        : L(`$BPINFO عند 7 أو أقل أعطى ${B(S.events)} إشارات منذ ${first ? first.date.slice(0, 4) : '1998'}، وكان XLK بعدها أعلى بعد 3 أشهر في ${B(S.successes)} من ${B(S.decided)}؛ يوم عادي ${B(x.base.full.rate.toFixed(0) + '%')}`, `$BPINFO at 7 or below gave ${S.events} signals since ${first ? first.date.slice(0, 4) : '1998'}; XLK was higher 3 months later after ${S.successes} of ${S.decided}, against ${x.base.full.rate.toFixed(0)}% for an ordinary day`)
+      const lastSrc = x.daily ? L('قراءة يومية من StockCharts', 'a daily StockCharts reading') : L('آخر يوم معروف من فترات النزول (القراءة اليومية تبدأ مع مهمة الماك)', 'the last day known from the dips (the daily reading starts with the Mac task)')
+      return head('E3', eyebrow, claim, L('نسبة أسهم قطاع التقنية في S&P 500 التي عليها إشارة شراء في رسم النقطة والرقم (StockCharts). الإشارة: إغلاق عند 7 أو أقل بعد إغلاق فوق 7 (وعتبة 8 تُعرض منفصلة). النجاح: XLK أعلى بعد 3 أشهر.', 'Share of S&P 500 technology stocks on a point-and-figure buy signal (StockCharts). Signal: a close at or below 7 after a close above 7 (the 8 threshold is shown separately). Success: XLK higher 3 months later.')) +
+        `<div class="today">${L('آخر قراءة', 'Latest reading')} <b>${B(num(t.value))}</b> ${dt(t.date)} · <span class="st${t.signalToday || t.active ? ' on' : ''}">${t.signalToday ? L('إشارة اليوم', 'Signal today') : t.active && e ? L(`إشارة ${dt(e.date)} نافذتها مفتوحة`, `The ${dt(e.date)} signal is open`) : lastSrc}</span></div>
+        ${rangeSeg('E3')}<div class="chart" id="sc-E3"></div>
+        <p class="under">${L('خط $BPINFO اليومي الكامل غير متوفر: من StockCharts نعرف فقط فترات نزوله إلى 15 أو أقل (3 أيام قبلها وبعدها) والقراءات اليومية من الآن؛ لذلك الرسم الرئيسي هو XLK، والشريط تحته يعرض القيم المعروفة فقط.', "$BPINFO's full daily line is not available: from StockCharts only its runs at or under 15 (3 days each side) and the daily readings from now on are known; so the main line is XLK, and the strip under it shows only the known values.")}</p>${keyLine()}
+        ${resultCard('E3', pickRow('E3', ev), (e) => `$BPINFO ${B(num(e.value))} · XLK ${B(num(e.price))} · ${L('بعد 3 أشهر', 'after 3 months')} ${B(pct(e.ret.m3))} · ${L('بعد سنة', 'after 12 months')} ${B(pct(e.ret.m12))} · ${L('أقل إغلاق خلال 3 أشهر', 'lowest close within 3 months')} ${B(pct(e.dd.pct))}`)}
+        ${tiles([[`${S.successes} / ${S.decided}`, L('إشارات كان XLK بعدها أعلى بعد 3 أشهر', 'signals with XLK higher 3 months later'), true], [x.base.full.rate.toFixed(1) + '%', L('من كل الأيام منذ 1998 كان XLK بعدها أعلى بعد 3 أشهر: المعدّل العادي', 'of all days since 1998 had XLK higher 3 months later: the base rate')], [pct(S.worstRet), L('أسوأ عائد بعد 3 أشهر من إشارة', 'the worst 3-month return after a signal')]])}
+        <ul class="notes"><li>${L(`<b>بحث عن قاعدة أفضل (الملحق 1):</b> 10 صيغ، اختيرت ${B(x.chosen ?? '—')} على ما قبل 2013، وبعد 2013 لم تتأهل («${x.label === 'none qualified' ? 'لا شيء تأهل' : x.label}»). القاعدة المعروضة هي قاعدته كما هي.`, `<b>A search for a better rule (addendum 1):</b> 10 variants; ${x.chosen ?? '—'} was chosen on the years before 2013 and did not qualify after 2013 ("${x.label}"). The rule shown is his, unchanged.`)}</li>
+        <li>${L('<b>الأيام غير المقروءة:</b> يوم خارج فترات النزول يُعتبر فوق 15، كما نصّ الملحق 2؛ فإشارة لا تفوت، لكن خط المؤشر بينها غير معروف.', '<b>Days not read:</b> a day outside the dips is taken to be above 15, as addendum 2 says; no signal is missed, but the line between them is unknown.')}</li></ul>
+        <h3>${L('سجل كل الإشارات', 'Every signal')}</h3>
+        ${table('E3', ev, [[L('التاريخ', 'Date'), tdD], ['$BPINFO', (e) => tdN(num(e.value))], ['XLK', (e) => tdN(num(e.price))], ...RET([['w1', 'أسبوع', '1w'], ['m1', 'شهر', '1m'], ['m3', '3 أشهر', '3m'], ['m6', '6 أشهر', '6m'], ['m12', 'سنة', '12m']]), [L('أقصى هبوط (3 أشهر)', 'Max drawdown (3m)'), ddCell], [L('النتيجة', 'Result'), tdR]])}
+        ${summary(S, x.base.full, L('بعد 3 أشهر', 'at 3 months'))}
+        <details><summary>${L('العتبة البديلة 8 (سجلها منفصل)', 'The alternative threshold 8 (its own record)')}</summary>
+        ${table('E3a', x.alt.events, [[L('التاريخ', 'Date'), tdD], ['$BPINFO', (e) => tdN(num(e.value))], ['XLK', (e) => tdN(num(e.price))], ...RET([['m3', '3 أشهر', '3m'], ['m12', 'سنة', '12m']]), [L('النتيجة', 'Result'), tdR]])}
+        ${summary(x.alt.summary, x.base.full, L('بعد 3 أشهر', 'at 3 months'))}</details>
+        ${foot('E3', L(`المصدر: StockCharts ($BPINFO، مقروء من متصفح المالك)، وXLK من TradingView (معدّل للتجزئة)، حتى ${dt(t.date)}. يطابق قراءة 4 أبريل 2025 في رسم المالك.`, `Source: StockCharts ($BPINFO, read in the owner's browser); XLK from TradingView (split-adjusted); to ${dt(t.date)}. Matches the owner's chart on 4 Apr 2025.`))}</section>`
+    }
+    function drawE3() {
+      const x = D.E3; if (x.none) return
+      const from = fromOf('E3', x.xlk[0][0]), to = D.asof > x.today.date ? D.asof : x.today.date, vis = x.xlk.filter((p) => p[0] >= from).map((p) => p[1]), lo = Math.min(...vis) * 0.85, hi = Math.max(...vis) * 1.1
+      const kn = x.known.filter(([d]) => d >= from), kmax = Math.min(40, Math.ceil(Math.max(15, ...kn.map(([, v]) => v)) / 5) * 5), cut = kn.some(([, v]) => v > kmax)
+      chart(document.getElementById('sc-E3'), { from, to, label: 'XLK, $BPINFO', panels: [
+        { h: 250, hp: 190, log: true, lo, hi, ticks: [5, 10, 20, 40, 80, 160, 320].filter((v) => v >= lo && v <= hi), title: 'XLK', end: x.xlk.at(-1)[1], endFmt: (v) => num(v),
+          draw: (g) => g.line(x.xlk, 'stroke="var(--mut)" stroke-width="1.5"') + rings(g, (b) => yOn(x.xlk, b.date), from, to) + dots(g, x.rule.events, (e) => e.price, 'E3', from, to, true) },
+        { h: 110, hp: 90, lo: 0, hi: kmax, ticks: [0, kmax], fmt: (v) => (v === kmax && cut ? `${v}+` : v), skip: [7], title: L('$BPINFO: القيم المعروفة فقط', '$BPINFO: known values only'),
+          draw: (g) => g.band(0, 7, 'var(--acc)', 0.1) + g.hline(7, 'stroke="var(--bench)" stroke-dasharray="4 4"', '7') + g.line(runs(kn), 'stroke="var(--mut)" stroke-width="1.3"') + dots(g, x.rule.events, (e) => e.value, 'E3k', from, to, false) }] })
+    }
+
+    /* ---------- E4 $SPX ROC(1) ---------- */
+    function E4() {
+      const x = D.E4, ev = x.events, S = x.summary, t = x.today, e = lastCounted(ev), prior = decided(ev), ok = prior.filter((v) => v.result === 'success'), share = prior.length ? (ok.length / prior.length) * 100 : 0
+      const claim = e?.result === 'pending'
+        ? L(`$SPX نزل ${B(Math.abs(e.value).toFixed(2) + "%")} في ${dt(e.date)}، أول هبوط 4% بعد 60 يوماً؛ بعد ${B(prior.length)} إشارات سابقة كان السوق أعلى بعد سنة ${B(ok.length)} مرات (${B(share.toFixed(0) + '%')})، ${share < x.base.rate ? 'أقل من' : 'مقابل'} يوم عادي (${B(x.base.rate.toFixed(0) + '%')})`, `$SPX fell ${Math.abs(e.value).toFixed(2)}% on ${dt(e.date)}, the first 4% drop in 60 days; after ${prior.length} earlier signals it was higher a year later ${ok.length} times (${share.toFixed(0)}%), ${share < x.base.rate ? 'less often than' : 'against'} an ordinary day (${x.base.rate.toFixed(0)}%)`)
+        : L(`لا إشارة مفتوحة؛ ${B(ok.length)} من ${B(prior.length)} إشارات كان السوق بعدها أعلى بعد سنة، ويوم عادي ${B(x.base.rate.toFixed(0) + '%')}`, `No open signal; ${ok.length} of ${prior.length} signals were followed by a higher market a year later, against ${x.base.rate.toFixed(0)}% for an ordinary day`)
+      const deep = ev.filter((v) => v.status === 'counted' && v.dd.pct === S.worstDD)[0], fails = prior.filter((v) => v.result === 'fail').map((v) => v.date.slice(0, 4)).join(L('، ', ', '))
+      return head('E4', L('المؤشر 4 · S&P 500 ($SPX) وتغيّره اليومي ROC(1)', 'Indicator 4 · S&P 500 ($SPX) and its one-day change ROC(1)'), claim, L('ROC(1) = التغيّر اليومي لـ$SPX بالنسبة المئوية. الإشارة: أول يوم ينزل فيه 4% أو أكثر بعد 60 يوم تداول بلا هبوط مثله. النجاح: $SPX أعلى بعد 12 شهراً. السجل من 1976 (بداية رسمه).', "ROC(1) = the S&P 500's one-day change in %. Signal: the first day down 4% or more after 60 trading days without one. Success: $SPX higher 12 months later. Record from 1976 (the start of his chart).")) +
+        `<div class="today">${L('آخر إغلاق', 'Last close')} <b>${B(pct(t.value, 2))}</b> ${dt(t.date)} · <span class="st${t.active ? ' on' : ''}">${t.active && e ? L(`إشارة ${dt(e.date)} مفتوحة حتى ${ym(shiftYM(e.date, 12))}`, `The ${dt(e.date)} signal is open until ${ym(shiftYM(e.date, 12))}`) : L('لا إشارة نشطة', 'No active signal')}</span></div>
+        ${rangeSeg('E4')}<div class="chart" id="sc-E4"></div>${keyLine()}
+        ${resultCard('E4', pickRow('E4', ev), (e) => `ROC(1) ${B(pct(e.value, 2))} · $SPX ${B(num(e.price))} · ${L('بعد 3 أشهر', 'after 3 months')} ${B(pct(e.ret.m3))} · ${L('بعد سنة', 'after 12 months')} ${B(pct(e.ret.m12))} · ${L('القاع بعدها', 'the low after it')} ${B(pct(e.dd.pct))} ${L('في', 'on')} ${dt(e.dd.date)}${e.dd.partial ? L(' (حتى الآن)', ' (so far)') : ''}`)}
+        ${tiles([[`${ok.length} / ${prior.length}`, L('إشارات كان $SPX بعدها أعلى بعد سنة', 'signals with $SPX higher a year later'), true], [x.base.rate.toFixed(1) + '%', L('من كل الأيام منذ 1976 كان $SPX بعدها أعلى بعد سنة: المعدّل العادي', 'of all days since 1976 had $SPX higher a year later: the base rate')], [pct(S.worstDD), deep ? L(`أعمق قاع بعد إشارة (${dt(deep.date)} ← ${dt(deep.dd.date)})`, `deepest low after a signal (${dt(deep.date)} to ${dt(deep.dd.date)})`) : L('أعمق قاع بعد إشارة', 'deepest low after a signal')]])}
+        <ul class="notes"><li>${L(`<b>الهبوط الكبير ليس إشارة شراء بذاته:</b> نسبة النجاح ${share < x.base.rate ? 'أقل من' : 'قريبة من'} يوم عادي، والإشارات الفاشلة (${fails}) جاءت في بدايات أسواق هابطة.`, `<b>A big drop is not a buy signal by itself:</b> the hit rate is ${share < x.base.rate ? "below an ordinary day's" : "close to an ordinary day's"}, and the failures (${fails}) came early in bear markets.`)}</li>
+        <li>${L('<b>التظليل:</b> الفترات التي كان فيها الانحراف المعياري لـROC(1) خلال 63 يوماً 1.5 أو أكثر؛ قاعدة ثابتة وليست مرسومة باليد.', '<b>Shading:</b> periods when the 63-day standard deviation of ROC(1) was 1.5 or more; a fixed rule, not hand-drawn.')}</li>
+        <li>${L('<b>بيانات:</b> شمعة 11 سبتمبر 2001 في TradingView حُذفت (السوق كان مغلقاً)؛ أثرها على السجل: تغيّر ROC لإشارة 17 سبتمبر 2001 بـ0.002 نقطة فقط (<bdi dir="ltr">−4.9215%</bdi> بدل <bdi dir="ltr">−4.9197%</bdi>)، ولا تغيّرت أي نتيجة (الملحق 3).', "<b>Data:</b> TradingView's 11 Sep 2001 bar was removed (the market was closed); the 17 Sep 2001 signal's ROC moves by 0.002 points (−4.9215% instead of −4.9197%) and no result changes (addendum 3).")}</li></ul>
+        <h3>${L('سجل كل الإشارات', 'Every signal')}</h3>
+        ${table('E4', ev, [[L('التاريخ', 'Date'), tdD], ['ROC(1)', (e) => tdN(pct(e.value, 2))], ['$SPX', (e) => tdN(num(e.price))], ...RET([['m1', 'بعد شهر', '1m'], ['m3', '3 أشهر', '3m'], ['m6', '6 أشهر', '6m'], ['m12', 'سنة', '12m']]), [L('القاع بعدها (سنة)', 'Low after (12m)'), ddCell], [L('النتيجة', 'Result'), tdR]])}
+        ${summary(S, x.base, L('بعد سنة', 'at 12 months'))}
+        <details><summary>${L('قبل رسمه: 1931–1975 (خارج الملخص)', 'Before his chart: 1931–1975 (not in the summary)')}</summary>
+        ${table('E4b', x.before.events, [[L('التاريخ', 'Date'), tdD], ['ROC(1)', (e) => tdN(pct(e.value, 2))], ['$SPX', (e) => tdN(num(e.price))], ...RET([['m12', 'سنة', '12m']]), [L('القاع بعدها (سنة)', 'Low after (12m)'), ddCell], [L('النتيجة', 'Result'), tdR]])}
+        ${summary(x.before.summary, x.before.base, L('بعد سنة', 'at 12 months'))}</details>
+        ${foot('E4', L(`المصدر: TradingView (SP:SPX)، ومطابق لـFRED SP500 في كل أيام هبوط 4% منذ 2016، حتى ${dt(t.date)}. يطابق StockCharts في 4 أبريل 2025 (الإغلاق والتغيّر).`, `Source: TradingView (SP:SPX), the same as FRED SP500 on every 4% down day since 2016; to ${dt(t.date)}. Matches StockCharts on 4 Apr 2025 (close and change).`))}</section>`
+    }
+    function drawE4() {
+      const x = D.E4, from = fromOf('E4', '1976-01-02'), to = D.asof, sp = D.spx, vis = sp.filter((p) => p[0] >= from).map((p) => p[1]), lo = Math.min(...vis) * 0.85, hi = Math.max(...vis) * 1.1
+      const rv = x.roc.filter((p) => p[0] >= from), rlo = Math.max(-21, Math.floor(Math.min(...rv.map((p) => p[1]), -6))), rhi = Math.ceil(Math.max(...rv.map((p) => p[2]), 6))
+      chart(document.getElementById('sc-E4'), { from, to, label: '$SPX ROC(1)', panels: [
+        { h: 210, hp: 160, log: true, lo, hi, ticks: [100, 250, 500, 1000, 2000, 4000, 8000].filter((v) => v >= lo && v <= hi), fmt: (v) => v.toLocaleString('en-US'), title: '$SPX',
+          draw: (g) => x.shading.map((s) => g.span(s.from, s.to, 'var(--ctx)', 0.22)).join('') + g.line(sp, 'stroke="var(--mut)" stroke-width="1.5"') + rings(g, (b) => b.close, from, to) + dots(g, x.events, (e) => e.price, 'E4p', from, to, false) },
+        { h: 210, hp: 160, lo: rlo, hi: rhi, ticks: [], title: 'ROC(1)',
+          draw: (g) => x.shading.map((s) => g.span(s.from, s.to, 'var(--ctx)', 0.22)).join('') + `<path d="${rv.map((p) => `M${g.X(p[0]).toFixed(1)} ${g.Y(p[1]).toFixed(1)}V${g.Y(p[2]).toFixed(1)}`).join('')}" stroke="var(--mut)" stroke-width="1" fill="none"/>` +
+            g.band(rlo, -4, 'var(--acc)', 0.1) + g.hline(4, 'stroke="var(--bench)" stroke-dasharray="4 4"', '+4%') + g.hline(-4, 'stroke="var(--bench)" stroke-dasharray="4 4"', '−4%') + dots(g, x.events, (e) => e.value, 'E4', from, to, true) }] })
+    }
+
+    /* ---------- E5 SPY BandWidth ---------- */
+    function E5() {
+      const x = D.E5, ev = x.events, S = x.summary, t = x.today, feb = ev.find((v) => v.date.startsWith('2025-02') && v.status === 'counted')
+      const claim = t.condition ? L(`عرض بولنجر لـSPY عند ${B(num(t.value))}: ضغط اليوم؛ بعد ${B(S.decided)} ضغطة جاءت حركة 5% خلال 40 يوماً في ${B(S.rate.toFixed(0) + '%')} منها`, `SPY BandWidth is ${num(t.value)}: a squeeze today; after ${S.decided} squeezes a 5% move came within 40 days ${S.rate.toFixed(0)}% of the time`)
+        : L(`عرض بولنجر لـSPY عند ${B(num(t.value))} بعيد عن الضغط؛ بعد ${B(S.decided)} ضغطة جاءت حركة 5% خلال 40 يوماً في ${B(S.rate.toFixed(0) + '%')} فقط، ${S.rate < x.base.rate ? 'أقل من' : 'مقابل'} يوم عادي (${B(x.base.rate.toFixed(0) + '%')})`, `SPY BandWidth at ${num(t.value)} is far from a squeeze; after ${S.decided} squeezes a 5% move came within 40 days only ${S.rate.toFixed(0)}% of the time, ${S.rate < x.base.rate ? 'less than' : 'against'} an ordinary day (${x.base.rate.toFixed(0)}%)`)
+      return head('E5', L(`المؤشر 5 · عرض نطاق بولنجر ${B('(20, 2)')} لـSPY`, 'Indicator 5 · Bollinger BandWidth (20, 2) of SPY'), claim, L('العرض = (الحد الأعلى − الحد الأدنى) ÷ المتوسط × 100، على متوسط 20 يوماً وانحرافين معياريين، يومي. الإشارة: أول يوم يصير فيه العرض الأقل في 250 يوماً أو 2.40 أو أقل. النجاح: يتحرك SPY 5% أو أكثر (في أي اتجاه) خلال 40 يوم تداول.', 'BandWidth = (upper − lower) ÷ middle × 100 on a 20-day average and 2 standard deviations, daily. Signal: the first day it is the lowest of 250 days or at 2.40 or below. Success: SPY moves 5% or more (either way) within 40 trading days.')) +
+        `<div class="today">${L('قراءة اليوم', "Today's reading")} <b>${B(num(t.value))}</b> ${dt(t.date)} · <span class="st${t.condition ? ' on' : ''}">${t.condition ? L('ضغط', 'squeeze') : L('لا ضغط', 'no squeeze')}</span></div>
+        ${rangeSeg('E5')}<div class="chart" id="sc-E5"></div>${keyLine()}
+        ${resultCard('E5', pickRow('E5', ev), (e) => `${L('العرض', 'BandWidth')} ${B(num(e.value, 3))} (${e.why === 'le2.4' ? L('2.40 أو أقل', 'at or below 2.40') : L('الأقل في 250 يوماً', 'lowest of 250 days')}) · SPY ${B(num(e.price))} · ${L('بعد 40 يوماً', 'after 40 days')} ${B(pct(e.ret.d40))} · ${L('أقصى هبوط', 'max drawdown')} ${B(pct(e.dd.pct))}${e.firstMove ? ' · ' + L(e.firstMove === 'up' ? 'أول حركة 5%: صعود' : 'أول حركة 5%: هبوط', 'first 5% move: ' + e.firstMove) : ''}`)}
+        ${tiles([[`${S.rate.toFixed(1)}%`, L(`ضغطات تبعتها حركة 5% خلال 40 يوماً (${S.successes} من ${S.decided})`, `squeezes followed by a 5% move within 40 days (${S.successes} of ${S.decided})`), true], [x.base.rate.toFixed(1) + '%', L('من كل الأيام تبعتها حركة 5% خلال 40 يوماً: المعدّل العادي', 'of all days were followed by a 5% move within 40 days: the base rate')], ['2.387', L('قراءة 18 فبراير 2025 في رسمه، وحسابنا 2.3873: مطابق', 'his 18 Feb 2025 line; ours 2.3873: a match')]])}
+        <ul class="notes"><li>${L('<b>الضغط يقول إن السوق كان هادئاً، لا إن حركة كبيرة قريبة:</b> الحركة 5% جاءت بعد الضغط أقل مما تجيء بعد أي يوم.', '<b>A squeeze says the market has been quiet, not that a big move is near:</b> 5% moves followed squeezes less often than they follow any day.')}</li>
+        ${feb ? `<li>${L(`<b>حالة فبراير 2025 التي عرضها ${feb.result === 'success' ? 'نجحت' : 'فشلت'}:</b> أقصى هبوط لـSPY خلال 40 يوماً ${B(pct(feb.dd.pct))}.`, `<b>The Feb 2025 case he showed ${feb.result === 'success' ? 'did work' : 'failed'}:</b> SPY's lowest close within 40 days was ${pct(feb.dd.pct)}.`)}</li>` : ''}</ul>
+        <h3>${L('سجل كل الإشارات', 'Every signal')}</h3>
+        ${table('E5', ev, [[L('التاريخ', 'Date'), tdD], [L('العرض', 'BBW'), (e) => tdN(num(e.value, 3))], ['SPY', (e) => tdN(num(e.price))], ...RET([['m1', 'بعد شهر', '1m'], ['m3', '3 أشهر', '3m'], ['m6', '6 أشهر', '6m'], ['m12', 'سنة', '12m'], ['d40', '40 يوماً', '40 days']]), [L('أقصى هبوط (40 يوماً)', 'Max drawdown (40d)'), (e) => tdN(pct(e.dd.pct))], [L('النتيجة', 'Result'), tdR]])}
+        ${summary(S, x.base, L('بعد 40 يوماً', 'at 40 days'))}
+        ${foot('E5', L(`المصدر: TradingView (AMEX:SPY، أسعار غير معدّلة للتوزيعات)، حتى ${dt(t.date)}. الانحراف المعياري للمجتمع، كما في رسمه.`, `Source: TradingView (AMEX:SPY, not adjusted for dividends); to ${dt(t.date)}. Population standard deviation, as in his chart.`))}</section>`
+    }
+    function drawE5() {
+      const x = D.E5, from = fromOf('E5', x.bbw[0][0]), to = D.asof, vis = x.bbw.filter((p) => p[0] >= from).map((p) => p[1]), lo = Math.max(0.8, Math.min(...vis) * 0.85), hi = Math.max(...vis) * 1.1
+      chart(document.getElementById('sc-E5'), { from, to, label: 'SPY BBW', panels: [{
+        h: 280, hp: 220, log: true, lo, hi, ticks: [1, 5, 10, 20, 40].filter((v) => v >= lo && v <= hi), end: x.today.value, endFmt: (v) => num(v),
+        draw: (g) => g.band(lo, 2.4, 'var(--acc)', 0.12) + g.line(x.bbw, 'stroke="var(--mut)" stroke-width="1.2"') + g.hline(2.4, 'stroke="var(--bench)" stroke-dasharray="4 4"', '2.40') +
+          `<text x="${g.m.l + 4}" y="${g.Y(lo) - 6}" class="zonel">${L('منطقة الضغط (2.40 أو أقل)', 'squeeze zone (2.40 or below)')}</text>` + rings(g, (b) => yOn(x.bbw, b.date), from, to) + dots(g, x.events, (e) => e.value, 'E5', from, to, false) }] })
+    }
+
+    // addendum 4's whole-period study of Pring, to the close of 4 Dec 2026 (counts and rates only; computed twice, 0 differences)
+    const A4 = { asof: '2026-12-04', n: 14, y5: 13, mc: [98.3, 99.3, 95.8], today: [85.8, 13.1, 12.5], usd: [68.2, 52.7], b20: [4, 4], b10: [10, 16], noLow: 6, missed: ['2015-08', '2018-02', '2022-03', '2022-06', '2023-10', '2025-04'] }
+    const LIVE_NAMES = { 'A-CURVE': ['Pring ومنحنى العائد موجب', 'Pring with the yield curve above 0'], 'A-DD10': ['Pring وS&P 500 أقل من قمة سنته بـ10% أو أكثر', 'Pring with the S&P 500 10% or more under its 1-year high'], 'A-VIX30': ['Pring وVIX عند 30 أو أكثر', 'Pring with VIX at 30 or more'] }
+    /* ---------- Pring Bottom Fisher (StockCharts: runs and daily readings only; the chart is $SPX) ---------- */
+    function PR() {
+      const x = D.PRING
+      const eyebrow = L('المؤشر 6 · قاع برينق (Pring Bottom Fisher) مع S&P 500', 'Indicator 6 · Pring Bottom Fisher with the S&P 500')
+      if (x.none) return head('PRING', eyebrow, L('سجل Pring غير موجود في هذا البناء', "Pring's record is not in this build"), esc(x.none)) + '</section>'
+      const ev = x.full.events, S = x.full.summary, t = x.today, m = x.m12, e = lastCounted(ev), fails = decided(ev).filter((v) => v.result === 'fail')
+      const lowSince = [...x.known].reverse().find(([, v]) => v <= -30)?.[0].slice(0, 4)
+      const worst = m.signals.filter((v) => v.r12 != null).sort((a, b) => a.r12 - b.r12)[0]
+      const claim = t.signalToday ? L(`Pring عند ${B(sn(t.value))} اليوم (${dt(t.date)}): إشارة −30؛ بعد ${B(m.n)} إشارات منذ 2008 كان $SPX أعلى بعد سنة في ${B(m.higher)} منها`, `Pring is at ${sn(t.value)} today (${dt(t.date)}): a −30 signal; after ${m.n} signals since 2008, $SPX was higher a year later ${m.higher} times`)
+        : L(`كل مرة نزل Pring إلى −30 منذ 2008 (${B(m.n)} مرة) كان $SPX ${m.higher === m.n ? 'أعلى' : `أعلى في ${B(m.higher)} منها`} بعد سنة، بمتوسط ${B(pct(m.mean))}؛ أي يوم عادي كان أعلى بعد سنة ${B(m.base.rate.toFixed(1) + '%')} من المرات`, `${m.higher === m.n ? `Every time Pring reached −30 since 2008 (${m.n} times)` : `After ${m.higher} of the ${m.n} times Pring reached −30 since 2008`}, $SPX was higher a year later, by ${pct(m.mean)} on average; an ordinary day was higher a year later ${m.base.rate.toFixed(1)}% of the time`)
+      return head('PRING', eyebrow, claim, L('مؤشر StockCharts يقارن أسهم داو الثلاثين التي زخمها القصير (KST لبرينق) في «الربيع» بالتي في «الشتاء». الإشارة: إغلاق عند −30 أو أقل بعد 20 إغلاقاً فوق −30. النجاح في القاعدة المسجّلة مسبقاً: $SPX أعلى بعد 3 أشهر. نظرة السنة وصف لما حدث، كُتب بعد رؤية النتائج (الملحق 3)، وليست اختباراً.', 'StockCharts\' indicator comparing the 30 Dow stocks whose short-term momentum (Pring\'s KST) is in "spring" with those in "winter". Signal: a close at or below −30 after 20 closes above −30. Success under the rule registered beforehand: $SPX higher 3 months later. The one-year view describes what happened; it was written after the results were seen (addendum 3) and is not a test.')) +
+        `<div class="today">${L('آخر قراءة', 'Latest reading')} <b>${B(sn(t.value))}</b> ${dt(t.date)} · <span class="st${t.signalToday || t.active ? ' on' : ''}">${t.signalToday ? L('إشارة اليوم', 'Signal today') : t.active && e ? L(`إشارة ${dt(e.date)} نافذتها مفتوحة`, `The ${dt(e.date)} signal is open`) : t.value <= -10 ? L('تحت −10: منطقة قاع بخطوط المالك', 'under −10: a bottom zone on the owner\'s lines') : L('لا إشارة', 'No signal')}</span></div>
+        ${rangeSeg('PRING')}<div class="chart" id="sc-PRING"></div>
+        <p class="under">${L('خط Pring اليومي الكامل غير متوفر لكل السنوات: من StockCharts نعرف فترات نزوله إلى −30 أو أقل (3 أيام قبلها وبعدها) والقراءات اليومية المضبوطة؛ لذلك الرسم الرئيسي هو $SPX، والشريط تحته يعرض القيم المعروفة فقط. خط Pring الكامل منذ 2017 في صفحة السوق.', "Pring's full daily line is not available for every year: from StockCharts its runs at or under −30 (3 days each side) and the exact daily readings are known; so the main line is $SPX, and the strip under it shows only the known values. Pring's full line since 2017 is on the Market page.")}</p>${keyLine()}
+        ${resultCard('PRING', pickRow('PRING', ev), (e) => `Pring ${B(sn(e.value))} · $SPX ${B(num(e.price))} · ${L('بعد 3 أشهر', 'after 3 months')} ${B(pct(e.ret.m3))} · ${L('بعد سنة', 'after 12 months')} ${B(pct(e.ret.m12))} · ${L('أقل إغلاق قبل الارتداد', 'lowest close before the rebound')} ${B(pct(e.ddRebound?.pct))}${e.ddRebound?.rebound ? ` (${L('عاد', 'back on')} ${dt(e.ddRebound.rebound)})` : ''}`)}
+        ${tiles([[`${m.higher} / ${m.n}`, L('إشارات كان $SPX بعدها أعلى بعد سنة (وصف لما حدث، ليس اختباراً)', 'signals with $SPX higher a year later (a description, not a test)'), true], [pct(m.mean), L(`متوسط العائد بعد سنة؛ الوسيط ${pct(m.median)}، وأسوأها ${pct(m.worst)}${worst ? ` (${dt(worst.date)})` : ''}`, `mean return a year later; median ${pct(m.median)}, worst ${pct(m.worst)}${worst ? ` (${dt(worst.date)})` : ''}`)], [m.base.rate.toFixed(1) + '%', L(`من كل الأيام منذ 2008 كان $SPX بعدها أعلى بعد سنة؛ متوسطها ${pct(m.base.mean)} وأسوأها ${pct(m.base.worst)}`, `of all days since 2008 had $SPX higher a year later; mean ${pct(m.base.mean)}, worst ${pct(m.base.worst)}`)]])}
+        <ul class="notes"><li>${L(`<b>القاعدة المسجّلة مسبقاً (3 أشهر):</b> ${B(S.successes)} من ${B(S.decided)} (${B(S.rate.toFixed(0) + '%')}) مقابل يوم عادي ${B(x.base.full.rate.toFixed(1) + '%')}؛ ${fails.length ? `الإخفاقات ${B(fails.length)} وكانت صغيرة: ${fails.map((v) => B(pct(v.ret.m3, 2))).join(' و')}` : 'بلا إخفاق'}. بعد 2016 (خارج العينة) ${B(x.OOS.successes)} من ${B(x.OOS.decided)} فقط، أقل من 5 إشارات، فلا تسمية «أفضل» ولا «قوي» (الملحق 2).`, `<b>The rule registered beforehand (3 months):</b> ${S.successes} of ${S.decided} (${S.rate.toFixed(0)}%) against ${x.base.full.rate.toFixed(1)}% for an ordinary day; ${fails.length ? `its ${fails.length} failures were small: ${fails.map((v) => pct(v.ret.m3, 2)).join(', ')}` : 'no failure'}. After 2016 (out of sample) only ${x.OOS.successes} of ${x.OOS.decided}, under 5 signals, so no "better" or "strong" label (addendum 2).`)}</li>
+        <li>${L(`<b>نظرة السنة وصف، لا اختبار:</b> اختيرت بعد رؤية النتائج. والإشارات المتقاربة من نفس الهبوط (مثل أكتوبر 2008 ويناير 2009) لو حُسبت مرة واحدة بنافذة سنة: ${B(m.counted12.n)} إشارات، ${B(m.counted12.higher)} منها أعلى بعد سنة.`, `<b>The one-year view describes, it does not test:</b> it was chosen after the results were seen. Counting the close signals of one fall once (a one-year window, e.g. Oct 2008 and Jan 2009): ${m.counted12.n} signals, ${m.counted12.higher} higher a year later.`)}</li></ul>
+        <h3>${L('على كامل الفترة 2008–2026 (الملحق 4، وصف بعد رؤية النتائج)', 'Over the whole period 2008–2026 (addendum 4, a description written after the results were seen)')}</h3>
+        ${tiles([[`${A4.n} / ${A4.n}`, L(`إشارات كان $SPX بعدها أعلى بعد سنة وسنتين و3 سنوات (5 سنوات: ${A4.y5} من ${A4.y5})`, `signals with $SPX higher 1, 2 and 3 years later (5 years: ${A4.y5} of ${A4.y5})`), true], [A4.mc[0] + '%', L(`من 10,000 مجموعة أيام عشوائية بنفس العدد كان متوسطها بعد سنة أقل من متوسط الإشارات (3 سنوات ${A4.mc[1]}%، 5 سنوات ${A4.mc[2]}%)`, `of 10,000 random sets of as many days had a lower 1-year average than the signals (3 years ${A4.mc[1]}%, 5 years ${A4.mc[2]}%)`)], [`${A4.b20[0]} / ${A4.b20[1]}`, L('قيعان بعد هبوط 20% أو أكثر سبقتها إشارة خلال 60 يوم تداول (نوفمبر 2008، مارس 2009، مارس 2020، أكتوبر 2022)', 'lows after falls of 20% or more with a signal in the 60 trading days before (Nov 2008, Mar 2009, Mar 2020, Oct 2022)')]])}
+        <ul class="notes"><li>${L(`<b>حتى اليوم الميزة صغيرة:</b> العائد السنوي من الإشارات إلى ${dt(A4.asof)} ${B('+' + A4.today[1] + '%')} مقابل ${B('+' + A4.today[2] + '%')} لوسيط المجموعات العشوائية (المئين ${B(A4.today[0])}، ليس فرقاً واضحاً). 1,000$ عند كل إشارة صارت ${B('$' + A4.usd[0] + 'k')}، ونفس المبلغ على أيام متباعدة بالتساوي ${B('$' + A4.usd[1] + 'k')}.`, `<b>To today the edge is small:</b> the signals' annual return to ${dt(A4.asof)} is +${A4.today[1]}% against +${A4.today[2]}% for the random sets' median (percentile ${A4.today[0]}, not a clear edge). $1,000 on each signal grew to $${A4.usd[0]}k; the same on evenly spaced days, $${A4.usd[1]}k.`)}</li>
+        <li>${L(`<b>القيعان الأصغر:</b> سبقت إشارةٌ ${B(A4.b10[0])} من ${B(A4.b10[1])} قيعان بعد هبوط 10% أو أكثر، وفاتته: ${A4.missed.map(ym).join('، ')}. و${B(A4.noLow)} من ${B(A4.n)} إشارات لم يأتِ بعدها قاع 10% خلال 60 يوم تداول، ومع ذلك كان السوق بعدها كلها أعلى بعد سنة.${lowSince ? ` لا قراءة عند −30 أو أقل منذ ${lowSince}.` : ''}`, `<b>Smaller lows:</b> a signal came before ${A4.b10[0]} of ${A4.b10[1]} lows after falls of 10% or more; it missed ${A4.missed.map(ym).join(', ')}. ${A4.noLow} of the ${A4.n} signals had no 10% low in the 60 trading days after, yet all were followed by a higher market a year later.${lowSince ? ` No reading at or under −30 since ${lowSince}.` : ''}`)}</li>
+        <li>${L('<b>حدود القراءة:</b> 2008–2026 سوق صاعد طويل، والإشارات المتقاربة ليست مستقلة بينما الأيام العشوائية مستقلة، فالمئينات تبالغ في الثقة قليلاً. وصف للماضي، لا اختبار.', '<b>Limits:</b> 2008–2026 was a long bull market, and close signals are not independent while the random days are, so the percentiles overstate the confidence somewhat. A description of the past, not a test.')}</li></ul>
+        ${x.live ? `<p class="livep"><b>${L(`تتبّع حي منذ ${dt(x.live.from)}`, `Tracked live from ${dt(x.live.from)}`)}</b> ${L('(قواعدنا المركّبة، مجمّدة قبل أي نتيجة لاحقة؛ الملحقان 4 و5):', '(our composites, frozen before any later result; addenda 4 and 5):')} ${x.live.rules.map((r) => `${B(r.name)} (${L(...LIVE_NAMES[r.name])}): ${r.signals.length ? r.signals.map((s) => dt(s.date)).join(L('، ', ', ')) : L('لا إشارة بعد منذ التجميد', 'no signal yet since the freeze')}${r.waiting.length ? L(`، إشارة Pring ${dt(r.waiting[0])} تنتظر شرطها`, `; the ${dt(r.waiting[0])} Pring signal awaits its filter`) : ''}`).join(' · ')}. ${L('على الماضي (وصف): A-DD10 وA-VIX30 أبقت كل منهما 7 من إشارات Pring الـ14 وخفّضت الإنذارات الكاذبة من 6 إلى 2.', "On the past (description): A-DD10 and A-VIX30 each kept 7 of Pring's 14 signals and cut the false alarms from 6 to 2.")}</p>` : ''}
+        <h3>${L('سجل كل الإشارات', 'Every signal')}</h3>
+        ${table('PRING', ev, [[L('التاريخ', 'Date'), tdD], ['Pring', (e) => tdN(sn(e.value))], ['$SPX', (e) => tdN(num(e.price))], ...RET([['w1', 'أسبوع', '1w'], ['m1', 'شهر', '1m'], ['m3', '3 أشهر', '3m'], ['m6', '6 أشهر', '6m'], ['m12', 'سنة', '12m']]), [L('أقصى هبوط (3 أشهر)', 'Max drawdown (3m)'), ddCell], [L('قبل الارتداد', 'Before the rebound'), (e) => tdN(pct(e.ddRebound?.pct))], [L('النتيجة (3 أشهر)', 'Result (3m)'), tdR]])}
+        ${summary(S, x.base.full, L('بعد 3 أشهر', 'at 3 months'))}
+        ${foot('PRING', L(`المصدر: StockCharts (!PRBFISH، مقروء من متصفح المالك: فترات النزول مرة واحدة، ثم كل يوم تداول)، و$SPX من TradingView، حتى ${dt(t.date)}.`, `Source: StockCharts (!PRBFISH, read in the owner's browser: the dips once, then every trading day); $SPX from TradingView; to ${dt(t.date)}.`))}</section>`
+    }
+    function drawPR() {
+      const x = D.PRING; if (x.none) return
+      const from = fromOf('PRING', '2008-06-09'), to = D.asof > x.today.date ? D.asof : x.today.date, sp = D.spx.filter((p) => p[0] >= '2008-01-01'), vis = sp.filter((p) => p[0] >= from).map((p) => p[1]), lo = Math.min(...vis) * 0.85, hi = Math.max(...vis) * 1.1
+      const kn = x.known.filter(([d]) => d >= from), klo = Math.floor(Math.min(-35, ...kn.map(([, v]) => v)) / 5) * 5, khi = Math.ceil(Math.max(0, ...kn.map(([, v]) => v)) / 5) * 5
+      chart(document.getElementById('sc-PRING'), { from, to, label: '$SPX, Pring', panels: [
+        { h: 250, hp: 190, log: true, lo, hi, ticks: [500, 1000, 2000, 4000, 8000].filter((v) => v >= lo && v <= hi), fmt: (v) => v.toLocaleString('en-US'), title: '$SPX',
+          draw: (g) => g.line(sp, 'stroke="var(--mut)" stroke-width="1.5"') + rings(g, (b) => b.close, from, to) + dots(g, ev(), (e) => e.price, 'PRING', from, to, true) },
+        { h: 110, hp: 90, lo: klo, hi: khi, ticks: [klo, khi], skip: [-30], title: L('Pring: القيم المعروفة فقط', 'Pring: known values only'),
+          draw: (g) => g.band(klo, -30, 'var(--acc)', 0.1) + g.hline(-30, 'stroke="var(--bench)" stroke-dasharray="4 4"', '−30') + g.line(runs(kn), 'stroke="var(--mut)" stroke-width="1.3"') + dots(g, ev(), (e) => e.value, 'PRk', from, to, false) }] })
+      function ev() { return x.full.events }
+    }
+
+    /* ---------- the banner: every signal live today ---------- */
+    const NAMES = () => ({ E1: L('منحنى العائد', 'Yield curve'), E2: '$BKX', E3: '$BPINFO', E4: 'S&P 500 ROC(1)', E5: L('عرض بولنجر SPY', 'SPY BandWidth'), PRING: 'Pring' })
+    function banner() {
+      const ks = ['E1', 'E2', 'E3', 'E4', 'E5', 'PRING'].filter((k) => D[k] && !D[k].none), N = NAMES()
+      const today = ks.filter((k) => D[k].today.signalToday), act = ks.filter((k) => !D[k].today.signalToday && D[k].today.active)
+      const near = (k) => (D[k].nearest ?? []).map((n) => `${dt(n.date)} (${res(n.result)})`).join(L('، ', ', '))
+      const headTxt = today.length ? L(`إشارة اليوم: ${today.map((k) => N[k]).join('، ')}`, `Signal today: ${today.map((k) => N[k]).join(', ')}`) : act.length ? L(`لا إشارة جديدة في آخر إغلاق (${dt(D.asof)})؛ ${act.length === 1 ? 'إشارة واحدة نافذتها مفتوحة' : act.length === 2 ? 'إشارتان نافذتهما مفتوحة' : `${act.length} إشارات نافذتها مفتوحة`}`, `No new signal at the last close (${dt(D.asof)}); ${act.length} signal${act.length === 1 ? '' : 's'} still open`) : L(`لا إشارة نشطة في آخر إغلاق (${dt(D.asof)})`, `No live signal at the last close (${dt(D.asof)})`)
+      const li = [...today, ...act].map((k) => { const e = lastCounted(EV[k]()); return `<li><b><a href="#indicators" data-go="sig-${k}">${N[k]}</a></b>: ${L('إشارة', 'signal on')} ${dt(e.date)} ${L('بقيمة', 'at')} ${B(k === 'E4' ? pct(e.value, 2) : sn(e.value))} · ${L('أقرب الحالات تاريخياً', 'nearest past cases')}: ${near(k)}</li>` }).join('')
+      return `<section class="banner" aria-live="polite"><h2>${headTxt}</h2>${li ? `<ul>${li}</ul>` : ''}</section>`
+    }
+
+    function render() {
+      const v = $('sigView'); v.lang = lang; v.dir = lang === 'ar' ? 'rtl' : 'ltr'; tabLabel()
+      if (!D) return
+      $('sigBox').innerHTML = `<div class="sghead"><div><h1>${L('المؤشرات', 'Indicators')}</h1><p class="lead">${L('ستة مؤشرات للسوق الأمريكي، لكل منها قراءة اليوم وكل إشارة سابقة بنتيجتها: الناجحة والفاشلة. القواعد ومعايير النجاح كُتبت ونُشرت قبل حساب أي نتيجة، وما أُضيف بعدها معلَّم.', "Six US-market indicators, each with today's reading and every past signal with its result, failures included. The rules and success tests were written and published before any result was computed; anything added afterwards is marked.")}</p></div><button class="btn sm" id="sigLang" type="button" lang="${lang === 'ar' ? 'en' : 'ar'}">${lang === 'ar' ? 'English' : 'العربية'}</button></div>
+        ${[banner(), E1(), E2(), E3(), E4(), E5(), PR()].join('').replace(/\$(SPX|BKX|BPINFO|UST10Y|UST3M)\b/g, '<bdi dir="ltr">&#36;$1</bdi>').split(/(<[^>]*>)/).map((x, i) => (i % 2 || lang !== 'ar' ? x : x.replace(/[−+]?\d[\d,.]*%|[−+]\d[\d,.]*|\d[\d,.]*–\d[\d,.]*/g, '<bdi dir="ltr">$&</bdi>'))).join('')}
+        <p class="src">${L('القواعد: PROTOCOL-MARKET-SIGNALS.md وملاحقه 1 إلى 3 (الملحق 3 بعد رؤية النتائج: نظرة السنة لـPring، والقيعان والخطوط على الرسوم). كل سجل حُسب مرتين ببرنامجين مستقلين وتطابقا. الأسعار بدون التوزيعات. ليست توصية.', 'Rules: PROTOCOL-MARKET-SIGNALS.md and addenda 1 to 3 (addendum 3 after the results were seen: Pring\'s one-year view, the bottoms and lines on the charts). Every record computed twice by two independent programs that agree. Prices without dividends. Not advice.')}${D.warn?.length ? ` ${esc(D.warn.join(' '))}` : ''}</p>`
+      drawAll()
+    }
+    function drawAll() { if (!D || $('sigView').hidden) return; drawE1(); drawE2(); drawE3(); drawE4(); drawE5(); drawPR() }
+    function pick(key, i) {
+      const k = KEY[key] ?? key; sel[k] = i; const y = scrollY; render(); scrollTo(0, y)
+      document.querySelector(`#sig-${k} .res`)?.scrollIntoView({ block: 'nearest' })
+    }
+    function tabLabel() { const a = $('tabSig'); a.textContent = L('المؤشرات', 'Indicators'); a.lang = lang }
+    $('sigBox').addEventListener('click', (ev) => {
+      const b = ev.target.closest('button[data-sk]'); if (b) { range[b.dataset.sk] = b.dataset.r; const y = scrollY; render(); scrollTo(0, y); return }
+      if (ev.target.closest('#sigLang')) { lang = lang === 'ar' ? 'en' : 'ar'; try { localStorage.setItem('azSigLang', lang) } catch {} render(); return }
+      const go = ev.target.closest('a[data-go]'); if (go) { ev.preventDefault(); document.getElementById(go.dataset.go)?.scrollIntoView({ block: 'start' }); return }
+      const tr = ev.target.closest('tr[data-i]'); if (tr && EV[tr.dataset.k]) pick(tr.dataset.k, +tr.dataset.i)
+    })
+    async function show() {
+      tabLabel()
+      if (!D) {
+        $('sigBox').innerHTML = `<section class="panel"><h2 class="claim">${L('نحمّل المؤشرات…', 'Loading the indicators…')}</h2></section>`
+        try { D = SNAP.signals ?? (await getDetail('@signals')) } catch (e) { $('sigBox').innerHTML = `<section class="panel"><h2 class="claim">${L('تعذّر تحميل المؤشرات', 'Could not load the indicators')}</h2><p class="sub">${esc(e.message)}</p></section>`; return }
+        if (!D) { $('sigBox').innerHTML = `<section class="panel"><h2 class="claim">${L('لم تُرفع المؤشرات بعد', 'The indicators have not been uploaded yet')}</h2><p class="sub">${L('تظهر بعد أول بناء يومي يشملها.', 'They appear after the first daily build that includes them.')}</p></section>`; return }
+      }
+      render()
+    }
+    tabLabel()
+    return { show, draw: drawAll }
+  })()
+  // ---- pages: #all, #favourites, #indexes, #caps, #indicators, #s-<stock>
   function route() {
-    const h = location.hash.slice(1), o = h.startsWith('s-') ? SLUG.get(h.slice(2)) : null, fnd = h === 'funds', sec = /^sectors(-|$)/.test(h), cap = h === 'caps', idx = h === 'indexes' || fnd || sec || cap // the funds, sectors and market cap pages behave as the market page does
+    const h = location.hash.slice(1), o = h.startsWith('s-') ? SLUG.get(h.slice(2)) : null, fnd = h === 'funds', sec = /^sectors(-|$)/.test(h), cap = h === 'caps', sig = h === 'indicators', idx = h === 'indexes' || fnd || sec || cap || sig // the funds, sectors, market cap and indicators pages behave as the market page does
     if ($('dlg').open) $('dlg').close()
-    $('listView').hidden = !!o || idx; $('stockView').hidden = !o; $('idxView').hidden = !idx || fnd || sec || cap; $('fundsView').hidden = !fnd; $('secView').hidden = !sec; $('capView').hidden = !cap; $('tabCap').setAttribute('aria-current', cap ? 'page' : 'false')
-    $('tabIdx').setAttribute('aria-current', idx && !fnd && !sec && !cap ? 'page' : 'false'); $('tabFunds').setAttribute('aria-current', fnd ? 'page' : 'false'); $('tabSec').setAttribute('aria-current', sec ? 'page' : 'false')
-    if (idx) { view.stock = null; view.wasIdx = true; for (const id of ['tabAll', 'tabFav']) $(id).setAttribute('aria-current', 'false'); if (sec) { showSectors(h.slice(8)); return } cap ? drawCaps() : fnd ? drawFunds() : drawIdx(); scrollTo(0, 0); return }
+    $('listView').hidden = !!o || idx; $('stockView').hidden = !o; $('idxView').hidden = !idx || fnd || sec || cap || sig; $('sigView').hidden = !sig; $('tabSig').setAttribute('aria-current', sig ? 'page' : 'false'); $('fundsView').hidden = !fnd; $('secView').hidden = !sec; $('capView').hidden = !cap; $('tabCap').setAttribute('aria-current', cap ? 'page' : 'false')
+    $('tabIdx').setAttribute('aria-current', idx && !fnd && !sec && !cap && !sig ? 'page' : 'false'); $('tabFunds').setAttribute('aria-current', fnd ? 'page' : 'false'); $('tabSec').setAttribute('aria-current', sec ? 'page' : 'false')
+    if (idx) { view.stock = null; view.wasIdx = true; for (const id of ['tabAll', 'tabFav']) $(id).setAttribute('aria-current', 'false'); if (sec) { showSectors(h.slice(8)); return } if (sig) { sigTab.show(); scrollTo(0, 0); return } cap ? drawCaps() : fnd ? drawFunds() : drawIdx(); scrollTo(0, 0); return }
     if (o) { view.stock = o; drawStock(o); scrollTo(0, 0); return }
     const fav = h === 'favourites', had = view.stock || view.wasIdx
     view.wasIdx = false
@@ -2725,7 +3143,7 @@ function pace(months, closes, cpi) {
   addEventListener('hashchange', route)
   // every chart is drawn at the width it has, so a new width draws it again
   let rz = 0, lastW = 0
-  new ResizeObserver(([e]) => { const w = Math.round(e.contentRect.width); if (w === lastW) { if (!view.stock && !view.wasIdx) { layout(); frame() } return } lastW = w; clearTimeout(rz); rz = setTimeout(() => { if (view.stock) { const o = view.stock; drawCard(o); if (openDetail && openSym === o.sym) drawDetail(o, openDetail) } else if (view.wasIdx) { if (!$('idxView').hidden) drawIdx(); if (!$('secView').hidden) drawSecCharts() } else { layout(); frame(); drawHist(); if (sel) drawGauge($('fv'), sel) } }, 150) }).observe(document.querySelector('.wrap'))
+  new ResizeObserver(([e]) => { const w = Math.round(e.contentRect.width); if (w === lastW) { if (!view.stock && !view.wasIdx) { layout(); frame() } return } lastW = w; clearTimeout(rz); rz = setTimeout(() => { if (view.stock) { const o = view.stock; drawCard(o); if (openDetail && openSym === o.sym) drawDetail(o, openDetail) } else if (view.wasIdx) { if (!$('idxView').hidden) drawIdx(); if (!$('secView').hidden) drawSecCharts(); if (!$('sigView').hidden) sigTab.draw() } else { layout(); frame(); drawHist(); if (sel) drawGauge($('fv'), sel) } }, 150) }).observe(document.querySelector('.wrap'))
 
   const start = () => { route(); if (!still) requestAnimationFrame(loop) }
   ;(document.fonts?.ready ?? Promise.resolve()).then(start, start)
