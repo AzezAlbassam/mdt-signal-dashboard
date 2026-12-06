@@ -242,6 +242,10 @@ html = html.replace(HOOK, () => '  window.__az = { state, compute, putQuote, wea
   // StockCharts' Pring Bottom Fisher, day by day (documents azpring/y<year> and azpring/meta; scripts/site/pring.js): the Market page
   { const ks = Object.keys(store).filter((k) => /^azpring\/y\d{4}$/.test(k)).sort(); if (ks.length) out.pring = { rows: Object.assign({}, ...ks.map((k) => store[k].rows ?? {})), meta: store['azpring/meta'] ?? null } }
   { const ks = Object.keys(store).filter((k) => /^azrhcompq\/y\d{4}$/.test(k)).sort(); if (ks.length) out.rhcompq = { rows: Object.assign({}, ...ks.map((k) => store[k].rows ?? {})) } } // StockCharts' $RHCOMPQ, the same way (series=rhcompq)
+  // the Indicators tab (scripts/site/indicators.js): StockCharts' $BPINFO day by day (azbpinfo/y<year>, pring.js series=bpinfo)
+  // and the runs of $BPINFO and Pring read once on the owner's Mac (azbackfill/<bpinfo|prbfish>-<year>); private, like azpring
+  { const ks = Object.keys(store).filter((k) => /^azbpinfo\/y\d{4}$/.test(k)).sort(); if (ks.length) out.bpinfo = { rows: Object.assign({}, ...ks.map((k) => store[k].rows ?? {})) } }
+  { const ks = Object.keys(store).filter((k) => /^azbackfill\/(bpinfo|prbfish)-\d{4}$/.test(k)); if (ks.length) out.backfill = Object.fromEntries(ks.map((k) => [k.slice(11), store[k]])) }
   if (US_CLOSE) out.usClose = US_CLOSE
   // the saved quarterly results (documents q/<sym>, written by the stocks page from TradingView) for the "Interesting" signal
   // POST-HOC 2026-12-06: and every SEC quarter, for the stock card's quarterly chart (card.js K3)

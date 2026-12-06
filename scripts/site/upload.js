@@ -15,6 +15,7 @@ export function documentsOf(snap) {
     if (!/^b\d\d$/.test(bucket)) throw new Error(`unexpected details bucket ${bucket}`)
     docs.push([`site/d-${bucket}`, { json: JSON.stringify(stocks), builtAt: snap.builtAt }])
   }
+  if (snap.signals) docs.push(['site/signals', { json: JSON.stringify(snap.signals), builtAt: snap.builtAt }]) // the Indicators tab, read when it opens
   for (const [path, d] of docs) if (Buffer.byteLength(d.json) > LIMIT) throw new Error(`${path} is over ${LIMIT / 1e3} KB`)
   return docs
 }

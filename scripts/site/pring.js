@@ -34,6 +34,11 @@
 // (scripts/site/breadth.js): under 20 heavy selling, under 5 an episode. The layout is assumed to be Pring's: the image could
 // not be fetched from the cloud on 2026-12-01 (StockCharts answered 404, not retried), so a different layout is refused
 // with its reason and the png waits in `azpringin` for the reader to be fixed from it.
+// 2026-12-06 (plan E7, the Indicators tab): `series=bpinfo` reads StockCharts' technology bullish percent ($BPINFO) the same
+// way as Pring (no image; a header close tied to the saved day before by its change): collection `azbpinfo`, one document a
+// year, StockCharts' data (never in this repository). Its own rules: a close must lie within 0 to 100; it is saved as 'h'
+// like Pring's (no revision of the day before is known for it); its line is the protocol's 7 (PROTOCOL-MARKET-SIGNALS.md
+// section 5: a close at or under 7). scripts/site/indicators.js reads it with the runs of azbackfill.
 // POST-HOC 2026-12-06 (progress/PRING-DAILY.md, "Why no image"): the daily `add` takes NO image. 3 of the Mac's 4 images
 // arrived broken, the one valid one was the day before's chart (Chrome's cache), and the real $RHCOMPQ chart is a log-scale
 // line this reader cannot scale. A header reading is tied to the saved day before by exact arithmetic instead (checkHeader):
@@ -225,6 +230,7 @@ export const FIELDS = ['close', 'ma50', 'ma200', 'macd', 'signal', 'hist', 'rsi'
 export const SERIES = {
   pring: { name: 'Pring', coll: 'azpring', fields: FIELDS, lines: [ZONE, STRONG] },
   rhcompq: { name: '$RHCOMPQ', coll: 'azrhcompq', fields: ['close', 'prev', 'ema20'], lines: [LINE, DEEP] },
+  bpinfo: { name: '$BPINFO', coll: 'azbpinfo', fields: ['close'], lines: [7], range: [0, 100] }, // ponytail: PUSH says "under 7"; a close of exactly 7.00 fires the rule (<= 7) without a PUSH line, and indicators.js show prints its SIGNAL line
 }
 /** Puts fresh values in, a value of the same or a finer source replacing a coarser one; a header reading is never replaced. */
 export function mergeSeries(old, fresh) {
@@ -272,6 +278,7 @@ export function checkHeader(r, saved, series = 'pring') {
   const S = SERIES[series], bad = [], ties = [], near = (a, b, t) => Math.abs(a - b) <= t + 1e-9, k = 2 / 21
   for (const f of S.fields) if (!Number.isFinite(r[f])) bad.push(`${f} is missing or not a number`)
   if (!/^\d{4}-\d\d-\d\d$/.test(r.date ?? '') || tradingDays(r.date, r.date).length !== 1) bad.push(`${r.date} is not an NYSE trading day`)
+  if (S.range && !(r.close >= S.range[0] && r.close <= S.range[1])) bad.push(`close ${r.close} is outside ${S.range[0]} to ${S.range[1]}`)
   if (bad.length) return bad
   const newest = Object.keys(saved).filter((d) => ['h', 'hp', 'hv'].includes(saved[d].s)).sort().at(-1)
   if (newest && !(r.date > newest)) bad.push(`${r.date} is not newer than the newest exact reading (${newest})`)
@@ -283,7 +290,7 @@ export function checkHeader(r, saved, series = 'pring') {
   }
   const pd = dayBefore(r.date), p = saved[pd]
   if (Number.isFinite(prev) && ['h', 'hv'].includes(p?.s)) {
-    if (near(p.v, prev, series === 'pring' ? 0.02 : 0.1)) ties.push('previous close')
+    if (near(p.v, prev, series === 'rhcompq' ? 0.1 : 0.02)) ties.push('previous close')
     else bad.push(`the header's previous close ${prev} is not the saved exact reading of ${pd} (${p.v})`)
   }
   if (series === 'pring') {
@@ -306,7 +313,7 @@ export function checkHeader(r, saved, series = 'pring') {
  *  and the day before, when it was a first print, as 'h' with the header's previous close (its first print kept in `first`). */
 export function headerUpdate(r, saved, series = 'pring') {
   const S = SERIES[series], rest = Object.fromEntries(S.fields.filter((f) => f !== 'close').map((f) => [f, r[f]]))
-  if (series === 'pring') return mergeSeries(saved, { [r.date]: { v: r.close, s: 'h', ...rest } })
+  if (series !== 'rhcompq') return mergeSeries(saved, { [r.date]: { v: r.close, s: 'h', ...rest } })
   const pd = dayBefore(r.date), fresh = { [r.date]: { v: r.close, s: 'hp', ...rest } }
   if (saved[pd]?.s === 'hp') fresh[pd] = { v: r.prev, s: 'h', first: saved[pd].v }
   return mergeSeries(saved, fresh)
@@ -419,10 +426,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (!p.none) console.log(`MA50 from the series ${p.p.at(-1)[2]} (header ${r.ma50}), MA200 ${p.p.at(-1)[3]} (header ${r.ma200}); ${Object.keys(next).length} days ${p.from}..${p.to}`)
     console.log(`write with ArtifactData to collection ${S.coll}: ${changed.map((k) => `${out}/${k}.json -> ${k}`).join(', ') || 'nothing changed'}`)
   } else if (cmd === 'backfill') {
-    const saved = readDir(pos[0]), bad = checkBackfill(kv.date, kv.close, saved, kv.before)
+    const saved = readDir(pos[0]), bad = [...checkBackfill(kv.date, kv.close, saved, kv.before), ...(S.range && !(kv.close >= S.range[0] && kv.close <= S.range[1]) ? [`close ${kv.close} is outside ${S.range[0]} to ${S.range[1]}`] : [])]
     if (bad.length) { console.error(`REFUSED, nothing written:\n- ${bad.join('\n- ')}`); process.exit(1) }
     const changed = write(pos[1], mergeSeries(saved, { [kv.date]: { v: kv.close, s: 'hv' } }), saved)
     push(kv.date, kv.close, saved)
     console.log(`${kv.date}: ${kv.close} (hv); write with ArtifactData to collection ${S.coll}: ${changed.map((k) => `${pos[1]}/${k}.json -> ${k}`).join(', ')}`)
-  } else { console.error('usage: node scripts/site/pring.js fetch <dir> | add <export> <out> date=… close=… chg=… sc3Last=… ma50=… ma200=… macd=… signal=… hist=… rsi=… | backfill <export> <out> date=… close=… [before=<day being read>]  (add series=rhcompq for $RHCOMPQ: close= prev= ema20= chg=)'); process.exit(1) }
+  } else { console.error('usage: node scripts/site/pring.js fetch <dir> | add <export> <out> date=… close=… chg=… sc3Last=… ma50=… ma200=… macd=… signal=… hist=… rsi=… | backfill <export> <out> date=… close=… [before=<day being read>]  (add series=rhcompq for $RHCOMPQ: close= prev= ema20= chg=; series=bpinfo for $BPINFO: close= chg=)'); process.exit(1) }
 }

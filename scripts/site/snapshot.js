@@ -62,6 +62,9 @@
 // saved quote's time (compute.cjs runs the page's engine at it and writes it; else the newest quoteAt), not at the build's
 // clock: the own-history windows, the views and the engine's month moved with the day of the build. `builtAt` is that time,
 // so the same data gives the same snapshot whenever it is built.
+// 2026-12-06 (plan E7): `signals`, the Indicators tab (scripts/site/indicators.js), from the public
+// scripts/site/data/indicators.json and StockCharts' private rows through compute.cjs (backfill, bpinfo, pring); its own
+// Firestore document, site/signals, read when the tab opens. Absent until the data file is saved.
 // The plain snapshot holds TradingView's numbers for the owner's own use: it stays out of the repository
 // (scripts/site/seal.js seals it for the deploy workflow).
 import fs from 'node:fs'
@@ -74,6 +77,7 @@ import { signals, applying, shCode } from './signals.js'
 import { pace, ownSeries, race } from './pace.js'
 import { breadthPanel, rhPanel } from './breadth.js'
 import { pringPanel } from './pring.js'
+import { indicatorsPanel, DATA as INDICATORS } from './indicators.js'
 import { listing } from './zones.js'
 import { debtPanel } from './debt.js'
 import { cutStock, contractsPanel, navOf, changeSentence, changeNote, monthsSince } from './change.js'
@@ -197,7 +201,7 @@ export function buildSnapshot(computed, now = asOfOf(computed), market = null) {
   const funds = computed.funds ? { ...computed.funds, list: computed.funds.list.map(({ bad, top, ...head }) => head) } : null
   for (const f of computed.funds?.list ?? []) (details[bucketOf(`fund:${f.sym}`)] ??= {})[`fund:${f.sym}`] = { bad: f.bad, top: f.top }
   const gone = (computed.gone ?? []).map((r) => { const [x, t] = r.sym.split(':'); return { sym: r.sym, s: t, x, m: 'us', n: r.was ?? r.name ?? '', note: r.short, dl: dlOf(r) } })
-  return { v: 2, builtAt: new Date(now).toISOString(), stocks, details, ...(gone.length ? { gone } : {}), ...(funds ? { funds, shAt: computed.shariahBuilt ?? null } : {}), ...(cpi ? { cpi } : {}), ...(idx ? { idx, cpiSrc: market.cpiSrc, marketAt: market.fetched, race: race(market.ytd) } : {}), ...(computed.rhcompq && !rhPanel(computed.rhcompq.rows).none ? { breadth: rhPanel(computed.rhcompq.rows) } : market?.breadth ? { breadth: { ...breadthPanel(market.breadth), src: market.breadth.src, fetched: market.breadth.fetched } } : {}), sectors, est: EST_NOTE, ...(market?.indexes ? { izones: izonesPanel(market.indexes) } : {}), ...(market?.spx && computed.usClose ? { contrib: contribPanel(market.spx, computed.stocks, computed.usClose) } : {}), ...(computed.pring ? { pring: { ...pringPanel(computed.pring.rows), err: computed.pring.meta?.d10err ?? null } } : {}) }
+  return { v: 2, builtAt: new Date(now).toISOString(), stocks, details, ...(gone.length ? { gone } : {}), ...(funds ? { funds, shAt: computed.shariahBuilt ?? null } : {}), ...(cpi ? { cpi } : {}), ...(idx ? { idx, cpiSrc: market.cpiSrc, marketAt: market.fetched, race: race(market.ytd) } : {}), ...(computed.rhcompq && !rhPanel(computed.rhcompq.rows).none ? { breadth: rhPanel(computed.rhcompq.rows) } : market?.breadth ? { breadth: { ...breadthPanel(market.breadth), src: market.breadth.src, fetched: market.breadth.fetched } } : {}), sectors, est: EST_NOTE, ...(market?.indexes ? { izones: izonesPanel(market.indexes) } : {}), ...(market?.spx && computed.usClose ? { contrib: contribPanel(market.spx, computed.stocks, computed.usClose) } : {}), ...(computed.pring ? { pring: { ...pringPanel(computed.pring.rows), err: computed.pring.meta?.d10err ?? null } } : {}), ...(market?.indicators ? { signals: indicatorsPanel({ ...market.indicators.s, fetched: market.indicators.fetched }, { backfill: computed.backfill, bpinfo: computed.bpinfo?.rows, pring: computed.pring?.rows }) } : {}) }
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -207,7 +211,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   for (const s of computed.stocks) { s.sector = sector[s.sym] ?? null; s.sic = sics[s.sym] ?? null } // sic: every US stock's SEC SIC, as sector.js read it (the Sectors page)
   const studies = JSON.parse(fs.readFileSync(new URL('./data/studies.json', import.meta.url), 'utf8'))
   for (const s of computed.stocks) if (studies[s.sym]) s.study = studies[s.sym]
-  const snap = buildSnapshot(computed, asOfOf(computed), { ...JSON.parse(fs.readFileSync(new URL('./data/market.json', import.meta.url), 'utf8')), ...(fs.existsSync(new URL('./data/breadth.json', import.meta.url)) ? { breadth: JSON.parse(fs.readFileSync(new URL('./data/breadth.json', import.meta.url), 'utf8')) } : {}), ...(() => { const f = ['./data/sector-pe.json', '../../pages/sector-pe.json'].map((x) => new URL(x, import.meta.url)).find((u) => fs.existsSync(u)); return f ? { sectorPe: JSON.parse(fs.readFileSync(f, 'utf8')) } : {} })(), ...(fs.existsSync(new URL('./data/spx-members.json', import.meta.url)) ? { spx: JSON.parse(fs.readFileSync(new URL('./data/spx-members.json', import.meta.url), 'utf8')) } : {}), ...(fs.existsSync(new URL('./data/indexes.json', import.meta.url)) ? { indexes: JSON.parse(fs.readFileSync(new URL('./data/indexes.json', import.meta.url), 'utf8')) } : {}) })
+  const snap = buildSnapshot(computed, asOfOf(computed), { ...JSON.parse(fs.readFileSync(new URL('./data/market.json', import.meta.url), 'utf8')), ...(fs.existsSync(new URL('./data/breadth.json', import.meta.url)) ? { breadth: JSON.parse(fs.readFileSync(new URL('./data/breadth.json', import.meta.url), 'utf8')) } : {}), ...(() => { const f = ['./data/sector-pe.json', '../../pages/sector-pe.json'].map((x) => new URL(x, import.meta.url)).find((u) => fs.existsSync(u)); return f ? { sectorPe: JSON.parse(fs.readFileSync(f, 'utf8')) } : {} })(), ...(fs.existsSync(new URL('./data/spx-members.json', import.meta.url)) ? { spx: JSON.parse(fs.readFileSync(new URL('./data/spx-members.json', import.meta.url), 'utf8')) } : {}), ...(fs.existsSync(new URL('./data/indexes.json', import.meta.url)) ? { indexes: JSON.parse(fs.readFileSync(new URL('./data/indexes.json', import.meta.url), 'utf8')) } : {}), ...(fs.existsSync(INDICATORS) ? { indicators: JSON.parse(fs.readFileSync(INDICATORS, 'utf8')) } : {}) })
+  for (const w of snap.signals?.warn ?? []) console.error(`indicators: ${w}`)
   const valued = snap.stocks.filter((o) => o.az > 0).length
   if (snap.stocks.length < 5 || !valued) { console.error(`only ${snap.stocks.length} stocks, ${valued} valued: the computation looks incomplete`); process.exit(1) }
   console.error(`${snap.stocks.length} stocks, ${valued} with an Aziz Value (${snap.stocks.filter((o) => o.sus).length} of them not ranked), ${snap.stocks.filter((o) => o.fav).length} favourites`)
