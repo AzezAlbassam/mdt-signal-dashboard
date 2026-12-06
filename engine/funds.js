@@ -121,6 +121,23 @@ export function quarterOn(q, c, { adjusted = false, qpDate = null } = {}) {
   if (asOf && c.splitWindow[1] <= asOf) return q
   return { ...q, alt: q.avg / c.splitRatio }
 }
+// Plan N4 (POST-HOC 2026-12-07): a past quarter's average close from saved daily bars ({date[], close[]}, split-adjusted
+// to their last date), put on the basis of the report price (price at asOf): the bar on the report date (or the last one
+// within 5 days before it) must match the price within 3%, or sit at a split ratio of it (a split after the report).
+// null when the bars do not cover the whole quarter, have no bar near the report date, or match no ratio.
+const SPLITS = [1, 1.5, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 35, 40, 50, 100]
+export function pastQuarter(bars, start, end, asOf, price) {
+  const { date, close } = bars ?? {}
+  const off = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10)
+  if (!(price > 0) || !date?.length || date[0] > off(start, 4) || date.at(-1) < off(end, -4)) return null // holidays and weekends at the edges
+  let i = date.length - 1
+  while (i >= 0 && date[i] > asOf) i--
+  if (i < 0 || (Date.parse(asOf) - Date.parse(date[i])) / 864e5 > 5 || !(close[i] > 0)) return null
+  const q = price / close[i], k = [...SPLITS, ...SPLITS.map((x) => 1 / x)].find((x) => Math.abs(q / x - 1) < 0.03)
+  if (!k) return null
+  const c = close.filter((x, j) => date[j] >= start && date[j] <= end && x > 0)
+  return c.length ? { avg: k * c.reduce((a, x) => a + x, 0) / c.length, n: c.length } : null
+}
 // the price on the share count's basis; both candidates when the basis is unknown
 export const onShares = (price, basis, k) => (basis === 'pre' ? [price / k] : basis === 'post' || !(k > 0) ? [price] : [Math.min(price, price / k), Math.max(price, price / k)])
 

@@ -261,7 +261,9 @@ export function debtAt(ns, date, { leaseTotal = true, zero = 0 } = {}) {
 export function withReads(r, read) {
   if (!read || !r?.period || read.end !== r.period.end) return r;
   const out = { ...r };
-  if (read.illicit) Object.assign(out, { illicit: read.illicit.v, illicitTag: null, illicitRead: read.illicit.where, illicitEstimated: false, estimate: null, illicitHigh: null, illicitOpen: false, illicitPublished: null });
+  // a minimum read by hand (interest income net of interest expense): a floor beside the reading, which can only prove a fail
+  if (read.illicit?.floor > 0 && !(out.illicitFloor >= read.illicit.floor)) Object.assign(out, { illicitFloor: read.illicit.floor, illicitFloorTag: null, illicitFloorRead: read.illicit.where });
+  if (read.illicit?.v != null) Object.assign(out, { illicit: read.illicit.v, illicitTag: null, illicitRead: read.illicit.where, illicitEstimated: false, estimate: null, illicitHigh: null, illicitOpen: false, illicitPublished: null });
   if (read.debt) { Object.assign(out, { debt: read.debt.v, debtHigh: read.debt.zero > 0 ? read.debt.v + read.debt.zero : null, debtRead: read.debt.where }); delete out.debtPartial; } // zero: 0.00% convertibles, high reading only (A4)
   return out;
 }

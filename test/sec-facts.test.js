@@ -1031,3 +1031,19 @@ test('N3 (POST-HOC 2026-12-07): figures read by hand from the filing replace the
   // a tagged revenue quarter as new or newer wins
   assert.equal(secInputs(company(ns({ Revenues: [f(...Q, 9)] })), { yieldPct: 5, revenueRead: rr }).revenue, 9);
 });
+test('N3 (POST-HOC 2026-12-07): a hand-read minimum of the interest income (a net figure: income less interest expense) can only prove a fail', async () => {
+  const { withReads } = await import('../engine/sec-facts.js');
+  const { screenStock } = await import('../engine/shariah.js');
+  const sic = { fail: [], review: [], companies: {} };
+  const base = secInputs(company(ns({ Revenues: [f(...Q, 100)], InterestAndOtherIncome: [f(...Q, 4)], LongTermDebt: [i(Q[1], 5)], Liabilities: [i(Q[1], 40)] })), { yieldPct: 5 });
+  const where = '10-Q income statement: “Interest income, net 8.0”';
+  const r = withReads(base, { end: Q[1], illicit: { floor: 8, where } });
+  assert.deepEqual([r.illicitFloor, r.illicitFloorRead, r.illicitEstimated], [8, where, true]); // the reading itself stays as it was
+  const v = screenStock(r, 1000, sic);
+  assert.equal(v.state, 'غير جائز'); assert.ok(v.failed.includes('R3'));
+  // under 5% the minimum decides nothing: the screen is the one without the read
+  const low = withReads(base, { end: Q[1], illicit: { floor: 3, where } });
+  assert.deepEqual(screenStock(low, 1000, sic), screenStock(base, 1000, sic));
+  // a larger tagged floor stays
+  assert.equal(withReads({ ...base, illicitFloor: 9, illicitFloorTag: 'X' }, { end: Q[1], illicit: { floor: 8, where } }).illicitFloorTag, 'X');
+});

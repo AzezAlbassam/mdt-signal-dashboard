@@ -7,12 +7,13 @@
 // taken from data/shariah/funds.json as published, so the history ends on the card's own verdict. A Saudi share is judged
 // by Al Rajhi Capital's list only for the quarter of that list; earlier, it cannot be judged (their older lists are not
 // published). Companies are fetched once each and not kept on disk.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { getter, companies, yieldAverager, inputsAt } from './sec-lib.js';
-import { buildMaps, mapHolding, holdingKind, screenHolding, fundSummary, holdingWeight, onShares, billQuarter, saudiHolding } from '../../engine/funds.js';
+import { buildMaps, mapHolding, holdingKind, screenHolding, fundSummary, holdingWeight, onShares, billQuarter, saudiHolding, pastQuarter } from '../../engine/funds.js';
 
-const file = process.argv[2];
-if (!file) throw new Error('usage: fund-history.js <nport-history.jsonl>');
+const file = process.argv[2], needFile = process.argv[3];
+if (!file) throw new Error('usage: fund-history.js <nport-history.jsonl> [<need.json>]');
 const reports = readFileSync(file, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((r) => r.holdings && r.as_of);
 const list = JSON.parse(readFileSync('data/shariah/funds-list.json', 'utf8')).funds.filter((f) => f.kind !== 'none').map((f) => f.sym);
 const live = Object.fromEntries(JSON.parse(readFileSync('data/shariah/funds.json', 'utf8')).funds.filter((f) => f.rows).map((f) => [f.sym, f]));
@@ -29,6 +30,15 @@ const tickerOf = new Map();
 for (const c of cos) if (!tickerOf.has(c.cik)) tickerOf.set(c.cik, c.ticker);
 const avgYield = yieldAverager(get), bill = yieldAverager(get, 'DTB3');
 const ownInterest = (asOf) => billQuarter(bill(new Date(Date.parse(asOf) - 91 * 864e5).toISOString().slice(0, 10), asOf));
+// POST-HOC 2026-12-07: quarter averages from saved daily bars (data/us/bars, and PAST_BARS: a folder of the same files
+// fetched for the past reports), by ticker as SEC writes it (BRK.B -> BRK-B); the quarters they cannot give are listed in
+// <need.json> for fetching
+const BARS = new Map();
+for (const dir of ['data/us/bars', process.env.PAST_BARS].filter((d) => d && existsSync(d)))
+  for (const f of readdirSync(dir)) BARS.set(f.replace(/\.json\.gz$/, '').replace(/^[A-Z]+_/, '').replace(/\./g, '-'), `${dir}/${f}`);
+const barData = new Map();
+const barsOf = (t) => { if (!t || !BARS.has(t)) return null; if (!barData.has(t)) barData.set(t, JSON.parse(gunzipSync(readFileSync(BARS.get(t))))); return barData.get(t); };
+const needQ = new Map();
 const nsPrice = (h) => (h.units === 'NS' && h.balance > 0 && h.usd > 0 ? h.usd / h.balance : null);
 
 // the past reports (the latest of each fund comes from funds.json): which companies, at which filing dates
@@ -73,9 +83,12 @@ function screen(r) {
     if (sa) return { ...row, ...sa };
     const { cik } = mapHolding(h, maps), c = cik ? at.get(`${cik}@${r.filed}`) : null, raw = nsPrice(h);
     const price = raw && c?.splitRatio ? Math.min(...onShares(raw, null, c.splitRatio)) : raw;
-    const s = screenHolding(c, price, sic, null, c?.period ? rangeOf(cik, c) : null);
+    const t = cik ? tickerOf.get(cik) ?? null : null, q0 = c?.period && raw ? pastQuarter(barsOf(t), c.period.start, c.period.end, r.as_of, raw) : null;
+    const q = q0 && c.splitRatio ? { ...q0, alt: q0.avg / c.splitRatio } : q0; // the filing's count may sit on either side of its split
+    const s = screenHolding(c, price, sic, q, c?.period ? rangeOf(cik, c) : null);
+    if (!q && t && s.missing?.includes('priceBand')) needQ.set(`${t}@${c.period.end}`, { t, start: c.period.start, end: c.period.end, asOf: r.as_of });
     const is = s.numbers?.illicitShare ?? null;
-    return { ...row, t: cik ? tickerOf.get(cik) ?? null : null, s: s.state, why: [...(s.failed ?? []), ...(s.state === 'غير جائز' ? [] : s.missing ?? [])],
+    return { ...row, t, s: s.state, why: [...(s.failed ?? []), ...(s.state === 'غير جائز' ? [] : s.missing ?? [])],
       pur: s.purification ?? null, is: is === Infinity ? 1 : is };
   });
   const sum = fundSummary(rows.map((x) => ({ w: x.w, kind: x.k, state: x.s, purification: x.pur, illicitShare: x.is == null ? null : Math.min(1, x.is) })));
@@ -97,5 +110,6 @@ for (const sym of list) {
   });
 }
 writeFileSync('data/shariah/fund-history.json', JSON.stringify(out));
+if (needFile) writeFileSync(needFile, JSON.stringify([...needQ.values()]));
 console.log(`funds ${Object.keys(out.funds).length}, companies ${need.size}`);
 for (const [s, h] of Object.entries(out.funds)) console.log(s.padEnd(5), h.map((x) => `${x.as_of} ${x.state ?? '-'} ${x.badWeight != null ? (100 * x.badWeight).toFixed(1) : '-'}%`).join(' | '));

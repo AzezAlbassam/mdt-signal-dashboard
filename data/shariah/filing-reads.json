@@ -1,4 +1,996 @@
 {
-  "_note": "Plan N3 (POST-HOC 2026-12-07): figures read by hand from each company's own SEC filing, for the quarter it names (end), where SEC's data tags them under combined, segment or company-specific names only. Each carries where it came from (the filing's line, quoted) and was checked against the filing by a second reader. engine/sec-facts.js withReads applies a read only to its own quarter: a newer filing drops it until that one is read. Keys are CIKs.",
-  "reads": {}
+ "_note": "Plan N3 (POST-HOC 2026-12-07): figures read by hand from each company's own SEC filing, for the quarter it names (end), where SEC's data tags them under combined, segment or company-specific names only. Each carries where it came from (the filing's line, quoted) and was checked against the filing by a second reader. engine/sec-facts.js withReads applies a read only to its own quarter: a newer filing drops it until that one is read. Keys are CIKs.",
+ "reads": {
+  "0000008670": {
+   "t": "ADP",
+   "end": "2026-09-30",
+   "acc": "0000008670-26-000044",
+   "form": "10-Q",
+   "illicit": {
+    "v": 463000000,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R2 Statements of Consolidated Earnings, revenue line 'Interest on funds held for clients' 329.3 + Other (income)/expense, net note, line 'Interest income on corporate funds' 133.7, three months ended September 30, 2026: “Interest on funds held for clients | 329.3 | 286.8 | ... Interest income on corporate funds | $ | (133.7) | $ | (101.5) |”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0000010456": {
+   "t": "BAX",
+   "end": "2026-09-30",
+   "acc": "0001628280-26-068278",
+   "form": "10-Q",
+   "debt": {
+    "v": 8560000000,
+    "where": "10-Q filed for the quarter ended 2026-09-30, Note 15 Fair Value Measurements, carrying values of debt at September 30, 2026 (XBRL LongTermDebtCurrent 840000000, LongTermDebt 7720000000, CarryingReportedAmount); R2 balance sheet for short-term debt: “Liabilities | Current maturities of long-term debt | 840 | — | 832 | — | Long-term debt | 7,720 | 9,436 | 6,917 | 8,714 |; Balance sheet: Short-term debt | $ | — | $ | 1 | Current maturities of long-term debt and finance”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0000037996": {
+   "t": "F",
+   "end": "2026-09-30",
+   "acc": "0000037996-26-000191",
+   "form": "10-Q",
+   "illicit": {
+    "v": 2322000000,
+    "where": "10-Q filed for the quarter ended 2026-09-30, Note 3 Revenue disaggregation (R43), Third Quarter 2026, Ford Credit 'Financing income' 1,993 + Note 4 Other income/(loss) (R45), three months ended Sep 30, 2026, 'Investment-related interest income' 329: “Third Quarter 2026: Financing income | — | 1,993 | 1,993 | ; Investment-related interest income | 379 | 329 | 1,098 | 938 | (columns: Q3 2025, Q3 2026, 9M 2025, 9M 2026)”"
+   },
+   "debt": {
+    "v": 161791000000,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R4 Consolidated Balance Sheets Sep 30, 2026 (segment lines); Note 12 Debt table and footnote (b): “Company excluding Ford Credit: Debt payable within one year 4,154; Long-term debt 19,535; Ford Credit: Debt payable within one year 49,159; Long-term debt 90,234 | \"(b)At December 31, 2025 and September 30, 2026, long-te”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0000038264": {
+   "t": "FWDI",
+   "end": "2026-06-30",
+   "acc": "0001683168-26-006270",
+   "form": "10-Q",
+   "debt": {
+    "v": 117519409,
+    "where": "10-Q filed for the quarter ended 2026-06-30, R2 Condensed consolidated balance sheets, June 30, 2026; Note 9 related party; accounting policy 'Digital Asset Loan Receivable and Payable': “Loans payable - related party | 105,000,000 ... Loans payable - digital assets | 12,519,409. Note 9: 'Aggregate borrowings of $105,000,000 remained outstanding at June 30, 2026, and are included in Loans payable related ”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0000087347": {
+   "t": "SLB",
+   "end": "2026-09-30",
+   "acc": "0001193125-26-435577",
+   "form": "10-Q",
+   "debt": {
+    "v": 12800000000,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R4 Consolidated Balance Sheet, Sep. 30, 2026; R19 Note 9 Long-term Debt table: “Short-term borrowings and current portion of long-term debt | 1,653 | 1,894 ... Long-term Debt | 11,147 | 9,742”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0000315189": {
+   "t": "DE",
+   "end": "2026-08-02",
+   "acc": "0001104659-26-102213",
+   "form": "10-Q",
+   "debt": {
+    "v": 63716000000,
+    "where": "10-Q filed for the quarter ended 2026-08-02, R4 balance sheet (Short-term borrowings 17,115; Short-term securitization borrowings 6,095; Long-term borrowings 40,626); R44 short-term borrowings table; R85 fair value note carrying values ('Long-term borrowings exclude finance lease liabilities'): “Commercial paper | $ | 6,777 | Notes payable to banks | 636 | Finance lease obligations due within one year | 43 | Long-term borrowings due within one year | 9,659 | Short-term borrowings | $ | 17,115 ... Carrying Value ”; third look: reader B also took the 77M long-term finance leases out of \"Other notes and finance lease obligations\" (lease note); reader A left them in"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0000353278": {
+   "t": "NVO",
+   "end": "2026-09-30",
+   "acc": "0001628280-26-069805",
+   "form": "6-K",
+   "debt": {
+    "v": 19135047353,
+    "where": "6-K filed for the quarter ended 2026-09-30, caq32026.htm balance sheet 30 Sep 2026 (Borrowings non-current 117,742; current 16,738) and Net debt reconciliation table (lease liabilities 8,403 within Borrowings): “Net debt comprises of current and non-current Borrowings', excluding lease liabilities, less Cash at bank' and Marketable securities'. ... DKK million | 30 Sep 2026 | Borrowings, non-current (117,742) | Borrowings, curre” (DKK at 0.151773 USD)"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0000727273": {
+   "t": "CDZI",
+   "end": "2026-09-30",
+   "acc": "0001437749-26-037037",
+   "form": "10-Q",
+   "illicit": {
+    "v": 52000,
+    "where": "10-Q filed for the quarter ended 2026-09-30, MD&A, table of components of 'Interest expense, net' for the three months ended September 30, 2026, line 'Interest income' (income statement shows only 'Interest expense, net' (3,185)): “Interest income (52) (73) ... $ 3,185 $ 2,173 ... 'Interest income primarily relates to interest on investments in short-term deposits.'”"
+   },
+   "debt": {
+    "v": 93580000,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R3 condensed consolidated balance sheet, Sep. 30, 2026; Note 3 Long-term Debt gives carrying values $20.2m secured non-convertible term loans + $41.7m convertible loans (7%) + $31.8m Lytton term loans: “Current portion of long-term debt 0 | Long-term debt, net (Nonrelated Party) 51,224 | Long-term debt, net (Related Party) 42,356”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0000730272": {
+   "t": "RGEN",
+   "end": "2026-09-30",
+   "acc": "0001628280-26-068562",
+   "form": "10-Q",
+   "illicit": {
+    "v": 7000000,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R4 Condensed Consolidated Statements of Comprehensive (Loss) Income, Other income (expense), net, line 'Investment income', 3 months ended Sep. 30, 2026; MD&A explanation: “Investment income | 7,000 | 6,921 | 19,773 | 20,820 ; Investment income includes income earned on cash, cash equivalents and marketable securities. Our investment income increased by $0.1 million ... due to changes in in”; third look: both readers read 7,000,000; the filing says the investment income comes only from cash, money-market accounts and Treasury bills, with no realised gains"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0000753308": {
+   "t": "NEE",
+   "end": "2026-09-30",
+   "acc": "0000753308-26-000081",
+   "revenue": {
+    "start": "2026-07-01",
+    "end": "2026-09-30",
+    "form": "10-Q",
+    "filed": "2026-10-21",
+    "v": 8090000000,
+    "where": "10-Q filed 2026-10-21, R2 NextEra Energy, Inc. Condensed Consolidated Statements of Income (Loss), line 'OPERATING REVENUES', three months ended September 30, 2026: “OPERATING REVENUES | $ | 8,090 | $ | 7,966 | $ | 22,325 | $ | 20,912 |”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0000794170": {
+   "t": "TOL",
+   "end": "2026-07-31",
+   "acc": "0000794170-26-000102",
+   "form": "10-Q",
+   "debt": {
+    "v": 2765476000,
+    "where": "10-Q filed for the quarter ended 2026-07-31, R2 Condensed consolidated balance sheets, July 31, 2026; Note 6 Loans Payable, Senior Notes, and Mortgage Company Loan Facility: “Loans payable | 894,142 ... Senior notes | 1,742,471 ... Mortgage company loan facility | 128,863. Note: 'Senior unsecured term loan $ 650,000 ... Loans payable other 248,416 ... Deferred issuance costs (4,274) ... $ 894”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0000798528": {
+   "t": "OMEX",
+   "end": "2026-09-30",
+   "acc": "0001193125-26-443747",
+   "form": "10-Q",
+   "debt": {
+    "v": 15009832,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R2 balance sheet (Loans payable, current portion 14,859,832 + Loans payable 150,000) and R17 Note 9 Loans Payable table, September 30, 2026: “Emergency Injury Disaster Loan $ 150,000 | AFCO Insurance note payable 51,600 | AOM Senior Secured Notes 10,390,310 | Finance liability (Note 15) 4,417,922 | Total Loans payable $ 15,009,832 | Less: Current portion of lo”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0000827876": {
+   "t": "CLSK",
+   "end": "2026-09-30",
+   "acc": "0001193125-26-476040",
+   "revenue": {
+    "start": "2026-07-01",
+    "end": "2026-09-30",
+    "form": "10-K",
+    "filed": "2026-11-24",
+    "v": 120940000,
+    "where": "10-K filed 2026-11-24, 10-K 0001193125-26-476040 R4 Consolidated Statements of Operations and Comprehensive Income, line 'Bitcoin mining revenue, net' under 'Revenues, net', 12 months ended Sep. 30, 2026 = 576,534; minus 10-Q 0001193125-26-338382 (period ended 2026-06-30, filed 2026-08-06) R4, same line, 9 months ended Jun. 30, 2026 = 455,594; 576,534 - 455,594 = 120,940 thousand: “10-K: 'Revenues, net | Bitcoin mining revenue, net | $ 576,534 | $ 766,314 | $ 378,968' (12 Months Ended Sep. 30, 2026 / 2025 / 2024); Q3 10-Q: 'Revenues, net | Bitcoin mining revenue, net | $ 138,006 | $ 198,644 | $ 455”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0000872589": {
+   "t": "REGN",
+   "end": "2026-09-30",
+   "acc": "0000872589-26-000034",
+   "form": "10-Q",
+   "illicit": {
+    "v": 181800000,
+    "where": "10-Q filed for the quarter ended 2026-09-30, MD&A table 'Other income (expense), net' components (main document regn-20260930.htm), row 'Interest income', three months ended September 30, 2026: “Interest income | 181.8 | 175.1 | 548.6 | 523.5”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0000896878": {
+   "t": "INTU",
+   "end": "2026-10-31",
+   "acc": "0000896878-26-000045",
+   "form": "10-Q",
+   "illicit": {
+    "v": 53000000,
+    "where": "10-Q filed for the quarter ended 2026-10-31, MD&A (Item 2) table 'Interest and Other Income, Net', row 'Interest income (1)', Q1 FY27 = three months ended October 31, 2026 (main document intu-20261031.htm): “Interest income (1) | $ | 53 | $ | 38 | ... Total interest and other income, net | $ | 170 | $ | 85 | (1)Interest income for the three months ended October 31, 2026 increased compared to the same period of fiscal 2026 du”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0000920760": {
+   "t": "LEN",
+   "end": "2026-08-31",
+   "acc": "0001628280-26-064557",
+   "form": "10-Q",
+   "debt": {
+    "v": 5881699000,
+    "where": "10-Q filed for the quarter ended 2026-08-31, Segment assets and liabilities table (Note 2) at August 31, 2026, line 'Senior notes and other debts payable, net' Homebuilding 4,297,251 + Financial Services 1,584,448 = 5,881,699; Homebuilding detail in Note 7; Financial Services carrying value also in fair value table: “Senior notes and other debts payable, net | $ | 4,297,251 | 1,584,448 | — | — | 5,881,699 |”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0000948320": {
+   "t": "LFMD",
+   "end": "2026-09-30",
+   "acc": "0001493152-26-051463",
+   "form": "10-Q",
+   "debt": {
+    "v": 0,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R2 consolidated balance sheet (liabilities are only accounts payable, accrued expenses, operating lease liabilities, deferred revenue) and R17 Note 8 Indebtedness: “As of September 30, 2026, there is no outstanding balance on the 2023 Avenue Facility. ... As of September 30, 2026 and up to the date of termination, the Company did not draw any amounts under the Citizens Credit Facili”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001009759": {
+   "t": "CEPL",
+   "end": "2026-09-30",
+   "acc": "0001104659-26-128474",
+   "form": "10-Q",
+   "illicit": {
+    "v": 237000,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R4 Condensed Consolidated Statements of Operations, line 'Interest income', three months ended Sep. 30, 2026: “Other income (expense), net | 9 | 541 | (218) | 977 ; Interest income | 237 | 53 | 396 | 107 ; Interest expense | (863) | (1,115) | (1,720) | (2,126)”"
+   },
+   "debt": {
+    "v": 25344000,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R2 Condensed Consolidated Balance Sheets, Sep. 30, 2026; Debt note (Outstanding Balance and Maturity): “Exit notes, net of discount, current | 25,344 | 25,320 ; \"As of September 30, 2026, the outstanding Exit Notes balance was $25.3 million, consisting of Exit Roll Up Notes of $21.1 million and PIK interest of $4.3 million”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001051627": {
+   "t": "AXTI",
+   "end": "2026-09-30",
+   "acc": "0001437749-26-036542",
+   "form": "10-Q",
+   "illicit": {
+    "floor": 5895000,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R4 Condensed Consolidated Statements of Operations, line 'Interest income (expense), net', 3 months ended Sep. 30, 2026 (XBRL us-gaap:InvestmentIncomeNet 5895000); MD&A 'Interest Income (Expense), Net': “Interest income (expense), net | 5,895 | (395) | 10,724 | (866) ... Interest income (expense), net increased $6.3 million to an income of $5.9 million for the three months ended September 30, 2026 from an expense of $0.4”; net of interest expense, so the interest income is at least this"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001086222": {
+   "t": "AKAM",
+   "end": "2026-09-30",
+   "acc": "0001086222-26-000100",
+   "form": "10-Q",
+   "debt": {
+    "v": 4112125000,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R2 balance sheet (Convertible senior notes current 1,148,346 + non-current 6,419,341 = 7,567,687 thousand) and R53 Debt - Schedule of Convertible Senior Notes / R51 narrative (coupons): “R53 net carrying amounts at Sep. 30, 2026: 2033 Notes 1,706,561,000; 2032 Notes 1,727,425,000; 2030 Notes 1,728,137,000; 2029 Notes 1,257,218,000; 2027 Notes 1,148,346,000; total 7,567,687,000. R51 interest rates: 2032 N”",
+    "zero": 3455562000
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001094038": {
+   "t": "MRKR",
+   "end": "2026-09-30",
+   "acc": "0001104659-26-128441",
+   "revenue": {
+    "start": "2026-07-01",
+    "end": "2026-09-30",
+    "form": "10-Q",
+    "filed": "2026-11-16",
+    "v": 0,
+    "where": "10-Q filed 2026-11-16, R4 Condensed Consolidated Statements of Operations: starts at 'Operating expenses:', no revenue line; three months ended September 30, 2026: “R4: 'Operating expenses: | Research and development | $ 2,172,263 ... Total operating expenses | 3,229,253 ... Loss from operations | (3,229,253) | Other income: | Grant income | 1,292,996'; Note: 'Certain prior year rev”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001167419": {
+   "t": "RIOT",
+   "end": "2026-09-30",
+   "acc": "0001104659-26-122417",
+   "form": "10-Q",
+   "illicit": {
+    "v": 5622000,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R4 Condensed Consolidated Statements of Operations, Other income (expense), line 'Interest income', three months ended Sep. 30, 2026; MD&A: “Interest income | 5,622 | 3,919 | 11,558 | 10,650 ; \"Interest income for the three months ended September 30, 2026 and 2025 was $5.6 million and $3.9 million, respectively. The increase was primarily due to an increase i”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001280263": {
+   "t": "AMBA",
+   "end": "2026-10-31",
+   "acc": "0001193125-26-488240",
+   "form": "10-Q",
+   "debt": {
+    "v": 0,
+    "where": "10-Q filed for the quarter ended 2026-10-31, R2 Condensed Consolidated Balance Sheets (Unaudited), Oct. 31, 2026; no debt note in the filing: “Current liabilities: | Accounts payable 27,094 | Accrued and other current liabilities 96,335 | Operating lease liabilities, current 2,247 | Income taxes payable 2,271 | Deferred revenue, current 11,688 | Total current l”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001283699": {
+   "t": "TMUS",
+   "end": "2026-09-30",
+   "acc": "0001283699-26-000129",
+   "form": "10-Q",
+   "debt": {
+    "v": 83666000000,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R2 condensed consolidated balance sheet, Sep. 30, 2026; agrees with R59 Debt - Schedule of Debt Balances and Activity 'Total debt, ending balance 83,666': “Short-term debt 6,343 | Long-term debt 77,323 (Nonrelated Party) | Long-term debt $ 0 (Related Party); R59: 'Total debt, ending balance 83,666'”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001296445": {
+   "t": "ORA",
+   "end": "2026-09-30",
+   "acc": "0001296445-26-000017",
+   "form": "10-Q",
+   "debt": {
+    "v": 3121339000,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R2 Condensed Consolidated Balance Sheets, Sep. 30, 2026; Note 1 convertible notes summary table (main doc ora-20260930.htm, 'Dollars in millions'); MD&A financing liability footnote: “Short term revolving credit lines with banks (full recourse) | 0 | Commercial paper (less deferred financing costs of $13 and $17, respectively) | 99,987 | Convertible senior notes (less deferred financing costs of $4,53”; third look: both read 3,121,339,000; the 0% Series B notes at carrying amount (reader A, 171.3M) rather than principal (reader B, 175M)",
+    "zero": 171345000
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001324404": {
+   "t": "CF",
+   "end": "2026-09-30",
+   "acc": "0001324404-26-000025",
+   "form": "10-Q",
+   "illicit": {
+    "v": 92000000,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R2 Consolidated Statements of Operations, line 'Interest income' (shown in parentheses as a reduction of expense), 3 months ended Sep. 30, 2026; MD&A 'Interest Income' (cf-20260930.htm): “Interest income was $92 million in the third quarter of 2026 compared to $23 million in the third quarter of 2025. The increase of $69 million was due primarily to $66 million of interest income recorded in the third qua”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001326190": {
+   "t": "ALT",
+   "end": "2026-09-30",
+   "acc": "0001326190-26-000070",
+   "revenue": {
+    "start": "2026-07-01",
+    "end": "2026-09-30",
+    "form": "10-Q",
+    "filed": "2026-11-12",
+    "v": 0,
+    "where": "10-Q filed 2026-11-12, Main document alt-20260930.htm Consolidated Statements of Operations and Comprehensive Loss (R4), line 'Revenues', three months ended September 30, 2026 (columns: 3M 2026, 3M 2025, 9M 2026, 9M 2025): “Revenues | $ — | $ 5 | $ — | $ 15  (R4: 'Revenues | $ 5 | $ 15' appear only in the 2025 columns; 'Loss from operations | (35,705) | (20,859) | (86,178) | (65,596)' equals 'Total operating expenses | 35,705' for Q3 2026);”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001326380": {
+   "t": "GME",
+   "end": "2026-08-01",
+   "acc": "0001326380-26-000055",
+   "form": "10-Q",
+   "debt": {
+    "v": 0,
+    "where": "10-Q filed for the quarter ended 2026-08-01, R2 Condensed Consolidated Balance Sheets, Aug. 01, 2026, line 'Long-term debt'; R12 Debt note: “Long-term debt | 4,167.8 ... As of August 1, 2026, the balance of the 2030 Notes, net of debt issuance costs of $14.4 million was $1,485.6 million. ... As of August 1, 2026, the balance of the 2032 Notes, net of debt iss”",
+    "zero": 4167800000
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001327567": {
+   "t": "PANW",
+   "end": "2026-10-31",
+   "acc": "0001327567-26-000033",
+   "form": "10-Q",
+   "illicit": {
+    "v": 87000000,
+    "where": "10-Q filed for the quarter ended 2026-10-31, Note 17 Other Income (Expense), Net table, three months ended October 31, 2026 (XBRL InterestIncomeOther 87000000): “Interest income | $ | 87 | $ | 105 |”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001334036": {
+   "t": "CROX",
+   "end": "2026-09-30",
+   "acc": "0001334036-26-000060",
+   "form": "10-Q",
+   "debt": {
+    "v": 1289044000,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R4 Condensed Consolidated Balance Sheets, Sep. 30, 2026; Borrowings note table (R46): “Long-term borrowings | 1,289,044 | 1,230,885 ; Total face value of long-term borrowings 1,313,000 (2029 Notes 4.25% 350,000; 2031 Notes 4.125% 350,000; Term Loan B Facility 500,000; Revolving Facility 113,000); Less: Una”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001345016": {
+   "t": "YELP",
+   "end": "2026-09-30",
+   "acc": "0001345016-26-000075",
+   "form": "10-Q",
+   "debt": {
+    "v": 75000000,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R2 Condensed Consolidated Balance Sheets, Sep. 30, 2026 (XBRL LongTermLineOfCredit 75000000): “Revolving credit facility | 75,000 | — |”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001375365": {
+   "t": "SMCI",
+   "end": "2026-09-30",
+   "acc": "0001375365-26-000027",
+   "form": "10-Q",
+   "debt": {
+    "v": 6378971000,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R2 balance sheet September 30, 2026; Note 8 lines of credit and term loans table (R58); Convertible notes table (R62, in millions): “Lines of credit and term loans, current | 1,962,690 ... Lines of credit and term loans, non-current | 2,014,381 ... Convertible notes | 4,668,946. Convertible table: 2028 Convertible Notes ... 2.25% ... Carrying Value (i”",
+    "zero": 2267000000
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001385849": {
+   "t": "UUUU",
+   "end": "2026-09-30",
+   "acc": "0001385849-26-000037",
+   "form": "10-Q",
+   "illicit": {
+    "v": 9484000,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R74 Supplemental financial information - Schedule of Other Nonoperating Income (Expense), line 'Interest income', three months ended September 30, 2026: “Interest income | 9,484 | 1,156 | 24,633 | 3,169”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001419612": {
+   "t": "SEDG",
+   "end": "2026-09-30",
+   "acc": "0001178913-26-005036",
+   "form": "10-Q",
+   "debt": {
+    "v": 332724000,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R2 Condensed consolidated balance sheets, September 30, 2026; Note 12 Convertible senior notes; Note 11 Revolving credit facility: “Convertible senior notes, net | 332,724 | 331,561. Note 12: 'Principal $ 337,000 ... Unamortized issuance costs (4,276) ... Net carrying amount $ 332,724'. Note 11: 'As of September 30, 2026, the Company had no outstandi”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001437424": {
+   "t": "POET",
+   "end": "2026-09-30",
+   "acc": "0001493152-26-051994",
+   "form": "6-K",
+   "debt": {
+    "v": 0,
+    "where": "6-K filed for the quarter ended 2026-09-30, ex99-1.htm Interim consolidated statements of financial position, September 30, 2026; Note 5 convertible debt: “Convertible debt (Note 5) | 5,800,000 | 5,800,000; \"acquired Xiamen Sanan Integrated Circuit Co, Ltd.'s (Sanan IC's) 24.8% interest in SPX in exchange for a convertible debt of $6,500,000 ... The unpaid balances are inte”",
+    "zero": 5800000
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001467858": {
+   "t": "GM",
+   "end": "2026-09-30",
+   "acc": "0001467858-26-000059",
+   "form": "10-Q",
+   "illicit": {
+    "v": 2257000000,
+    "where": "10-Q filed for the quarter ended 2026-09-30, gm-20260930.htm Note 2 Revenue disaggregation (three months ended September 30, 2026) and segment note reconciliation / EBIT-adjusted reconciliation: “Finance charge income | — | — | — | — | 2,062 | — | 2,062 |; Automotive interest income | 195 |; EBIT-adjusted reconciliation: Automotive interest income | (195) | (220) | ...”"
+   },
+   "debt": {
+    "v": 128346000000,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R16/R59 Note 9 Debt tables, September 30, 2026 carrying amounts; R4 balance sheet (Automotive short-term 529 + long-term 15,270 = 15,799 incl. finance leases 397; GM Financial short-term 42,939 + long-term 70,005 = 112,944): “Secured debt $ 282 | Unsecured debt(a) 15,120 | Finance lease liabilities 397 | Total automotive debt(b) $ 15,800; GM Financial Secured debt Carrying Amount 49,484 | Unsecured debt Carrying Amount 63,460 | Carrying Amoun”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001477720": {
+   "t": "ASAN",
+   "end": "2026-10-31",
+   "acc": "0001628280-26-076478",
+   "form": "10-Q",
+   "debt": {
+    "v": 36874000,
+    "where": "10-Q filed for the quarter ended 2026-10-31, R14 Debt note, net carrying amount table as of October 31, 2026 (term loan is inside 'Accrued expenses and other current liabilities' on the R2 balance sheet): “Principal | $ | 36,875 | | | $ | 40,625 | | Accrued interest | 229 | | | 235 | | Unamortized loan issuance costs | (1) | | | (37) | | Net carrying amount | $ | 37,103 | | | $ | 40,823 ... Term loan, current | $ | 37,103 ”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001549802": {
+   "t": "JD",
+   "end": "2026-09-30",
+   "acc": "0001193125-26-464688",
+   "form": "6-K",
+   "debt": {
+    "v": 10987694832,
+    "where": "6-K filed for the quarter ended 2026-09-30, d179042dex991.htm (Q3 2026 results press release, 6-K filed 2026-11-17), Unaudited interim condensed consolidated balance sheets, September 30, 2026 RMB column (column order: Dec 31, 2025 RMB | Sep 30, 2026 RMB | Sep 30, 2026 US$): “Short-term debts 8,014 7,226 1,078 | Unsecured senior notes 3,511 13,422 2,002 | Unsecured senior notes 20,798 16,535 2,466 | Long-term debts 41,675 36,484 5,442” (CNY at 0.149154 USD)"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001559720": {
+   "t": "ABNB",
+   "end": "2026-09-30",
+   "acc": "0001559720-26-000032",
+   "form": "10-Q",
+   "illicit": {
+    "v": 182000000,
+    "where": "10-Q filed for the quarter ended 2026-09-30, Condensed consolidated statements of operations (abnb-20260930.htm), line 'Interest income', three months ended Sep 30, 2026 (columns 2025, 2026, 9M 2025, 9M 2026); XBRL InvestmentIncomeNonoperating 182000000 for 2026-07-01..2026-09-30; MD&A: “Interest income | 180 | 182 | 543 | 520 |; MD&A: \"Interest income | $ 180 | $ 182 | 1 % | ... Interest income increased by $2 million, or 1%, primarily driven by an increase in interest income on operating cash, partiall”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001579878": {
+   "t": "FIG",
+   "end": "2026-09-30",
+   "acc": "0001628280-26-070272",
+   "form": "10-Q",
+   "illicit": {
+    "v": 15000000,
+    "where": "10-Q filed for the quarter ended 2026-09-30, Notes to condensed consolidated financial statements, cash equivalents and marketable securities note (page 20), sentence on interest income, three months ended Sep 30, 2026 (XBRL InterestIncomeExpenseNonoperatingNet 15000000.0 for 2026-07-01..2026-09-30): “Interest income from cash, cash equivalents, and marketable securities was $15.0 million and $15.7 million for the three months ended September 30, 2026 and 2025, respectively, and $44.8 million and $47.0 million for the”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001599298": {
+   "t": "SMMT",
+   "end": "2026-09-30",
+   "acc": "0001599298-26-000090",
+   "revenue": {
+    "start": "2026-07-01",
+    "end": "2026-09-30",
+    "form": "10-Q",
+    "filed": "2026-11-04",
+    "v": 0,
+    "where": "10-Q filed 2026-11-04, R4 Condensed Consolidated Statements of Operations and Comprehensive Loss: starts at 'Operating expenses:', no revenue line; three months ended September 30, 2026 (10-Q document smmt-20260930.htm): “R4: 'Operating expenses: | Research and development | $ 169,131 ... Total operating expenses | 214,611 | Other income, net | 6,226 | Net loss | $ (208,385)'; Note 1: 'Until the Company can generate substantial revenue an”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001600033": {
+   "t": "ELF",
+   "end": "2026-09-30",
+   "acc": "0001600033-26-000050",
+   "form": "10-Q",
+   "debt": {
+    "v": 824646000,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R2 Condensed consolidated balance sheets, Sep. 30, 2026; R14 Debt note table: “Current portion of long-term debt | 30,000 ... Long-term debt | 794,646 ; Revolving line of credit(1) | $ | 256,676 ... Term loan(1) | 570,000 ... Total debt | 826,676 ... Less: debt issuance costs | (2,030) ... Total de”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001640147": {
+   "t": "SNOW",
+   "end": "2026-10-31",
+   "acc": "0001640147-26-000051",
+   "form": "10-Q",
+   "illicit": {
+    "v": 51840000,
+    "where": "10-Q filed for the quarter ended 2026-10-31, R4 Condensed Consolidated Statements of Operations, line 'Interest income', three months ended Oct. 31, 2026: “Interest income | 51,840 | 45,481 | 134,981 | 148,111 |”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001645460": {
+   "t": "CUE",
+   "end": "2026-09-30",
+   "acc": "0001193125-26-463755",
+   "form": "10-Q",
+   "debt": {
+    "v": 0,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R2 Condensed Consolidated Balance Sheets (Unaudited), Sep. 30, 2026 (no debt line); R14 Note 6 Loan with First Citizens Bank: “As of September 30, 2026, the Term Loans were fully paid off and there was no remaining balance related to the Term Loans.”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001662684": {
+   "t": "KULR",
+   "end": "2026-09-30",
+   "acc": "0001104659-26-124824",
+   "form": "10-Q",
+   "illicit": {
+    "v": 99774,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R4 Condensed consolidated statements of operations, Other Income (Expense), line 'Interest income', three months ended Sep. 30, 2026: “Interest income | 99,774 | 130,408 | 185,737 | 467,807”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001671933": {
+   "t": "TTD",
+   "end": "2026-09-30",
+   "acc": "0001671933-26-000116",
+   "form": "10-Q",
+   "debt": {
+    "v": 0,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R2 Condensed Consolidated Balance Sheets (no debt line); R12 Note 6—Debt: “As of September 30, 2026, the Company did not have an outstanding debt balance under the Revolving Facility. Availability under the Revolving Facility was $745 million as of September 30, 2026, which is net of outstandin”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001687187": {
+   "t": "METC",
+   "end": "2026-09-30",
+   "acc": "0001104659-26-122070",
+   "form": "10-Q",
+   "debt": {
+    "v": 117487000,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R11/R37 Note 5 Debt table, September 30, 2026; R2 balance sheet 'Long-term debt, net' 453,556 (current portion of long-term debt blank at Sep 30, 2026): “Equipment loans | $ — | Senior Notes, net | 117,487 | Convertible Senior Notes, net | 336,069 | Total debt | 453,556; 0.0% Convertible Senior Notes due 2031 ... do not bear regular interest; There were no outstanding bor”",
+    "zero": 336069000
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001706431": {
+   "t": "VIR",
+   "end": "2026-09-30",
+   "acc": "0001628280-26-070273",
+   "form": "10-Q",
+   "illicit": {
+    "v": 9323000,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R4 Condensed Consolidated Statements of Operations, Other income, line 'Interest income', 3 months ended Sep. 30, 2026: “Interest income | 9,323 | 9,363 | 25,478 | 32,436”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001718405": {
+   "t": "HYMC",
+   "end": "2026-09-30",
+   "acc": "0001718405-26-000030",
+   "revenue": {
+    "start": "2026-07-01",
+    "end": "2026-09-30",
+    "form": "10-Q",
+    "filed": "2026-10-27",
+    "v": 0,
+    "where": "10-Q filed 2026-10-27, R4 Unaudited Condensed Consolidated Statements of Operations: starts at 'Operating expenses:', no revenue line; three months ended September 30, 2026: “R4: 'Operating expenses: | General and administrative costs | $ 16,685 ... Loss from operations | (28,247)'; MD&A (hymc-20260930.htm): 'During this development period we do not anticipate significant revenues from gold a”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001725160": {
+   "t": "ZNTL",
+   "end": "2026-09-30",
+   "acc": "0001725160-26-000070",
+   "revenue": {
+    "start": "2026-07-01",
+    "end": "2026-09-30",
+    "form": "10-Q",
+    "filed": "2026-11-09",
+    "v": 0,
+    "where": "10-Q filed 2026-11-09, R4 Condensed Consolidated Statements of Operations: starts at 'Operating Expenses', no revenue line; three months ended September 30, 2026: “R4: 'Operating Expenses | Research and development | $ 22,334 ... Total operating expenses | 31,154 ... Loss from operations | (31,154)'; Note 1: 'The Company does not have any products approved for commercial sale, has ”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001745431": {
+   "t": "STNE",
+   "end": "2026-09-30",
+   "acc": "0002070979-26-000291",
+   "form": "6-K",
+   "debt": {
+    "v": 3243444363,
+    "where": "6-K filed for the quarter ended 2026-09-30, stoneco_09x2026.htm Note 5.6.2 'Changes in financial liabilities', September 30, 2026 column (balance sheet lines 'Institutional deposits and marketable debt securities' 6,015,428 current + 3,948,599 non-current = 9,964,027; 'Other debt instruments' 4,185,559 + 2,779,374 = 6,964,933 of which Leases 122,080 excluded): “Institutional deposits and marketable debt securities | 10,355,476 | ... | 9,964,027 | ; Bank borrowings and working capital facilities | 4,860,940 | ... | 4,723,007 | ; Leases | 169,380 | ... | 122,080 | ; Other debt in” (BRL at 0.192983 USD)"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07",
+   "illicit": {
+    "v": 589979828,
+    "where": "6-K filed for the quarter ended 2026-09-30, stoneco_09x2026.htm (6-K 0002070979-26-000291, unaudited interim condensed consolidated statement of profit or loss), three months ended September 30, 2026: 'Financial income' 2,796,858 + 'Other financial income' 232,769: “Financial income | 15.1 | | 8,044,976 | | | 7,256,260 | | 2,796,858 | | 2,544,028 | / Other financial income | 15.1 | | 745,312 | | | 568,478 | | 232,769 | | 172,667 |” (BRL at 0.194737 USD); third look: both read 3,029,627 thousand BRL; financial income is prepayment of card receivables (a discount), credit and float revenue, interest in substance"
+   }
+  },
+  "0001750106": {
+   "t": "AEI",
+   "end": "2026-09-30",
+   "acc": "0001493152-26-051870",
+   "form": "10-Q",
+   "illicit": {
+    "v": 181671,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R4 Condensed Consolidated Statements of Operations and Other Comprehensive Loss (Unaudited), Other Income (Expense), 3 months ended Sep. 30, 2026: “Interest Income | | | 15,268 | | | | 2,100,545 | | | | 62,905 | | | | 2,275,139 | | Interest Income - Related Party | | | 166,403 | | | | 66,886 | | | | 379,680 | | | | 179,441”"
+   },
+   "debt": {
+    "v": 74057,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R2 Condensed Consolidated Balance Sheets (Unaudited), Sep. 30, 2026; R12 Note 6 Notes Payable table: “Motor Vehicle Loans | | $ | 74,057 | | | $ | 98,091 | | Loans for Operations | | | - | ... Promissory Note to D. Boral Capital LLC | | | - | ... Total notes payable | | $ | 74,057”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001753539": {
+   "t": "BKSY",
+   "end": "2026-09-30",
+   "acc": "0001753539-26-000161",
+   "form": "10-Q",
+   "illicit": {
+    "v": 2052000,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R4 Condensed Consolidated Statements of Operations and Comprehensive Loss, line 'Interest income', 3 months ended Sep. 30, 2026: “Interest income | 2,052 | 1,324 | 4,424 | 2,574”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001761918": {
+   "t": "ERAS",
+   "end": "2026-09-30",
+   "acc": "0001193125-26-458289",
+   "revenue": {
+    "start": "2026-07-01",
+    "end": "2026-09-30",
+    "form": "10-Q",
+    "filed": "2026-11-12",
+    "v": 0,
+    "where": "10-Q filed 2026-11-12, R4 Condensed Consolidated Statements of Operations and Comprehensive Loss: starts at 'Operating expenses:', no revenue line; three months ended September 30, 2026. MD&A overview confirms.: “R4: 'Operating expenses: | Research and development | $ 47,195 ... Total operating expenses | 59,521 ... Loss from operations | (59,521)'; MD&A: 'We do not have any products approved for sale and have not generated any r”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001769628": {
+   "t": "CRWV",
+   "end": "2026-09-30",
+   "acc": "0001769628-26-000465",
+   "form": "10-Q",
+   "debt": {
+    "v": 46873000000,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R2 condensed consolidated balance sheet, Sep. 30, 2026; agrees with Note 10 Debt table (total recourse debt net 41,600 + total non-recourse debt net 5,273, $ millions): “Recourse debt, current 9,183,000 | Non-recourse debt, current 1,389,000 | Recourse debt, non-current 32,417,000 | Non-recourse debt, non-current 3,884,000; Note 10: 'Total recourse debt, net of unamortized discount and i”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001773751": {
+   "t": "HIMS",
+   "end": "2026-09-30",
+   "acc": "0001773751-26-000246",
+   "form": "10-Q",
+   "debt": {
+    "v": 0,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R2 balance sheet line 'Convertible senior notes, net' 1,367,393 at Sep. 30, 2026; R19/R39 Debt note tables: 2030 Convertible Notes net carrying amount 977,217 + 2032 Convertible Notes net carrying amount 390,176 = 1,367,393, both 0% convertible senior notes: “Convertible senior notes, net | 1,367,393 ... In May 2025, the Company issued $1.0 billion aggregate principal amount of 0% convertible senior notes due 2030 ... Net carrying amount | $ | 977,217 ... In May 2026, the Com”",
+    "zero": 1367393000
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001782107": {
+   "t": "ONCO",
+   "end": "2026-09-30",
+   "acc": "0001213900-26-120764",
+   "form": "10-Q",
+   "debt": {
+    "v": 76002,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R2 condensed consolidated balance sheet, September 30, 2026 (XBRL NotesPayableCurrent 76002 at 2026-09-30); Note 6 Notes Payable: “Notes payable | 76,002; \"The total premiums, taxes and fees financed are approximately $0.3 million, with an annual interest rate of 8.5%. ... At September 30, 2026, the Company recognized approximately $0.1 million as a”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001800667": {
+   "t": "FROG",
+   "end": "2026-09-30",
+   "acc": "0001193125-26-451981",
+   "form": "10-Q",
+   "illicit": {
+    "v": 8400000,
+    "where": "10-Q filed for the quarter ended 2026-09-30, Note 2 accounting policies, 'Interest and Other Income, Net' paragraph (frog-20260930.htm); XBRL us-gaap:InterestIncomeInterestEarningAsset 8400000 for 2026-07-01..2026-09-30: “Interest income was $8.4 million and $6.6 million for the three months ended September 30, 2026 and 2025, respectively, and $23.3 million and $19.4 million for the nine months ended September 30, 2026 and 2025, respectiv”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001823584": {
+   "t": "AENT",
+   "end": "2026-09-30",
+   "acc": "0001493152-26-051226",
+   "form": "10-Q",
+   "debt": {
+    "v": 70311000,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R2 Condensed Consolidated Balance Sheets, Sep. 30, 2026; R41 Schedule of Revolver Balance: “Revolving Credit Facility, Net | 70,311 | 73,721 ; Schedule of Revolver Balance ($ in thousands): Outstanding Balance $70,828; Less: Deferred Finance Costs (517); Revolving Credit Facility, Net $70,311”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001829311": {
+   "t": "BMNR",
+   "end": "2026-08-31",
+   "acc": "0001628280-26-072846",
+   "form": "10-K",
+   "illicit": {
+    "v": 2579000,
+    "where": "10-K filed for the quarter ended 2026-08-31, Fiscal year ended Aug. 31, 2026 (10-K 0001628280-26-072846, R4 'Interest income (expense), net' 12,496) minus nine months ended May 31, 2026 (Q3 10-Q 0001628280-26-048157, R4 'Interest income (expense), net' 9,917) = 2,579 thousand for the three months June 1 - Aug. 31, 2026: “10-K: 'Interest income (expense), net | 12,496 | (244)' and 'During the fiscal year ended August 31, 2026, the Company had interest income of $12.5 million'; Q3 10-Q: 'Interest income (expense), net | 5,300 | (72) | 9,91”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001831651": {
+   "t": "SHLS",
+   "end": "2026-09-30",
+   "acc": "0001831651-26-000123",
+   "form": "10-Q",
+   "debt": {
+    "v": 163750000,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R2 Condensed consolidated balance sheet, September 30, 2026; R15 Long-Term Debt note table: “Revolving line of credit | 163,750 | 136,750; Long-term debt consists of the following (in thousands): September 30, 2026 | December 31, 2025 | Revolving Credit Facility $ 163,750 | $ 136,750”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001836981": {
+   "t": "BBAI",
+   "end": "2026-09-30",
+   "acc": "0001836981-26-000092",
+   "form": "10-Q",
+   "illicit": {
+    "v": 3821000,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R4 Condensed Consolidated Statements of Operations and Comprehensive (Loss) Income, line 'Interest income' (shown as a negative within non-operating expense), 3 months ended Sep. 30, 2026: “Interest income | (3,821) | (4,306) | (11,423) | (6,566) |”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001837240": {
+   "t": "SYM",
+   "end": "2026-09-26",
+   "acc": "0001837240-26-000049",
+   "form": "10-K",
+   "debt": {
+    "v": 0,
+    "where": "10-K filed for the quarter ended 2026-09-26, R3 Consolidated Balance Sheets at Sep. 26, 2026 (no debt line among liabilities; no debt note in the 10-K's notes list; XBRL facts carry no debt element); Item 7 Liquidity and Capital Resources: “Current liabilities: Accounts payable 430,263; Accrued expenses and other current liabilities 299,480; Deferred revenue 1,731,252; Total current liabilities 2,460,995; Deferred revenue 135,326; Other liabilities 65,491; ”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001841666": {
+   "t": "APA",
+   "end": "2026-09-30",
+   "acc": "0001841666-26-000071",
+   "revenue": {
+    "start": "2026-07-01",
+    "end": "2026-09-30",
+    "form": "10-Q",
+    "filed": "2026-11-05",
+    "v": 2812000000,
+    "where": "10-Q filed 2026-11-05, Main document apa-20260930.htm / R2 Statement of Consolidated Operations, line 'Total revenues and other', three months ended September 30, 2026: “Total revenues and other | 2,812 | 2,018 | 7,426 | 7,242”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001845123": {
+   "t": "ANNA",
+   "end": "2026-09-30",
+   "acc": "0001845123-26-000005",
+   "form": "10-Q",
+   "debt": {
+    "v": 0,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R2 condensed consolidated balance sheet, Sep. 30, 2026 (liabilities: accounts payable and accrued expenses, income tax payable, lease liabilities, contingent consideration liability, asset retirement obligation, deferred tax liability); no debt note in the filing: “Accounts payable and accrued expenses 15,140,130 | Income tax payable 4,195,215 | Lease liability, short-term 76,076 | Contingent consideration liability, short-term 16,615,215 | Total Current Liabilities 36,026,636 | As”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001846832": {
+   "t": "DLO",
+   "end": "2026-09-30",
+   "acc": "0001846832-26-000037",
+   "form": "6-K",
+   "debt": {
+    "v": 163460000,
+    "where": "6-K filed for the quarter ended 2026-09-30, dlo-20260930.htm Note 23 Financial liabilities table (amounts in thousands of US$); balance sheet R3 lines 'Financial liabilities' 54,971 (current) and 'Non-current financial liabilities' 108,489: “Borrowings (i) | 13,149 | 86,713 | Bank overdraft (ii) | 469 | 185 | Credit facility (iii) | 41,353 | — | Total current | 54,971 | 86,898 | Credit facility (iii) | 108,489 | — | Total non current | 108,489 | — | Total Fi”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001859807": {
+   "t": "PFSA",
+   "end": "2026-09-30",
+   "acc": "0001213900-26-119647",
+   "revenue": {
+    "start": "2026-07-01",
+    "end": "2026-09-30",
+    "form": "10-Q",
+    "filed": "2026-11-13",
+    "v": 0,
+    "where": "10-Q filed 2026-11-13, R4 Condensed Consolidated Statements of Operations (Unaudited): starts at 'Operating expenses:', no revenue line; three months ended September 30, 2026: “R4: 'Operating expenses: | Research and development | $ 222 ... Total operating expenses | 4,853 ... Loss from operations | (4,853)'; Note 1: 'The Company is currently pursuing renewed CE Mark certification ... to suppor”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001920406": {
+   "t": "ASST",
+   "end": "2026-09-30",
+   "acc": "0001628280-26-071332",
+   "form": "10-Q",
+   "debt": {
+    "v": 0,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R2 Consolidated statements of financial condition, September 30, 2026; Note 6 Long-Term Notes Payable, at Fair Value; Note 4 business combination (Coinbase Loan): “Liabilities at September 30, 2026: Compensation and benefits payable 12,924; Accounts payable and other liabilities 7,356; Dividends payable 14,022; Operating lease liabilities 3,218; Total liabilities 37,520. Note: 'Dur”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001943896": {
+   "t": "RBRK",
+   "end": "2026-10-31",
+   "acc": "0001943896-26-000068",
+   "form": "10-Q",
+   "debt": {
+    "v": 0,
+    "where": "10-Q filed for the quarter ended 2026-10-31, R2 Condensed Consolidated Balance Sheets, Oct. 31, 2026; R14 Note 7 Debt table: “Convertible senior notes, net | 1,133,997 | 1,130,721 ... In June 2025, the Company issued $1.15 billion aggregate principal amount of 0.00% convertible senior notes due 2030 ... Net carrying amount | $ | 1,133,997”",
+    "zero": 1133997000
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001956955": {
+   "t": "UMAC",
+   "end": "2026-09-30",
+   "acc": "0001683168-26-008349",
+   "form": "10-Q",
+   "illicit": {
+    "v": 1700977,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R4 Consolidated Condensed Statement of Operations, Other income and (expense), line 'Interest income', 3 months ended Sep. 30, 2026: “Interest income | 1,700,977 | 715,489 | 4,313,216 | 942,755”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001985273": {
+   "t": "TOYO",
+   "end": "2026-09-30",
+   "acc": "0001213900-26-120259",
+   "form": "6-K",
+   "debt": {
+    "v": 68712601,
+    "where": "6-K filed for the quarter ended 2026-09-30, R2 Unaudited Condensed Consolidated Balance Sheets at Sep. 30, 2026; Note 9 Line of Credit (R16); Note 12 Related Party Transactions and Balances (R19) table 'Due to a related party, non-current': “Short-term bank borrowings | 19,572,897 | 30,648,493 ... Due to a related party, non-current | $ 52,294,811 ... VSUN | | Borrowings | | $ | 49,139,704 | | | $ | — | | VSUN | | Interest payable | | | 3,155,107 | | | | — |”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0002007825": {
+   "t": "INFQ",
+   "end": "2026-09-30",
+   "acc": "0001628280-26-074188",
+   "form": "10-Q",
+   "illicit": {
+    "v": 5289000,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R4 Condensed Consolidated Statements of Operations and Comprehensive Loss, Other income (expense), line 'Interest income', 3 months ended Sep. 30, 2026: “Interest income | 5,289 | 780 | 13,512 | 1,855”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0002019793": {
+   "t": "SAFX",
+   "end": "2026-09-30",
+   "acc": "0001493152-26-052518",
+   "form": "10-Q",
+   "debt": {
+    "v": 256137828,
+    "where": "10-Q filed for the quarter ended 2026-09-30, Original 10-Q (acc 0001493152-26-052518, filed 2026-11-16) R2 Condensed Consolidated Balance Sheets at Sep. 30, 2026; Note 7 Notes Payable (R15) maturity schedule; Note 8 Financial Liability (R16): “Loans payable to related party | 356,427 | 593,231 | Notes payable, current portion | 122,945,865 | 121,915,613 | ... Financial liability, net of closing costs (Note 8) | 132,835,536 | 132,806,188 ... the transaction doe”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0002033383": {
+   "t": "FUSE",
+   "end": "2026-09-30",
+   "acc": "0001493152-26-049667",
+   "form": "10-Q",
+   "debt": {
+    "v": 364000,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R2 condensed consolidated interim balance sheet, Sep. 30, 2026, and R14 Note 6 Debt table: “Convertible notes payable, current 1,245 | Related party loan payable, current 300 | Short term debt 64; Note 6: 'The Notes are due on February 12, 2027 and are zero-coupon: no interest accrues unless an event of default”",
+    "zero": 1245000
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0002068385": {
+   "t": "SHAZ",
+   "end": "2026-09-30",
+   "acc": "0001493152-26-052382",
+   "form": "10-Q",
+   "debt": {
+    "v": 1007776066,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R2 Consolidated condensed balance sheets, September 30, 2026; Note 13 Convertible Notes: “Note payable | 6,097 ... Convertible notes, current portion | 20,059 ... Convertible notes, noncurrent | 1,007,749,910. Note 13 table: 'December 2025 convertible notes- current $ 20,059 ... May 2026 convertible notes- no”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0002078856": {
+   "t": "PURR",
+   "end": "2026-09-30",
+   "acc": "0001193125-26-450174",
+   "form": "10-Q",
+   "illicit": {
+    "v": 1045000,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R4 Condensed consolidated statements of operations, Other income (expense), line 'Interest income', three months ended Sep. 30, 2026: “Interest income | 1,045 | 0”"
+   },
+   "debt": {
+    "v": 0,
+    "where": "10-Q filed for the quarter ended 2026-09-30, R2 Condensed consolidated balance sheet, Sep. 30, 2026: liabilities are only accounts payable, other current liabilities and deferred tax liability; no debt note in the filing: “Accounts payable 1,633 | Other current liabilities 4,516 | Total current liabilities 6,149 | Deferred tax liability 355,178 | Total liabilities 361,327”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0002143673": {
+   "t": "UROY",
+   "end": "2026-07-31",
+   "acc": "0001193125-26-390681",
+   "form": "10-Q",
+   "illicit": {
+    "v": 2479000,
+    "where": "10-Q filed for the quarter ended 2026-07-31, R4 Condensed Interim Consolidated Statements of Income (Loss) and Comprehensive Income (Loss), Other items, line 'Interest income', three months ended Jul. 31, 2026 (original 10-Q filed 2026-09-14): “Interest expense | (499) | 0 ; Interest income | 2,479 | 66”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  }
+ }
 }

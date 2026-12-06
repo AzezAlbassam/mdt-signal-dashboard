@@ -258,3 +258,8 @@ test('N1 (POST-HOC 2026-12-07): a company ruled by name shows its own reason, no
   assert.equal(activityRuling({ cik: '0000320193', sic: '3571' }, table), null); // no ruling: the SEC industry decides
   assert.equal(activityRuling(null, table), null);
 });
+test('N3 (POST-HOC 2026-12-07): a fail on a hand-read minimum names the read, not a tag', async () => {
+  const { purificationIllicit } = await import('../engine/shariah.js');
+  const r = { period: { end: '2026-09-30' }, revenue: 100, illicit: 4, illicitEstimated: true, estimate: {}, illicitFloor: 8, illicitFloorTag: null, illicitFloorRead: '10-Q: “Interest income, net 8.0”' };
+  assert.equal(purificationIllicit(r), 8);
+});

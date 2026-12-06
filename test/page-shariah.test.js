@@ -192,3 +192,9 @@ test('N3 (POST-HOC 2026-12-07): a share count well below the market\'s (other cl
   assert.match(src, /screenStockRange\(r, avgClose \* mvShares, null, SHARIAH\.sic\)/);
   assert.match(src, /عدد أسهم أقل من عددها الفعلي/);
 });
+test('N3 (POST-HOC 2026-12-07): a fail on a confirmed minimum of the interest income says so: the minimum, its source, and that the full figure is not needed (the row showed an estimate beside a fail)', () => {
+  const src = readFileSync(new URL('../pages/stocks.app.js', import.meta.url), 'utf8');
+  const block = src.slice(src.indexOf('  function shBlock(sym) {'), src.indexOf('\n  // 7c. Funds'));
+  assert.match(block, /const flo = r\.illicitFloor > 0 && r\.revenue > 0 && r\.illicitFloor \/ r\.revenue > 0\.05/);
+  assert.match(block, /على الأقل/); assert.match(block, /illicitFloorRead/); assert.match(block, /فالمنع ثابت ولو ما عرفنا الرقم الكامل/);
+});

@@ -110,11 +110,11 @@ test('final check: a stale entry keeps the newer 10-Q its submissions list (Next
   const sub = { sic: '4911', filings: { recent: { form: ['10-Q', '8-K'], filingDate: ['2026-10-21', '2026-10-01'], reportDate: ['2026-09-30', '2026-10-01'] } } };
   const old = process.env.SEC_CACHE; delete process.env.SEC_CACHE;
   try {
-    const r = inputsFor('0000753308', (u) => (u.includes('companyfacts') ? cf : sub), () => 5);
+    const r = inputsFor('0000753308', (u) => (u.includes('companyfacts') ? cf : sub), () => 5, null, {});
     assert.equal(r.stale, '2026-03-31'); assert.deepEqual(r.newerFiling, { f: '10-Q', d: '2026-10-21', p: '2026-09-30', inData: false });
     // a stale entry whose newer 10-Q SEC does carry (only its revenue is under tags we do not read: APA, TMC)
     const cf2 = { ...cf, facts: { 'us-gaap': { ...cf.facts['us-gaap'], Assets: { units: { USD: [{ end: '2026-09-30', val: 1, form: '10-Q', filed: '2026-10-21' }] } } } } };
-    assert.equal(inputsFor('0000753308', (u) => (u.includes('companyfacts') ? cf2 : sub), () => 5).newerFiling.inData, true);
+    assert.equal(inputsFor('0000753308', (u) => (u.includes('companyfacts') ? cf2 : sub), () => 5, null, {}).newerFiling.inData, true);
   } finally { if (old != null) process.env.SEC_CACHE = old; }
 });
 

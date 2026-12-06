@@ -365,3 +365,26 @@ test('N2: a Saudi holding takes its verdict from Al Rajhi Capital\'s list by ISI
   const v = fundVerdict([{ weight: 0.97, state: 'متوافق (قائمة الراجحي)', illicit: null, marketValue: 1 }, { weight: 0.03, state: 'غير جائز', illicit: null, marketValue: 1 }], 1)
   assert.equal(v.state, 'مختلط جائز'); assert.equal(v.unknownWeight, 0); assert.equal(v.purificationUnknownWeight, 1)
 })
+
+// Plan N4 (POST-HOC 2026-12-07): past reports had no quarter average (the price band of one or two report prices left
+// 17% of SPUS unjudged in May 2026); the saved daily bars give it, put on the report price's basis by the bar at the
+// report date (bars are split-adjusted to their last date; a later split shows as a ratio of k).
+test('N4 pastQuarter: the quarter average from saved bars, on the report price basis, or null when the bases cannot be matched', async () => {
+  const { pastQuarter } = await import('../engine/funds.js');
+  const date = [], close = [];
+  for (let d = Date.parse('2026-01-02'); d <= Date.parse('2026-06-30'); d += 864e5) { const s = new Date(d).toISOString().slice(0, 10), w = new Date(d).getUTCDay(); if (w && w < 6) { date.push(s); close.push(s < '2026-04-01' ? 10 : 20); } }
+  const bars = { date, close };
+  // the same basis: the bar on the report date (a Saturday: the Friday bar) matches the report price
+  const q = pastQuarter(bars, '2026-01-01', '2026-03-31', '2026-05-30', 20.1);
+  assert.equal(q.avg, 10); assert.ok(q.n >= 60);
+  // a 4-for-1 split after the report: the bars sit at 1/4 of the report price, the average goes back up with them
+  assert.equal(pastQuarter(bars, '2026-01-01', '2026-03-31', '2026-05-29', 80.4).avg, 40);
+  // a reverse split: the bars sit at 10 times the report price
+  assert.equal(pastQuarter(bars, '2026-01-01', '2026-03-31', '2026-05-29', 2.01).avg, 1);
+  // a ratio that is no split (another listing, a wrong price): no average
+  assert.equal(pastQuarter(bars, '2026-01-01', '2026-03-31', '2026-05-29', 27), null);
+  // the quarter not inside the bars, no bar near the report date, no report price
+  assert.equal(pastQuarter(bars, '2025-10-01', '2025-12-31', '2026-05-29', 20), null);
+  assert.equal(pastQuarter(bars, '2026-01-01', '2026-03-31', '2026-08-31', 20), null);
+  assert.equal(pastQuarter(bars, '2026-01-01', '2026-03-31', '2026-05-29', null), null);
+});
