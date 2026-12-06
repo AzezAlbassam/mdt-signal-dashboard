@@ -545,6 +545,15 @@ Steps (one heavy job at a time):
       at or under 15 saved before Nov 2026). Addendum-1 grid: up-15 chosen on IS, OOS 4/6 vs base 76.5%: none qualified.
       Pring <= -30 (POST-HOC addendum 2, commit 2605842): IS 8/10 (base 70.1%), OOS 2/3 (base 75.9%): none qualified
       (under 5 OOS events). Limit: only runs under the level are known, so no today's reading or full chart line.
+- [x] E6b. (2026-12-06, POST-HOC addendum 4, commit 0913c5b; JS and Python agree exactly; scratchpad
+      signals/PRING-FULL-COMPOSITE.md) Pring at -30 over the whole period: 14 signals, $SPX higher after 1/2/3/5 years in
+      14/14/14/13 of 14/14/14/13; their average beat 98.3% / 99.3% / 95.8% of 10,000 random sets at 1/3/5 years, but only
+      85.8% to today (annualised +13.1% vs median +12.5%); $1,000 each: $68.2k vs $52.7k on evenly spaced days. Bottoms
+      (zigzag, signal within 60 days before): 4 of 4 falls of 20%+, 10 of 16 of 10%+; 6 of 14 signals with no 10% low after.
+      Composite grid (12 rules, IS 2008-16, OOS 2017+, success = higher 12 months on AND a 10% low within 60 days, base
+      28.0% / 32.2%): chosen A-CURVE (curve not inverted) = the same signals as Pring alone, OOS 3/3 under 5 events: none
+      qualified, "promising, tracked live" (frozen today). No composite beats Pring alone out of sample. Pring + drawdown
+      >= 10% and Pring + VIX >= 30 were 7/7 but had 4 IS events, so not choosable (description only).
 - [ ] E7. Publish after his approval; daily update in the existing routine (cloud: FRED/TradingView after the US close;
       Mac: StockCharts symbols); odd or missing value -> not published, the owner warned.
 
