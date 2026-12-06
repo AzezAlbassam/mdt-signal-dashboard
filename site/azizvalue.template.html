@@ -44,7 +44,6 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{ou
 .tile b.lo{color:var(--acc)}
 .tiles.t4{grid-template-columns:repeat(4,minmax(0,1fr))}
 #izBox text.now{font:700 13.5px var(--f);fill:var(--ink)}
-#rrgBox text.focus,#rrgBox text.ctxl{paint-order:stroke;stroke:var(--card);stroke-width:3px;stroke-linejoin:round}
 .tile span{display:block;font:400 13px/1.45 var(--f);color:var(--mut)}
 .src{font:400 11.5px/1.5 var(--f);color:var(--axt);margin-top:12px;overflow-wrap:anywhere}
 .dlline{font:600 16px/1.5 var(--f);color:var(--ink);margin:0 0 14px;overflow-wrap:anywhere}
@@ -252,11 +251,35 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
 .check input{width:18px;height:18px;accent-color:var(--acc)}
 .dlgBtns{display:flex;gap:10px;align-items:center}
 
+/* the stock card at the top of a stock's page and the Market cap list (POST-HOC 2026-12-06; scripts/site/card.js K1-K6) */
+.hubhead{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 14px;align-items:center;margin-top:6px}
+.hubhead .lg{width:46px;height:46px}
+.hubid h1{font:800 28px/1.15 var(--f);margin:0;overflow-wrap:anywhere}
+.hubid .nm{font:500 13.5px/1.4 var(--f);color:var(--mut);overflow-wrap:anywhere}
+.hubrank{font:600 12.5px/1.4 var(--f);color:var(--axt)}
+.hubpx{text-align:end;font-variant-numeric:tabular-nums;min-width:0}.hubpx b{display:block;font:800 25px/1.2 var(--f)}.hubpx span{display:block;font:600 13px/1.4 var(--f);color:var(--mut)}
+.grade{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 14px;align-items:center;margin-top:14px;padding:10px 12px;background:var(--paper)}
+.grade .gl{grid-row:span 2;display:grid;place-items:center;width:54px;height:54px;font:800 31px/1 var(--f);color:var(--ink);border:2px solid var(--ink)}
+.grade .gl.lo{background:var(--acc);border-color:var(--acc)}
+.grade b{font:700 15px/1.4 var(--f)}.grade>span{font:400 13px/1.45 var(--f);color:var(--mut)}
+.grade.none{grid-template-columns:minmax(0,1fr)}
+.hubwhy{margin-top:6px}.hubwhy summary{cursor:pointer;font:600 13px var(--f);color:var(--mut);text-decoration:underline;text-decoration-color:var(--acc);text-underline-offset:4px}.hubwhy p{font:400 13.5px/1.55 var(--f);color:var(--mut);margin:6px 0 0;max-width:80ch}
+.hubkeys .key b small{font:600 12.5px var(--f);color:var(--mut);margin-left:6px}
+.hubtabs{display:flex;flex-wrap:wrap;margin-top:18px}
+#hubPane{margin-top:14px;border-top:1px solid var(--axis);padding-top:12px}
+#hubPane .claim{font-size:21px}
+.caprow{all:unset;box-sizing:border-box;display:grid;grid-template-columns:30px 22px minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--axis);font:400 14px var(--f);cursor:pointer}
+.caprow:hover{background:color-mix(in srgb,var(--paper) 55%,transparent)}.caprow:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+.caprow .rk{font:600 13px var(--f);color:var(--axt);font-variant-numeric:tabular-nums}
+.caprow .who{min-width:0;display:flex;flex-direction:column}.caprow .who b{font:800 15px var(--f)}.caprow .who span{color:var(--mut);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.caprow .cv{font:700 15px var(--f);text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}.caprow .cv.lo{color:var(--acc)}.caprow .cv.none{font:400 12.5px var(--f);color:var(--axt);white-space:normal;max-width:24ch}
+.caprow .tag{grid-column:3/-1;font:500 12.5px/1.45 var(--f);color:var(--mut)}.caprow .tag b{font-weight:700;color:var(--acc)}
+
 @media (max-width:860px){
   .s5,.s7{grid-column:span 12}
   .core .in{grid-template-columns:minmax(0,1fr);gap:22px}
   .how{grid-template-columns:minmax(0,1fr)}
-  .tabs{order:3;flex-basis:100%}
+  .tabs{order:3;flex-basis:100%;flex-wrap:wrap;row-gap:4px}
   .field input{width:160px}
 }
 @media (max-width:700px){
@@ -268,6 +291,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   .tiles,.tiles.t4{grid-template-columns:minmax(0,1fr)}
   .tile{display:grid;grid-template-columns:minmax(0,38%) minmax(0,1fr);gap:12px;align-items:baseline}
   .tile b{font-size:19px;overflow-wrap:anywhere}
+  .hubhead{grid-template-columns:auto minmax(0,1fr)}.hubpx{grid-column:1/-1;text-align:start;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px}.hubid h1{font-size:24px}
   .tile.none{display:block}
   .row .pf{white-space:normal}
   .focus{font-size:12.5px}.bench,.ctxl,.lab{font-size:11.5px}.ax{font-size:11px}
@@ -329,6 +353,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       <a href="#favourites" id="tabFav">Favourites</a>
       <a href="#indexes" id="tabIdx">Market</a>
       <a href="#funds" id="tabFunds">Funds</a>
+      <a href="#caps" id="tabCap">Market cap</a>
     </nav>
     <span class="pill live" id="asof"></span>
     <!--PILL--><span class="pill">Design preview</span><!--/PILL-->
@@ -431,10 +456,6 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       <div class="eyebrow">Who made the S&amp;P 500's move this year</div>
       <div id="gnBox"></div>
     </section>
-    <section class="panel s12">
-      <div class="eyebrow">Sector rotation against the S&amp;P 500</div>
-      <div id="rrgBox"></div>
-    </section>
     <section class="panel s12" id="izPanel" hidden>
       <div class="eyebrow">Index zones, tested on past years</div>
       <div id="izBox"></div>
@@ -477,6 +498,13 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     </section>
   </main>
 
+  <main id="capView" class="grid" hidden>
+    <section class="panel s12">
+      <div class="eyebrow">Market cap: every company the site covers</div>
+      <div id="capBox"></div>
+    </section>
+  </main>
+
   <main id="fundsView" class="grid" hidden>
     <section class="panel s12">
       <div class="eyebrow">Funds: Shariah screen and purification</div>
@@ -487,6 +515,16 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   <main id="stockView" class="grid" hidden>
     <style id="pageCss"></style><section class="pcover" aria-hidden="true"><div class="brand">Aziz<i>Value</i></div><div class="pchead"><span id="pcLogo"></span><h1 id="pcTitle"></h1></div><p id="pcName"></p><p id="pcDate" style="margin-top:6mm"></p></section>
     <div class="s12"><a class="back" id="back" href="#all">← Back to the list</a></div>
+    <section class="panel s12" id="hubPanel">
+      <div class="eyebrow">The stock at a glance</div>
+      <div class="hubhead"><span id="hubLogo"></span><div class="hubid"><h1 id="hubTicker"></h1><div class="nm" id="hubName"></div><div class="hubrank" id="hubRank"></div></div><div class="hubpx" id="hubPx"></div></div>
+      <div id="hubGrade"></div>
+      <details class="hubwhy"><summary>What the letter means</summary><p>The letter says where today's price sits against the stock's ranked Aziz Value: <b>A</b> 30% or more below it, <b>B</b> 10% to 30% below, <b>C</b> within 10% either side, <b>D</b> 10% to 30% above, <b>F</b> 30% or more above. A stock with no ranked Aziz Value has no letter, and the card says why. It reads value, not the future: in the site's test of every model here on 2010–2025, none beat today's price as a guide to the price a year later. Rule K1, written before its first run (scripts/site/card.js).</p></details>
+      <div class="keys hubkeys" id="hubKeys"></div>
+      <div class="seg hubtabs" id="hubTabs" role="group" aria-label="The card's tabs"></div>
+      <div id="hubPane"></div>
+      <div class="src" id="hubSrc"></div>
+    </section>
     <section class="panel s12" id="cardPanel">
       <p class="dlline" id="dlLine" hidden></p>
       <div id="vwBar" hidden><div class="seg" id="vwSeg" role="group" aria-label="How the card values the stock"></div><span class="dim">Ranks, lists and signals stay on Aziz Value. No second option: since the test was corrected for a look-ahead (1 Dec 2026), no method passes its rule for one in any sector.</span></div>
@@ -990,6 +1028,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       $('pageCss').textContent = `@media print{@page{${box('top-left', `"AzizValue  ·  " ${q(`$${o.s}  ${o.n}`)}`, 'color:#23211D;font-weight:800;font-size:10.5pt')}${box('top-right', q(o.at ? `Prices as of ${day(o.at)}, ${o.at.slice(0, 4)}` : ''))}${box('bottom-left', '"azizvalue.web.app  ·  figures from the company\'s filings and TradingView prices  ·  not advice"')}${box('bottom-right', '"@AzizzUnited  ·  " counter(page)')}}}` }
     $('pcLogo').innerHTML = logoHtml(o).replace(' loading="lazy"', ''); $('pcTitle').textContent = `$${o.s}`; $('pcName').textContent = o.n; $('pcDate').textContent = `A report from AzizValue${o.at ? `, prices as of ${day(o.at)}, ${o.at.slice(0, 4)}` : ''}. Every figure names its source on its page.`
     $('back').href = view.fav ? '#favourites' : '#all'
+    drawHub(o, null)
     drawCard(o)
     // a company that no longer trades: the line saying what happened, and only the card under it
     $('stockView').classList.toggle('gone', !!o.dl); $('dlLine').hidden = !o.dl
@@ -1013,6 +1052,119 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     drawCard(o)
     $('shot').disabled = false
     drawDetail(o, d)
+  }
+  // ---- the stock card at the top of its page (POST-HOC 2026-12-06, the owner's "Earnings Hub" screenshots; rules K1-K6 in
+  // scripts/site/card.js): logo, name, rank by market value, price, the letter, the key figures, and tabs for what the site
+  // holds (Earnings, Info, Risk, Analysts). No News tab: the site keeps no news source.
+  const SHW = (c) => Object.values(SH).find((v) => v[0] === c)?.[2] ?? 'Cannot be judged' // (SH is declared further down: read when drawn)
+  // K5: the stocks of a market with a market value, largest first (the owner's deleted stocks are left out, as in the list)
+  const capRanked = (m) => ALL.filter((o) => o.m === m && !o.del && o.mc > 0).sort((a, b) => b.mc - a.mc || (a.s < b.s ? -1 : 1))
+  const hub = { tab: 'earn', q: 'r', span: '4Y' }
+  const qn = (l) => { const m = /^Q([1-4]) (\d{4})$/.exec(l ?? ''); return m ? +m[2] * 4 + +m[1] - 1 : null }
+  const eps = (o, v) => `${v < 0 ? '−' : ''}${unit(o)}${Math.abs(v).toFixed(2)}`
+  function drawHub(o, d) {
+    const mkt = o.m === 'sa' ? 'Saudi' : 'US', list = capRanked(o.m), r = list.indexOf(o)
+    $('hubLogo').innerHTML = logoHtml(o).replace(' loading="lazy"', ''); $('hubTicker').textContent = `$${o.s}`; $('hubName').textContent = `${o.n} · ${o.x}`
+    $('hubRank').textContent = r >= 0 ? `#${r + 1} of ${list.length} ${mkt} stocks by market value` : `Not ranked by market value: none is saved for it`
+    $('hubPx').innerHTML = o.c > 0 ? `<b>${esc(money(o, o.c))}</b><span>${o.ch == null ? '' : `${o.ch > 0 ? '▲ +' : o.ch < 0 ? '▼ −' : ''}${Math.abs(o.ch).toFixed(2)}% on the day · `}price from ${esc(day(o.at))}</span>` : '<span>No price is saved</span>'
+    const gd = o.gr ? (o.d <= 0 ? `priced ${pc0(o.d)} below its Aziz Value of ${money(o, o.az)}` : `priced ${pc0(o.d)} above its Aziz Value of ${money(o, o.az)}`) : null
+    $('hubGrade').className = `grade${o.gr ? '' : ' none'}`
+    $('hubGrade').innerHTML = o.gr ? `<span class="gl${'AB'.includes(o.gr) ? ' lo' : ''}" aria-label="Letter ${o.gr}">${o.gr}</span><b>Letter ${o.gr}: ${esc(gd)}</b><span>A is furthest below its Aziz Value, F furthest above. A valuation reading, not a forecast</span>`
+      : `<b>No letter</b><span>${esc(o.note ?? 'It has no ranked Aziz Value')}${/[.]$/.test(o.note ?? '') ? '' : '.'}</span>`
+    $('hubSrc').textContent = ''
+    if (!d) { $('hubKeys').innerHTML = ''; $('hubTabs').innerHTML = ''; $('hubPane').innerHTML = ''; return }
+    // the key figures: market value, P/E, forward P/E, P/S, sales and EPS of the last 12 months with their growth
+    const key = (k) => d.key.find((x) => x.k === k), xx = (v) => `${v.toFixed(v >= 100 ? 0 : 1)}×`
+    const one = (label, v, why, g = null) => (v == null ? `<div class="key none"><span>${esc(label)}</span><em>${esc(why)}</em></div>` : `<div class="key"><span>${esc(label)}</span><b>${esc(v)}${g ? `<small>${esc(g)}</small>` : ''}</b></div>`)
+    const cap = key('cap'), kv = (k) => (key(k)?.v != null ? xx(key(k).v) : null), kw = (k) => key(k)?.why ?? 'Not reported by the data source'
+    const grow = (t) => (t?.g == null ? null : `${rate(t.g)} on a year earlier`), tw = (t) => (t?.v == null ? t?.why ?? 'Its quarters are not saved' : null)
+    const kf = d.kf ?? {}
+    $('hubKeys').innerHTML = [
+      one('Market value', cap?.v != null ? big(o, cap.v) : o.mc > 0 ? big(o, o.mc) : null, cap?.why ?? 'Not reported by the data source'),
+      one('P/E', kv('pe'), kw('pe')), one('Forward P/E', kv('fpe'), kw('fpe')), one('P/S', kv('ps'), kw('ps')),
+      one(`Sales, 12 months${kf.rev?.to ? ` to ${kf.rev.to}` : ''}`, kf.rev?.v != null ? big(o, kf.rev.v) : null, tw(kf.rev), grow(kf.rev)),
+      one(`EPS, 12 months${kf.eps?.to ? ` to ${kf.eps.to}` : ''}`, kf.eps?.v != null ? eps(o, kf.eps.v) : null, tw(kf.eps), grow(kf.eps)),
+    ].join('')
+    // the tabs: only those the site holds something for
+    const risk = ['beta', 'de', 'hi', 'lo', 'runway'].map(key).filter((x) => x?.v != null), tgt = key('target'), vt = d.vw?.t
+    const tabs = [['earn', 'Earnings', !!d.qs], ['info', 'Info', true], ['risk', 'Risk', risk.length > 0], ['ana', 'Analysts', !!vt || tgt?.v != null]].filter((t) => t[2])
+    if (!tabs.some((t) => t[0] === hub.tab)) hub.tab = tabs[0][0]
+    $('hubTabs').innerHTML = tabs.map(([k, n]) => `<button type="button" data-v="${k}" aria-pressed="${k === hub.tab}">${n}</button>`).join('')
+    $('hubSrc').textContent = `Market value: ${cap?.v != null ? "TradingView's quote" : o.mcs ?? 'none saved'}. P/E, forward P/E and P/S: TradingView's quote on the site's statements, as in the key numbers below. Twelve months: the latest four quarters in a row, against the four before them. Rank: among the ${mkt} stocks with a market value. No news tab: the site keeps no news source.`
+    const pane = $('hubPane')
+    if (hub.tab === 'earn') return drawQ(o, d)
+    if (hub.tab === 'info') {
+      const src = d.src?.kind === 'sec' ? `Its SEC filings: the newest read is the ${d.src.form ?? 'filing'} for the period ended ${d.src.end ?? 'n/a'}${d.src.filed ? `, filed ${d.src.filed}` : ''}` : d.src?.kind === 'tradingview' ? "TradingView's saved statements: no SEC 10-K or 10-Q is read for it" : 'Not said'
+      const rows = [['Company', esc(`${o.n} ($${o.s}, ${o.x})`)], ['Industry', esc(d.ind || 'Not reported by the data source')], ['Sector', esc(o.sec || 'Not reported by the data source')],
+        ...(o.ld ? [['Listed', esc(`${o.ld}, a new listing: valued early against listed peers (rule L)`)]] : []),
+        ['Sector group on this site', o.gp ? `<a href="#sectors-${esc(o.gp)}">${esc(SNAP.sectors?.groups?.find((g) => g.k === o.gp)?.name ?? o.gp)}</a>` : esc(o.m === 'sa' ? 'None: Saudi companies have no SEC industry code' : 'None: no SEC industry code is read for it')],
+        ['Shariah screen', esc(o.sh ? SHW(o.sh) : 'No verdict on the stocks page')], ['Statements', esc(src)],
+        ['Next results', esc(d.earn * 1000 > Date.now() ? new Date(d.earn * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'No date is announced yet')]]
+      pane.innerHTML = `<h2 class="claim">${esc(`$${o.s} is listed on ${o.x}${d.ind ? `, in ${d.ind.toLowerCase()}` : ''}`)}</h2>${rows.map(([a, b]) => `<div class="sline"><b>${a}</b><span>${b}</span></div>`).join('')}`
+      return
+    }
+    if (hub.tab === 'risk') {
+      const hi = key('hi')?.v, off = hi > 0 && o.c > 0 ? o.c / hi - 1 : null, beta = key('beta')?.v
+      const claim = off != null ? (off > -0.005 ? `$${o.s} trades at its 52-week high` : `$${o.s} trades ${pc0(off)} under its 52-week high`) : beta != null ? `$${o.s} moves ${beta.toFixed(1)} times as much as the market (beta)` : `$${o.s}'s risk readings`
+      const show = (r) => (r.unit === 'price' ? money(o, r.v) : r.unit === 'years' ? `${r.v.toFixed(1)} years` : r.v.toFixed(r.v >= 100 ? 0 : 2).replace('-', '−'))
+      pane.innerHTML = `<h2 class="claim">${esc(claim)}</h2><p class="sub">Beta over 5 years (1 moves with the market), debt to equity, the 52-week range and, for a company burning cash, how long its cash lasts at today's burn</p>
+        <div class="keys">${risk.map((r) => `<div class="key"><span>${esc(r.label)}</span><b>${esc(show(r))}</b></div>`).join('')}</div>
+        <div class="src">From TradingView's quote and the site's statements, as in the key numbers below${o.at ? `; prices as of ${day(o.at)}` : ''}. The debt panel further down, when shown, has its filings.</div>`
+      return
+    }
+    // the sector analysts' view (scripts/site/views.js) and TradingView's saved analysts' target
+    const has = vt?.v > 0, dd = has && o.c > 0 ? o.c / vt.v - 1 : null
+    const claim = dd != null ? `The sector analysts' view values $${o.s} at ${money(o, vt.v)}, ${Math.abs(dd) < 0.005 ? 'its price' : `${pc0(dd)} ${dd < 0 ? 'above' : 'below'} its price`}` : tgt?.v != null ? `Analysts' 1-year target for $${o.s}: ${money(o, tgt.v)}` : `$${o.s} has no value in the sector analysts' view`
+    const ms = (vt?.m ?? []).map((m) => `<div class="model${m.used ? '' : ' off'}"><b>${esc(m.n)}</b>${m.v == null ? '<span></span><span></span>' : `<span class="mv">${money(o, m.v)}</span><span class="st">${m.used ? 'counted' : 'not counted'}</span>`}${m.why ? `<div class="mwhy">${esc(m.why)}</div>` : ''}</div>`).join('')
+    pane.innerHTML = `<h2 class="claim">${esc(claim)}</h2><p class="sub">${esc(vt ? (vt.none ? `${vt.none}.` : `The methods analysts use for ${vt.who ?? 'its sector'}: ${vt.said ?? ''}`) : 'The sector analysts\' view is not offered for its sector')}</p>
+      ${ms ? `<div class="models">${ms}</div>` : ''}
+      <div class="tiles">${tilesHtml([has ? [money(o, vt.v), "the sector analysts' view, a share"] : [null, vt?.why ?? vt?.none ?? 'No value in this view'], tgt?.v != null ? [money(o, tgt.v), "analysts' 1-year target, TradingView's quote"] : [null, tgt?.why ?? 'No analyst publishes a target for it'], o.az > 0 ? [money(o, o.az), 'Aziz Value, the default, for comparison'] : null])}</div>
+      <div class="src">${esc(vt?.test ?? '')} The view's methods: PROTOCOL-VALUATION-BACKTEST-ADDENDUM-1.md. The switch beside the Aziz Value card below shows the same view. Not advice.</div>`
+  }
+  $('hubTabs').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; hub.tab = b.dataset.v; const o = BY.get(openSym); if (o && openDetail) drawHub(o, openDetail) }
+  // the quarterly chart: revenue or EPS, actual results only (no estimate is read: SNAP.est), the latest quarter in the
+  // accent, the same quarter a year earlier as the benchmark, the rest grey; 4Y / 10Y / Max
+  function drawQ(o, d) {
+    const q = d.qs, eOk = q.p.some((x) => x != null)
+    if (!eOk) hub.q = 'r' // a recent listing's filings give its quarterly sales only
+    const v = hub.q === 'r' ? q.r : q.p, n = q.l.length, rev = hub.q === 'r', fmt = (x) => (rev ? big(o, x) : eps(o, x)), what = rev ? 'sales' : 'EPS'
+    // quarters are placed by their calendar quarter, so a quarter the filings leave out is an empty slot, not a closed gap
+    const qEnd = qn(q.l[n - 1]), all = qEnd - qn(q.l[0]) + 1
+    const spans = [['4Y', 16], ['10Y', 40], ['Max', all]].filter(([, k], i) => i === 0 || all > (i === 1 ? 16 : 40))
+    if (!spans.some(([k]) => k === hub.span)) hub.span = '4Y'
+    const k = spans.find(([s0]) => s0 === hub.span)[1], q0 = qEnd - k + 1, win = q.l.map((l, i) => ({ l, v: v[i], i, x: qn(l) - q0 })).filter((x) => x.x >= 0)
+    const last = [...win].reverse().find((x) => x.v != null), ya = last && win.find((x) => qn(x.l) === qn(last.l) - 4 && x.v != null)
+    const S = `$${o.s}`, g = last && ya && ya.v > 0 ? last.v / ya.v - 1 : null
+    const claim = !last ? `No quarterly ${what} are on record for ${S}` : g != null ? `${S}'s ${what} for ${last.l} ${Math.abs(g) < 0.005 ? 'held level with' : g > 0 ? `rose ${pc0(g)} on` : `fell ${pc0(g)} on`} a year earlier, to ${fmt(last.v)}`
+      : !ya ? `${S}'s ${what} for ${last.l}: ${fmt(last.v)}` : last.v > 0 ? `${S} turned to ${rev ? 'sales' : 'a profit'} of ${fmt(last.v)} in ${last.l}, from ${fmt(ya.v)} a year earlier` : `${S}'s ${rev ? 'sales' : 'loss a share'} for ${last.l}: ${fmt(last.v)}, against ${fmt(ya.v)} a year earlier`
+    const seg = (id, list, cur) => `<div class="seg" id="${id}" role="group">${list.map(([kk, nn]) => `<button type="button" data-v="${kk}" aria-pressed="${kk === cur}">${nn}</button>`).join('')}</div>`
+    $('hubPane').innerHTML = `<h2 class="claim">${esc(claim)}</h2><p class="sub">${rev ? 'Sales' : 'Diluted earnings per share'} of each quarter as the company reported them; the orange bar is the latest quarter, the dark grey one the same quarter a year earlier</p>
+      <div class="tools">${seg('qMetric', [['r', 'Revenue'], ...(eOk ? [['p', 'EPS']] : [])], hub.q)}${seg('qSpan', spans.map(([kk]) => [kk, kk]), hub.span)}</div>
+      <svg class="chart" id="qSvg" role="img" aria-label="Quarterly ${what}, actual results"></svg><div class="tiles" id="qTiles"></div>
+      <div class="src">${esc(q.src === 'filing' ? `Source: its own filings, quarter by quarter: ${q.l.map((l, i) => `${l} ${q.f?.[i] ?? ''}`).join('; ')}. Sales only: no quarterly EPS is filed before its first 10-Q.` : q.src === 'sec' ? `Source: the company's SEC filings (10-Q and 10-K; a foreign filer's 6-K and 20-F in US dollars at each quarter's average rate)${d.src?.at ? `, read ${d.src.at}` : ''}. Quarters by the calendar quarter they ended in${q.e ? `; the latest ended ${q.e}` : ''}. EPS is diluted, on today's share-split basis. A quarter the filings leave empty has no bar.` : "Source: the quarters TradingView saved for it (it does not file quarterly reports with the SEC as a US company).")} ${esc(SNAP.est ?? '')}.</div>`
+    $('qMetric').onclick = (e) => { const b = e.target.closest('button'); if (b) { hub.q = b.dataset.v; drawQ(o, d) } }
+    $('qSpan').onclick = (e) => { const b = e.target.closest('button'); if (b) { hub.span = b.dataset.v; drawQ(o, d) } }
+    const svg = $('qSvg')
+    if (!last) { off(svg); return }
+    const W = box(svg, 230), H = 230, small = W < 560, R = small ? 76 : 104, top = 22, vs = win.map((x) => x.v).filter((x) => x != null), hi = Math.max(0, ...vs), lo = Math.min(0, ...vs), bot = H - 26
+    const Y = (x) => top + (bot - top) * (hi - x) / (hi - lo || 1), gw = (W - R) / k, bw = Math.max(1.5, Math.min(26, gw * 0.72))
+    let sv = ''
+    win.forEach((x) => {
+      const cx = x.x * gw + gw / 2
+      if (x.v != null) sv += `<rect x="${f1(cx - bw / 2)}" y="${f1(Y(Math.max(0, x.v)))}" width="${f1(bw)}" height="${f1(Math.max(1.5, Math.abs(Y(x.v) - Y(0))))}" fill="${x === last ? C.acc : x === ya ? C.bench : C.ctx}"/>`
+    })
+    // a year under each first quarter, as many as fit
+    const yrs = []; for (let m = q0; m <= qEnd; m += 1) if (m % 4 === 0) yrs.push(m) // each year under its first quarter
+    const step = Math.max(1, Math.ceil(yrs.length * 38 / (W - R)))
+    yrs.forEach((m, j) => { if (j % step === 0) sv += T((m - q0) * gw + gw / 2, H - 6, 'ax', m / 4, 'middle') })
+    sv += `<line x1="0" x2="${f1(W - R)}" y1="${f1(Y(0))}" y2="${f1(Y(0))}" stroke="${C.axis}"/>`
+    sv += endLabels(W - R + 8, [{ y: Y(last.v), cls: 'focus', lines: [last.l, fmt(last.v)] }, ...(ya ? [{ y: Y(ya.v), cls: 'bench', lines: ['Year earlier', fmt(ya.v)] }] : [])], top - 8, H - 30)
+    svg.innerHTML = sv
+    const withYa = win.filter((x) => x.v != null && win.some((y) => qn(y.l) === qn(x.l) - 4 && y.v != null)), up = withYa.filter((x) => x.v > win.find((y) => qn(y.l) === qn(x.l) - 4).v).length
+    const best = vs.length ? win.filter((x) => x.v != null).reduce((a, b) => (b.v > a.v ? b : a)) : null
+    $('qTiles').innerHTML = tilesHtml([[fmt(last.v), `${last.l}, the latest quarter on record${ya ? `, against ${fmt(ya.v)} a year earlier` : ''}`, true],
+      withYa.length ? [`${up} of ${withYa.length}`, `quarters in this range beat the same quarter a year earlier`] : [null, 'No quarter in this range has its year-earlier quarter on record'],
+      [fmt(best.v), `its highest quarter in this range, ${best.l}`]])
   }
   // ---- the switch beside the card (plan D4; scripts/site/views.js, the snapshot's `vw`): Aziz Value (the default), the
   // sector analysts' view (`vw.t`, the talk's method for the stock's sector) and, where the backtest found one, a second
@@ -1052,7 +1204,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       <p class="src">Typical miss: how far the value was from the share price a year later, for the middle stock-date of the test. ${k === 't' ? 'The talk and how each method is built: PROTOCOL-VALUATION-BACKTEST-ADDENDUM-1.md; its results: RESULTS-VALUATION-BACKTEST-ADDENDUM-1.md.' : 'The search and its results: PROTOCOL-VALUATION-BACKTEST-ADDENDUM-2.md and RESULTS-VALUATION-BACKTEST-ADDENDUM-2.md.'} Figures from the company's SEC filings as named; prices as of ${o.at ? day(o.at) : 'the last save'}. Not advice.</p>`
   }
   const paceSrc = (o) => `The scale is in equal steps of growth, so a doubling is the same height everywhere. The latest months use the last consumer-price level published. Consumer prices: ${SNAP.cpiSrc ?? 'no source saved'}${SNAP.marketAt ? `, fetched ${SNAP.marketAt}` : ''}. ${o.at ? `Price from ${day(o.at)}.` : ''}`
-  function drawDetail(o, d) { drawCt(o, d); drawTr(o, d); drawSc(o, d); drawLy(o, d); drawModels(o, d); drawSig(o, d); drawDebt(o, d); drawStudy(o, d); drawTg(o, d); drawSh(o, d); paceBlock($('paceBox'), d.pace, `$${o.s}`, paceSrc(o)); drawVal(o, d); drawDy(o, d); drawBb(o, d); drawBp(o, d); drawKeys(o, d); drawYears(o, d) }
+  function drawDetail(o, d) { drawHub(o, d); drawCt(o, d); drawTr(o, d); drawSc(o, d); drawLy(o, d); drawModels(o, d); drawSig(o, d); drawDebt(o, d); drawStudy(o, d); drawTg(o, d); drawSh(o, d); paceBlock($('paceBox'), d.pace, `$${o.s}`, paceSrc(o)); drawVal(o, d); drawDy(o, d); drawBb(o, d); drawBp(o, d); drawKeys(o, d); drawYears(o, d) }
 
   // ---- every model: the counted ones as bars against today's price, then all of them in a table, each with its value or its reason
   function drawModels(o, d) {
@@ -1315,7 +1467,6 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   // ---- the Sectors page (the snapshot's `sectors`, scripts/site/sectors.js rules R1-R7; `gp` on each stock row). The
   // groups are the valuation backtest's 12, by each company's SEC industry code. Each section's title comes from the data.
   const RULE_NAME = (k) => (k === '-' ? "Today's method" : `Rule ${k}`)
-  const QW = { leading: 'leading', weakening: 'weakening', lagging: 'lagging', improving: 'improving' }
   let secDrawn = false
   function showSectors(sub) {
     if (!secDrawn) drawSectors()
@@ -1331,6 +1482,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     if (!P || !P.groups.length) { for (const id of ['secValBox', 'secPeBox', 'secListBox', 'secRuleBox']) none(id, 'No US stock is in a sector yet', 'The sectors come with the next update of the data.'); return }
     const G = P.groups, valued = G.filter((g) => g.med != null).sort((a, b) => a.med - b.med), withPe = G.filter((g) => g.pe?.rank != null).sort((a, b) => a.pe.rank - b.pe.rank || (a.k < b.k ? -1 : 1))
     const fv = valued[0], fh = withPe[0], first = P.peSrc ? P.peSrc.first.slice(0, 4) : '', mon = (m) => `${MONTHS[+m.slice(5, 7) - 1]} ${m.slice(0, 4)}`
+    const since = (pe) => (pe.from ?? P.peSrc?.first ?? '').slice(0, 4) // POST-HOC 2026-12-06: each card's own first month (sector-pe.js --sec)
     // 1. price against Aziz Value
     $('secValBox').innerHTML = `<h2 class="claim">${esc(P.titles.value)}</h2>
       <p class="sub">Each sector's middle stock: how far its price sits below or above its Aziz Value. The sectors are the valuation backtest's 12 groups, read from each company's SEC industry code (SIC)</p>
@@ -1341,19 +1493,18 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       <div class="src">Price over Aziz Value, minus one, for the stocks with a ranked Aziz Value; a sector's middle value needs at least ${P.min} of them.${G.filter((g) => g.med == null).length ? ` No middle value: ${G.filter((g) => g.med == null).map((g) => `${g.short} (${g.medWhy.replace(/^./, (c) => c.toLowerCase())})`).join('; ')}.` : ''} ${P.out.sa + P.out.nosic ? `In no sector: ${[P.out.sa ? `${P.out.sa} Saudi ${plural(P.out.sa, 'stock')}` : '', P.out.nosic ? `${P.out.nosic} US ${plural(P.out.nosic, 'stock')} with no SEC company record` : ''].filter(Boolean).join(' and ')}, since the groups are read from the SEC industry code. ` : ''}${lastPrice ? `Prices as of ${day(lastPrice)}.` : ''}</div>`
     // 2. P/E against its own history
     $('secPeBox').innerHTML = `<h2 class="claim">${esc(P.titles.history)}</h2>
-      <p class="sub">The share of its months since ${esc(P.peSrc ? mon(P.peSrc.first) : '')} with a lower P/E than now, for each sector matched to a TradingView sector or industry. Under 50%: cheaper than its usual; the dashed line is the middle of its own history</p>
+      <p class="sub">The share of its months with a lower P/E than now, from the first month its history allows (the year beside each name), for each sector matched to a TradingView sector or industry. Under 50%: cheaper than its usual; the dashed line is the middle of its own history</p>
       ${withPe.length ? `<svg class="chart" id="secPeSvg" role="img" aria-label="For each sector, the share of its past months with a lower P/E than now"></svg>
-      <div class="tiles">${tilesHtml([[`${fh.pe.now}×`, `${fh.short}'s P/E now (TradingView's ${fh.pe.kind} ${fh.pe.key}), against a middle of ${fh.pe.p50}× since ${first}`, fh.pe.rank < 0.5],
+      <div class="tiles">${tilesHtml([[`${fh.pe.now}×`, `${fh.short}'s P/E now (TradingView's ${fh.pe.kind} ${fh.pe.key}), against a middle of ${fh.pe.p50}× since ${since(fh.pe)}`, fh.pe.rank < 0.5],
         [`${withPe.filter((g) => g.pe.rank >= 0.9).length} of ${withPe.length}`, 'sectors in the dearest tenth of their own history; in the cheapest tenth: ' + withPe.filter((g) => g.pe.rank <= 0.1).length],
         [`${withPe.length} of ${G.length}`, `sectors with one TradingView sector or industry holding at least half of their stocks; each other sector's card says why it has none`]])}</div>` : ''}
-      <div class="src">P/E: the total market value over the total profit of the profitable US companies in a TradingView sector or industry, month by month${P.peSrc ? ` from ${mon(P.peSrc.first)} to ${mon(P.peSrc.asOf)}, ${P.peSrc.stocks} of today's companies (so companies that left the market are missing)` : ''}: the stocks page's sector series (scripts/sector-pe.js). A sector takes the TradingView industry holding at least half of its stocks, else such a sector. Described, never tested as a signal: a sector can stay dear or cheap for years.</div>`
+      <div class="src">P/E: the total market value over the total profit of the profitable US companies in a TradingView sector or industry, month by month${P.peSrc ? ` from ${mon(P.peSrc.first)} to ${mon(P.peSrc.asOf)}, ${P.peSrc.stocks} of today's companies (so companies that left the market are missing)` : ''}: the stocks page's sector series (scripts/sector-pe.js)${P.peSrc?.sec ? `, carried back before May 2011 with the SEC's fiscal years before ${P.peSrc.sec.cut} for the ${P.peSrc.sec.added} companies whose ${P.peSrc.sec.cut} EPS in the SEC's data matches TradingView's within 5%, so its earliest months rest on fewer companies. A sector's history starts in the first month at least 5 of its companies had a price and a profitable fiscal year on record; no structured statements go back further (the SEC's start with fiscal 2008-2009, TradingView's saved years with 2010)` : ''}. A sector takes the TradingView industry holding at least half of its stocks, else such a sector. Described, never tested as a signal: a sector can stay dear or cheap for years.</div>`
     // 3. the sectors one by one
-    const fundLine = (g) => (g.funds.length ? g.funds.map((f) => `${f.k} ${f.name}: ${f.q ? `${QW[f.q]}, ${f.weeks} ${plural(f.weeks, 'week')} in it` : 'not in this week\'s graph'}`).join(' · ') + (P.week ? ` (the week of ${day(P.week)}, against SPY; <a href="#indexes">the graph</a>)` : '') : g.k === 'PIPE' ? 'No one fund: its companies come from every industry' : 'No one fund: its industries span several')
-    const peLine = (g) => (g.pe?.rank != null ? `${g.pe.now}× now, TradingView's ${esc(g.pe.kind)} ${esc(g.pe.key)} (${g.pe.held} of its ${g.pe.of} stocks); lower than now in ${pc0(g.pe.rank)} of its months since ${first}; middle ${g.pe.p50}×, cheapest tenth under ${g.pe.p10}×, dearest tenth over ${g.pe.p90}×` : `${esc(g.pe?.none ?? 'No P/E history')}`)
+    const peLine = (g) => (g.pe?.rank != null ? `${g.pe.now}× now, TradingView's ${esc(g.pe.kind)} ${esc(g.pe.key)} (${g.pe.held} of its ${g.pe.of} stocks); lower than now in ${pc0(g.pe.rank)} of its months since ${since(g.pe)}; middle ${g.pe.p50}×, cheapest tenth under ${g.pe.p10}×, dearest tenth over ${g.pe.p90}×` : `${esc(g.pe?.none ?? 'No P/E history')}`)
+    const startLine = (g) => (g.pe?.from ? `<div class="sline" data-start><b>History starts</b><span>${mon(g.pe.from)}: ${esc(g.pe.why)}</span></div>` : '')
     const body = (g) => `<div class="sbody">
         <div class="sline"><b>Its stocks</b><span>${g.n} ${plural(g.n, 'stock')} (${esc(g.sic)}); ${g.ranked} with a ranked Aziz Value: ${g.below} priced below it, ${g.above} above${g.med != null ? `; the middle stock ${gapWord(g.med)}` : `. ${esc(g.medWhy)}`}</span></div>
-        <div class="sline"><b>Its P/E against its history</b><span>${peLine(g)}</span></div>
-        <div class="sline"><b>Rotation graph</b><span>${fundLine(g)}</span></div>
+        <div class="sline"><b>Its P/E against its history</b><span>${peLine(g)}</span></div>${startLine(g)}
         <div class="sline"><b>Valuation rule</b><span>${g.rules.map(([k, n]) => `<a href="#sectors-rule-${esc(k)}">${RULE_NAME(k)}</a> ${n}`).join(' · ')}</span></div>
         <div class="sline"><b>Analysts' view</b><span>${g.view.kinds.length ? `${g.view.kinds.map(([m, n]) => `${esc(m)} (${n})`).join('; ')}. A value in that view for ${g.view.valued} of its ${g.view.offered} ${plural(g.view.offered, 'stock')} offered it. ` : 'Not offered for its stocks. '}${esc(g.view.test)}</span></div>
         <div class="rows" data-rows></div></div>`
@@ -1377,16 +1528,17 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   // a sorted bar per sector, from zero; the focus (the title's sector) in the accent, a dashed benchmark
   function secBars(svg, list, val, lab, bench, focus, ax, span = []) {
     // on a phone each sector's name sits over its bar; wider, beside it. Room is kept on both ends for the focus bar's value
-    const small = (svg.clientWidth || 300) < 520, rh = small ? 38 : 26, H = list.length * rh + 34, W = box(svg, H), L = small ? 0 : 186, R = 50, P0 = L + 50
+    const small = (svg.clientWidth || 300) < 520, rh = small ? 38 : 26, H = list.length * rh + 34, W = box(svg, H), L = small ? 0 : Math.max(186, Math.min(260, 7.4 * Math.max(...list.map((g) => g.short.length)))), R = 50, P0 = L + 50
     const vs = [...list.map(val), bench.v, 0, ...span], lo = Math.min(0, ...vs), hi = Math.max(0, ...vs), X = (v) => P0 + (W - P0 - R) * (v - lo) / (hi - lo || 1)
-    let s = ''
+    let s = '', names = '' // on a phone the names go on last, haloed, so the lines through them pass behind
     list.forEach((g, i) => {
       const y = 6 + i * rh + (small ? 14 : 0), v = val(g), on = g === focus, x0 = X(Math.min(0, v)), w = Math.max(1.5, Math.abs(X(v) - X(0)))
-      s += (small ? T(0, y, on ? 'focus' : 'lab', g.short) : T(L - 8, y + 15, on ? 'focus' : 'lab', g.short, 'end')) + `<rect x="${f1(x0)}" y="${y + 4}" width="${f1(w)}" height="16" fill="${on ? C.acc : C.ctx}"/>`
+      if (small) names += T(0, y, `${on ? 'focus' : 'lab'} halo`, g.short)
+      s += (small ? '' : T(L - 8, y + 15, on ? 'focus' : 'lab', g.short, 'end')) + `<rect x="${f1(x0)}" y="${y + 4}" width="${f1(w)}" height="16" fill="${on ? C.acc : C.ctx}"/>`
       if (on) s += T(v < 0 ? x0 - 6 : x0 + w + 6, y + 16, 'focus', lab(v), v < 0 ? 'end' : 'start')
     })
     const yb = list.length * rh + 6 + (small ? 4 : 0)
-    s += `<line x1="${f1(X(0))}" x2="${f1(X(0))}" y1="4" y2="${yb}" stroke="${C.axis}"/><line x1="${f1(X(bench.v))}" x2="${f1(X(bench.v))}" y1="2" y2="${yb}" stroke="${C.bench}" stroke-dasharray="4 4"/>`
+    s += `<line x1="${f1(X(0))}" x2="${f1(X(0))}" y1="4" y2="${yb}" stroke="${C.axis}"/><line x1="${f1(X(bench.v))}" x2="${f1(X(bench.v))}" y1="2" y2="${yb}" stroke="${C.bench}" stroke-dasharray="4 4"/>${names}`
     s += T(Math.min(W - 4, Math.max(4, X(bench.v))), yb + 16, 'bench', bench.label, X(bench.v) > W - 70 ? 'end' : X(bench.v) < 70 ? 'start' : 'middle')
     for (const v of ax.filter((v) => v >= lo && v <= hi && Math.abs(X(v) - X(bench.v)) > 36)) s += T(X(v), yb + 16, 'ax', lab(v), 'middle')
     svg.innerHTML = s
@@ -1395,7 +1547,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     const P = SNAP.sectors; if (!P) return
     const a = $('secValSvg'), b = $('secPeSvg')
     if (a) { const list = P.groups.filter((g) => g.med != null).sort((x, y) => x.med - y.med); secBars(a, list, (g) => g.med, (v) => (Math.abs(v) < 0.005 ? '0%' : pct(v)), { v: P.all.med, label: `All: ${gapWord(P.all.med)}` }, list[0], [-0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3]) }
-    if (b) { const list = P.groups.filter((g) => g.pe?.rank != null).sort((x, y) => x.pe.rank - y.pe.rank || (x.k < y.k ? -1 : 1)); secBars(b, list, (g) => g.pe.rank, (v) => `${(100 * v).toFixed(0)}%`, { v: 0.5, label: 'Its middle: 50%' }, list[0], [0, 1], [0, 1]) }
+    if (b) { const list = P.groups.filter((g) => g.pe?.rank != null).sort((x, y) => x.pe.rank - y.pe.rank || (x.k < y.k ? -1 : 1)).map((g) => ({ ...g, short: g.pe.from ? `${g.short} · from ${g.pe.from.slice(0, 4)}` : g.short })); secBars(b, list, (g) => g.pe.rank, (v) => `${(100 * v).toFixed(0)}%`, { v: 0.5, label: 'Its middle: 50%' }, list[0], [0, 1], [0, 1]) }
   }
 
   // ---- the funds (the snapshot's `funds`: each fund's card as the stocks page draws it, read by scripts/site/compute.cjs).
@@ -1973,55 +2125,6 @@ function pace(months, closes, cpi) {
     s += `<line x1="${f1(X(0))}" x2="${f1(X(0))}" y1="4" y2="${rows.length * RH + 12}" stroke="${C.axis}"/>`
     svg.innerHTML = s
   }
-  // ---- the sector rotation graph (plan B2; scripts/site/rrg.js, its rules G1-G6): our own computation, not StockCharts' RRG
-  const QN = { leading: 'Leading', weakening: 'Weakening', lagging: 'Lagging', improving: 'Improving' }
-  function drawRrg() {
-    const el = $('rrgBox'), g = SNAP.rrg
-    if (!g || g.none) { el.innerHTML = `<h2 class="claim">No sector rotation can be drawn yet</h2><p class="sub">${esc(g?.none ?? 'The sector funds\' weekly closes have not been uploaded')}.</p>`; return }
-    const longDay = (iso) => `${day(iso)}, ${iso.slice(0, 4)}`, n1 = (x) => x.toFixed(1), head = (f) => f.pts.at(-1)
-    const and = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`)
-    const lead = g.funds.filter((f) => f.q === 'leading').sort((a, b) => head(b)[0] - head(a)[0]), lag = g.funds.filter((f) => f.q === 'lagging')
-    const top = [...g.funds].sort((a, b) => head(b)[0] - head(a)[0])[0], bottom = [...g.funds].sort((a, b) => head(a)[0] - head(b)[0])[0]
-    const title = !lead.length ? `No sector leads the S&P 500 this week; ${top.name} is strongest, in the ${top.q} quadrant` // G5
-      : lead.length <= 4 ? `${and(lead.map((f) => f.name))} ${lead.length === 1 ? 'leads' : 'lead'} the S&P 500 this week`
-        : `${lead.length} of ${g.funds.length} sectors lead the S&P 500 this week${lag.length && lag.length <= 2 ? `, while ${and(lag.map((f) => f.name))} ${lag.length === 1 ? 'lags' : 'lag'}` : ''}`
-    const longest = lead.length ? [...lead].sort((a, b) => b.weeks - a.weeks)[0] : top
-    el.innerHTML = `<h2 class="claim">${esc(title)}</h2>
-      <p class="sub">Each sector fund against SPY, week by week. Right of the middle: stronger than its own ${g.n}-week trend against the S&amp;P 500; above the middle: that strength still rising. The tail is the last ${g.tail} weeks (${esc(longDay(g.tailFrom))} to the week of ${esc(longDay(g.week))}), the dot is this week.</p>
-      <svg class="chart" role="img" aria-label="Relative rotation of the 11 sector funds against SPY: RS-Ratio across, RS-Momentum up, with the last ${g.tail} weeks of each"></svg>
-      <div class="tiles">${tilesHtml([
-        [`${lead.length} of ${g.funds.length}`, `sectors in the leading quadrant: above their trend against SPY and still gaining`, lead.length > 0],
-        [`${longest.weeks} ${plural(longest.weeks, 'week')}`, (lead.length ? `${longest.name} has led the longest of the leaders${longest.weeks > 1 ? ", so this is not one week's move" : ': every leader got there this week'}` : `${longest.name}, the strongest against its trend, has been ${longest.q} that long`)],
-        [`${n1(head(bottom)[0])}`, `${bottom.name}'s RS-Ratio, the furthest below its trend: ${bottom.q} for ${bottom.weeks} ${plural(bottom.weeks, 'week')}`]])}</div>
-      <details class="more"><summary>All ${g.funds.length} sectors this week</summary><div class="ptable"><div class="th">Sector (fund)</div><div class="th">Quadrant</div><div class="th">Weeks in it</div><div class="th">RS-Ratio</div><div class="th">RS-Momentum</div>
-        ${[...g.funds].sort((a, b) => head(b)[0] - head(a)[0]).map((f) => { const me = f.q === 'leading' ? ' class="me"' : ''; return `<div${me}>${esc(f.name)} (${esc(f.k)})</div><div${me}>${QN[f.q]}</div><div>${f.weeks}</div><div>${n1(head(f)[0])}</div><div>${n1(head(f)[1])}</div>` }).join('')}</div></details>
-      <p class="sub" style="margin-top:12px">How it is computed (ours, written down before its first run): RS = 100 × fund close ÷ SPY close, weekly. RS-Ratio = 100 × RS ÷ its average over the last ${g.n} weeks. RS-Momentum = 100 × RS-Ratio ÷ its value ${g.m} weeks earlier. Leading: both at 100 or above; weakening: RS-Ratio at 100 or above, momentum under; lagging: both under; improving: RS-Ratio under, momentum at 100 or above.</p>
-      <div class="src">This is our own computation, not StockCharts' Relative Rotation Graph (RRG). The JdK RS-Ratio and JdK RS-Momentum behind the RRG are Julius de Kempenaer's (RRG Research) and their formulas are not published, so these readings will not equal StockCharts' and a sector can sit in another quadrant there. The windows (${g.n}-week average, ${g.m}-week momentum, ${g.tail}-week tail) are those of the open-source rotation_observatory (github.com/semidebahar/rotation_observatory); weekly bars against the S&amp;P 500 fund as in RRG-Lite (github.com/BennyThadikaran/RRG-Lite). Prices: ${esc(g.src)}; weeks from ${esc(longDay(g.from))}, each keyed by its first trading day. Not adjusted for dividends, so the high-yield sectors (utilities, real estate, staples) read slightly weaker than with dividends counted.</div>`
-    const svg = el.querySelector('svg'), W = box(svg, innerWidth < 700 ? Math.max(300, Math.min(400, (svg.clientWidth || 300) * 1.1)) : 460), H = svg.clientHeight, L = 40, R = 14, T0 = 24, B = H - 40
-    const xs = g.funds.flatMap((f) => f.pts.map((p) => p[0])), ys = g.funds.flatMap((f) => f.pts.map((p) => p[1]))
-    const span = (v) => { const lo = Math.min(100, ...v), hi = Math.max(100, ...v), m = (hi - lo) * 0.06 + 0.3; return [lo - m, hi + m] } // the data's own range, the middle (100) always in it
-    const [x0, x1] = span(xs), [y0, y1] = span(ys), X = (v) => L + (W - L - R) * (v - x0) / (x1 - x0), Y = (v) => T0 + (B - T0) * (y1 - v) / (y1 - y0)
-    let s = ''
-    const ticks = (lo, hi) => { const st = nice((hi - lo) / 3); const out = []; for (let v = Math.ceil(lo / st) * st; v <= hi; v += st) out.push(+v.toFixed(6)); return out }
-    for (const v of ticks(y0, y1)) s += T(L - 6, Y(v) + 4, 'ax', v, 'end')
-    for (const v of ticks(x0, x1)) s += T(X(v), B + 18, 'ax', v, 'middle')
-    s += T(W - R, H - 4, 'ax', 'RS-Ratio →', 'end') + T(L - 6, 12, 'ax', '↑ RS-Momentum', 'start')
-    s += `<line x1="${L}" x2="${W - R}" y1="${f1(Y(100))}" y2="${f1(Y(100))}" stroke="${C.bench}" stroke-dasharray="5 5"/><line x1="${f1(X(100))}" x2="${f1(X(100))}" y1="${T0}" y2="${B}" stroke="${C.bench}" stroke-dasharray="5 5"/>`
-    s += T(W - R - 2, T0 + 2, 'ctxl', 'Leading', 'end') + T(W - R - 2, B - 4, 'ctxl', 'Weakening', 'end') + T(L + 4, B - 4, 'ctxl', 'Lagging') + T(L + 4, T0 + 2, 'ctxl', 'Improving')
-    const order = [...g.funds.filter((f) => f.q !== 'leading'), ...lead] // the accent last, so it lies on top
-    const placed = [[W - R - 60, T0 - 2, 60], [L + 4, T0 - 2, 70], [W - R - 74, B - 8, 74], [L + 4, B - 8, 56]] // the quadrant names: [x, y, width]
-    const free = (x, y, w) => x >= L && x + w <= W - R && y - 11 >= T0 - 14 && y <= B && !placed.some(([px, py, pw]) => x < px + pw + 2 && px < x + w + 2 && Math.abs(py - y) < 12)
-    let labels = ''
-    for (const f of order) {
-      const on = f.q === 'leading', pts = f.pts.map((p) => [X(p[0]), Y(p[1])]), [hx, hy] = pts.at(-1)
-      s += `<path d="${P(pts)}" fill="none" stroke="${on ? C.acc : C.ctx}" stroke-width="${on ? 2 : 1.5}" stroke-linejoin="round" stroke-linecap="round" opacity="${on ? 0.85 : 1}"/>`
-      s += pts.slice(0, -1).map(([x, y]) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="1.8" fill="${on ? C.acc : C.ctx}"/>`).join('') + `<circle cx="${f1(hx)}" cy="${f1(hy)}" r="${on ? 4.5 : 3.5}" fill="${on ? C.acc : C.ctx}"/>`
-      // the ticker by its dot: right, left, above or below, the first place no other label holds
-      const w = f.k.length * 8.5, spot = [[hx + 7, hy + 4], [hx - 7 - w, hy + 4], [hx - w / 2, hy - 8], [hx - w / 2, hy + 16], [hx + 7, hy - 9], [hx + 7, hy + 17], [hx - 7 - w, hy - 9], [hx - 7 - w, hy + 17]].find(([x, y]) => free(x, y, w)) ?? [Math.min(hx + 7, W - R - w), hy + 4]
-      placed.push([spot[0], spot[1], w]); labels += T(spot[0], spot[1], on ? 'focus' : 'ctxl', f.k)
-    }
-    svg.innerHTML = s + labels
-  }
   // ---- the index zones, tested on past years (plan B1; scripts/site/zones-index.js, PROTOCOL-INDEX-ZONES.md). Each month's
   // boxes come from the months before it only. Accumulation takes the accent (the site's below-value side); risk is grey.
   let izKey = null, izSpan = 'y25' // the chart's years: the last 25 (the default, readable on a phone) or all
@@ -2084,7 +2187,7 @@ function pace(months, closes, cpi) {
   }
   function izClick(e) { const v = e.target.closest('button')?.dataset.v; if (v && v !== izKey) { izKey = v; drawIz() } }
   function drawIdx() {
-    drawRace(); drawContrib(); drawRrg(); drawIz(); drawBreadth(); drawPring(); drawFp()
+    drawRace(); drawContrib(); drawIz(); drawBreadth(); drawPring(); drawFp()
     const box = $('idxList')
     if (!SNAP.idx) { box.innerHTML = '<section class="panel"><h2 class="claim">No index series has been uploaded yet</h2></section>'; return }
     box.innerHTML = Object.keys(SNAP.idx).map((k) => `<section class="panel"><div class="eyebrow">${esc(SNAP.idx[k].name)}: growth and risk</div><div data-k="${k}"></div></section>`).join('')
@@ -2244,13 +2347,32 @@ function pace(months, closes, cpi) {
     }, 'image/png')
   })
 
-  // ---- pages: #all, #favourites, #indexes, #s-<stock>
+  // ---- the Market cap list (POST-HOC 2026-12-06, the owner's "Earnings Hub" screenshots; card.js K2, K5): every company
+  // the site covers, by market value, its market's own currency; a recent listing says so and where its value comes from
+  const capv = { m: 'us', shown: 25 }
+  function drawCaps() {
+    const el = $('capBox'), list = capRanked(capv.m), none = ALL.filter((o) => o.m === capv.m && !o.del && !(o.mc > 0)), mkt = capv.m === 'sa' ? 'Saudi' : 'US'
+    const tot = list.reduce((a, o) => a + o.mc, 0), top = list[0], ten = list.slice(0, 10).reduce((a, o) => a + o.mc, 0)
+    const claim = top ? `$${top.s} is the largest ${mkt} company here, at ${big(top, top.mc)}; the ten largest hold ${pc0(ten / tot)} of the ${list.length} companies' market value` : `No ${mkt} company has a market value saved: ${capv.m === 'sa' ? "TradingView's saved Saudi quotes carry none" : 'its quotes carry none'}`
+    const mon = (iso) => `${+iso.slice(8, 10)} ${MONTHS[+iso.slice(5, 7) - 1]} ${iso.slice(0, 4)}`
+    const row = (o, i) => `<a class="caprow" href="#s-${slug(o)}"><span class="rk">${i + 1}</span>${logoSlot(o)}<span class="who"><b>$${esc(o.s)}</b><span>${esc(o.n)}</span></span><span class="cv${i === 0 ? ' lo' : ''}">${esc(big(o, o.mc))}</span>${o.ld ? `<span class="tag"><b>Recently listed</b>: private until it listed on ${mon(o.ld)}${o.mcs ? `; its market value is ${esc(o.mcs)}` : "; its market value is TradingView's"}</span>` : ''}</a>`
+    const noneRow = (o) => `<a class="caprow" href="#s-${slug(o)}"><span class="rk"></span>${logoSlot(o)}<span class="who"><b>$${esc(o.s)}</b><span>${esc(o.n)}</span></span><span class="cv none">No market value saved</span></a>`
+    const all = [...list, ...none], shown = all.slice(0, capv.shown), rest = all.length - shown.length
+    el.innerHTML = `<h2 class="claim">${esc(claim)}</h2><p class="sub">Every ${mkt} company the site covers, ranked by market value (price times shares) in ${capv.m === 'sa' ? 'Saudi riyals' : 'US dollars'}. Tap a company for its page</p>
+      <div class="tools"><div class="seg" id="capSeg" role="group" aria-label="Market"><button type="button" data-v="us" aria-pressed="${capv.m === 'us'}">US</button><button type="button" data-v="sa" aria-pressed="${capv.m === 'sa'}">Saudi</button></div></div>
+      <div class="rows" id="capRows">${shown.map((o, i) => (i < list.length ? row(o, i) : noneRow(o))).join('')}</div>
+      ${rest ? `<button class="more" id="capMore" type="button">View more (${Math.min(25, rest)} of the ${rest} left)</button>` : ''}
+      <div class="src">Market value: TradingView's, saved with each company's quote${lastPrice ? `; prices as of ${day(lastPrice)}` : ''}. For a company listed recently with none saved, its price times the shares its own filing states (rule L; the filing is on its page). ${none.length ? `${none.length} ${plural(none.length, 'company has', 'companies have')} no market value saved and ${plural(none.length, 'is', 'are')} listed at the end.` : ''} Funds are on the Funds page; companies that left the market are not listed.</div>`
+    $('capSeg').onclick = (e) => { const b = e.target.closest('button'); if (b && b.dataset.v !== capv.m) { capv.m = b.dataset.v; capv.shown = 25; drawCaps() } }
+    if (rest) $('capMore').onclick = () => { capv.shown += 25; drawCaps() }
+  }
+  // ---- pages: #all, #favourites, #indexes, #caps, #s-<stock>
   function route() {
-    const h = location.hash.slice(1), o = h.startsWith('s-') ? SLUG.get(h.slice(2)) : null, fnd = h === 'funds', sec = /^sectors(-|$)/.test(h), idx = h === 'indexes' || fnd || sec // the funds and sectors pages behave as the market page does
+    const h = location.hash.slice(1), o = h.startsWith('s-') ? SLUG.get(h.slice(2)) : null, fnd = h === 'funds', sec = /^sectors(-|$)/.test(h), cap = h === 'caps', idx = h === 'indexes' || fnd || sec || cap // the funds, sectors and market cap pages behave as the market page does
     if ($('dlg').open) $('dlg').close()
-    $('listView').hidden = !!o || idx; $('stockView').hidden = !o; $('idxView').hidden = !idx || fnd || sec; $('fundsView').hidden = !fnd; $('secView').hidden = !sec
-    $('tabIdx').setAttribute('aria-current', idx && !fnd && !sec ? 'page' : 'false'); $('tabFunds').setAttribute('aria-current', fnd ? 'page' : 'false'); $('tabSec').setAttribute('aria-current', sec ? 'page' : 'false')
-    if (idx) { view.stock = null; view.wasIdx = true; for (const id of ['tabAll', 'tabFav']) $(id).setAttribute('aria-current', 'false'); if (sec) { showSectors(h.slice(8)); return } fnd ? drawFunds() : drawIdx(); scrollTo(0, 0); return }
+    $('listView').hidden = !!o || idx; $('stockView').hidden = !o; $('idxView').hidden = !idx || fnd || sec || cap; $('fundsView').hidden = !fnd; $('secView').hidden = !sec; $('capView').hidden = !cap; $('tabCap').setAttribute('aria-current', cap ? 'page' : 'false')
+    $('tabIdx').setAttribute('aria-current', idx && !fnd && !sec && !cap ? 'page' : 'false'); $('tabFunds').setAttribute('aria-current', fnd ? 'page' : 'false'); $('tabSec').setAttribute('aria-current', sec ? 'page' : 'false')
+    if (idx) { view.stock = null; view.wasIdx = true; for (const id of ['tabAll', 'tabFav']) $(id).setAttribute('aria-current', 'false'); if (sec) { showSectors(h.slice(8)); return } cap ? drawCaps() : fnd ? drawFunds() : drawIdx(); scrollTo(0, 0); return }
     if (o) { view.stock = o; drawStock(o); scrollTo(0, 0); return }
     const fav = h === 'favourites', had = view.stock || view.wasIdx
     view.wasIdx = false

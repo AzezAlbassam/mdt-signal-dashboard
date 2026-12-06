@@ -1,6 +1,9 @@
 // The Sectors page (2026-12-02): the owner's US stocks grouped by the valuation backtest's 12 groups, so that a sector
 // means the same thing here as in the backtest, the sector rules and the analysts' view. Built by snapshot.js
 // (`sectors`, and `gp` on each stock row) from data the snapshot already has; nothing is fetched.
+// POST-HOC 2026-12-06 (the owner did not like the sector rotation graph, plan B2): R3 is gone with the graph; R4 reads the
+// long series (scripts/site/data/sector-pe.json, from 2009-2010) and each matched group carries its series' first month
+// and the reason it starts there (`from`, `why`; scripts/lib/sec-years.js startOf).
 //
 // RULES, written here before the first run on the owner's list (nothing below was tuned on it):
 // R1 Group. The backtest's 12 groups (scripts/backtest/valuation-bt.js GROUPS and groupOf, PROTOCOL-VALUATION-BACKTEST.md
@@ -12,7 +15,7 @@
 // R2 Price against Aziz Value: c / Aziz Value - 1, only for a stock with a ranked Aziz Value (the list's own rule: a
 //    value, a price and not set aside as suspect). A group's middle stock (the median) is shown when at least MIN = 5 of
 //    its stocks are ranked; under that, its count and the reason. Below and above count every ranked stock.
-// R3 The rotation graph's fund for a group, by the industries its label names (the SPDR funds follow GICS sectors):
+// R3 (REMOVED 2026-12-06 with the rotation graph) The rotation graph's fund for a group, by the industries its label names (the SPDR funds follow GICS sectors):
 //    SW XLK; SEMI XLK; PHARMA XLV; AERO XLI and XLY (vehicles); HW XLI and XLK (computer hardware); MED XLV; RES XLE and
 //    XLB; FIN XLF and XLRE; UTIL XLU and XLC (telecom); CONS XLY and XLP; OTHER and PIPE none (no one industry). Each fund's
 //    quadrant and weeks in it are the rotation graph's own (rrg.js rrgPanel). A single stock can sit in another fund.
@@ -32,7 +35,6 @@
 //    Groups: the group holding the most stocks. Rules: how many grouped stocks are under a rule other than today's method.
 import { GROUPS, groupOf } from '../backtest/valuation-bt.js'
 import { PIPELINE, NOTE } from './sector.js'
-import { SECTOR as FUND_NAME } from './rrg.js'
 import { SAID, talkTestLine } from './views.js'
 
 export const MIN = 5
@@ -40,7 +42,6 @@ export const NAMES = { ...Object.fromEntries(GROUPS.map(([k, label]) => [k, labe
 export const SHORT = { SW: 'Software', SEMI: 'Semiconductors', PHARMA: 'Pharma & biotech', AERO: 'Aerospace & vehicles', HW: 'Machinery & hardware', MED: 'Medical & instruments', RES: 'Oil, gas & mining', FIN: 'Financials & property', UTIL: 'Utilities & telecom', CONS: 'Consumer', OTHER: 'Other industries', PIPE: 'Before profits' } // the charts' labels
 export const SIC_TEXT = { ...Object.fromEntries(GROUPS.map(([k, , r]) => [k, `SIC ${r.map(([a, b]) => (a === b ? a : `${a}–${b}`)).join(', ')}`])), OTHER: 'any other SIC', PIPE: 'any SIC, before profits (rules B, D, N, M)' }
 export const ORDER = [...GROUPS.map(([k]) => k), 'OTHER', 'PIPE']
-export const GROUP_FUNDS = { SW: ['XLK'], SEMI: ['XLK'], PHARMA: ['XLV'], AERO: ['XLI', 'XLY'], HW: ['XLI', 'XLK'], MED: ['XLV'], RES: ['XLE', 'XLB'], FIN: ['XLF', 'XLRE'], UTIL: ['XLU', 'XLC'], CONS: ['XLY', 'XLP'], OTHER: [], PIPE: [] }
 export const RULES = {
   B: `${NOTE.B}: a drug developer before steady profits has no Aziz Value and is not ranked; its cash and runway are shown`,
   D: `${NOTE.D}: a deep-tech company before steady profits has no Aziz Value and is not ranked; its cash and runway are shown`,
@@ -87,7 +88,7 @@ export function peMatch(members, pe) {
   }
   for (const [field, kind] of [['tvi', 'industry'], ['tvs', 'sector']]) {
     const t = top(field, kind)
-    if (t && 2 * t[1] >= n) { const g = pe.groups.find((x) => x.kind === kind && x.key === t[0]); return { kind, key: t[0], held: t[1], of: n, now: g.pe.at(-1), rank: r4(g.rank), p10: g.p10, p50: g.p50, p90: g.p90 } }
+    if (t && 2 * t[1] >= n) { const g = pe.groups.find((x) => x.kind === kind && x.key === t[0]); return { kind, key: t[0], held: t[1], of: n, now: g.pe.at(-1), rank: r4(g.rank), p10: g.p10, p50: g.p50, p90: g.p90, ...(g.from ? { from: g.from, why: g.why } : {}) } }
   }
   const c = new Map(); for (const m of members) if (m.tvs) c.set(m.tvs, (c.get(m.tvs) ?? 0) + 1)
   const big = [...c].sort((a, b) => b[1] - a[1])[0]
@@ -97,11 +98,10 @@ export function peMatch(members, pe) {
 
 /**
  * The page's panel. rows: one per stock [{ m (market), gp, d (price / Aziz Value - 1, ranked only, else null), rk, tvs,
- * tvi, kind (talk kind or null), vv (has a value in the analysts' view) }]; rrg: rrgPanel's output; pe: sector-pe.json.
+ * tvi, kind (talk kind or null), vv (has a value in the analysts' view) }]; pe: sector-pe.json.
  */
-export function sectorsPanel(rows, { rrg = null, pe = null } = {}) {
+export function sectorsPanel(rows, { pe = null } = {}) {
   const us = rows.filter((r) => r.m === 'us'), grouped = us.filter((r) => r.gp)
-  const funds = new Map((rrg?.funds ?? []).map((f) => [f.k, f]))
   const groups = ORDER.map((k) => {
     const mem = grouped.filter((r) => r.gp === k)
     if (!mem.length) return null
@@ -113,7 +113,6 @@ export function sectorsPanel(rows, { rrg = null, pe = null } = {}) {
       med: ds.length >= MIN ? r4(median(ds)) : null,
       medWhy: ds.length >= MIN ? null : k === 'PIPE' ? 'Companies before profits have no Aziz Value by rule' : `Only ${ds.length} of its stocks ${ds.length === 1 ? 'has' : 'have'} a ranked Aziz Value, under the ${MIN} a middle value needs`,
       rules: [...rk].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)),
-      funds: GROUP_FUNDS[k].map((f) => (funds.has(f) ? { k: f, name: FUND_NAME[f], q: funds.get(f).q, weeks: funds.get(f).weeks } : { k: f, name: FUND_NAME[f], q: null })),
       pe: peMatch(mem, pe),
       view: { kinds: [...kinds].sort((a, b) => b[1] - a[1]).map(([kd, c]) => [SAID[kd] ?? kd, c]), offered: mem.filter((r) => r.kind).length, valued: mem.filter((r) => r.vv).length, test: talkTestLine(k) },
     }
@@ -122,7 +121,7 @@ export function sectorsPanel(rows, { rrg = null, pe = null } = {}) {
   const out = { sa: rows.filter((r) => r.m !== 'us').length, nosic: us.length - grouped.length }
   const ruled = grouped.filter((r) => r.rk !== '-').length
   return { groups, n: grouped.length, us: us.length, out, all: { ranked: allD.length, med: r4(median(allD)) }, ruled, rules: RULES, min: MIN,
-    peSrc: pe ? { asOf: pe.asOf, first: pe.first, stocks: pe.stocks } : null, week: rrg?.week ?? null, titles: titles(groups, grouped.length, ruled) }
+    peSrc: pe ? { asOf: pe.asOf, first: pe.first, stocks: pe.stocks, ...(pe.sec ? { sec: pe.sec } : {}) } : null, titles: titles(groups, grouped.length, ruled) }
 }
 
 const pc0 = (x) => `${Math.abs(100 * x).toFixed(0)}%`

@@ -50,6 +50,12 @@
 // POST-HOC 2026-12-06 (rule V, scripts/site/every.js, the owner's note C3.4): a stock the rules leave with no value gets rule V's
 // (`fb` on its row: the step and its sentence), and a value over 3 times or under a third of the price is held back only on
 // evidence of a split or a data error (every.js farCheck), not by the bound alone (`suspect` is kept for the record).
+// POST-HOC 2026-12-06 (the owner's notes of 2026-12-05, scripts/site/card.js rules K1-K6): each stock row carries `mc`
+// (its market value, K2; `mcs` the filing when it is not TradingView's), `gr` (its letter, K1) and, under rule L, `ld`
+// (its listing day); each stock's details `qs` (its quarters, K3) and `kf` (twelve months' sales and EPS with their
+// growth, K4); the snapshot `est`, why the quarterly chart has no estimates (K6). The sector rotation graph (`rrg`, plan
+// B2) is gone: the owner did not like it; the Sectors page's P/E history is the long series of
+// scripts/site/data/sector-pe.json (scripts/sector-pe.js --sec, from 2009-2010) when it is saved.
 // POST-HOC 2026-12-01 (the independent code review of that day, finding 4): the snapshot is valued at `asOf`, the newest
 // saved quote's time (compute.cjs runs the page's engine at it and writes it; else the newest quoteAt), not at the build's
 // clock: the own-history windows, the views and the engine's month moved with the day of the build. `builtAt` is that time,
@@ -73,7 +79,7 @@ import { cashPanel, PIPELINE } from './sector.js'
 import { tangiblePanel, priceToTangible } from './tangible.js'
 import { L_NOTE } from './young.js'
 import { views } from './views.js'
-import { rrgPanel } from './rrg.js'
+import { grade, capOf, quarterSeries, ttm, EST_NOTE } from './card.js'
 import { sectorsPanel, groupKey, ruleCode } from './sectors.js'
 import { izonesPanel } from './zones-index.js'
 import { contribPanel } from './contrib.js'
@@ -165,17 +171,19 @@ export function buildSnapshot(computed, now = asOfOf(computed), market = null) {
     const dy = dividendPanel(s, now), sig = signals(s, val, bb, pc, dy)
     const tg = s.market === 'us' ? tangiblePanel(s.tangFacts, q) : null, ptb = priceToTangible(tg), dl = s.delist ? dlOf(s.delist) : null
     const vw = dl ? null : views(s, peers, now), rk = ruleCode(s0, a.profile), gp = groupKey(s0, rk)
+    const ly = a.profile === 'L' ? { ...s.sector, ...a.young } : null, mc = capOf(q, ly), qs = quarterSeries(s.qall, s.quarters, ly) // rule L's figures: the page's `ly`
     stocks.push({ sym: s.sym, s: t, x, m: s.market, ...(gp ? { gp } : {}), fav: !!s.fav, n: q.description ?? '', sec: q.sector ?? '', cur: q.currency ?? (s.market === 'sa' ? 'SAR' : 'USD'), c: fin(q.close), ch: Number.isFinite(q.change) ? +q.change.toFixed(2) : null,
-      lg: /^[a-z0-9-]{1,80}$/.test(s.logo ?? '') ? s.logo : null, az: r4(a.az), u: a.used, nf: a.families.length, note: a.note ?? (far && !far.rank ? far.line : null), sus: !a.note && !!far && !far.rank, ...(fb.length ? { fb } : {}), ...(a.profile ? { pr: a.profile } : {}), p: Number.isFinite(q.net_income_ttm) ? q.net_income_ttm > 0 : null, b: bb.year ?? null, sg: applying(sig), sh: shCode(s.shariah), ...forward(q), ...(ptb != null ? { ptb } : {}), at: s.quoteAt ? day(s.quoteAt) : null, ...(a.profile === 'L' ? { note: a.az > 0 ? L_NOTE : a.note, sus: a.az > 0 } : {}), ...(dl ? { az: null, u: 0, nf: 0, note: dl.short, sus: false, sg: {}, dl } : {}), ...(s.moved ? { mv: mvOf(s.moved) } : {}) })
+      lg: /^[a-z0-9-]{1,80}$/.test(s.logo ?? '') ? s.logo : null, az: r4(a.az), u: a.used, nf: a.families.length, note: a.note ?? (far && !far.rank ? far.line : null), sus: !a.note && !!far && !far.rank, ...(fb.length ? { fb } : {}), ...(a.profile ? { pr: a.profile } : {}), p: Number.isFinite(q.net_income_ttm) ? q.net_income_ttm > 0 : null, b: bb.year ?? null, sg: applying(sig), sh: shCode(s.shariah), ...forward(q), ...(ptb != null ? { ptb } : {}), at: s.quoteAt ? day(s.quoteAt) : null, ...(a.profile === 'L' ? { note: a.az > 0 ? L_NOTE : a.note, sus: a.az > 0 } : {}), ...(dl ? { az: null, u: 0, nf: 0, note: dl.short, sus: false, sg: {}, dl } : {}), ...(s.moved ? { mv: mvOf(s.moved) } : {}), ...(mc ? { mc: Math.round(mc.v), ...(mc.src ? { mcs: mc.src } : {}) } : {}), ...(a.profile === 'L' && s.sector?.listed ? { ld: s.sector.listed } : {}) })
     ;(details[bucketOf(s.sym)] ??= {})[s.sym] = { models: a.models.map((m) => ({ k: m.k, name: m.name, fam: m.fam, v: r4(m.v), used: m.used, why: m.why })), fams: a.families.map((x) => ({ k: x.k, name: x.name, v: r4(x.v), n: x.n })), profile: s.fair?.profile ?? null, blend: r4(s.fair?.blend), ind: q.industry ?? '',
       src: statementsSource(s), val, bb, bp: programmePanel(s.bp, q), sig, shariah: s.shariah ?? null, pace: pc, ...(dy.steady ? { dy } : {}), ...(sig.debt.on === true ? { debt: debtPanel(s) } : {}), key: keyNumbers(s, tg), ...(tg ? { tg } : {}), years: s.years ?? [],
       ...(s.change ? { ch: { kind: s.change.kind, from: s.change.from, was: s.change.was ?? null, src: s.change.src ?? null, months: monthsSince(s.change.from, s.quoteAt ?? now), cut: changeSentence(s.change, q.description, s.quoteAt ?? now), note: changeNote(s.change) } } : s.checked ? { checked: s.checked } : {}),
       ...(s.ai ? { ct: contractsPanel(s, members, s.quoteAt ?? now) } : {}), ...(s.treasury ? { tr: treasuryPanel(s) } : {}), ...(PIPELINE.includes(a.profile) ? { sc: cashPanel(s) } : {}), ...(a.profile === 'L' ? { ly: { ...s.sector, ...a.young } } : {}), ...(vw ? { vw } : {}), ...(s.study ? { study: s.study } : {}), score: Number.isFinite(s.score) ? +s.score.toFixed(1) : null, earn: fin(q.earnings_release_next_date), ...(dl ? { dl } : {}) }
     const o = stocks.at(-1)
+    o.gr = o.az > 0 && o.c > 0 && !o.sus ? grade(o.c / o.az - 1) : null // K1, on the row as the list ranks it
+    if (qs) { const d = details[bucketOf(s.sym)][s.sym]; d.qs = qs; d.kf = { rev: ttm(qs.l, qs.r), eps: ttm(qs.l, qs.p) } }
     secRows.push({ m: o.m, gp: o.gp ?? null, d: o.az > 0 && o.c > 0 && !o.sus ? o.c / o.az - 1 : null, rk, tvs: q.sector ?? null, tvi: q.industry ?? null, kind: vw?.t?.kind ?? null, vv: vw?.t?.v > 0 })
   }
-  const rrg = market?.sectors ? rrgPanel(market.sectors) : null
-  const sectors = sectorsPanel(secRows, { rrg, pe: market?.sectorPe ?? null })
+  const sectors = sectorsPanel(secRows, { pe: market?.sectorPe ?? null })
   // the same two lines for the indexes, from 2000 where the series reaches that far
   const idx = market?.idx ? Object.fromEntries(Object.entries(market.idx).map(([k, x]) => { const ms = Object.keys(x.c).filter((m) => m >= '2000-01').sort(); return [k, { name: x.name, src: x.src, ...pace(ms, ms.map((m) => x.c[m]), market.cpi), c: ms.map((m) => r4(x.c[m])) }] })) : null
   // plan B7: the consumer prices from 2000 (the earliest start of any line), so the page can redraw both lines from a later month
@@ -186,7 +194,7 @@ export function buildSnapshot(computed, now = asOfOf(computed), market = null) {
   const funds = computed.funds ? { ...computed.funds, list: computed.funds.list.map(({ bad, top, ...head }) => head) } : null
   for (const f of computed.funds?.list ?? []) (details[bucketOf(`fund:${f.sym}`)] ??= {})[`fund:${f.sym}`] = { bad: f.bad, top: f.top }
   const gone = (computed.gone ?? []).map((r) => { const [x, t] = r.sym.split(':'); return { sym: r.sym, s: t, x, m: 'us', n: r.was ?? r.name ?? '', note: r.short, dl: dlOf(r) } })
-  return { v: 2, builtAt: new Date(now).toISOString(), stocks, details, ...(gone.length ? { gone } : {}), ...(funds ? { funds, shAt: computed.shariahBuilt ?? null } : {}), ...(cpi ? { cpi } : {}), ...(idx ? { idx, cpiSrc: market.cpiSrc, marketAt: market.fetched, race: race(market.ytd) } : {}), ...(computed.rhcompq && !rhPanel(computed.rhcompq.rows).none ? { breadth: rhPanel(computed.rhcompq.rows) } : market?.breadth ? { breadth: { ...breadthPanel(market.breadth), src: market.breadth.src, fetched: market.breadth.fetched } } : {}), ...(rrg ? { rrg } : {}), sectors, ...(market?.indexes ? { izones: izonesPanel(market.indexes) } : {}), ...(market?.spx && computed.usClose ? { contrib: contribPanel(market.spx, computed.stocks, computed.usClose) } : {}), ...(computed.pring ? { pring: { ...pringPanel(computed.pring.rows), err: computed.pring.meta?.d10err ?? null } } : {}) }
+  return { v: 2, builtAt: new Date(now).toISOString(), stocks, details, ...(gone.length ? { gone } : {}), ...(funds ? { funds, shAt: computed.shariahBuilt ?? null } : {}), ...(cpi ? { cpi } : {}), ...(idx ? { idx, cpiSrc: market.cpiSrc, marketAt: market.fetched, race: race(market.ytd) } : {}), ...(computed.rhcompq && !rhPanel(computed.rhcompq.rows).none ? { breadth: rhPanel(computed.rhcompq.rows) } : market?.breadth ? { breadth: { ...breadthPanel(market.breadth), src: market.breadth.src, fetched: market.breadth.fetched } } : {}), sectors, est: EST_NOTE, ...(market?.indexes ? { izones: izonesPanel(market.indexes) } : {}), ...(market?.spx && computed.usClose ? { contrib: contribPanel(market.spx, computed.stocks, computed.usClose) } : {}), ...(computed.pring ? { pring: { ...pringPanel(computed.pring.rows), err: computed.pring.meta?.d10err ?? null } } : {}) }
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -196,7 +204,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   for (const s of computed.stocks) { s.sector = sector[s.sym] ?? null; s.sic = sics[s.sym] ?? null } // sic: every US stock's SEC SIC, as sector.js read it (the Sectors page)
   const studies = JSON.parse(fs.readFileSync(new URL('./data/studies.json', import.meta.url), 'utf8'))
   for (const s of computed.stocks) if (studies[s.sym]) s.study = studies[s.sym]
-  const snap = buildSnapshot(computed, asOfOf(computed), { ...JSON.parse(fs.readFileSync(new URL('./data/market.json', import.meta.url), 'utf8')), ...(fs.existsSync(new URL('./data/breadth.json', import.meta.url)) ? { breadth: JSON.parse(fs.readFileSync(new URL('./data/breadth.json', import.meta.url), 'utf8')) } : {}), sectors: JSON.parse(fs.readFileSync(new URL('./data/sectors.json', import.meta.url), 'utf8')), ...(fs.existsSync(new URL('../../pages/sector-pe.json', import.meta.url)) ? { sectorPe: JSON.parse(fs.readFileSync(new URL('../../pages/sector-pe.json', import.meta.url), 'utf8')) } : {}), ...(fs.existsSync(new URL('./data/spx-members.json', import.meta.url)) ? { spx: JSON.parse(fs.readFileSync(new URL('./data/spx-members.json', import.meta.url), 'utf8')) } : {}), ...(fs.existsSync(new URL('./data/indexes.json', import.meta.url)) ? { indexes: JSON.parse(fs.readFileSync(new URL('./data/indexes.json', import.meta.url), 'utf8')) } : {}) })
+  const snap = buildSnapshot(computed, asOfOf(computed), { ...JSON.parse(fs.readFileSync(new URL('./data/market.json', import.meta.url), 'utf8')), ...(fs.existsSync(new URL('./data/breadth.json', import.meta.url)) ? { breadth: JSON.parse(fs.readFileSync(new URL('./data/breadth.json', import.meta.url), 'utf8')) } : {}), ...(() => { const f = ['./data/sector-pe.json', '../../pages/sector-pe.json'].map((x) => new URL(x, import.meta.url)).find((u) => fs.existsSync(u)); return f ? { sectorPe: JSON.parse(fs.readFileSync(f, 'utf8')) } : {} })(), ...(fs.existsSync(new URL('./data/spx-members.json', import.meta.url)) ? { spx: JSON.parse(fs.readFileSync(new URL('./data/spx-members.json', import.meta.url), 'utf8')) } : {}), ...(fs.existsSync(new URL('./data/indexes.json', import.meta.url)) ? { indexes: JSON.parse(fs.readFileSync(new URL('./data/indexes.json', import.meta.url), 'utf8')) } : {}) })
   const valued = snap.stocks.filter((o) => o.az > 0).length
   if (snap.stocks.length < 5 || !valued) { console.error(`only ${snap.stocks.length} stocks, ${valued} valued: the computation looks incomplete`); process.exit(1) }
   console.error(`${snap.stocks.length} stocks, ${valued} with an Aziz Value (${snap.stocks.filter((o) => o.sus).length} of them not ranked), ${snap.stocks.filter((o) => o.fav).length} favourites`)

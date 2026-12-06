@@ -333,10 +333,10 @@ export function cutStock(s) {
   const t0 = ch.from ? Date.UTC(+ch.from.slice(0, 4), +ch.from.slice(5, 7) - 1, 1) / 1000 : Infinity
   const keepY = (r) => fyEndOf(s, r.y) >= t0
   const px = s.px ? (() => { const i = s.px.t.map((t, k) => (t >= t0 ? k : -1)).filter((k) => k >= 0); return { t: i.map((k) => s.px.t[k]), c: i.map((k) => s.px.c[k]) } })() : s.px
-  const qi = (s.quarters?.labels ?? []).map((l, k) => { const [qq, yy] = l.split(' '); return Date.UTC(+yy, 3 * +qq.slice(1), 0) / 1000 >= t0 ? k : -1 }).filter((k) => k >= 0)
-  const quarters = s.quarters ? { ...s.quarters, labels: qi.map((k) => s.quarters.labels[k]), eps: qi.map((k) => s.quarters.eps[k]), rev: qi.map((k) => s.quarters.rev?.[k] ?? null) } : s.quarters
+  // the quarters ending on or after its change month (POST-HOC 2026-12-06: the SEC's full quarters `qall` the same way)
+  const cutQ = (h) => { if (!h) return h; const qi = (h.labels ?? []).map((l, k) => { const [qq, yy] = l.split(' '); return Date.UTC(+yy, 3 * +qq.slice(1), 0) / 1000 >= t0 ? k : -1 }).filter((k) => k >= 0); return { ...h, labels: qi.map((k) => h.labels[k]), eps: qi.map((k) => h.eps?.[k] ?? null), rev: qi.map((k) => h.rev?.[k] ?? null), ...(h.ends ? { ends: qi.map((k) => h.ends[k]) } : {}) } }
   if (ch.years) return { ...s, px } // rule a (and b1): only the months before the listing are not its own
-  return { ...s, px, hist: (s.hist ?? []).filter(keepY), years: (s.years ?? []).filter(keepY), quarters, deep: null }
+  return { ...s, px, hist: (s.hist ?? []).filter(keepY), years: (s.years ?? []).filter(keepY), quarters: cutQ(s.quarters), ...(s.qall ? { qall: cutQ(s.qall) } : {}), deep: null }
 }
 
 // ---- rule P: the page's contracts panel

@@ -277,6 +277,8 @@ can take weeks; with the paid add-on (500 calls a day) all of Part A fits in two
 - B10: the owner did not follow it; to explain in one line and ask whether to keep it.
 - B2: the owner did not like the rotation graph. Instead: extend the sector valuation cards (sector P/E history, now
   from 2011) back as far as the data honestly allows, ideally 2000, as a long benchmark.
+  DONE 2026-12-06: the graph removed; the history from May 2009/2010 (SEC fiscal 2008-2009), each card naming its start
+  and why (AZIZVALUE-SITE.md, last section). 2000 is out of reach: no structured statements before fiscal 2008.
 - C3: the owner is reviewing the site on his phone; his notes go into Sunday's edits.
 - B9 and the Saudi market: next week.
 - $ORCL CDS: dropped (the owner's chart is Bloomberg's, which we cannot read).
@@ -353,5 +355,8 @@ can take weeks; with the paid add-on (500 calls a day) all of Part A fits in two
   2. A "Market cap" list: every company ranked by market value, logo, ticker, name and value in $T/$B, with a
      "view more" button; private companies the site already values ($SPCX, $ANT) shown and marked as such.
   3. More stocks and funds for his list (names in the private DB, meta/sunday-1206).
+  1 and 2 DONE 2026-12-06 (AZIZVALUE-SITE.md, last section): the card, the letter (rule K1), the tabs with data, the
+  quarterly chart WITHOUT estimates (TradingView refused them that day), and the Market cap list ($SPCX and $ANT are
+  listed since Jun and Nov 2026 in the site's own data, so marked as recent listings, not private).
 - Sunday order (the owner, 2026-12-05): start at 04:01 Riyadh and do not stop; Opus does the work, then the owner
   switches to Fable for a full review of the site.

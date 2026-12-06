@@ -378,14 +378,8 @@ threshold or reason is written a second time in `scripts/site/` or in the templa
    close, then this year's FINISHED days; a bar still forming is never saved (a day counts once 22:00 UTC has passed).
    A refused call: stop, the page keeps the last saved gold. The FRED run (`node scripts/site/market.js`) keeps
    `ytd.gold` as it is.
-2d. Sector funds, WEEKLY ON SATURDAYS (plan A5/B2, 2026-12-01): 12 TradingView calls, one per fund, in this order: XLB
-   XLC XLE XLF XLI XLK XLP XLRE XLU XLV XLY SPY. Each: `mcp-tv-get-ohlcv` symbol `AMEX:<fund>`, interval `1W`, `date_from`
-   about 10 weeks back (the first fill was 3 years), format `columns`; save each answer verbatim as
-   <scratchpad>/sectors/<fund>.json. Then `node scripts/site/rrg.js ingest <scratchpad>/sectors/*.json`: it keeps only
-   finished weeks (the Friday's close passed), merges them into `scripts/site/data/sectors.json` (public, committed) and
-   says whether all 12 end in the same week. At the first refusal stop; the funds not fetched keep their saved weeks and
-   are completed the next day (the graph uses only weeks all 12 hold). `node scripts/site/rrg.js` prints this week's
-   reading. Then snapshot, seal, push.
+2d. (REMOVED 2026-12-06 with the sector rotation graph: the owner did not like it. No sector-fund calls any more; the
+   rotation code, `scripts/site/rrg.js`, and its data, `scripts/site/data/sectors.json`, are deleted.)
 2e. FRED, at every update (no TradingView): `node scripts/site/market.js` (consumer prices, index month-ends, this year's
    daily closes; writes the committed `scripts/site/data/market.json`; keeps `ytd.gold`). It is part of the update, not
    only of the Market page's history: on 2 Dec 02:00 the committed file still held November's index closes of mid-month.
@@ -807,6 +801,9 @@ says so beside the switch). The choice is the viewer's own, in localStorage (`az
 
 ## Gold and the sector rotation graph on the Market page (2026-12-01, plan A4, A5, B2)
 
+The rotation graph (B2) was REMOVED on 2026-12-06 (the owner did not like it): the page, the snapshot's `rrg`, rrg.js, sectors.json,
+its tests and the sector cards' rotation line. Gold stays.
+
 - Gold (A4): `ytd.gold` in `scripts/site/data/market.json`, from TradingView TVC:GOLD daily closes (`market.js --gold`,
   step 2c). "This year so far" draws it with the S&P 500, the Nasdaq-100 and Bitcoin, in grey unless it moved most (the
   focus is the series that moved most); four tiles; its source in the source line. First fill: the TVC:GOLD answer
@@ -975,3 +972,39 @@ export, a fresh SEC cache, no TradingView call, nothing written to the database,
 - Rule H f (`change.js`): a rename read by hand as a change of business, its month from the SEC former names; $RIOT from
   2017-10 (hand entry in `change/hand.json`; row saved to `azchange/rows` version 3). `change.js ... only=T1,T2` redoes
   only those stocks and keeps the other rows.
+
+## The stock card, the Market cap list and the longer sector P/E history (2026-12-06, the owner's notes of 2026-12-05)
+
+POST-HOC: built after the site's results existed. Rules K1-K6 in `scripts/site/card.js` and Y1-Y4 in `scripts/lib/sec-years.js`,
+written before their first run on the list; tests `test/site-card.test.js`; browser checks in `test/pages/azizvalue-check.cjs`.
+- The card at the top of every stock's page (`#hubPanel`): logo, ticker, name and exchange; its RANK BY MARKET VALUE among
+  the stocks of its market that have one (K5); price and the day's change; the letter box; six key figures (market value,
+  P/E, forward P/E, P/S, sales and EPS of the latest four quarters in a row with their growth on the four before, K4);
+  tabs only for what the site holds: Earnings (the quarterly chart), Info, Risk (beta, debt to equity, 52-week range,
+  cash runway), Analysts (the sector analysts' view of views.js and TradingView's saved 1-year target). No News tab: the
+  site keeps no news source, and the card says so. No after-hours price: none is saved.
+- The letter (K1): price against the ranked Aziz Value, d = price / Aziz Value - 1: A <= -30%, B -30% to -10%, C within
+  10%, D +10% to +30%, F >= +30%; none without a ranked Aziz Value (the card gives the stock's note). A valuation
+  reading, not a forecast (the page says why). First reading (prices of 2 Dec): A 283, B 172, C 120, D 106, F 147, none 147.
+- The quarterly chart: revenue or EPS, 4Y / 10Y / Max (10Y over 16 quarters, Max over 40), bars placed by calendar
+  quarter so a quarter the filings leave out is an empty slot; the latest quarter in the accent, the same quarter a year
+  earlier dark grey as the benchmark; the claim is the latest quarter against a year earlier; three tiles. Actuals: every
+  SEC quarter (compute.cjs now attaches `s.qall` from shadow.js applyStatements, cut by rule H like the rest), else
+  TradingView's saved quarters, else rule L's quarterly sales from its own filings (each named). ESTIMATES: none. On
+  6 Dec 2026 TradingView's connection refused every quarterly estimate column (2 calls: "cannot be offered"), so there
+  is no "hide estimates" switch and no shaded future quarters; the chart says so (card.js EST_NOTE, the snapshot's `est`).
+- The Market cap list (`#caps`, a tab): every company by market value, 25 at a time with "View more", logo, rank,
+  ticker, name, value ($T/$B), US and Saudi. Market value (K2): TradingView's; else, for rule L, price times the shares
+  its filing states. Saudi: TradingView's saved Saudi quotes carry no market value (271 of 271), so the Saudi list says
+  so. $SPCX and $ANT are NOT private in the site's data: both listed on NASDAQ (12 Jun and 19 Nov 2026, their 424B4s);
+  they are marked "Recently listed: private until it listed on ...", with the source of their value ($SPCX TradingView's,
+  $ANT price × 13.37B shares from its prospectus and 8-K).
+- The sector P/E history (the Sectors page) now reads `scripts/site/data/sector-pe.json` (public: aggregates and the same
+  `top` names as pages/sector-pe.json), built by `node scripts/sector-pe.js --sec <scratchpad>/secstmt/out-6 --out
+  scripts/site/data/sector-pe.json` (seconds; no network). The SEC's fiscal years before 2010 are put before
+  TradingView's for a stock whose first TradingView year is 2010 and whose SEC 2010 EPS matches within 5% (Y2; 197 of
+  818 stocks; of the 575 with TradingView from 2010, 327 have an SEC file, 262 hold 2010, 209 match). From May 2011 the
+  series is the stocks page's exactly (checked: 8,742 group-months, 0 differences). Starts: one group May 2009 (fiscal
+  2008), most May 2010 (fiscal 2009), the rest May 2011 or later; each card and P/E bar names its start and the reason.
+  Not 2000: no structured statements reach before fiscal 2008 (the SEC's XBRL) or 2010 (TradingView's saves). pages/
+  sector-pe.json and the stocks page are unchanged. Re-run it when out-N changes.

@@ -48,20 +48,17 @@ const ROWS = [
   row('FIN', 0.3, { rk: 'F', tvs: 'Finance', kind: 'bank' }),
   row(null, -0.9), { m: 'sa', gp: null, d: -0.2 }, { m: 'sa', gp: null, d: null },
 ]
-const RRG = { week: '2026-11-23', funds: [{ k: 'XLK', q: 'lagging', weeks: 7 }, { k: 'XLF', q: 'leading', weeks: 4 }] }
 
-test('the panel: counts, the middle stock from 5 ranked up, funds, rules, the view and the titles', () => {
+test('the panel: counts, the middle stock from 5 ranked up, rules, the view and the titles', () => {
   assert.equal(MIN, 5)
-  const p = sectorsPanel(ROWS, { rrg: RRG, pe: PE })
+  const p = sectorsPanel(ROWS, { pe: PE })
   assert.deepEqual(p.groups.map((g) => g.k), ['SW', 'SEMI', 'FIN', 'PIPE']) // the backtest's order, empty groups left out
   const [sw, semi, fin, pipe] = p.groups
   assert.deepEqual([sw.n, sw.ranked, sw.below, sw.above, sw.med], [6, 6, 5, 1, -0.25]) // median of -0.5 … 0.2: (-0.3 - 0.2) / 2
   assert.deepEqual([semi.n, semi.ranked, semi.med], [2, 2, null]); assert.match(semi.medWhy, /^Only 2 of its stocks have a ranked Aziz Value, under the 5/)
   assert.equal(pipe.med, null); assert.match(pipe.medWhy, /no Aziz Value by rule/)
   assert.deepEqual(pipe.rules, [['B', 1], ['D', 1]])
-  assert.deepEqual(sw.funds, [{ k: 'XLK', name: 'Technology', q: 'lagging', weeks: 7 }])
-  assert.deepEqual(fin.funds.map((f) => [f.k, f.q]), [['XLF', 'leading'], ['XLRE', null]]) // XLRE not in the graph: no quadrant
-  assert.deepEqual(pipe.funds, [])
+  assert.equal(sw.funds, undefined) // POST-HOC 2026-12-06: the rotation graph's funds are gone with the graph
   assert.equal(semi.pe.key, 'Semiconductors'); assert.equal(fin.pe.key, 'Finance'); assert.equal(sw.pe.none, 'Its TradingView sector, Technology Services (6 of its 6 stocks), has no P/E series on the stocks page')
   assert.deepEqual(sw.view.kinds, [['P/E and EV/EBITDA; DCF for one without earnings', 6]]); assert.equal(sw.view.valued, 6)
   assert.match(sw.view.test, /^In the 2010–2025 test this method landed closer to the price a year later than Aziz Value in software and IT services/)

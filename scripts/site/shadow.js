@@ -248,9 +248,9 @@ export function overlayQuote(q, o) {
 }
 
 /** Puts the SEC statements of <dir>/stocks into the export `store` (compute.cjs); returns { syms, ttm: { sym: o },
- *  info: { sym: secInfo } }. */
+ *  info: { sym: secInfo }, qall: { sym: { labels, ends, rev, eps } } (every quarter, for the stock card) }. */
 export function applyStatements(store, dir) {
-  const syms = [], ttm = {}, info = {}
+  const syms = [], ttm = {}, info = {}, qall = {}
   for (const f of fs.readdirSync(path.join(dir, 'stocks')).filter((x) => x.endsWith('.json'))) {
     const sec = JSON.parse(fs.readFileSync(path.join(dir, 'stocks', f), 'utf8')), sym = sec.sym
     if (!sym || !sec.fin || !sec.fq) continue
@@ -258,7 +258,9 @@ export function applyStatements(store, dir) {
     store[`q/${sym}`] = q; store[`cache/${sym}`] = cache
     ttm[sym] = isHalf(sec) ? halfTtm(sec, debtFree(sec)) : secTtm(sec.fq, debtFree(sec))
     info[sym] = secInfo(sec)
+    // POST-HOC 2026-12-06 (the stock card's quarterly chart, card.js K3): every SEC quarter, not only the saved window
+    if (!isHalf(sec)) { const h = shape(sec.fq, sec.fq.labels.map((_, i) => i), debtFree(sec)); qall[sym] = { labels: h.labels, ends: sec.fq.ends, rev: h.series.revenue.map(val), eps: h.series.eps.map(val) } }
     syms.push(sym)
   }
-  return { syms, ttm, info }
+  return { syms, ttm, info, qall }
 }

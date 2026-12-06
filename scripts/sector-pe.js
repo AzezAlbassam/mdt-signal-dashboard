@@ -9,8 +9,15 @@
 import fs from 'node:fs'
 import { stateAt, addMonths, lastUsableFiscalYear, liveShift } from '../engine/fairvalue.js'
 import { loadUniverse } from './lib/universe.js'
+import { secYears, startOf, CUT } from './lib/sec-years.js'
 
-const FIRST = '2011-05'
+// POST-HOC 2026-12-06 (plan B2, the owner): `--sec <SEC out dir> --out <file>` builds the long series for the site
+// (scripts/site/data/sector-pe.json): the SEC's fiscal years before 2010 put before TradingView's (scripts/lib/sec-years.js,
+// rules Y1-Y4), months from the first one any group has a P/E, and each group's start month with its reason (`from`,
+// `why`). Without the flags the output is the stocks page's file exactly as before.
+const argv = process.argv.slice(2), opt = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null }
+const SEC = opt('--sec'), OUT = opt('--out') ?? 'pages/sector-pe.json'
+const FIRST = SEC ? '2005-12' : '2011-05'
 const LAST = '2026-10'
 const MIN_PROFITABLE = 5
 const MIN_INDUSTRY = 8
@@ -29,7 +36,10 @@ for (const dir of ['data/fv', 'data/fv8']) {
     if (seen.has(s.sym) || seen.has(key)) continue
     seen.add(s.sym)
     seen.add(key)
-    stocks.push({ ...s, industry: industries[s.sym]?.industry ?? null, shift: liveShift(s.funds, LAST) })
+    const secFile = SEC && `${SEC}/stocks/${s.sym.replace(':', '_')}.json`
+    const add = secFile && fs.existsSync(secFile) ? secYears(JSON.parse(fs.readFileSync(secFile, 'utf8')), s.funds) : []
+    if (add.length) s.funds = [...add, ...s.funds]
+    stocks.push({ ...s, secAdded: add.length, industry: industries[s.sym]?.industry ?? null, shift: liveShift(s.funds, LAST) })
   }
 }
 
@@ -53,6 +63,11 @@ function series(members) {
   return pe
 }
 
+// the companies with a price and a profitable fiscal year on record in month m (the count series() needs 5 of)
+const profitable = (members, m) => members.filter((s) => { const c = s.closes.get(m), st = c > 0 && stateAt(s.funds, m, lastUsableFiscalYear(m) + s.shift), ni = st && s.funds.find((f) => f.year === st.fiscalYear)?.ni; return st?.eps > 0 && ni > 0 }).length
+// the first month any fiscal year is usable at all: May after the earliest fiscal year held
+const EARLIEST = (() => { const y = Math.min(...stocks.map((s) => s.funds[0]?.year ?? Infinity)); return `${y + 1}-05` })()
+
 const pctile = (a, p) => {
   const s = [...a].sort((x, y) => x - y)
   return s[Math.min(s.length - 1, Math.floor(p * s.length))]
@@ -63,8 +78,9 @@ function group(kind, key, members) {
   const hist = pe.filter((x) => x != null)
   const now = pe.at(-1)
   if (hist.length < 36 || now == null) return null
+  const st = SEC ? startOf(pe, months, EARLIEST, (() => { const i = pe.findIndex((x) => x != null); return i > 0 ? profitable(members, months[i - 1]) : 0 })(), MIN_PROFITABLE) : null
   return {
-    kind, key, n: members.length,
+    kind, key, n: members.length, ...(st ?? {}),
     top: [...members].sort((a, b) => (b.closes.get(LAST) ?? 0) * (b.funds.at(-1).shares ?? 0) - (a.closes.get(LAST) ?? 0) * (a.funds.at(-1).shares ?? 0)).slice(0, 5).map((s) => s.sym),
     pe,
     p10: pctile(hist, 0.1), p50: pctile(hist, 0.5), p90: pctile(hist, 0.9),
@@ -81,9 +97,14 @@ const by = (field) => {
 const groups = []
 for (const [key, members] of by('sector')) groups.push(group('sector', key, members))
 for (const [key, members] of by('industry')) if (members.length >= MIN_INDUSTRY) groups.push(group('industry', key, members))
-const kept = groups.filter(Boolean)
-fs.writeFileSync('pages/sector-pe.json', JSON.stringify({ asOf: LAST, first: FIRST, stocks: stocks.length, months, groups: kept }))
+let kept = groups.filter(Boolean), first = FIRST, out = months
+if (SEC) { // months from the first one any group has a P/E
+  const i0 = Math.min(...kept.map((g) => g.pe.findIndex((x) => x != null)))
+  out = months.slice(i0); first = out[0]; kept = kept.map((g) => ({ ...g, pe: g.pe.slice(i0) }))
+  console.log(`SEC years before ${CUT} added for ${stocks.filter((s) => s.secAdded).length} of ${stocks.length} stocks; first usable month ${EARLIEST}; series from ${first}`)
+}
+fs.writeFileSync(OUT, JSON.stringify({ asOf: LAST, first, stocks: stocks.length, months: out, groups: kept, ...(SEC ? { sec: { cut: CUT, added: stocks.filter((s) => s.secAdded).length } } : {}) }))
 console.log(`stocks ${stocks.length}; sectors ${kept.filter((g) => g.kind === 'sector').length}, industries ${kept.filter((g) => g.kind === 'industry').length}`)
 for (const g of kept.filter((x) => x.kind === 'sector').sort((a, b) => a.rank - b.rank)) {
-  console.log(`${g.key.padEnd(24)} n ${String(g.n).padStart(3)}  now ${String(g.pe.at(-1)).padStart(6)}  p10 ${g.p10}  p50 ${g.p50}  p90 ${g.p90}  rank ${(100 * g.rank).toFixed(0)}%`)
+  console.log(`${g.key.padEnd(24)}${g.from ? ` from ${g.from}` : ''} n ${String(g.n).padStart(3)}  now ${String(g.pe.at(-1)).padStart(6)}  p10 ${g.p10}  p50 ${g.p50}  p90 ${g.p90}  rank ${(100 * g.rank).toFixed(0)}%`)
 }
