@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { secInputs, factsAsOf } from '../../engine/sec-facts.js';
+import { secInputs, factsAsOf, withReads } from '../../engine/sec-facts.js';
 import { quarterOn } from '../../engine/funds.js';
 import { foreignInputs, fxRates, archiveCache } from '../sec/foreign-shariah.js';
 
@@ -128,12 +128,24 @@ function orForeign(us, cik, sub, cf, fctx) {
 // Plan N4 (fund history, 2026-12-06): one company's inputs as they stood on a past date, from its companyfacts and
 // submissions already fetched: only facts filed by then, a quarter ending within 200 days of it, a withdrawal notice
 // (8-K item 4.02) filed by then and after the quarter's report. No foreign 6-K path (the history reads SEC's data only).
-export function inputsAt(cik, cf, sub, asOf, avgYield) {
+// Plan N3 (POST-HOC 2026-12-07): the figures read by hand from filings, by CIK (data/shariah/filing-reads.json)
+let READS = null;
+export const savedReads = () => (READS ??= existsSync('data/shariah/filing-reads.json') ? JSON.parse(readFileSync('data/shariah/filing-reads.json', 'utf8')).reads : {});
+
+// the reads a newer quarter has left behind (re-read them: progress/SHARIAH-PLAN.md N3); a company no longer loaded is not named
+export function staleReads(stocks, reads = savedReads()) {
+  const byCik = Object.fromEntries(Object.values(stocks).filter((r) => r?.cik).map((r) => [r.cik, r]));
+  return Object.entries(reads).filter(([cik]) => byCik[cik]).filter(([cik, x]) => byCik[cik].period?.end !== x.end)
+    .map(([cik, x]) => `${x.t} (read for ${x.end}, now ${byCik[cik].period?.end ?? 'no quarter'})`);
+}
+
+export function inputsAt(cik, cf, sub, asOf, avgYield, reads = savedReads()) {
   if (!cf) return { cik, error: 'no XBRL facts', sic: sub?.sic ?? null };
   const past = factsAsOf(cf, asOf), minEnd = new Date(Date.parse(asOf) - 200 * 864e5).toISOString().slice(0, 10);
-  const probe = secInputs(past, { yieldPct: 0, minEnd });
+  const read = reads?.[cik], revenueRead = read?.revenue?.filed <= asOf ? read.revenue : null;
+  const probe = secInputs(past, { yieldPct: 0, minEnd, revenueRead });
   const y = probe.period ? avgYield(probe.period.start, probe.period.end) : null;
-  const r = probe.period ? secInputs(past, { yieldPct: y, minEnd, sic: sub?.sic, zeroCoupon: zeroCouponOf(cik) }) : probe;
+  const r = withReads(probe.period ? secInputs(past, { yieldPct: y, minEnd, sic: sub?.sic, zeroCoupon: zeroCouponOf(cik), revenueRead }) : probe, read);
   const rec = sub?.filings?.recent ?? {};
   const nonReliance = r.period ? (rec.form ?? []).map((f, i) => ({ f, d: rec.filingDate[i], items: rec.items?.[i] ?? '' }))
     .find((x) => x.f === '8-K' && /(^|,)\s*4\.02\b/.test(x.items) && x.d > r.period.filed && x.d <= asOf)?.d ?? null : null;
@@ -170,17 +182,18 @@ export function revenueFree(cik, sub, get, minEnd) {
 
 // One company's inputs (or {error}). SEC_CACHE: a folder of companyfacts saved earlier the same day (<cik>.json).
 // fctx (foreignContext): try the foreign path when companyfacts gives no quarter (2026-12-01).
-export function inputsFor(cik, get, avgYield, fctx = null) {
+export function inputsFor(cik, get, avgYield, fctx = null, reads = savedReads()) {
   const cached = process.env.SEC_CACHE && existsSync(`${process.env.SEC_CACHE}/${cik}.json`);
   const cf = cached ? JSON.parse(readFileSync(`${process.env.SEC_CACHE}/${cik}.json`)) : get(`https://data.sec.gov/api/xbrl/companyfacts/CIK${cik}.json`);
   const sub = get(`https://data.sec.gov/submissions/CIK${cik}.json`);
   if (!cf) return orForeign({ cik, error: 'no XBRL facts', sic: sub?.sic ?? null }, cik, sub, cf, fctx);
   const minEnd = new Date(Date.now() - 200 * 864e5).toISOString().slice(0, 10);
-  let probe = secInputs(cf, { yieldPct: 0, minEnd });
+  const read = reads?.[cik], revenueRead = read?.revenue ?? null;
+  let probe = secInputs(cf, { yieldPct: 0, minEnd, revenueRead });
   const noRevenue = probe.period ? null : revenueFree(cik, sub, get, minEnd);
   if (noRevenue) probe = secInputs(cf, { yieldPct: 0, minEnd, noRevenue });
   const y = probe.period ? avgYield(probe.period.start, probe.period.end) : null;
-  const r = probe.period ? secInputs(cf, { yieldPct: y, minEnd, sic: sub?.sic, zeroCoupon: zeroCouponOf(cik), noRevenue }) : probe;
+  const r = withReads(probe.period ? secInputs(cf, { yieldPct: y, minEnd, sic: sub?.sic, zeroCoupon: zeroCouponOf(cik), noRevenue, revenueRead }) : probe, read);
   // T4 freshness: is there a 10-Q/10-K newer than the period we used?
   const rec = sub?.filings?.recent ?? {};
   const latest = (rec.form ?? []).map((f, i) => ({ f, d: rec.filingDate[i], p: rec.reportDate[i] })).find((x) => /^10-[QK]/.test(x.f));
@@ -201,12 +214,12 @@ export function inputsFor(cik, get, avgYield, fctx = null) {
 export const fqTickers = () => readdirSync('data/fq').map((f) => f.replace('.json', '')).filter((s) => !s.startsWith('TADAWUL_')).map((s) => s.split('_').slice(1).join('_'));
 
 // SEC inputs for each ticker, {error: 'no CIK'} when SEC lists no company under it
-export function loadTickers(tickers, get) {
+export function loadTickers(tickers, get, reads = savedReads()) {
   const cikOf = Object.fromEntries(companies(get).map((c) => [c.ticker, c.cik]));
   const avgYield = yieldAverager(get), stocks = {}, fctx = foreignContext(get, avgYield);
   for (const t of tickers) {
     const cik = cikOf[t] ?? cikOf[t.replace('.', '-')];
-    stocks[t] = cik ? inputsFor(cik, get, avgYield, fctx) : { error: 'no CIK' };
+    stocks[t] = cik ? inputsFor(cik, get, avgYield, fctx, reads) : { error: 'no CIK' };
     process.stderr.write('.');
   }
   return stocks;
@@ -218,7 +231,7 @@ export function loadTickers(tickers, get) {
 // where a split may fall after the last bar: the share count would be on another basis. The same for the inputs built
 // into the page (build-stocks-page.js) and for those kept in its database (sec-extra.js).
 // (fx: a foreign filer's currency and the rates its figures were converted at, which the page names)
-export const KEEP = ['cik', 'sic', 'sicDescription', 'revenueTag', 'period', 'revenue', 'illicit', 'illicitHigh', 'illicitOpen', 'illicitPublished', 'illicitTag', 'illicitEstimated', 'estimate', 'illicitFloor', 'illicitFloorTag', 'debt', 'debtHigh', 'debtPartial', 'debtParts', 'debtUpperBound', 'bookEquity', 'shares', 'sharesMV', 'yieldPct', 'newerFiling', 'nonReliance', 'error', 'stale', 'fx', 'foreignError'];
+export const KEEP = ['cik', 'sic', 'sicDescription', 'revenueTag', 'period', 'revenue', 'illicit', 'illicitHigh', 'illicitOpen', 'illicitPublished', 'illicitTag', 'illicitEstimated', 'estimate', 'illicitFloor', 'illicitFloorTag', 'illicitRead', 'debtRead', 'revenueRead', 'debt', 'debtHigh', 'debtPartial', 'debtParts', 'debtUpperBound', 'bookEquity', 'shares', 'sharesMV', 'yieldPct', 'newerFiling', 'nonReliance', 'error', 'stale', 'fx', 'foreignError'];
 const savedQuarterPrices = () => (existsSync('data/shariah/quarter-prices.json') ? JSON.parse(readFileSync('data/shariah/quarter-prices.json', 'utf8')).prices : {});
 export function pageInputs(all, qp = savedQuarterPrices()) {
   const stocks = Object.fromEntries(Object.entries(all).map(([t, r]) => [t, Object.fromEntries(KEEP.filter((k) => r[k] != null).map((k) => [k, r[k]]))]));
@@ -267,6 +280,12 @@ export function secxDocs(stocks, avg, at) {
   const docs = Array.from({ length: SECX_DOCS }, () => ({ at, rows: {} }));
   for (const [t, r] of Object.entries(stocks)) docs[bucket(t)].rows[t.replace(/[^A-Za-z0-9_-]/g, '_')] = { t, in: r, ...(avg[t] ? { avg: avg[t] } : {}) };
   return docs;
+}
+// plan N3 (POST-HOC 2026-12-07): the hand reads of companies only on the private list are kept in the database document
+// secx/rules ({companies, reads}, written by hand like secx/bN, never in a file of this repository); a public read wins
+export function secxReads(dir, pub = savedReads()) {
+  const f = `${dir}/secx/rules.json`;
+  return { ...(existsSync(f) ? docOf(f).reads ?? {} : {}), ...pub };
 }
 // last week's inputs from the export (<dir>/secx/*.json), for the stop on stocks newly without SEC numbers
 export function prevSecx(dir) {

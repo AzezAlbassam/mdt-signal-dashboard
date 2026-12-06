@@ -60,6 +60,13 @@ the industry table): rules change only with the owner, tests first (progress/SHA
    that data/fq does not hold (184 on 2026-11-30, more when he adds stocks). It stops with exit 1, writing nothing, like
    step 3 (more than 5 stocks newly without SEC numbers: report its list) and when the export holds no list. Its files
    X/secx/b0.json … b7.json name his stocks: they stay in the scratchpad, never in the repository.
+   The export's X/secx/rules.json (plan N1/N3) holds the activity rulings and hand reads of companies only on his list;
+   sec-extra.js applies its reads and the page reads its rulings. It is written by hand (never by step 8) and never copied
+   into the repository.
+3c. Hand reads (plan N3): steps 3 and 3b print "hand reads left behind by a newer quarter" when a company's figures read
+   from its filing were for an older quarter. Re-read those companies' new filings the same way (two independent readers,
+   only figures both read the same kept: progress/SHARIAH-PLAN.md N3) into data/shariah/filing-reads.json (public
+   companies) or X/secx/rules.json `reads` (his list only, then written back to secx/rules), and run step 3 or 3b again.
 4. Funds: fetch the latest holdings, then screen them (the fund loader fetches the held companies that are not on the
    dashboard; it takes up to an hour, run it in the background):
    `printf "User-Agent: %s\n" "$SEC_USER_AGENT" | curl -s -f -o <scratchpad>/mf.json -H @- https://www.sec.gov/files/company_tickers_mf.json` (the contact on stdin, never on the command line)
@@ -72,6 +79,10 @@ the industry table): rules change only with the owner, tests first (progress/SHA
    up, too few funds, or a fund that had holdings last week and has none now, and before anything is written on more than
    5 held companies newly without SEC numbers).
    Keep its last lines (each fund's state) and compare them with the previous data/shariah/funds.json from git.
+4c. Each fund's past verdicts (plan N4): `NPORT_LAST=8 python3 -I scripts/shariah/nport.py <scratchpad>/mf.json <the same funds>
+   > <scratchpad>/nport-history.jsonl` (exit 0, as step 4), then `SEC_ARCHIVE_CACHE=A node scripts/shariah/fund-history.js
+   <scratchpad>/nport-history.jsonl` in the background (it reads about 1,600 companies' facts; it must exit 0 and write
+   data/shariah/fund-history.json). Each fund's newest row must be the card's own verdict in funds.json.
 4b. Holdings the report-price band could not decide, or passed near the 30% debt line (data/shariah/band-needed.json,
    written by the loader, most important first), get the quarter-average close that Al Rajhi's rule uses, in this order, starting from an empty `<scratchpad>/qp` (`rm -rf <scratchpad>/qp && mkdir -p
    <scratchpad>/qp`: last week's averages are already kept in quarter-prices.json):
@@ -99,7 +110,7 @@ the industry table): rules change only with the owner, tests first (progress/SHA
    "SHARIAH" line must say ok and LOGS must be []. Then once more with `TVDOWN=1` (TradingView refusing the daily bars:
    the verdict must still show from the averages the page carries). Any failure: do not commit, do not publish; report it.
 7. Commit data/shariah/sec-inputs.json, nport-latest.jsonl, funds.json, fund-companies.json, band-needed.json,
-   quarter-prices.json and pages/stocks.html (the page carries the data's dates, so it always changes, and next week's
+   quarter-prices.json, fund-history.json, filing-reads.json (when step 3c changed it) and pages/stocks.html (the page carries the data's dates, so it always changes, and next week's
    step 1 needs a clean tree) as "Weekly SEC refresh D" with the session's trailers, then `git push -q -u origin $B`
    without merging first: git refuses the push when the branch moved during the run, and merging now would publish a
    page step 6 never built or tested. Right after the commit, note `PRE=$(git rev-parse HEAD~1)` (the commit before

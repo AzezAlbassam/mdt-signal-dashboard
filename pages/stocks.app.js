@@ -1434,13 +1434,18 @@
   // 7b. Shariah screen and purification, Al Rajhi Capital's method (engine/shariah.js, progress/SHARIAH-PLAN.md).
   // SEC filings give debt, revenue, interest income and shares; the quarter's average price comes from TradingView
   // daily bars when the panel opens. The result is saved in sh/<sym> so the row chip and the change log keep it.
-  const SH_CLS = { 'حلال (نقي)': 'hi', 'مختلط جائز': 'hi', 'غير جائز': 'lo', 'ما ينحكم': 'dim' }
+  const SH_CLS = { 'حلال (نقي)': 'hi', 'مختلط جائز': 'hi', 'متوافق (قائمة الراجحي)': 'hi', 'غير جائز': 'lo', 'ما ينحكم': 'dim' }
+  // Saudi stocks (plan N2): Al Rajhi Capital's own list. It gives no purification ratio and no reason for a non-compliant one.
+  const saQuarter = (p) => { const m = /^Q([1-4]) (\d{4})$/.exec(p ?? ''); return m ? `الربع ${['الأول', 'الثاني', 'الثالث', 'الرابع'][m[1] - 1]} ${m[2]}` : (p ?? '') }
+  const saOf = (sym) => (sym.startsWith('TADAWUL:') && SHARIAH?.saudi ? SHARIAH.saudi.ok[sym.split(':')[1]] ?? null : null)
   const shIn = (sym) => (sym.startsWith('TADAWUL:') ? null : SHARIAH?.stocks?.[sym.split(':')[1]] ?? null)
   // 2026-11-30: the US stocks of the list that data/fq does not hold have their SEC inputs (and saved-bar average) in the
   // documents secx/bN (scripts/shariah/sec-extra.js, weekly): the list is private, so they are not built into this page.
   // They join SHARIAH and are used exactly as the built-in ones; a built-in entry wins.
   function addSecx(sh, docs) {
     for (const d of docs) for (const x of Object.values(d?.rows ?? {})) if (x?.t && x.in && !Object.hasOwn(sh.stocks, x.t)) { sh.stocks[x.t] = x.in; if (x.avg) (sh.avg ??= {})[x.t] = x.avg }
+    // plan N1 (POST-HOC 2026-12-07): the activity rulings of companies only on the private list (document secx/rules)
+    for (const d of docs) for (const [cik, v] of Object.entries(d?.companies ?? {})) if (sh.sic) (sh.sic.companies ??= {})[cik] ??= v
   }
   async function loadSecx() {
     if (!db || !SHARIAH) return
@@ -1451,6 +1456,10 @@
   // bars and the old count on different bases (audit round 2: a 1:10 reverse split passed at 5% instead of failing).
   // Its callers pass the market value TradingView saved (q.tv), not the one freshQuote put at the close (2026-12-01).
   const shareMismatch = (close, shares, cap) => (close > 0 && shares > 0 && cap > 0 ? close * shares / cap > 1.5 || close * shares / cap < 1 / 1.5 : false)
+  // plan N3 (POST-HOC 2026-12-07): the count well below the market's (other share classes or units, or a split after the
+  // filing, whose bars are adjusted and count is not): the market value on it can only be too low, so the debt ratio on it
+  // is an upper bound that proves a pass, never a fail
+  const fewShares = (close, shares, cap) => (close > 0 && shares > 0 && cap > 0 ? close * shares / cap < 1 / 1.5 : false)
   // a quarter average needs bars from the quarter's start to its end, give or take a long weekend
   const fullQuarter = (t, start, end) => t.length > 0 && t[0] - Date.parse(start) / 1000 <= 5 * 86400 && Date.parse(end) / 1000 - t[t.length - 1] <= 5 * 86400
   function shCompute(sym, avgClose) {
@@ -1458,6 +1467,10 @@
     if (!r?.period) return null
     const mvShares = r.sharesMV ?? r.shares // the smaller share count: a later split or issue can only lower it (G6.4)
     const q = state.quotes[sym], split = shareMismatch(q?.close, mvShares, (q?.tv ?? q)?.market_cap_basic)
+    if (split && fewShares(q?.close, mvShares, (q?.tv ?? q)?.market_cap_basic) && Number.isFinite(avgClose) && avgClose > 0) {
+      const v = screenStockRange(r, avgClose * mvShares, null, SHARIAH.sic)
+      return { ...v, numbers: { ...v.numbers, purificationPerShare: null }, fewShares: true, period: r.period, avgClose }
+    }
     const marketValue = Number.isFinite(avgClose) && mvShares > 0 && !split ? avgClose * mvShares : null
     const v = screenStock(r, marketValue, SHARIAH.sic)
     // (no amount per share either, even for a fail that needs no price: the count is on another basis)
@@ -1488,10 +1501,11 @@
     const sv = savedAvg(sym, r)
     if (sv) return { ...shCompute(sym, sv.avg), days: sv.n, avgSrc: sv.src }
     const q = state.quotes[sym]
-    if (shareMismatch(q?.close, r.sharesMV ?? r.shares, (q?.tv ?? q)?.market_cap_basic)) return shCompute(sym, null)
+    const few = fewShares(q?.close, r.sharesMV ?? r.shares, (q?.tv ?? q)?.market_cap_basic)
+    if (shareMismatch(q?.close, r.sharesMV ?? r.shares, (q?.tv ?? q)?.market_cap_basic) && !few) return shCompute(sym, null)
     const b = mvBounds(q, q?.__at ?? quotedAt[sym], r)
-    const v = b ? screenStockRange(r, b[0], b[1], SHARIAH.sic) : screenStockRange(r, 0, null, SHARIAH.sic)
-    return { ...v, period: r.period, avgClose: null, band: b ? [q.price_52_week_low, q.price_52_week_high] : null }
+    const v = b ? screenStockRange(r, b[0], few ? null : b[1], SHARIAH.sic) : screenStockRange(r, 0, null, SHARIAH.sic)
+    return { ...v, ...(few ? { numbers: { ...v.numbers, purificationPerShare: null }, fewShares: true } : {}), period: r.period, avgClose: null, band: b ? [q.price_52_week_low, q.price_52_week_high] : null }
   }
   const shTry = {} // sym -> 'loading' | 'failed': the live quarter average
   async function loadSh(sym) {
@@ -1522,6 +1536,7 @@
     } catch { shTry[sym] = 'failed'; redraw(sym) /* prices failed: the block says so and judges on what is saved */ }
   }
   function shChip(sym) {
+    if (sym.startsWith('TADAWUL:')) { const ok = saOf(sym); return ok === 1 ? ` <span class="shc hi" title="الشرعية: متوافق (قائمة الراجحي)">✓</span>` : ok === 0 ? ` <span class="shc lo" title="الشرعية: غير جائز (قائمة الراجحي)">✕</span>` : '' }
     const r = shIn(sym)
     // (withdrawn statements, 8-K item 4.02, prove nothing but the activity test: review of the final check)
     if (r && (!r.period || r.nonReliance) && activityFromSic(r.sic, SHARIAH.sic, r.cik) === 'fail') return ` <span class="shc lo" title="الشرعية (طريقة الراجحي): غير جائز">✕</span>`
@@ -1561,6 +1576,7 @@
   const leaseWords = (r, big) => (!r.debtParts?.leases ? '' : r.debtParts.leaseDoubt ? ` · إيجارات ${big(r.debtParts.leases)} (منها بند ${big(r.debtParts.leaseDoubt)} ممكن فيه ديون ثانية، فمحسوب في القراءة الأعلى)` : ` · إيجارات ${big(r.debtParts.leases)} ما تنحسب`)
   function debtWords(r, s, big) {
     if (s.debtUpper) return `${big(r.debtUpperBound)} (أعلى حد: كل الالتزامات ناقص الإيجارات)`
+    if (r.debtRead) return `${big(r.debt)} (قرأناها من تقرير الشركة نفسه: <bdi dir="ltr">${esc(r.debtRead)}</bdi>)` // plan N3
     if (r.debtPartial && r.debtHigh) return `${big(r.debt)}، وأعلى حد ${big(r.debtHigh)} (كل الالتزامات ناقص الإيجارات)`
     return r.debtHigh ? `${big(r.debt)} إلى ${big(r.debtHigh)} (بعض البنود ما نقدر نتأكد إنها دين بفائدة أو إنها ما تتكرر، فحسبناها بالطريقتين)` : big(r.debt)
   }
@@ -1572,10 +1588,17 @@
   const shNoPeriod = (r) => r.foreignError ? 'شركة أجنبية تنشر أرقامها الربعية في تقارير 6-K، وما قدرنا نقرأ منها ربع كامل بإيراداته (أو تنشر نصف سنوي بس بدون ميزانية)، فما نحكم عليها.' : ( (r.error === 'no CIK' ? 'ما لقينا الشركة في SEC.' : r.error ? 'ما لقينا أرقامها في SEC (ما لها بيانات XBRL، أو SEC ما ردّت وقت التحديث)، فما نحكم عليها.' : r.stale ? `آخر إيرادات ربعية لقيناها بأسماء SEC المعتادة من ${esc(r.stale)}${r.newerFiling ? (r.newerFiling.inData ? `، وتقريرها الأحدث (${esc(r.newerFiling.f)} عن ${esc(r.newerFiling.p)}) في بيانات SEC، بس إيراداته بأسماء ما نقرأها` : `، والشركة قدّمت ${esc(r.newerFiling.f)} أحدث عن ${esc(r.newerFiling.p)} ما نشرت SEC أرقامه في بياناتها للحين`) : ''}، فما نحكم من أرقام قديمة.` : 'ما لقينا إيرادات ربعية بالأسماء المعتادة في بياناتها في SEC (غالباً شركة أجنبية تقدم تقرير سنوي، أو تعلن إيراداتها بأسماء خاصة)، فما عندنا أرقام ربعية نحكم منها.'))
   function shBlock(sym) {
     const head = `<h3><span>الشرعية والتطهير <span class="dim">(طريقة الراجحي)</span></span>`
-    if (sym.startsWith('TADAWUL:')) return `<div class="part sh">${head}<span class="shs dim">ما ينحكم</span></h3><p class="dim">للحين ما عندنا مصدر لقوائم الشركات السعودية يعطي إيراد الفوائد والديون. أول ما نلقى مصدر موثوق تنضاف.</p></div>`
+    if (sym.startsWith('TADAWUL:')) {
+      const L = SHARIAH?.saudi, ok = saOf(sym), src = L ? ` <small class="dim">المصدر: قائمة الشركات المتوافقة وغير المتوافقة في صفحة الضوابط الشرعية للراجحي المالية (${esc(saQuarter(L.period))})، قرأناها ${esc(L.read)}.</small>` : ''
+      if (!L) return `<div class="part sh">${head}<span class="shs dim">ما ينحكم</span></h3><p class="dim">للحين ما عندنا مصدر لقوائم الشركات السعودية يعطي إيراد الفوائد والديون. أول ما نلقى مصدر موثوق تنضاف.</p></div>`
+      if (ok === 1) return `<div class="part sh">${head}<span class="shs hi">متوافق (قائمة الراجحي)</span></h3><p>متوافقة في قائمة الراجحي المالية للشركات السعودية عن ${esc(saQuarter(L.period))}. الراجحي ما تنشر نسبة التطهير لكل سهم، فمبلغ التطهير ما ينحسب هنا.${src}</p></div>`
+      if (ok === 0) return `<div class="part sh">${head}<span class="shs lo">غير جائز</span></h3><p>غير متوافقة في قائمة الراجحي المالية للشركات السعودية عن ${esc(saQuarter(L.period))} (القائمة ما تذكر السبب).${src}</p></div>`
+      return `<div class="part sh">${head}<span class="shs dim">ما ينحكم</span></h3><p class="dim">ما هي في قائمة الراجحي المالية للشركات السعودية عن ${esc(saQuarter(L.period))}.${src}</p></div>`
+    }
     const r = shIn(sym)
     if (!r) return ''
-    if (!r.period && activityFromSic(r.sic, SHARIAH.sic, r.cik) === 'fail') return `<div class="part sh">${head}<span class="shs lo">غير جائز</span></h3><p>نشاط الشركة محرم (${esc(r.sicDescription ?? '')})، فما يجوز بغض النظر عن أرقامها.</p></div>`
+    const rul = activityRuling(r, SHARIAH.sic) // plan N1: a company ruled by name shows its own reason
+    if (!r.period && activityFromSic(r.sic, SHARIAH.sic, r.cik) === 'fail') return `<div class="part sh">${head}<span class="shs lo">غير جائز</span></h3><p>نشاط الشركة محرم (${rul ? `<bdi dir="ltr">${esc(rul)}</bdi>` : esc(r.sicDescription ?? '')})، فما يجوز بغض النظر عن أرقامها.</p></div>`
     if (!r.period) return `<div class="part sh">${head}<span class="shs dim">ما ينحكم</span></h3><p class="dim">${shNoPeriod(r)}</p></div>`
     const s = shJudge(sym)
     const q = state.quotes[sym]
@@ -1592,14 +1615,14 @@
     // the debt ratio: both ratios while two readings or the price range disagree; a bound when the price range proved it
     const drText = n.debtRatio == null ? (s.debtRange ? s.debtRange.map((x) => pct(x, 1).replace('+', '')).join(' إلى ') : '—')
       : pct(n.debtRatio, 1).replace('+', '')
-    const boundNote = s.bound === 'max' ? `النسبة على ${s.band ? 'أدنى سعر في 52 أسبوع' : 'حقوق المساهمين (بدون سعر)'}، والفعلية أقل منها أو مثلها · `
+    const boundNote = s.bound === 'max' ? `النسبة على ${s.fewShares ? `عدد أسهم أقل من عددها الفعلي (فئات أسهم ثانية أو وحدات، أو تجزئة بعد التقرير)${s.band ? ' وأدنى سعر في 52 أسبوع' : ''}` : s.band ? 'أدنى سعر في 52 أسبوع' : 'حقوق المساهمين (بدون سعر)'}، والفعلية أقل منها أو مثلها · `
       : s.bound === 'min' ? 'النسبة على أعلى سعر في 52 أسبوع، والفعلية أعلى منها أو مثلها · ' : ''
     const rows = [
-      item('النشاط', '', act, `حسب تصنيف نشاطها في SEC: ${esc(r.sicDescription ?? '—')}`),
+      item('النشاط', '', act, rul ? `حكمنا على الشركة نفسها: <bdi dir="ltr">${esc(rul)}</bdi> · تصنيفها في SEC: ${esc(r.sicDescription ?? '—')}` : `حسب تصنيف نشاطها في SEC: ${esc(r.sicDescription ?? '—')}`),
       item('الديون الربوية ÷ القيمة السوقية', 'الحد 30٪', `${n.debtRatio == null && s.debtRange ? '<span class="dim">؟</span>' : ok(n.debtRatio, 0.3)} <b class="n">${drText}</b>`,
         `${boundNote}ديون بفائدة ${debtWords(r, s, big)}${leaseWords(r, big)}`),
       item('إيراد الفوائد ÷ الإيرادات', 'الحد 5٪', `${ok(n.illicitShare, 0.05, r.illicitEstimated)} <b class="n">${n.illicitShare == null ? '—' : pct(n.illicitShare, 2).replace('+', '')}</b>`,
-        `${illRange(r.illicit, n.illicitShare != null && r.revenue > 0 ? n.illicitShare * r.revenue : null, big)} من ${big(r.revenue)}${illNote(r) ? ` · <b>${illNote(r)}</b>` : ''}${n.illicitShare > 1 ? (r.revenueTag === 'RevenuesNetOfInterestExpense' ? ' · إيراداتها المنشورة صافية بعد مصروف الفوائد، والفوائد هنا قبله' : ' · إيراداتها صغيرة والفوائد أكبر منها') : ''}`),
+        `${illRange(r.illicit, n.illicitShare != null && r.revenue > 0 ? n.illicitShare * r.revenue : null, big)} من ${big(r.revenue)}${illNote(r) ? ` · <b>${illNote(r)}</b>` : ''}${r.revenue === 0 && n.illicitShare === Infinity ? ' · ما عندها إيرادات في الربع (ما في قوائمها سطر إيرادات)، فأي إيراد فوائد يتجاوز الحد' : n.illicitShare > 1 ? (r.revenueTag === 'RevenuesNetOfInterestExpense' ? ' · إيراداتها المنشورة صافية بعد مصروف الفوائد، والفوائد هنا قبله' : ' · إيراداتها صغيرة والفوائد أكبر منها') : ''}`),
       item('التطهير عن الربع لكل سهم', '', `<b class="n">${usd(pps, 4)}</b>${pps != null ? purFloor(s) : ''}`,
         `${pps != null && q?.close > 0 ? `<span class="n">${pct(pps / q.close, 3).replace('+', '')}</span> من سعر السهم` : ''}${pps != null && r.shares > 0 ? purOn(pps * r.shares, r.illicit, big) : ''}${pps == null && r.illicit != null ? purMissing(r) : ''}`),
     ]
@@ -1620,7 +1643,7 @@
       <details class="shmore"><summary>الطريقة والتنبيهات</summary>
       <p>الطريقة من ضوابط الراجحي المالية كما في شروط صندوق الراجحي للأسهم العالمية (قرار الهيئة الشرعية 336، تحديث 2025/08/12) وملف «آلية احتساب العنصر المحرم»: الديون الربوية لا تتجاوز 30٪ من متوسط القيمة السوقية للربع (أو القيمة الدفترية إذا كانت أعلى)، والإيراد المحرم لا يتجاوز 5٪ من الإيرادات. التطهير = الإيراد المحرم ÷ عدد أسهم الشركة × أسهمك. صفحة الراجحي لقائمة الأسهم السعودية تذكر 33٪ مع «القيمة المؤسسية»، وننتظر توضيحهم.</p>
       <p>يلزم التطهير من يملك السهم وقت صدور القوائم (ربعية أو سنوية)، وزّعت الشركة أرباح أو لا. اللي باع قبل صدورها ما عليه. المبلغ يُصرف في وجوه الخير، وما ينحسب من الزكاة ولا الضريبة.</p>
-      <p>التزامات الإيجار ما تنحسب من الديون، مثل تطبيق الراجحي في قائمته (طيران ناس متوافقة وإيجاراتها 54٪ من قيمتها السوقية). ${r.illicitEstimated && r.illicitTag ? `رقم الشركة (${esc(r.illicitTag)}) يجمع الفوائد مع إيرادات ثانية، فهو حد أعلى: الجواز يثبت إذا كانت أعلى قراءة للفوائد تحت 5٪، والمنع ما يثبت به إذا كان فوقها.` : r.illicitEstimated ? `ما لقينا رقم الفوائد في بيانات SEC اللي نقرأها، فقدّرناه بالأحوط: أعلى رصيد للكاش والاستثمارات في الربع (ومعها الأصول المتداولة اللي ما نعرف نوعها) × متوسط عائد سندات الشركات الأمريكية <span class="n">${fmt(r.yieldPct, 2)}٪</span>${r.estimate?.loans ? `، و${loanWords(r.estimate)} ${big(r.estimate.loans)} × ${fmt(r.estimate.lendPct, 0)}٪ بالسنة${r.estimate.loansBalance ? ` (أكبر رصيد قروض نقرأه لها في نهاية الربع ${big(r.estimate.loansBalance)}، أصغر من حركتها)` : ''}` : ''}${r.estimate?.published ? `، وما ينزل عن دخل الاستثمار اللي تعلنه ${big(r.estimate.publishedVal)}` : ''}.` : `إيراد الفوائد من قوائم الشركة (${esc(r.illicitTag ?? '')}).`} الإيراد من أنشطة جانبية محرمة (مثل بيع الخمور) ما ينحسب هنا للحين.</p>
+      <p>التزامات الإيجار ما تنحسب من الديون، مثل تطبيق الراجحي في قائمته (طيران ناس متوافقة وإيجاراتها 54٪ من قيمتها السوقية). ${r.illicitRead ? `إيراد الفوائد قرأناه من تقرير الشركة نفسه (<bdi dir="ltr">${esc(r.illicitRead)}</bdi>)، لأن بياناتها في SEC ما تفصله عن إيرادات ثانية.` : r.illicitEstimated && r.illicitTag ? `رقم الشركة (${esc(r.illicitTag)}) يجمع الفوائد مع إيرادات ثانية، فهو حد أعلى: الجواز يثبت إذا كانت أعلى قراءة للفوائد تحت 5٪، والمنع ما يثبت به إذا كان فوقها.` : r.illicitEstimated ? `ما لقينا رقم الفوائد في بيانات SEC اللي نقرأها، فقدّرناه بالأحوط: أعلى رصيد للكاش والاستثمارات في الربع (ومعها الأصول المتداولة اللي ما نعرف نوعها) × متوسط عائد سندات الشركات الأمريكية <span class="n">${fmt(r.yieldPct, 2)}٪</span>${r.estimate?.loans ? `، و${loanWords(r.estimate)} ${big(r.estimate.loans)} × ${fmt(r.estimate.lendPct, 0)}٪ بالسنة${r.estimate.loansBalance ? ` (أكبر رصيد قروض نقرأه لها في نهاية الربع ${big(r.estimate.loansBalance)}، أصغر من حركتها)` : ''}` : ''}${r.estimate?.published ? `، وما ينزل عن دخل الاستثمار اللي تعلنه ${big(r.estimate.publishedVal)}` : ''}.` : `إيراد الفوائد من قوائم الشركة (${esc(r.illicitTag ?? '')}).`}${r.revenueRead ? ` الإيرادات قرأناها من تقرير الشركة نفسه (<bdi dir="ltr">${esc(r.revenueRead)}</bdi>)، لأنها تسميها باسم خاص فيها.` : ''} الإيراد من أنشطة جانبية محرمة (مثل بيع الخمور) ما ينحسب هنا للحين.</p>
       <p>الراجحي يقول: إذا فيه شركات نقية تكفي الحاجة، يُكتفى بها.</p>
       <p>هذا الفحص يطبّق طريقة منشورة تطبيق آلي، وليس فتوى.</p></details></div>`
   }
@@ -1636,7 +1659,8 @@
     illicitRange: 'الفوائد المؤكدة تحت 5٪ وممكن تكون فوقها (فوائد داخل الإيرادات أو على قروض)',
     illicitBook: 'SEC تصنفها شركة مالية: ما نعتمد تقدير فوائدها',
     debtBound: 'الديون المؤكدة تحت 30٪، وكل الالتزامات ناقص الإيجارات فوقها',
-    restated: 'الشركة سحبت قوائم الربع (8-K بند 4.02) وما نشرت المعدّلة' }
+    restated: 'الشركة سحبت قوائم الربع (8-K بند 4.02) وما نشرت المعدّلة',
+    alrajhi: 'غير متوافقة في قائمة الراجحي المالية للشركات السعودية (القائمة ما تذكر السبب)' }
   const KIND_AR = { 'cash-fund': 'صندوق نقدي بفائدة', debt: 'سندات أو قروض بفائدة', derivative: 'مشتقات', other: 'أداة غير السهم العادي', collateral: 'ضمانات إقراض الأسهم' }
   const pc = (x, d = 1) => (Number.isFinite(x) ? `<bdi>${fmt(100 * x, d)}٪</bdi>` : '—')
   const fundWhy = (x) => (x.k !== 'equity' ? KIND_AR[x.k] ?? '' : x.s === 'غير جائز' || x.s === 'ما ينحكم'
@@ -1644,7 +1668,7 @@
   const fundState = (x) => (x.k === 'equity' ? x.s ?? 'ما ينحكم' : x.k === 'cash-fund' || x.k === 'debt' ? 'غير جائز' : x.k === 'collateral' ? '' : 'ما ينحكم')
   function fundRow(x) {
     const st = fundState(x)
-    const why = [fundWhy(x), x.newer ? `فيه تقرير أحدث (لفترة تنتهي ${x.newer}) ما قدرنا نقرأ ربعه` : '', x.est && x.k === 'equity' ? 'فوائد مقدّرة' : '', x.ub && x.k === 'equity' ? 'الفوائد مدموجة مع غيرها' : '',
+    const why = [fundWhy(x), x.by === 'alrajhi' && x.s !== 'غير جائز' ? `متوافقة في قائمة الراجحي المالية عن ${saQuarter(x.list)}، وما تنشر نسبة تطهير` : '', x.newer ? `فيه تقرير أحدث (لفترة تنتهي ${x.newer}) ما قدرنا نقرأ ربعه` : '', x.est && x.k === 'equity' ? 'فوائد مقدّرة' : '', x.ub && x.k === 'equity' ? 'الفوائد مدموجة مع غيرها' : '',
       x.exact ? 'بمتوسط سعر الربع' : x.k === 'equity' && x.dr != null && (x.s === 'مختلط جائز' || x.why?.includes('R2')) ? 'الديون بسعر التقرير' : ''].filter(Boolean).join(' · ')
     return `<tr><th>${x.cls ?? x.t ? `<b class="n">${esc(x.cls ?? x.t)}</b> ` : ''}<small class="dim">${esc(x.n)}</small>${why ? `<small class="fwhy">${esc(why)}</small>` : ''}</th>
       <td class="n">${pc(x.w, 2)}</td><td>${st ? `<span class="${SH_CLS[st] ?? 'dim'}">${esc(st)}</span>` : ''}</td></tr>`

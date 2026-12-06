@@ -384,3 +384,37 @@ test('N3 (POST-HOC 2026-12-07): a filing with no revenue line in any taxonomy ma
   assert.equal(revenueFree('1', sub, getFor(inst(loss)), '2026-10-01'), null);
   assert.equal(revenueFree('1', sub, () => null, '2026-06-01'), null);
 });
+test('N3 (POST-HOC 2026-12-07): the loader applies the figures read by hand (data/shariah/filing-reads.json) for the quarter they name, and the page carries where they came from', async () => {
+  const { inputsFor, inputsAt, pageInputs, KEEP } = await import('../scripts/shariah/sec-lib.js');
+  const q = (val, tag = 'Revenues') => ({ [tag]: { units: { USD: [{ start: '2026-07-01', end: '2026-09-30', val, form: '10-Q', filed: '2026-11-05' }] } } });
+  const cf = { entityName: 'X', facts: { 'us-gaap': { ...q(100), ...q(4, 'InterestAndOtherIncome'), LongTermDebt: { units: { USD: [{ end: '2026-09-30', val: 50, form: '10-Q', filed: '2026-11-05' }] } } } } };
+  const sub = { sic: '3711', filings: { recent: { form: ['10-Q'], filingDate: ['2026-11-05'], reportDate: ['2026-09-30'], accessionNumber: ['0001-26-1'] } } };
+  const reads = { '0000000001': { t: 'X', end: '2026-09-30', illicit: { v: 1.5, where: 'note 9' }, debt: { v: 163.1, where: 'note 7' } },
+    '0000000002': { t: 'Y', revenue: { start: '2026-07-01', end: '2026-09-30', form: '10-Q', filed: '2026-11-05', v: 250, where: 'income statement' } } };
+  const old = process.env.SEC_CACHE; delete process.env.SEC_CACHE;
+  try {
+    const r = inputsFor('0000000001', (u) => (u.includes('companyfacts') ? cf : sub), () => 5, null, reads);
+    assert.deepEqual([r.illicit, r.illicitRead, r.debt, r.debtRead], [1.5, 'note 9', 163.1, 'note 7']);
+    const y = inputsFor('0000000002', (u) => (u.includes('companyfacts') ? { entityName: 'Y', facts: { 'us-gaap': q(-3, 'NetIncomeLoss') } } : u.endsWith('index.json') ? null : sub), () => 5, null, reads);
+    assert.deepEqual([y.period.end, y.revenue, y.revenueRead], ['2026-09-30', 250, 'income statement']);
+    assert.equal(inputsAt('0000000001', cf, sub, '2026-11-30', () => 5, reads).debt, 163.1);
+    for (const k of ['illicitRead', 'debtRead', 'revenueRead']) assert.ok(KEEP.includes(k), k);
+    assert.equal(pageInputs({ X: r }, {}).stocks.X.debtRead, 'note 7');
+  } finally { if (old != null) process.env.SEC_CACHE = old; }
+});
+test('N3 (POST-HOC 2026-12-07): the loader names the hand reads a newer quarter has left behind', async () => {
+  const { staleReads } = await import('../scripts/shariah/sec-lib.js');
+  const stocks = { F: { cik: '1', period: { end: '2026-12-31' } }, GM: { cik: '2', period: { end: '2026-09-30' } }, X: { cik: '3', period: null } };
+  const reads = { 1: { t: 'F', end: '2026-09-30' }, 2: { t: 'GM', end: '2026-09-30' }, 3: { t: 'X', end: '2026-09-30' }, 9: { t: 'GONE', end: '2026-09-30' } };
+  assert.deepEqual(staleReads(stocks, reads), ['F (read for 2026-09-30, now 2026-12-31)', 'X (read for 2026-09-30, now no quarter)']);
+});
+test('N3 (POST-HOC 2026-12-07): sec-extra reads the private hand reads from the database export (secx/rules), beside the public ones; prevSecx skips that document', async () => {
+  const { secxReads, prevSecx } = await import('../scripts/shariah/sec-lib.js');
+  const d = mkdtempSync(join(tmpdir(), 'rules-'));
+  assert.deepEqual(secxReads(d, { 1: { t: 'F' } }), { 1: { t: 'F' } });
+  mkdirSync(join(d, 'secx'));
+  writeFileSync(join(d, 'secx', 'rules.json'), JSON.stringify({ data: { companies: {}, reads: { 2: { t: 'P', end: '2026-09-30' }, 1: { t: 'private wins not' } } } }));
+  writeFileSync(join(d, 'secx', 'b0.json'), JSON.stringify({ data: { rows: { A: { t: 'A', in: { cik: '5' } } } } }));
+  assert.deepEqual(secxReads(d, { 1: { t: 'F' } }), { 1: { t: 'F' }, 2: { t: 'P', end: '2026-09-30' } });
+  assert.deepEqual(prevSecx(d), { A: { cik: '5' } });
+});

@@ -254,6 +254,18 @@ export function debtAt(ns, date, { leaseTotal = true, zero = 0 } = {}) {
   return { debt: low, debtHigh: high > low ? high : null, parts: { borrowings: low, leases } };
 }
 
+// Plan N3 (POST-HOC 2026-12-07): figures read by hand from the company's own filing for the quarter in use
+// (data/shariah/filing-reads.json, each with the line it came from, checked by a second reader): the interest income
+// where only a combined line is tagged, the debt where it is tagged by segment or under the company's own names. A read
+// of another quarter is ignored: a newer filing drops it until that one is read.
+export function withReads(r, read) {
+  if (!read || !r?.period || read.end !== r.period.end) return r;
+  const out = { ...r };
+  if (read.illicit) Object.assign(out, { illicit: read.illicit.v, illicitTag: null, illicitRead: read.illicit.where, illicitEstimated: false, estimate: null, illicitHigh: null, illicitOpen: false, illicitPublished: null });
+  if (read.debt) { Object.assign(out, { debt: read.debt.v, debtHigh: read.debt.zero > 0 ? read.debt.v + read.debt.zero : null, debtRead: read.debt.where }); delete out.debtPartial; } // zero: 0.00% convertibles, high reading only (A4)
+  return out;
+}
+
 // Inputs for the latest quarter that has revenue. Market value is added by the page (quarter-average price).
 // zeroCoupon: this company's entry in data/shariah/zero-coupon.json, {period, zero}: 0.00% convertible notes read from a
 // filing; it applies from its period on, to no more notes than are tagged (debtAt)
@@ -268,9 +280,12 @@ export function factsAsOf(cf, date) {
 // noRevenue (plan N3, POST-HOC 2026-12-07): the end date of a filing checked to carry no revenue line in any taxonomy
 // (scripts/shariah/sec-lib.js revenueFree): a company with no revenue tag, or whose revenue tags stopped, is then screened
 // on that quarter with revenue 0 (any interest income then fails R3, as for a company reporting 0)
-export function secInputs(cf, { yieldPct, minEnd = '', sic = null, zeroCoupon = null, noRevenue = null }) {
+// revenueRead (plan N3, POST-HOC 2026-12-07): the quarter's revenue read by hand from the filing when the company tags it
+// under its own name only ({start, end, form, filed, v, where}: data/shariah/filing-reads.json); a tagged quarter as new wins
+export function secInputs(cf, { yieldPct, minEnd = '', sic = null, zeroCoupon = null, noRevenue = null, revenueRead = null }) {
   const g = cf.facts?.['us-gaap'] ?? {}, dei = cf.facts?.dei ?? {};
   let rev = quarterFacts(g, REVENUE).at(-1);
+  if (revenueRead && !(rev?.end >= revenueRead.end)) rev = { start: revenueRead.start, end: revenueRead.end, form: revenueRead.form, filed: revenueRead.filed, val: revenueRead.v, tag: null, read: revenueRead.where };
   if (noRevenue && !(rev?.end >= noRevenue)) {
     const q = quarterFacts(g, ['NetIncomeLoss', 'ProfitLoss', 'OperatingIncomeLoss', 'OperatingExpenses']).find((x) => x.end === noRevenue);
     if (q) rev = { ...q, val: 0, tag: 'none' };
@@ -497,6 +512,7 @@ export function secInputs(cf, { yieldPct, minEnd = '', sic = null, zeroCoupon = 
   const lenderTotal = /^RevenueFromContractWithCustomer/.test(rev.tag) && LOAN_INTEREST.has(int?.tag) && !illicitEstimated && illicit > 0 && lender;
   return {
     name: cf.entityName, period, revenue: lenderTotal ? rev.val + illicit : rev.val, revenueTag: lenderTotal ? `${rev.tag}+interest` : rev.tag,
+    ...(rev.read ? { revenueRead: rev.read } : {}),
     illicit, illicitHigh, illicitOpen, illicitPublished, illicitTag: int?.tag ?? null, illicitEstimated, estimate,
     illicitFloor: floor?.val ?? null, illicitFloorTag: floor?.tag ?? null,
     debt: d.debt, debtHigh: d.debtHigh, debtParts: d.parts, // all liabilities minus the lease liabilities still bound the borrowings from above

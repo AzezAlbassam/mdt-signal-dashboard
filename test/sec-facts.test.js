@@ -1007,3 +1007,27 @@ test('N3 (POST-HOC 2026-12-07): a company whose own filing shows no revenue line
   const has = company(ns({ Revenues: [f(...Q, 10)], NetIncomeLoss: [f(...Q, -1)] }));
   assert.equal(secInputs(has, { yieldPct: 5, noRevenue: Q[1] }).revenue, 10);
 });
+test('N3 (POST-HOC 2026-12-07): figures read by hand from the filing replace the tagged ones for that quarter only (Ford debt by segment, interest in a combined line, revenue under a company tag)', async () => {
+  const { withReads } = await import('../engine/sec-facts.js');
+  const base = secInputs(company(ns({ Revenues: [f(...Q, 100)], InterestAndOtherIncome: [f(...Q, 4)], LongTermDebt: [i(Q[1], 50)], Liabilities: [i(Q[1], 400)] })), { yieldPct: 5 });
+  assert.equal(base.illicitEstimated, true);
+  const read = { end: Q[1], illicit: { v: 1.5, where: '10-Q note 9: “interest income of $1.5 million”' }, debt: { v: 163.1, where: '10-Q note 7: company debt $23.7B and Ford Credit $139.4B' } };
+  const r = withReads(base, read);
+  assert.deepEqual([r.illicit, r.illicitEstimated, r.estimate, r.illicitHigh, r.illicitOpen, r.illicitTag, r.illicitRead], [1.5, false, null, null, false, null, read.illicit.where]);
+  assert.deepEqual([r.debt, r.debtHigh, r.debtRead, r.debtPartial], [163.1, null, read.debt.where, undefined]);
+  assert.equal(r.revenue, 100);
+  // 0.00% convertible notes read beside it stay in the high reading only, as for tagged ones (A4, the owner's open decision)
+  const z = withReads(base, { ...read, debt: { ...read.debt, zero: 20 } });
+  assert.deepEqual([z.debt, z.debtHigh], [163.1, 183.1]);
+  // another quarter's read, or none: unchanged
+  assert.equal(withReads(base, { ...read, end: '2026-03-31' }), base);
+  assert.equal(withReads(base, null), base);
+  assert.equal(withReads({ period: null }, read).period, null);
+  // revenue under a company's own tag, read from its filing: the quarter it names
+  const rr = { start: Q[0], end: Q[1], form: '10-Q', filed: '2026-08-01', v: 250, where: '10-Q income statement: “Total revenues 250”' };
+  const noTag = company(ns({ NetIncomeLoss: [f(...Q, -1)], InvestmentIncomeInterest: [f(...Q, 2)] }));
+  const x = secInputs(noTag, { yieldPct: 5, revenueRead: rr });
+  assert.deepEqual([x.period.start, x.period.end, x.period.form, x.period.filed, x.revenue, x.revenueTag, x.revenueRead, x.illicit], [Q[0], Q[1], '10-Q', '2026-08-01', 250, null, rr.where, 2]);
+  // a tagged revenue quarter as new or newer wins
+  assert.equal(secInputs(company(ns({ Revenues: [f(...Q, 9)] })), { yieldPct: 5, revenueRead: rr }).revenue, 9);
+});

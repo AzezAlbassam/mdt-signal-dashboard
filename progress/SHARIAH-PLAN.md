@@ -967,3 +967,87 @@ refusing calls (daily quota, then a cooldown); a stock with no quote was still g
 - A stock none of whose earnings-grade measures arrived gets no grade, and its scorecard says the data did not arrive.
 - Browser check modes: TVDOWN=1 (daily bars refused) and TVDOWN=1 NOAVG=1 (no saved averages either).
 
+
+## N. Closing the open verdicts (owner, 2026-12-06: «نصير نقيم كل سهم او صندوق حلال ولالا») — POST-HOC, tests first
+Every rule below was decided after results existed, so each is marked POST-HOC and its tests were written before its code.
+The site labels these verdicts "our reading of published sources, not a fatwa".
+
+### N1. The activities Al Rajhi left open, settled by company (applied 2026-12-07)
+The owner asked for these settled («حل الموضوع») once no answer came from Al Rajhi Capital. The research (2026-12-06) read
+each company's own filing for the share of revenue from the activity, and the rules of the Islamic indexes:
+- Weapons and defense above 5% of revenue: excluded by Dow Jones Islamic (the benchmark of Al Rajhi Capital's own global
+  equity fund), FTSE and MSCI; S&P permits; no Saudi body has ruled. So defense makers fail: Northrop, General Dynamics,
+  Boeing, RTX, Huntington Ingalls, L3Harris, Leonardo DRS, Kratos, AeroVironment, AVEX, Palantir, Axon (TASER 27.8%, the
+  closest call: FTSE's HLAL holds it), Rocket Lab, Redwire, Voyager, York Space. This replaces the owner's 2026-11-22 «wait for
+  Al Rajhi» on defense; one line in data/shariah/sic-activity.json per company reverses it.
+- Film, television and music (Spotify, Disney, TKO, Fubo) and conventional finance (BlackRock, Houlihan Lokey, Ethos, Dave,
+  Galaxy, Circle, Robinhood, Webull) fail on the indexes' common rules.
+- Crypto mining and treasuries pass on activity (no authority has ruled against them; IIFA deferred in 2019; Shariah funds
+  hold them); their interest income and debt are still tested.
+- Restaurants and stores with no prohibited line found (CAVA, Dutch Bros, Five Below, Burlington) pass; those with an
+  unpublished share of pork, alcohol or tobacco (Walmart, Costco, Dollar General, Starbucks, Chipotle, Sprouts, Mama's
+  Creations) and Firefly (defense share unpublished) stay «يحتاج مراجعة». Tyson (pork 8.7%) fails. Credit-rating agencies
+  (Moody's, S&P Global) stay open: the sources disagree. Old Market Capital passes (now broadband; its SIC is stale).
+- Each ruling is a line in data/shariah/sic-activity.json `companies` with its reason, ending "(N1, POST-HOC 2026-12-07, our
+  reading, not a fatwa)". The stocks page and the site show that reason (engine/shariah.js `activityRuling`) beside the SEC
+  industry. Companies only on the owner's private list are ruled in the private database, never in a public file.
+
+### N2. Saudi stocks from Al Rajhi Capital's own list (applied 2026-12-06)
+- Source: Al Rajhi Capital's published list of Shariah-compliant Saudi companies, period Q3 2026, read 2026-12-06. Saved as
+  data/shariah/alrajhi-saudi.json: 396 rows (Main market 262 compliant / 11 not; Nomu 122 / 1). The list gives no
+  purification ratio, no reason for a "not compliant" row and no publication date.
+- All 271 Saudi stocks on the site are on the list: 260 compliant, 11 not compliant.
+- New state «متوافق (قائمة الراجحي)» (code r). It is a pass, but it shows no purification amount, because none is published.
+  A "not compliant" row gives «غير جائز» with "the list gives no reason". A Saudi stock not on the list stays «ما ينحكم».
+- Why the list and not our own engine for Saudi stocks: we hold no quarterly Saudi statements in the SEC form our engine
+  reads, and Al Rajhi's board is the authority the owner follows.
+- Upkeep: re-read the list each quarter (Al Rajhi updates it after the quarter's results). Change `period` and `read`, then
+  rebuild. A list more than two quarters past its own quarter is not used silently: scripts/build-stocks-page.js stops
+  with a message 274 days after the quarter's end (the Q3 2026 list stops on 1 Jul 2027).
+
+### N3. US stocks with figures SEC's data does not give cleanly (applied 2026-12-07)
+On 2026-12-06, 295 of 710 US stocks could not be judged (207 public). The fixes, each with its tests first:
+- Interest floor: a pure-interest line (interest on available-for-sale or held-to-maturity securities, on interest-earning
+  assets) or a positive net-interest line (not equal to a tagged interest expense) is a confirmed minimum of the interest
+  income. Above 5% of revenue it proves the R3 fail beside an estimate; it never proves a pass (engine/sec-facts.js
+  `illicitFloor`, engine/shariah.js `onFloor`).
+- No revenue: a company whose latest 10-Q/10-K shows a net income line and no revenue line in any taxonomy (custom tags
+  and segments included; a nil fact is no value) is screened on that quarter with revenue 0, so any interest income fails
+  (scripts/shariah/sec-lib.js `revenueFree`). Any name with Revenue, Sales or Turnover counts as revenue, so a wrong match
+  can only leave a company unjudged.
+- Saved quarter averages: the page uses the quarter average kept in data/shariah/quarter-prices.json for the same quarter
+  when it has no daily bars, but not where a split may distort it.
+- Figures read by hand: data/shariah/filing-reads.json, by CIK, for the interest income where SEC's data has only a
+  combined line, and the debt where it is tagged by segment or company-specific names (Ford: company and Ford Credit).
+  Two readers read each filing independently (scratchpad brief: total interest income of the quarter; interest-bearing
+  borrowings without any lease liability; 0.00% convertibles apart); only figures both read the same are kept, each with
+  the filing's line quoted. A read applies only to its own quarter (engine/sec-facts.js `withReads`): a newer filing
+  drops it until it is read again. Foreign figures are converted at the rates the loader used for that company.
+- Upkeep: after each quarter's filings, the weekly refresh lists the reads that no longer apply; re-read them the same way.
+
+### N4. Each fund's verdict over its past reports (owner, 2026-12-06; built 2026-12-07)
+The owner asked for a box per fund that shows its verdict report by report (about eight), with dates and the purification
+of each, so a change from compliant to not compliant is visible.
+- Reports: SEC N-PORT-P, the last 8 originals of each fund (`NPORT_LAST=8 scripts/shariah/nport.py`). An N-PORT-P/A
+  replaces its period's report only when it is for one of those periods and was filed later. A fetch that fails prints the
+  fund's error line; an older report is never put in its place.
+- Each past report is screened as it could have been then: each company's SEC facts filtered to filings made by the
+  report's own filing date (engine/sec-facts.js `factsAsOf`, scripts/shariah/sec-lib.js `inputsAt`), at the prices the
+  fund reported (one price band per company and period across all funds, no quarter averages), with the same engine and
+  the owner's fund rule (`fundSummary`). A restatement (8-K item 4.02) filed after the statements and by the report date
+  is flagged as before.
+- The latest report of each fund is taken from data/shariah/funds.json as published, so the history ends on the card's own
+  verdict. If funds.json holds an older accession, that row says "not yet in funds.json" with no verdict.
+- Saudi holdings are judged by Al Rajhi Capital's list only for reports dated in the list's quarter or later; before that
+  they cannot be judged (Al Rajhi's older lists are not published).
+- Output: data/shariah/fund-history.json `{built, source, funds: {SYM: [rows newest first]}}`; a row has as_of, filed,
+  accession, state, badWeight, unknownWeight, purificationPct, purificationCoveredWeight and the five largest
+  non-compliant holdings. compute.cjs attaches it to each fund; the snapshot keeps it in the fund's details only.
+- Page: the funds tab has a search box ("A fund's verdict over its past reports"); a fund's opened details start with the
+  same table. The heading is computed from the rows: "X has been not compliant since its report of D; in the report
+  before, D', it was compliant" or "X was compliant in all n of its reports read, D1 to D2". Purification shows the
+  exact figure when the figures cover at least 99.5% of the fund, "at least" from 50%, and otherwise only the coverage.
+- Limits: a company whose filings were later restated is read as first filed (that is the point); the price is the one
+  the fund reported, not a quarter average, so a company within a few percent of the 30% line can differ from what a
+  quarter average would give.
+- Upkeep: re-run with the weekly refresh after fund-load (progress/AZIZVALUE-SITE.md).

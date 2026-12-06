@@ -21,7 +21,12 @@ const engine = ['engine/fairvalue.js', 'engine/score.js', 'engine/expectations.j
 function shariah() {
   const d = JSON.parse(fs.readFileSync('data/shariah/sec-inputs.json', 'utf8'))
   const { stocks, avg } = pageInputs(d.stocks)
-  return JSON.stringify({ built: d.built, stocks, avg, sic: JSON.parse(fs.readFileSync('data/shariah/sic-activity.json', 'utf8')) })
+  // Saudi stocks (plan N2, 2026-12-07): Al Rajhi Capital's own published list, code -> 1 compliant / 0 not
+  const sa = JSON.parse(fs.readFileSync('data/shariah/alrajhi-saudi.json', 'utf8'))
+  // a list more than two quarters past its own quarter is not used silently: the build stops until it is re-read
+  const [, q, y] = /^Q([1-4]) (\d{4})$/.exec(sa.period), end = Date.UTC(+y, 3 * q, 0)
+  if (Date.now() - end > 274 * 864e5) throw new Error(`data/shariah/alrajhi-saudi.json is for ${sa.period}, more than two quarters old: re-read Al Rajhi Capital's list (progress/SHARIAH-PLAN.md N2)`)
+  return JSON.stringify({ built: d.built, stocks, avg, sic: JSON.parse(fs.readFileSync('data/shariah/sic-activity.json', 'utf8')), saudi: { period: sa.period, read: sa.read, source: sa.source, ok: Object.fromEntries(sa.rows.map((r) => [r.code, r.ok ? 1 : 0])) } })
 }
 const page = fs.readFileSync('pages/stocks.template.html', 'utf8').replace('/*ENGINE*/', () => engine).replace('/*APP*/', () => fs.readFileSync('pages/stocks.app.js', 'utf8').replace('/*SECTORS*/null', () => fs.readFileSync('pages/sector-pe.json', 'utf8')).replace('/*PEERS*/null', () => fs.readFileSync('pages/peer-margins.json', 'utf8')).replace('/*BENCH*/null', () => fs.readFileSync('pages/bench.json', 'utf8')).replace('/*SHARIAH*/null', () => shariah()).replace('/*FUNDS*/null', () => (fs.existsSync('data/shariah/funds.json') ? fs.readFileSync('data/shariah/funds.json', 'utf8') : 'null')))
 fs.writeFileSync('pages/stocks.html', page)

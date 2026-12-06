@@ -1,0 +1,4 @@
+{
+  "_note": "Plan N3 (POST-HOC 2026-12-07): figures read by hand from each company's own SEC filing, for the quarter it names (end), where SEC's data tags them under combined, segment or company-specific names only. Each carries where it came from (the filing's line, quoted) and was checked against the filing by a second reader. engine/sec-facts.js withReads applies a read only to its own quarter: a newer filing drops it until that one is read. Keys are CIKs.",
+  "reads": {}
+}

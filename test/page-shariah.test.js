@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { pageFns } from './lib/page-fns.js';
 import { readFileSync } from 'node:fs';
 
-const P = pageFns(['illNote', 'shNoPeriod', 'loanWords', 'purOn', 'wd', 'purMissing', 'illRange', 'shareMismatch', 'fullQuarter', 'purFloor', 'debtWords', 'mvMissing', 'leaseWords', 'mvBounds'], { esc: (s) => String(s) });
+const P = pageFns(['fewShares', 'illNote', 'shNoPeriod', 'loanWords', 'purOn', 'wd', 'purMissing', 'illRange', 'shareMismatch', 'fullQuarter', 'purFloor', 'debtWords', 'mvMissing', 'leaseWords', 'mvBounds'], { esc: (s) => String(s) });
 test('audit: a combined interest figure is called an upper bound, not an estimate (CSCO, BKNG)', () => {
   assert.equal(P.illNote({ illicitEstimated: true, illicitTag: 'InvestmentIncomeInterestAndDividend' }), 'رقم مدموج (حد أعلى)');
   assert.equal(P.illNote({ illicitEstimated: true, illicitTag: null }), 'تقدير');
@@ -172,4 +172,23 @@ test('2026-11-30: a US stock outside data/fq takes its SEC inputs and saved-bar 
   const noAvg = { stocks: {} };
   addSecx(noAvg, [{ rows: { X: { t: 'X', in: { cik: '3' }, avg: { a: 4 } } } }]);
   assert.deepEqual(noAvg.avg, { X: { a: 4 } });
+});
+test('N1 (POST-HOC 2026-12-07): the activity rulings of companies only on the private list come from the database document secx/rules; a public ruling wins', () => {
+  const { addSecx } = pageFns(['addSecx']);
+  const sh = { stocks: {}, sic: { fail: [], review: [], companies: { '0000000001': ['fail', 'public'] } } };
+  addSecx(sh, [{ companies: { '0000000001': ['ok', 'private'], '0000000002': ['fail', 'Lockheed: defense'] } }, { rows: {} }]);
+  assert.deepEqual(sh.sic.companies, { '0000000001': ['fail', 'public'], '0000000002': ['fail', 'Lockheed: defense'] });
+  const bare = { stocks: {}, sic: { fail: [], review: [] } };
+  addSecx(bare, [{ companies: { 3: ['ok', 'x'] } }]);
+  assert.deepEqual(bare.sic.companies, { 3: ['ok', 'x'] });
+});
+test('N3 (POST-HOC 2026-12-07): a share count well below the market\'s (other classes or units, or a split after the filing) gives a market value that can only be too low: the debt ratio on it can prove a pass, never a fail', () => {
+  assert.equal(P.fewShares(30, 1e8, 6e9), true);    // half the market's count: Carvana's class A only, TKO without its units
+  assert.equal(P.fewShares(3, 1e8, 3e9), true);     // a 10:1 split after the 10-Q: the bars are adjusted, the count is not
+  assert.equal(P.fewShares(30, 1e8, 3e8), false);   // a reverse split: the value is too high, nothing is proven
+  assert.equal(P.fewShares(30, 1e8, 3.5e9), false); // no mismatch
+  assert.equal(P.fewShares(30, 1e8, null), false);
+  const src = readFileSync(new URL('../pages/stocks.app.js', import.meta.url), 'utf8');
+  assert.match(src, /screenStockRange\(r, avgClose \* mvShares, null, SHARIAH\.sic\)/);
+  assert.match(src, /عدد أسهم أقل من عددها الفعلي/);
 });
