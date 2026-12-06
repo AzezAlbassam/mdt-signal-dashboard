@@ -24,13 +24,30 @@ Rules that hold for every step (the owner's, repeated here because a mistake in 
 
 One run does as many steps as TradingView allows, in this order, and stops at the first refusal.
 
-- [ ] A1. BLOCKED (see the 2026-11-30 note under A2). Favourites' fiscal years 2006 to 2009. ONE `mcp-tv-get-symbol-data-batch` call: the favourites whose first
+- [ ] A1. Favourites' fiscal years 2006 to 2009. ONE `mcp-tv-get-symbol-data-batch` call: the favourites whose first
   price bar is before 2010-07 and whose statements start in 2010 or later (31 on 2026-11-29); columns
   `fiscal_period_fy`, `total_revenue_fy_h`, `net_income_fy_h`, `earnings_per_share_diluted_fy_h`,
   `free_cash_flow_fy_h` (newest first; index i is fiscal year `fiscal_period_fy - i`). Save the years before the saved
   ones PLUS the first saved year to the artifact document `azdeep/<date>`.
   Done when: `fullHist` accepts them (the shared year agrees within 2%) and two favourites' valuation charts start
   before 2011 on the live site.
+  2026-12-06, through Pine (the data batch is still refused): FETCHED AND STORED, live site not yet built.
+  `request.financial(sym, id, "FY", barmerge.gaps_on)` in `mcp-tv-run-pine-indicator` returns fiscal years 2006-2025
+  (TradingView keeps 20: a company that has reported fiscal 2026 starts at 2007), split-adjusted, original (not
+  restated) figures. Checked against five household stocks' FY2008 10-K text on sec.gov (the text, as XBRL starts in
+  2009): 51 figures (revenue, net income, diluted EPS, diluted shares, FCF = CFO - capex), 48 equal, 3 off (one
+  company's revenue -0.33% and -0.17%, another's 2006 FCF -5.3%). Against the SEC loader in the years both hold, revenue,
+  net income, FCF and shares equal or within 1% for most. Limit: 40 `request.*()` a script on his plan (48 was refused
+  with "plan_limit ... The limit is 40"), so 10 symbols a call with 4 fields (8 with diluted shares too).
+  Tools: `scripts/deep/pine-gen.mjs` (the script) and `scripts/deep/pine-build.mjs` (rules R1-R4 in its header: SEC wins
+  every year it holds, Pine only before; a stock is kept only if Pine and SEC agree within 2% on revenue and EPS in
+  every shared year up to the first saved one). Run on the 26 favourites that need it (first price before 2010-07,
+  saved statements from 2010 or later; the other 2 listed only when their SEC data starts), 4 data calls: 19 kept and
+  saved as `azdeep/2026-12-06` (version 2, stocks database; copy in `<scratchpad>/sdb/azdeep`), `fullHist` accepts all
+  19 (statements from 2006 or 2007; four of them 9 to 13 years before their SEC data); 7 left out by R3 (a
+  restatement or discontinued operations in the shared year, cents rounding of a small EPS, or a foreign filer whose
+  currency or EPS basis differs). Evidence and names: `<scratchpad>/pine-a1/` (build.log, cmp.log, tenk-check.txt,
+  10k/). LEFT: the next site build picks the document up (no build was run here); then check two charts on the live site.
 - [ ] A2. BLOCKED. ONE `mcp-tv-get-screener-columns` call: is there a column with the consensus EPS for the fiscal year AFTER
   the one in progress? Write the column names found here. (Needed by B6.)
   2026-11-30: the run made both calls and TradingView answered, without a quota error, that it does not give these.
@@ -42,6 +59,13 @@ One run does as many steps as TradingView allows, in this order, and stops at th
   figures saved on 2026-11-27 will not refresh, and the stocks page itself can no longer renew its fundamentals.
   Prices and price-based columns still work. A replacement source for statements is needed (SEC company facts give
   US filers from 2009; FMP answers for part of the list only); put the choice to the owner.
+  2026-12-06, Pine route (1 call, one household stock, December quarter in progress): NO for the fiscal year after the
+  current one. `request.financial(..., "EARNINGS_ESTIMATE", "FY")` answers, but only the final consensus of each REPORTED
+  fiscal year (on the last bar 8.836, the estimate for the year that ended in September 2026, beside its actual 8.979);
+  `"FQ"` and `request.earnings(..., earnings.estimate)` give the last reported quarter's; `earnings.future_eps` gives the
+  NEXT QUARTER only (2.897, period ending 2026-12-31, report 2027-02-04). `request.financial` takes no period offset, so
+  neither the year in progress nor the year after can be read. BLOCKED: no source we can reach gives the next fiscal
+  year's consensus for the list (FMP's `financial-estimates` for part of it only).
 - [x] A3 (2026-11-30). S&P 500 month-end closes from 2000. ONE `mcp-tv-get-ohlcv` call (SP:SPX, 1M, from 2000-01-01, columns).
   Add them to `scripts/site/data/market.json` through `scripts/site/market.js`, naming the source in the file.
   Done when: the months FRED also has (2016-12 on) agree with FRED within 0.1%, and the Market page's S&P 500 starts
@@ -64,7 +88,10 @@ One run does as many steps as TradingView allows, in this order, and stops at th
   and session `azq/<session>-us|sa`; steps and first run in `progress/DAILY-QUOTES.md` (Tadawul 271/271 for 1 Dec, the
   Saudi stocks' first prices; US 701/704 for 30 Nov, 3 not found by TradingView). `fwdlog.js` after it, as before.
   Open: the scheduled task (the owner sets it).
-- [ ] A7. BLOCKED like A1. Older fiscal years for the other US stocks (the same five columns, 50 symbols a call, about 13 calls).
+- [ ] A7. Older fiscal years for the other US stocks. UNBLOCKED 2026-12-06 through Pine (A1's route and tools, 10 symbols a
+  call): 619 other US stocks hold saved years, all from after 2006, so at most 62 calls; fewer once the stocks listed
+  after their first SEC year are dropped (no history before a listing). Their charts only gain from it once their prices
+  go back too (A8). Not started: this run's TradingView allowance went to A1.
 - [ ] A8. Deeper prices for the stocks that only hold 72 or 120 months (about 500; ONE call each, 1M bars back to
   2006). Favourites first, then by market value. Store as artifact documents `azpx/<date>-<nn>` and merge in
   `compute.cjs` the way `azq` is merged (to build with the first batch).
@@ -170,6 +197,8 @@ then deploy and check the live page.
   of that name).
 - [ ] B6. The 12-month forward P/E (needs A2): the time-weighted blend of the year in progress and the year after;
   the page shows which one each number is. The forward line is drawn from `azfwd` once it holds 20 readings.
+  BLOCKED 2026-12-06 (A2): Pine has no consensus for the year after the current one, nor for the year in progress; the
+  blend cannot be built for the list. Only the quote's year-in-progress figure remains (as the page names it now).
 - [ ] B7. A choice of starting date for the growth and risk lines (the verdict changes with it: the Nasdaq from
   January 2000 is behind, from most other dates it is not), and the owner's option of Cramer's sheet to the letter.
   2026-12-01: the starting date is BUILT: a "Start both lines from" menu on every stock's growth panel and on each index
@@ -180,6 +209,8 @@ then deploy and check the live page.
   behind" and "12.9% since Jan 2003, ahead". NOT done: Cramer's sheet to the letter (added, not compounded; the risk line
   on the gain since day one) as the owner's option.
 - [ ] B8. Recession buy price and growth beside the zones (his #2 and #3; needs A1 and A7 for the 2008 to 2009 years).
+  2026-12-06: can start for the 19 favourites in `azdeep/2026-12-06` (2008 and 2009 from Pine or SEC); the other US stocks
+  wait for A7 and A8.
 - [ ] B9. Saudi stocks: a consumer-price series for the kingdom, so the two lines and their signals can be read there.
 - [ ] B10. The whole-stock presentation (he will send examples): one designed page per topic, exported as a PDF.
 
