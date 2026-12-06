@@ -35,6 +35,12 @@ ROOT="$work/site" PASS="$VAULT_PASS" node options/check-page.mjs SPY QQQ SPX NDX
 grep -E '^FAIL' "$work/page.txt" | head -30
 tail -n 1 "$work/page.txt"
 
+echo "== AzizValue still serves the page"
+# its deploy lives on the AzizValue branch, which another session edits: the step that adds the page must still be there
+git fetch -q --depth=1 origin +refs/heads/claude/tradingview-analysis-indicator-oc7eqv:refs/remotes/origin/azizvalue \
+  && git show origin/azizvalue:.github/workflows/azizvalue.yml | grep -q 'Add the options liquidity page' \
+  && echo "the options step is in azizvalue.yml" || { echo "the options step is MISSING from azizvalue.yml"; failed+=("AzizValue deploy step"); }
+
 echo "== deploys (newest first)"
 for wf in pages.yml azizvalue.yml; do
   echo "-- $wf"
