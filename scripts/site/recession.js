@@ -28,7 +28,8 @@
 //     month from January 2007 to June 2009. The HIGH is the highest close in those months; the LOW the lowest close from
 //     the high's month to June 2009; the drawdown = low / high - 1.
 // RC6 The multiple at the low. The stock's own monthly multiple in the month of its price low (zones.js
-//     multipleHistory: the close over the 12-month figure read on the straight line between fiscal-year ends), on the
+//     multipleHistory: the close over the 12-month figure as investors had it at the month's end, its rule "history,
+//     quarterly" since 2026-12-06; before, read on the straight line between fiscal-year ends), on the
 //     measure of RC7. A month with no usable multiple (a loss, over 200, or no fiscal year saved before it) says so.
 // RC7 Recession buy price, only when its earnings fell (RC4). Today's 12-month figure cut by the 2008-2009 fall, times
 //     the middle value of its own monthly multiple (the same multipleHistory points, from its listing or 2000, at least

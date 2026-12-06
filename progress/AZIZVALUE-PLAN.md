@@ -325,6 +325,9 @@ then deploy and check the live page.
   counts taken from their 6-Ks when newer (AZIZVALUE-SITE.md "A foreign filer's share count today"). The US filers'
   stray-dated 12-month 10-K facts (duplicate fiscal years) FIXED 2026-12-06 (POST-HOC; fiscal-year ends from the
   company's own filing index; AZIZVALUE-SITE.md "Fiscal-year ends"; azdeep/2026-12-06-r3); rebuilt and sealed.
+  2026-12-06, the owner chose the quarterly history («نعتمد الربعية مدامها الاصح»): zones.js rule "history, quarterly"
+  (POST-HOC to the zones protocol; AZIZVALUE-SITE.md "Quarterly history"), TTM as filed by each month's end; one
+  company's fiscal years before its first 10-K dropped (azdeep/2026-12-06-r4, with `replaces`). Rebuilt and sealed.
 - [ ] C2. An independent review of `scripts/site/*.js` by reviewers who did not write it, each trying to refute one
   rule (zones, listing dates, signals, pace, buybacks); confirmed findings fixed with a test first.
 - [ ] C3. The owner's own checks on his phone: sign-in, the image card, the PDF, every checkbox.

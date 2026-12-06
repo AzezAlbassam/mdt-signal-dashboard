@@ -7,7 +7,9 @@ const T = (y, m) => Date.UTC(y, m - 1, 1) / 1000
 // A December fiscal year, 2006 to 2025. EPS 2.5 in 2007 (the peak), 1.5 in 2008 and 2009 (the low: -40%), 2.2 in 2010,
 // then 3.0 flat. Sales 100, 110 (the peak), 90 (-18.18%). Closes 50, except 80 in Oct 2007 (the high), 20 in Mar 2009
 // (the low: -75%), and 60 from 2012 on, where the P/E is 60 / 3.0 = 20 in 168 of the 228 months with a P/E, so its
-// middle P/E is 20. P/E in Mar 2009: 20 / 1.5 = 13.33 (EPS flat at 1.5 between the 2008 and 2009 year ends).
+// middle P/E is 20. P/E in Mar 2009: 20 / 1.5 = 13.33 (fiscal 2008's EPS, public from 16 March 2009).
+// (2026-12-06, zones.js "history, quarterly": each fiscal year is public from its end + 75 days, so the P/E months start
+// in 2007-03, not 2007-01: 226 of them, still 168 at a P/E of 20.)
 function stock(over = {}) {
   const eps = { 2006: 2, 2007: 2.5, 2008: 1.5, 2009: 1.5, 2010: 2.2 }, rev = { 2007: 100, 2008: 110, 2009: 90 }
   const hist = []
@@ -28,7 +30,7 @@ test('B8 RC3-RC7: the 2008-2009 record and the recession buy price, worked by ha
   assert.equal(r.k, 'pe'); assert.equal(r.fell, true)
   assert.deepEqual(r.at, { m: '2009-03', x: 13.33 })
   // today's EPS 60 / 20 = 3; cut by 40% = 1.8; times its middle P/E of 20 = $36, 40% under today's $60
-  assert.deepEqual(r.buy, { p: 36, chg: -0.4, per: 3, cut: -0.4, mid: 20, n: 228 })
+  assert.deepEqual(r.buy, { p: 36, chg: -0.4, per: 3, cut: -0.4, mid: 20, n: 226 })
 })
 
 test('B8 RC4: earnings that held up get the record but no price, with the reason', () => {
