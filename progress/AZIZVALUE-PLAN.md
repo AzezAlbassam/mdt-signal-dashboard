@@ -270,7 +270,8 @@ can take weeks; with the paid add-on (500 calls a day) all of Part A fits in two
 - $RIOT: approved, cut its history at 2017-10 (a medical company before its rename). To build: a business-change rule
   in scripts/site/change.js, POST-HOC.
 - Shariah board: no answer yet.
-- $WPM stream purchases: the owner leaves it to us: research, decide with evidence, explain.
+- $WPM stream purchases: the owner leaves it to us: research, decide with evidence, explain. DONE 2026-12-06: counted as capex for
+  streaming and royalty companies (AZIZVALUE-SITE.md, 'DECIDED 2026-12-06').
 - $ORCL CDS: the owner will send the site people use; dropped if we have no access.
 - C1: the owner picked five stocks (names kept out of this public file; in the Sunday reminder).
 - B10: the owner did not follow it; to explain in one line and ask whether to keep it.

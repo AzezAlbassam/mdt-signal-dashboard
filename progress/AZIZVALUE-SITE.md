@@ -635,6 +635,14 @@ filing, a decided definition, or a value missing in the SEC data that the page n
   OPEN, the owner's decision: Wheaton's mineral stream purchases ("Mineral stream interests" in investing) are NOT read
   as capex, so its free cash flow stays empty; TradingView counts them (its FCF is negative). Say yes to count them and
   the reader adds that line for streaming and royalty companies.
+  DECIDED 2026-12-06 (the owner left it to us; POST-HOC rule and quoted evidence in scripts/sec/statements.js's header,
+  tests in test/sec-streams.test.js): at a streaming or royalty company (statements.js STREAMERS, by CIK) the payments for
+  stream and royalty interests ARE capex, each period's own (no averaging). Wheaton's TTM to Q3 2026: cash from operations
+  2,806M less 5,296M of stream payments (the $4.3B Antamina stream in Q2) = FCF -2,490M, so its DCF and P/FCF say "free
+  cash flow is negative" and its Aziz Value is unchanged ($144.34 on the 2026-12-06 data); averaging over 2021-2025 would have
+  given FCF 2,139M and $159.23. Texas Pacific Land: royalty purchases join its 2020-2022 capex; 2023-2025 stay empty because
+  its PP&E line (tpl_PaymentsToAcquireEquipmentAndOtherAcquisitionOfRealEstate, 'Purchase of fixed assets') is not read: a
+  hand-list entry (azsec/hand) would fix that. Uranium Royalty's line is its own element (not read). For the next build.
   FOURTH ROUND, 2026-12-02 (`scripts/sec/foreign-statements.js` header items 25-32, foreign.js, foreign-shariah.js, statements.js,
   engine/fairvalue.js and shadow.js inline POST-HOC notes, tests in `test/sec-foreign-round4.test.js`, each from the filings'
   quoted lines; Grab, dLocal and On added to the golden fixture, read by hand), after an independent check of the third round

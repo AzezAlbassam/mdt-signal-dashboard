@@ -220,10 +220,15 @@ export function sentence(T, ev) {
 export function carryMoves(store, bucketOf) {
   const key = (sym) => sym.replace(/[^A-Za-z0-9_-]/g, '_'), done = []
   for (const { from, to } of Object.values(store['azdelist/rows']?.moves ?? {})) {
-    if (!from || !to || store[`cache/${to}`] || !store[`cache/${from}`]) continue
-    for (const c of ['cache', 'q']) if (store[`${c}/${from}`]) store[`${c}/${to}`] = { ...store[`${c}/${from}`], ...('sym' in store[`${c}/${from}`] ? { sym: to } : {}) }
+    // POST-HOC 2026-12-06: a new symbol's own save marked `missing` (prices only, no fundamentals: NASDAQ:GM after the
+    // owner opened it on 2 Dec; it dropped GM's sector, debt panel and 4 of its models) is not yet saves of its own: its
+    // prices are kept, the rest comes from the old symbol as before.
+    const own = store[`cache/${to}`]
+    if (!from || !to || (own && !own.missing) || !store[`cache/${from}`] || store[`cache/${from}`].missing) continue
+    const PX = ['px', 'pxAt', 'pxTried', 'rebase'], ownPx = own ? Object.fromEntries(PX.filter((k) => k in own).map((k) => [k, own[k]])) : {}
+    for (const c of ['cache', 'q']) if (store[`${c}/${from}`] && (c === 'cache' || !own || !store[`${c}/${to}`])) store[`${c}/${to}`] = { ...store[`${c}/${from}`], ...('sym' in store[`${c}/${from}`] ? { sym: to } : {}), ...(c === 'cache' ? ownPx : {}) }
     const snap = Object.keys(store).filter((k) => k.startsWith('qsnap/')).map((k) => store[k].rows?.[key(from)]).find((r) => r?.sym === from)
-    if (snap) { const b = (store[`qsnap/${bucketOf(to)}`] ??= { rows: {} }); (b.rows ??= {})[key(to)] = { ...snap, sym: to } }
+    if (snap) { const b = (store[`qsnap/${bucketOf(to)}`] ??= { rows: {} }); b.rows ??= {}; const mine = own && b.rows[key(to)]; b.rows[key(to)] = { ...snap, ...(mine ?? {}), row: { ...snap.row, ...(mine?.row ?? {}) }, sym: to } }
     for (const k of Object.keys(store).filter((x) => x.startsWith('fvlog/'))) for (const [m, rows] of Object.entries(store[k])) {
       if (!/^m\d{4}_\d\d$/.test(m) || !rows?.[key(from)]) continue
       const b = (store[`fvlog/${bucketOf(to)}`] ??= {}); (b[m] ??= {})[key(to)] ??= { ...rows[key(from)], sym: to }
