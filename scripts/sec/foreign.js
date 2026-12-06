@@ -611,8 +611,15 @@ export function extract(html, { fyeMonth = 12, ccy = null } = {}) {
     // shares outstanding | M | 794.7': a gold miner's highlights table, whose counts were read as 794.7 shares)
     const unitCol = hdr.flat().find((x) => /^units?$/i.test(x.t))?.c0;
     const ROW_UNIT = { m: 1e6, 'm$': 1e6, '$m': 1e6, 'us$m': 1e6, mm: 1e6, k: 1e3, 'k$': 1e3, '$k': 1e3, b: 1e9, bn: 1e9, '$bn': 1e9, 'b$': 1e9 };
-    for (const r of tb.rows.slice(first)) {
-      const { label, vals } = rowValues(r);
+    // (POST-HOC 2026-12-06, the capex round's leftovers: two miners' statements end the operating section with an unlabelled total,
+    // right above the investing heading, test/sec-foreign-ocf-unlabelled-1206.test.js) that row is the operating cash flow, in a
+    // table with no labelled one; `inOps` = under an operating-activities heading (sub-headings such as 'Adjustments for:' keep it)
+    const body = tb.rows.slice(first).map(rowValues), hasOcf = body.some((x) => x.label && x.vals.length && concept('', x.label) === 'ocf'); // (a label-only 'Cash Flows from Operating Activities' is the heading)
+    let inOps = false;
+    for (const [ri, r] of tb.rows.slice(first).entries()) {
+      const { label, vals } = body[ri];
+      if (label && !vals.length) inOps = /operating activities/i.test(label) || (inOps && !/investing|financing/i.test(label));
+      const nextLabelled = !label && inOps && !hasOcf ? body.slice(ri + 1).find((x) => x.label) : null;
       // (POST-HOC 2026-12-02) a bare 'Attributable to:' heading under a profit line names that line's split (Nokia: 'Profit for
       // the period' then 'Attributable to:' / 'Equity holders of the parent'): the heading carries the profit line's name
       // (POST-HOC 2026-12-02, third round: an EPS heading over a sub-heading, 'Earnings per share attributable to the equity holders
@@ -624,7 +631,8 @@ export function extract(html, { fyeMonth = 12, ccy = null } = {}) {
       // (POST-HOC 2026-12-02: 'Weighted number of outstanding shares', no 'average': a shoe maker's two-class reconciliation)
       // (POST-HOC 2026-12-06, fifth round: 'Weighted average number of shares issued (thousands)' in a note table whose only EPS line is
       // 'Diluted earnings per share (in R$)' is the diluted count: a Brazilian telecom's note 33 (b), its basic count in (a)'s own table)
-      const c = concept(heading, label) ?? (/^weighted (average )?(number of )?(outstanding )?(ordinary |common )?shares( outstanding| issued)?( \((in )?(thousands|millions)\))?$/i.test(clean(label)) ? (/^diluted\b/i.test(prevLabel) || onlyDiluted ? 'shares_diluted' : 'shares_basic') : null);
+      const c = concept(heading, label) ?? (/^weighted (average )?(number of )?(outstanding )?(ordinary |common )?shares( outstanding| issued)?( \((in )?(thousands|millions)\))?$/i.test(clean(label)) ? (/^diluted\b/i.test(prevLabel) || onlyDiluted ? 'shares_diluted' : 'shares_basic') : null)
+        ?? (nextLabelled && !nextLabelled.vals.length && /investing activities/i.test(nextLabelled.label) ? 'ocf' : null);
       prevLabel = label;
       // (POST-HOC 2026-12-06, sixth round) the discontinued section ends at its total ('Loss from discontinued operations'): the
       // 'Net (loss) income' and its split below it are the group's (GDS's statement), no longer that section's lines

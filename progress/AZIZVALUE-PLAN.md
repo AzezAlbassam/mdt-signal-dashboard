@@ -469,6 +469,9 @@ Done and deployed, each with its checks (npm test, azizvalue-check, Shariah pari
   joined. Next: $AU's H1 6-K; unlabelled OCF totals ($EQX, $ERO).
 - Why $RIO and $GFS fell (AZIZVALUE-SITE.md "WHY $RIO AND $GFS FELL"): $RIO's 20-F EPS in cents was refused (fixed, 66.34 ->
   74.52); $GFS's SEC gross profit and share count are right (51.74 stands); $SKHY's Q2 net income is a filed valuation gain.
+- $RIO's share count (AZIZVALUE-SITE.md "RIO'S SHARE COUNT"): the group's 1,626.8M from its half-year 6-K (plc + Limited), not
+  TradingView's market value over the ADR (1,711.5M); a two-class filer's classes added; $EQX $ERO unlabelled OCF read (DCF for $EQX);
+  the other capex leftovers do not print gross capex. Next: $RIO's tangible-book cover count (plc + Limited); one ADR's count.
 Left: 24 quarter averages (next quota day); recent-bars refresh moved to Mon 06:23 UTC; A8 to Tue 13:47 UTC; Pine tests
 today 09:17 UTC; Saudi market values (TradingView and FMP refuse: next week with the Saudi work); B9; the Fable review
 of the whole site (the owner switches the model; prompt in the disabled scheduled task "Sunday review of the whole site").

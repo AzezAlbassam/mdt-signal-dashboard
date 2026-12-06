@@ -205,6 +205,16 @@
 //                  (a memory maker's first year of 6-Ks).
 //   52 counts      (statements.js countBounds) a weighted count worked out by subtraction that is not positive, or far outside its
 //                  neighbours, is refused (two share bases across a reverse split).
+//
+// POST-HOC 2026-12-06, after the capex round (tests test/foreign-count-dlc-1206.test.js, test/sec-foreign-ocf-unlabelled-1206.test.js):
+//   53 count now   (sharesNowOf, outstandingIn; quotes.js newerCount) a dual-listed company's count is both arms' (Rio Tinto: 'Rio Tinto
+//                  plc had 1,255.0 million ordinary shares in issue ... and Rio Tinto Limited had 371.8 million shares in issue', its
+//                  half-year report; the site had 1,711.5M, TradingView's market value, which prices the Limited's shares at their own
+//                  ASX price, over the ADR's price); a half-year filer's count is read from its half year's documents; counts of
+//                  several share classes on one date are added up when each line names its class, else refused; a quote that names
+//                  no quarter is compared by its fiscal year.
+//   54 OCF         (foreign.js extract) an unlabelled row that ends the operating section, right above the investing heading, in a
+//                  table with no labelled operating total, is the operating cash flow (two miners' statements).
 import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -1242,26 +1252,37 @@ const COUNT_FORMS = [ // [regex, index of the date group, index of the number gr
   [`${AT} ${DATE},? (?:the company|the group|there) (?:had|has|were) ${N}(?: \\([^)]*\\))? (?:[a-z]+ ){0,2}(?:shares outstanding|outstanding shares)`, 1, 2],
   [`${N} (?:[a-z]+ ){0,2}shares (?:issued and )?outstanding ${AT} ${DATE}`, 2, 1],
   [`outstanding share data (?:as at |as of )?${DATE} common shares ${N}`, 1, 2],
-].map(([re, d, n]) => [new RegExp(re, 'gi'), d, n]);
+  // POST-HOC 2026-12-06 (Rio Tinto): a dual-listed company prints both arms, in millions; the count is their sum (one ADR
+  // = one plc share; the Limited's shares carry the same economic interest under the DLC). Its half-year report: 'At 30
+  // June 2026 , Rio Tinto plc had 1,255.0 million ordinary shares in issue and held by the public, and Rio Tinto Limited
+  // had 371.8 million shares in issue and held by the public'.
+  [`${AT} ${DATE} ?,? (?:[a-z]+ ){1,3}plc had ([\\d,]+\\.\\d) million ordinary shares in issue(?: and held by the public)?,? and (?:[a-z]+ ){1,3}limited had ([\\d,]+\\.\\d) million shares in issue`, 1, [2, 3], 1e6],
+].map(([re, d, n, k = 1]) => [new RegExp(re, 'gi'), d, [n].flat(), k]);
 const isoOf = (d) => { const m = d.toLowerCase().replace(',', '').split(' '), [mo, dd, y] = /^\d/.test(m[0]) ? [m[1], m[0], m[2]] : m; return `${y}-${String(MONTHS.indexOf(mo) + 1).padStart(2, '0')}-${dd.padStart(2, '0')}`; };
 /** [{ v, asOf, line }] newest first: the dated counts of all outstanding shares that `t` (a document's text) prints */
 export function outstandingIn(t) {
   const out = [];
-  for (const [re, d, n] of COUNT_FORMS) for (const m of t.matchAll(re)) {
-    const x = { v: +m[n].replace(/,/g, ''), asOf: isoOf(m[d]), line: m[0].slice(0, 200) };
+  for (const [re, d, n, k] of COUNT_FORMS) for (const m of t.matchAll(re)) {
+    const cls = t.slice(Math.max(0, m.index - 200), m.index + m[0].indexOf(m[n[0]])).match(/\bclass ([a-z])\b(?![\s\S]*\bclass [a-z]\b)/i)?.[1].toUpperCase(); // the share class its line names, if any
+    const x = { v: Math.round(n.reduce((a, g) => a + +m[g].replace(/,/g, ''), 0) * k), asOf: isoOf(m[d]), line: m[0].slice(0, 200), ...(cls ? { cls } : {}) };
     if (!out.some((o) => o.v === x.v && o.asOf === x.asOf)) out.push(x);
   }
   return out.sort((a, b) => b.asOf.localeCompare(a.asOf));
 }
 /** `sharesNow` for statements `s` (or `sharesNowWhy`), from the documents its latest quarter was read from */
+// POST-HOC 2026-12-06 (Rio Tinto): a half-year filer's count from its latest half year's documents (before, none was read);
+// several different counts on the newest date are added up only when each names its own share class ('Class A ordinary
+// shares, ... 90,581,566 shares issued and outstanding as of June 30, 2026', 'Class B ...'); otherwise refused, with why.
 export function sharesNowOf(s, read) {
-  const fq = s?.fq, i = (fq?.ends?.length ?? 0) - 1;
+  const fq = s?.fq?.ends?.length ? s.fq : s?.fh, i = (fq?.ends?.length ?? 0) - 1;
   if (i < 0) return {};
   const end = fq.ends[i], ads = s.foreign?.ads > 0 ? s.foreign.ads : 1, d = fq.series.diluted_shares?.[i]?.value;
   const docs = [...new Set(Object.values(fq.series).map((x) => x[i]?.element?.match(/https:\/\/\S+/)?.[0]).filter(Boolean))];
   const found = docs.flatMap((doc) => { let h; try { h = read(doc); } catch { return []; } return typeof h === 'string' ? outstandingIn(text(h)).map((x) => ({ ...x, doc })) : []; }).filter((x) => x.asOf >= end).sort((a, b) => b.asOf.localeCompare(a.asOf));
   if (!found.length) return { sharesNowWhy: `its results exhibit for the quarter ended ${end} prints no dated count of its outstanding shares in a form read` };
-  const x = found[0], v = x.v / ads;
+  const top = found.filter((y) => y.asOf === found[0].asOf), kinds = new Set(top.map((y) => y.v));
+  if (kinds.size > 1 && !(top.every((y) => y.cls) && new Set(top.map((y) => y.cls)).size === top.length)) return { sharesNowWhy: `its results exhibit prints ${kinds.size} different counts dated ${found[0].asOf} (${[...kinds].join(', ')}), not one of all its shares` };
+  const x = kinds.size > 1 ? { ...found[0], v: top.reduce((a, y) => a + y.v, 0), line: top.map((y) => y.line).join(' + ') } : found[0], v = x.v / ads;
   if (!(d > 0) || Math.abs(v / d - 1) > 0.25) return { sharesNowWhy: `the count printed (${x.v} as of ${x.asOf}${ads !== 1 ? `, ${v} ADS` : ''}) is over 25% from the quarter's weighted diluted count (${d})` };
   return { sharesNow: { v, asOf: x.asOf, ...(ads !== 1 ? { ordinary: x.v, ads } : {}), doc: x.doc, line: x.line } };
 }

@@ -773,8 +773,40 @@ filing, a decided definition, or a value missing in the SEC data that the page n
   TradingView's; the company's own adjusted free cash flow adds back government grants (Q3 96M).
   Side notes: $SKHY's Q2 2026 net income (KRW 93.8T) above its sales (79.3T) is as filed: finance income 65.9T, of which a
   valuation gain on financial instruments of 53.2T and dividends of 10.0T (its 6-K of 2026-08-18, note 24), partly reversed
-  in Q3 (-22.9T); not a reader fault. $RIO's quoted market value over its ADR close gives 1,711.5M shares against 1,638M
-  weighted diluted in its 20-F (cause not checked), lowering its per-share sales models about 4% in every build: open.
+  in Q3 (-22.9T); not a reader fault. $RIO's quoted market value over its ADR close gave 1,711.5M shares against 1,638M
+  weighted diluted in its 20-F: fixed in the round below.
+  RIO'S SHARE COUNT AND TWO UNLABELLED OCF TOTALS, 2026-12-06 (POST-HOC; foreign-statements.js header items 53-54, quotes.js
+  newerCount; tests test/foreign-count-dlc-1206.test.js and test/sec-foreign-ocf-unlabelled-1206.test.js, each failing on the code
+  before; own folder `<scratchpad>/secstmt/out-rs`, export sdb-rs, built as build-rs1206). Cause: Rio Tinto is a dual-listed company
+  (one ADR = one Rio Tinto plc share) and TradingView's market value prices the Rio Tinto Limited shares at their own ASX price:
+  1,255.0M x $82.95 (the ADR on 13 Nov 2026, the price its ratios were computed at) + 371.8M x A$149.52 x 0.6775 (ASX close, FRED
+  DEXUSAL) = $141.8B against its saved $141.97B; the Limited traded about 22% over the plc. Its saved count (1,254.8M) is the plc's
+  alone. The group's count, from its own filings: 1,626.8M at 30 June 2026 (half-year 6-K of 29 Jul 2026, note (a): 'Rio Tinto plc
+  had 1,255.0 million ordinary shares in issue and held by the public, and Rio Tinto Limited had 371.8 million', no cross holdings;
+  XBRL NumberOfSharesOutstanding 1,255,000,000 and the Limited's 371,800,000), 1,627,112,587 at 31 Oct 2026 (6-K of 1 Dec 2026,
+  'Total Voting Rights': 1,255,291,373 plc voting rights + 371,821,214 publicly held Limited shares), 1,627,226,528 on its 20-F cover
+  at 31 Dec 2025; 2025 weighted basic 1,624.0M, diluted 1,638M. The site now reads the half-year note (a half-year filer's count was
+  not read at all; a quote with no quarter is compared by its fiscal year): count 1,626.8M, market value $130.6B at $80.27, Aziz
+  Value $74.52 -> $75.87 (+1.8%: the margin-on-sales model 77.65 -> 81.69; its P/S model uses the filed history's counts and does
+  not move). Same family checked on every foreign filer (filed count against the site's): no other dual-listed company among the foreign filers;
+  a half-year two-class filer's count was 73.2M from its market value against 113,135,941 Class A + Class B at 30 June 2026 (now
+  read, both classes added: Aziz Value -6.6%, its tangible-book panel now shown); an ADR whose market value counts its Class A
+  ordinary shares at the ADS price (111.7M 'ADS' against 75.95M weighted, 47% high) prints no dated count in its 6-K, so it keeps
+  TradingView's: open (ticker in the scratchpad, rioshares/). Not fixed here: $RIO's tangible-book panel used the 20-F
+  cover's plc count alone (1,256.0M, so about 30% high on the live site); it is now withheld with its reason, and needs the cover
+  reader (tangible.js coverOf) to add the Limited's 371,216,214 (tagged on rio:RioTintoLimitedMember) and a new aztang save.
+  The capex leftovers, each 6-K read: $EQX and $ERO print their operating cash flow total as an unlabelled row above the investing
+  heading: now read (item 54); TTM free cash flow hand-checked: Equinox 390.150 + 236.842 + 203.449 + 278.278 - (267.080 + 184.842 +
+  204.793 + 230.118) = $221.9M (Q4 2025 = its 40-F's 818,345 - the 9M 428,195), Ero 129.127 + 421.852 - (70.353 + 203.080) =
+  $277.5M; Aziz Value $EQX -8.8% (its DCF 8.42 joins), $ERO unchanged (DCF not counted for a miner under rule M). Side effect:
+  Pan American's older statements' unlabelled totals are read too, and its Q4 2025 operating cash flow follows its Q3 2026 report's
+  re-presented 558 (was 554). Still no capex, by the filings themselves: $JD ('Capital expenditures, net of related sales proceeds',
+  a free-cash-flow bridge line that also holds land use rights and asset acquisitions; condensed cash flows), $TSEM ('Investments in
+  property and equipment, net'), $GDS ('Purchase of property and equipment and land use rights, net of proceeds from disposals'),
+  $ZIM ('Acquisition and capitalized expenditures of tangible assets, intangible assets and interest in investees', the same line
+  in its interim statements, exhibit 99.2), $BABA (its bridge line excludes office-campus land use rights and construction; the
+  total capex is in prose only, intangibles not stated), $PDD, $QFIN, $BZ (cash flows as three totals only), $SE (totals only; its
+  PP&E purchases in prose for nine months only).
   CAPEX, ONE RULE (POST-HOC 2026-12-06, scripts/sec/statements.js header, test/sec-capex-1206.test.js): purchases of intangible
   assets are capex for EVERY filer, beside PP&E and software, each line its own. Before, only the foreign reader counted them (and
   only the first of software and intangibles); a US filer's never: a CDN company's 'Capitalized internal-use software' tagged as

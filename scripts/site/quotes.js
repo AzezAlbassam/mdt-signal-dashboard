@@ -163,7 +163,7 @@ export function splitBasis(store, sec) {
 export function newerCount(store, counts = {}) {
   const out = []
   for (const [k, d] of Object.entries(store)) if (k.startsWith('qsnap/')) for (const v of Object.values(d.rows ?? {})) {
-    const c = counts[v?.sym], r = v?.row, fq = r?.fiscal_period_end_fq
+    const c = counts[v?.sym], r = v?.row, fq = r?.fiscal_period_end_fq > 0 ? r.fiscal_period_end_fq : r?.fiscal_period_end_fy // POST-HOC 2026-12-06: a half-year reporter's quote names no quarter (Rio Tinto); its fiscal year then
     if (!(c?.v > 0) || !r || !(Date.parse(c.asOf) >= (fq > 0 ? fq * 1000 : v.at) - 8 * 864e5)) continue // (8 days: a 52/53-week quarter ends a few days before the calendar date TradingView gives it, as statements.js's fiscal-year day)
     const was = allShares(r), px = ratioPrice(r)
     if (!(px > 0)) continue
