@@ -174,28 +174,7 @@ test('$RHCOMPQ: a 0-100 chart in the same layout is read, its header checked wit
   assert.deepEqual(fromStore({ 'azrhcompq/y2026': { rows: { a: 1 } }, 'azpring/y2026': { rows: { b: 2 } } }, 'azrhcompq'), { a: 1 })
 })
 
-test('$RHCOMPQ from the command line: refused without its figures, then saved to azrhcompq with the push lines', async () => {
-  const { execFileSync, spawnSync } = await import('node:child_process'), os = await import('node:os'), path = await import('node:path')
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rhcompq-')), cli = new URL('../scripts/site/pring.js', import.meta.url).pathname
-  const { buf, days } = chart({ value: (i) => (i < 250 ? 40 + 35 * Math.sin(i / 15) : 3), A: 158, B: -0.4, labels: [90, 80, 70, 50, 30, 20, 10, 0] })
-  fs.writeFileSync(`${dir}/rh.png`, buf)
-  const dated = dateDashes(readChart(decodePng(buf)), days.at(-1)), close = dated.days.at(-1)[1], prev = dated.days.at(-2)[1]
-  const bad = spawnSync('node', [cli, 'add', `${dir}/rh.png`, `${dir}/sdb`, `${dir}/out`, 'series=rhcompq', 'date=2026-11-30', `close=${close}`, `prev=${prev}`], { encoding: 'utf8' })
-  assert.equal(bad.status, 1); assert.match(bad.stderr, /ema20 is missing/)
-  const ok = execFileSync('node', [cli, 'add', `${dir}/rh.png`, `${dir}/sdb`, `${dir}/out`, 'series=rhcompq', 'date=2026-11-30', `close=${close}`, `prev=${prev}`, 'ema20=30'], { encoding: 'utf8' })
-  assert.match(ok, /collection azrhcompq: .*y2026\.json -> y2026/)
-  assert.ok(prev > 5 && prev < 20 && close < 5); assert.match(ok, /PUSH: \$RHCOMPQ went under 5 on 2026-11-30/); assert.doesNotMatch(ok, /under 20/) // from about 12 to 3
-  const y = JSON.parse(fs.readFileSync(`${dir}/out/y2026.json`, 'utf8'))
-  assert.equal(y.rows['2026-11-30'].s, 'h'); assert.equal(y.rows['2026-11-30'].ema20, 30)
-  // a missed day backfilled as 'hv' from the saved export
-  fs.mkdirSync(`${dir}/sdb/azrhcompq`, { recursive: true })
-  for (const f of fs.readdirSync(`${dir}/out`)) fs.copyFileSync(`${dir}/out/${f}`, `${dir}/sdb/azrhcompq/${f}`)
-  const d = dated.days.at(-5)
-  const bf = execFileSync('node', [cli, 'backfill', `${dir}/sdb`, `${dir}/out2`, 'series=rhcompq', `date=${d[0]}`, `close=${d[1] + 0.2}`], { encoding: 'utf8' })
-  assert.match(bf, /\(hv\); write with ArtifactData to collection azrhcompq/)
-  assert.equal(JSON.parse(fs.readFileSync(`${dir}/out2/y2026.json`, 'utf8')).rows[d[0]].s, 'hv')
-  fs.rmSync(dir, { recursive: true })
-})
+// (its command-line test of `add <png> …` was replaced on 2026-12-06, POST-HOC: `add` takes no image; see below)
 
 test('$RHCOMPQ on the Market page: StockCharts\' series replaces the TradingView counts once 30 days are saved', async () => {
   const { rhPanel } = await import('../scripts/site/breadth.js')
@@ -210,4 +189,95 @@ test('$RHCOMPQ on the Market page: StockCharts\' series replaces the TradingView
   const stocks = [{ sym: 'NASDAQ:TEST', market: 'us', q: { close: 10 }, fair: null }]
   assert.equal(buildSnapshot({ stocks, rhcompq: { rows } }, Date.UTC(2026, 11, 1), { breadth: tv }).breadth.sc, true)
   assert.equal(buildSnapshot({ stocks, rhcompq: { rows: { '2026-11-30': rows['2026-11-30'] } } }, Date.UTC(2026, 11, 1), { breadth: tv }).breadth.src, 'test counts')
+})
+
+// ---- POST-HOC 2026-12-06: the header reading saved without the image (progress/PRING-DAILY.md, "Why no image").
+// Evidence: 3 of 4 images from the owner's Mac arrived broken (CRC, re-encoded to 64 colours); the one valid image, filed
+// under 3 Dec, was 2 Dec's chart (Chrome's cache: its header reads 2-Dec-2026 and its last dash sits on 2 Dec); the real
+// $RHCOMPQ chart is a log-scale line the reader cannot scale; and StockCharts revises each $RHCOMPQ day once, at the next
+// day's update (1 Dec printed 32.93, then 36.96 in 2 Dec's header; the EMA(20)s of 1, 2 and 3 Dec follow only with the
+// revision). A reading is now tied to the saved day before by exact arithmetic instead. Synthetic figures only.
+test('POST-HOC 2026-12-06 Pring: a header reading is saved when it follows the day before exactly', async () => {
+  const { checkHeader, headerUpdate } = await import('../scripts/site/pring.js')
+  const saved = { '2026-11-27': { v: -4.1, s: 'hv' }, '2026-11-30': { v: -5.2, s: 'h', ma50: 1, ma200: 1, macd: -2, signal: -1, hist: -1, rsi: 30 } }
+  // signal = -1 + 0.2 * (-2.5 + 1) = -1.3; hist = macd - signal
+  const r = { date: '2026-12-01', close: -6, ma50: 0.9, ma200: 1, macd: -2.5, signal: -1.3, hist: -1.2, rsi: 28, sc3Last: -6 }
+  assert.deepEqual(checkHeader(r, saved), [])
+  const next = headerUpdate(r, saved)
+  assert.deepEqual(next['2026-12-01'], { v: -6, s: 'h', ma50: 0.9, ma200: 1, macd: -2.5, signal: -1.3, hist: -1.2, rsi: 28 })
+  // yesterday's figures filed under today: the signal does not move as the MACD says
+  assert.match(checkHeader({ ...saved['2026-11-30'], close: -5.2, date: '2026-12-01', sc3Last: -5.2 }, saved).join(), /signal -1 does not follow 2026-11-30/)
+  assert.match(checkHeader({ ...r, hist: -1 }, saved).join(), /hist -1 is not macd − signal/)
+  assert.match(checkHeader({ ...r, sc3Last: -6.1 }, saved).join(), /SC3's Last -6.1 is not the header's close -6/)
+  assert.match(checkHeader({ ...r, rsi: undefined }, saved).join(), /rsi is missing/)
+  assert.match(checkHeader({ ...r, date: '2026-11-30' }, saved).join(), /not newer than the newest exact reading/)
+  assert.match(checkHeader({ ...r, date: '2026-11-26' }, saved).join(), /not an NYSE trading day/)
+  // a signal that barely moves cannot tell today from yesterday: then the header's change must tie it
+  const flat = { '2026-11-30': { ...saved['2026-11-30'], macd: -1, signal: -1, hist: 0 } }, f = { ...r, macd: -1.05, signal: -1.01, hist: -0.04 }
+  assert.match(checkHeader(f, flat).join(), /nothing ties this reading to 2026-11-30/)
+  assert.deepEqual(checkHeader({ ...f, chg: -0.8 }, flat), []) // -6 - (-0.8) = -5.2, the saved close
+  // after a missed day (read back as 'hv', no signal) the header's change ties it, and a wrong one is refused
+  const gap = { '2026-11-30': { v: -5.2, s: 'hv' } }
+  assert.match(checkHeader(r, gap).join(), /nothing ties/)
+  assert.deepEqual(checkHeader({ ...r, chg: -0.8 }, gap), [])
+  assert.match(checkHeader({ ...r, chg: -0.5 }, gap).join(), /previous close -5.5 is not the saved exact reading of 2026-11-30 \(-5.2\)/)
+})
+
+test('POST-HOC 2026-12-06 $RHCOMPQ: the day before takes its revised close from the header, tied by the EMA(20)', async () => {
+  const { checkHeader, headerUpdate, mergeSeries } = await import('../scripts/site/pring.js')
+  const k = 2 / 21, saved = { '2026-11-27': { v: 30, s: 'hv' }, '2026-11-30': { v: 20, s: 'hp', prev: 30, ema20: 25 } }
+  // 30 Nov first printed 20, revised to 24; its EMA becomes 25 + k*4; 1 Dec closes at 40
+  const pe = 25 + k * 4, ema20 = +(pe + k * (40 - pe)).toFixed(2), r = { date: '2026-12-01', close: 40, prev: 24, ema20, chg: 16 }
+  assert.deepEqual(checkHeader(r, saved, 'rhcompq'), [])
+  const next = headerUpdate(r, saved, 'rhcompq')
+  assert.deepEqual(next['2026-11-30'], { v: 24, s: 'h', first: 20 })
+  assert.deepEqual(next['2026-12-01'], { v: 40, s: 'hp', prev: 24, ema20 })
+  // the day before read as today (off by one), or a wrong previous close: the EMA does not follow
+  assert.match(checkHeader({ ...r, close: 24, prev: 30, chg: -6 }, saved, 'rhcompq').join(), /ema20 .* does not follow 2026-11-30/)
+  assert.match(checkHeader({ ...r, prev: 28, chg: 12 }, saved, 'rhcompq').join(), /does not follow/)
+  assert.match(checkHeader({ ...r, chg: 15 }, saved, 'rhcompq').join(), /close 40 − change 15 is not the previous close 24/)
+  // a settled day (read back by pointing) is not revised: the previous close must match it within 0.1
+  const hv = { '2026-11-30': { v: 24.05, s: 'hv' } }
+  assert.deepEqual(checkHeader(r, hv, 'rhcompq'), [])
+  assert.match(checkHeader({ ...r, prev: 24.3, chg: 15.7 }, hv, 'rhcompq').join(), /not the saved exact reading of 2026-11-30/)
+  assert.match(checkHeader(r, {}, 'rhcompq').join(), /nothing ties this reading to 2026-11-30/)
+  // a first print is replaced by a later exact reading of the day, never by a digitized one
+  assert.equal(mergeSeries(saved, { '2026-11-30': { v: 23, s: 'd1' } })['2026-11-30'].s, 'hp')
+  assert.equal(mergeSeries(saved, { '2026-11-30': { v: 24, s: 'hv' } })['2026-11-30'].v, 24)
+})
+
+test('POST-HOC 2026-12-06 backfill: missed days before the day being read are taken first; a first print is re-read', async () => {
+  const { checkBackfill } = await import('../scripts/site/pring.js')
+  const saved = { '2026-11-30': { v: -5, s: 'h' }, '2026-12-03': { v: 20, s: 'hp' } }
+  assert.match(checkBackfill('2026-12-02', -6, { '2026-11-30': saved['2026-11-30'] }).join(), /use add/)
+  assert.deepEqual(checkBackfill('2026-12-02', -6, { '2026-11-30': saved['2026-11-30'] }, '2026-12-07'), [])
+  assert.match(checkBackfill('2026-12-07', -6, saved, '2026-12-07').join(), /use add/)
+  assert.deepEqual(checkBackfill('2026-12-03', 22, saved, '2026-12-07'), []) // a first print ('hp') is re-read as 'hv' once settled
+})
+
+test('POST-HOC 2026-12-06 from the command line: add takes no image; backfill takes before=', async () => {
+  const { execFileSync, spawnSync } = await import('node:child_process'), os = await import('node:os'), path = await import('node:path')
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pringh-')), cli = new URL('../scripts/site/pring.js', import.meta.url).pathname, run = (...a) => execFileSync('node', [cli, ...a], { encoding: 'utf8' })
+  const copy = (from, coll) => { fs.mkdirSync(`${dir}/sdb/${coll}`, { recursive: true }); for (const f of fs.readdirSync(from)) fs.copyFileSync(`${from}/${f}`, `${dir}/sdb/${coll}/${f}`) }
+  // $RHCOMPQ from nothing: the missed days, then the header
+  for (const [d, v] of [['2026-11-25', 9], ['2026-11-27', 30]]) { run('backfill', `${dir}/sdb`, `${dir}/o`, 'series=rhcompq', `date=${d}`, `close=${v}`, 'before=2026-11-30'); copy(`${dir}/o`, 'azrhcompq') }
+  const bad = spawnSync('node', [cli, 'add', `${dir}/sdb`, `${dir}/o`, 'series=rhcompq', 'date=2026-11-30', 'close=19', 'prev=31', 'ema20=25'], { encoding: 'utf8' })
+  assert.equal(bad.status, 1); assert.match(bad.stderr, /REFUSED[\s\S]*previous close 31 is not the saved exact reading of 2026-11-27/)
+  const ok = run('add', `${dir}/sdb`, `${dir}/o`, 'series=rhcompq', 'date=2026-11-30', 'close=19', 'prev=30', 'ema20=25', 'chg=-11')
+  assert.match(ok, /PUSH: \$RHCOMPQ went under 20 on 2026-11-30/); assert.match(ok, /collection azrhcompq: .*y2026\.json -> y2026/)
+  assert.deepEqual(JSON.parse(fs.readFileSync(`${dir}/o/y2026.json`, 'utf8')).rows['2026-11-30'], { v: 19, s: 'hp', prev: 30, ema20: 25 })
+  // Pring: a header with its change after a missed day
+  fs.mkdirSync(`${dir}/sdb/azpring`, { recursive: true }); fs.writeFileSync(`${dir}/sdb/azpring/y2026.json`, JSON.stringify({ rows: { '2026-11-27': { v: -9.5, s: 'hv' } } }))
+  const p = run('add', `${dir}/sdb`, `${dir}/p`, 'date=2026-11-30', 'close=-10.5', 'chg=-1', 'sc3Last=-10.5', 'ma50=1', 'ma200=1', 'macd=-2', 'signal=-1', 'hist=-1', 'rsi=25')
+  assert.match(p, /PUSH: Pring went under -10 on 2026-11-30 \(-10.5\)/)
+  assert.equal(JSON.parse(fs.readFileSync(`${dir}/p/y2026.json`, 'utf8')).rows['2026-11-30'].s, 'h')
+  fs.rmSync(dir, { recursive: true })
+})
+
+test('POST-HOC 2026-12-06 $RHCOMPQ on the Market page: a first print is exact and carries the EMA(20)', async () => {
+  const { rhPanel } = await import('../scripts/site/breadth.js')
+  const days = tradingDays('2026-10-01', '2026-11-30'), rows = Object.fromEntries(days.map((d) => [d, { v: 30, s: 'hv' }]))
+  rows['2026-11-27'] = { v: 31, s: 'h', first: 29 }; rows['2026-11-30'] = { v: 12, s: 'hp', prev: 31, ema20: 22 }
+  const p = rhPanel(rows)
+  assert.equal(p.headerAt, '2026-11-30'); assert.equal(p.ema20, 22); assert.deepEqual(p.p.at(-1), ['2026-11-30', 12, 1])
 })

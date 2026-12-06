@@ -34,16 +34,25 @@ function agrees(h, title) {
 // companies: [{cik, ticker, title}] (SEC company_tickers.json); seed: [{isin, ticker, name, country}] from funds that
 // report tickers.
 export function buildMaps(companies, seed = []) {
-  const byTicker = new Map(), byName = new Map(), byIsin = new Map(), titleOf = new Map()
+  const byTicker = new Map(), byName = new Map(), byIsin = new Map(), titleOf = new Map(), tickerOfIsin = new Map()
   for (const c of companies) {
     byTicker.set(c.ticker, c.cik); titleOf.set(c.cik, c.title)
     for (const k of nameKeys(c.title)) { if (!byName.has(k)) byName.set(k, new Set()); byName.get(k).add(c.cik) }
   }
   for (const s of seed) {
     const cik = byTicker.get(s.ticker)
-    if (s.isin && cik && (s.name == null || agrees(s, titleOf.get(cik)))) byIsin.set(s.isin, cik)
+    if (s.isin && cik && (s.name == null || agrees(s, titleOf.get(cik)))) { byIsin.set(s.isin, cik); tickerOfIsin.set(s.isin, s.ticker) }
   }
-  return { byTicker, byName, byIsin, titleOf }
+  return { byTicker, byName, byIsin, titleOf, tickerOfIsin }
+}
+
+// POST-HOC 2026-12-06 ($SPMO holdings check): a fund row's ticker is its company's first SEC ticker, so Alphabet's class C
+// (GOOG) showed as a second GOOGL row. The share's own ticker, when the report or an ISIN seed names it for the same
+// company; null otherwise (Fox's class B has neither, so it still shows as FOXA). Screening stays per company.
+export function shareTicker(h, { byTicker, byIsin, tickerOfIsin }, cik) {
+  if (!cik) return null
+  if (h.ticker && byTicker.get(h.ticker) === cik) return h.ticker
+  return h.isin && byIsin.get(h.isin) === cik ? tickerOfIsin?.get(h.isin) ?? null : null
 }
 
 export function mapHolding(h, { byTicker, byName, byIsin, titleOf }) {

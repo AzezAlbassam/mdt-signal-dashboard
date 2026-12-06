@@ -1,0 +1,100 @@
+{
+ "kind": "story",
+ "dense": true,
+ "tag": "على الطريق",
+ "title": {
+  "pre": "ما وصلت 50 سنة، ",
+  "em": "بس ماشية على الطريق",
+  "post": ""
+ },
+ "sub": "كم سنة ورا بعض رفعت توزيعها، وكم تعطيك اليوم",
+ "hero": {
+  "value": "9",
+  "label": "سنين ورا بعض تزيد توزيعها",
+  "tone": "up"
+ },
+ "rows": [
+  {
+   "t": "TMO",
+   "name": "",
+   "logo": "thermo-fisher-scientific",
+   "chip": "جائز بالتطهير",
+   "tone": "up",
+   "big": "9",
+   "bl": "سنين",
+   "note": "العائد <bdi>0.3%</bdi> · توزع <bdi>10%</bdi> من أرباحها"
+  },
+  {
+   "t": "AMAT",
+   "name": "",
+   "logo": "applied-materials",
+   "chip": "جائز بالتطهير",
+   "tone": "up",
+   "big": "9",
+   "bl": "سنين",
+   "note": "العائد <bdi>0.6%</bdi> · توزع <bdi>17%</bdi> من أرباحها"
+  },
+  {
+   "t": "PHM",
+   "name": "",
+   "logo": "pulte-group",
+   "chip": "جائز بالتطهير",
+   "tone": "up",
+   "big": "9",
+   "bl": "سنين",
+   "note": "العائد <bdi>0.8%</bdi> · توزع <bdi>11%</bdi> من أرباحها"
+  },
+  {
+   "t": "MPWR",
+   "name": "",
+   "logo": "monolithic-power-system",
+   "chip": "جائز بالتطهير",
+   "tone": "up",
+   "big": "9",
+   "bl": "سنين",
+   "note": "العائد <bdi>0.6%</bdi> · توزع <bdi>42%</bdi> من أرباحها"
+  },
+  {
+   "t": "KMI",
+   "name": "",
+   "logo": "kinder-morgan",
+   "chip": "غير جائز",
+   "tone": "down",
+   "big": "9",
+   "bl": "سنين",
+   "note": "العائد <bdi>3.6%</bdi> · توزع <bdi>73%</bdi> من أرباحها"
+  },
+  {
+   "t": "JCI",
+   "name": "",
+   "logo": "johnson-controls",
+   "chip": "جائز بالتطهير",
+   "tone": "up",
+   "big": "6",
+   "bl": "سنين",
+   "note": "العائد <bdi>1.1%</bdi> · توزع <bdi>34%</bdi> من أرباحها"
+  },
+  {
+   "t": "TJX",
+   "name": "",
+   "logo": "tjx-cos",
+   "chip": "جائز بالتطهير",
+   "tone": "up",
+   "big": "6",
+   "bl": "سنين",
+   "note": "العائد <bdi>1.3%</bdi> · توزع <bdi>34%</bdi> من أرباحها"
+  },
+  {
+   "t": "ROST",
+   "name": "",
+   "logo": "ross-stores",
+   "chip": "جائز بالتطهير",
+   "tone": "up",
+   "big": "6",
+   "bl": "سنين",
+   "note": "العائد <bdi>0.8%</bdi> · توزع <bdi>21%</bdi> من أرباحها"
+  }
+ ],
+ "foot": "إقفال <bdi>4</bdi> ديسمبر <bdi>2026</bdi> · مو توصية",
+ "source": "Streak: consecutive fiscal years with higher dividends a share than the year before, from the SEC statements' dps (scripts/site/dividend.js source, out-6), through each company's latest fiscal year on file. Yield/payout/Shariah as on the kings card. | Counted like the kings (the 2026 raise included), per verifiers A and B: TMO, AMAT, PHM, MPWR, KMI 9 (raised again in 2026); JCI 6; TJX, ROST 6 (raised March 2026)."
+}

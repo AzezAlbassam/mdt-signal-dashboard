@@ -23,8 +23,8 @@
 //    under -30, or under -10 when the saved history was never under -30, and the caption says which.
 // Steps (progress/AZIZVALUE-SITE.md, "Pring Bottom Fisher, every trading day"):
 //   node scripts/site/pring.js fetch <dir>                      saves today's image as <dir>/prbfish-<UTC date>.png, prints the path
-//   node scripts/site/pring.js add <png> <export> <out> date=YYYY-MM-DD close= ma50= ma200= macd= signal= hist= rsi=
-//                                                               validates, writes the changed year documents to <out>
+//   node scripts/site/pring.js add <export> <out> date=YYYY-MM-DD close= chg= sc3Last= ma50= ma200= macd= signal= hist= rsi=
+//                                                               checks the header (checkHeader), writes the changed year documents to <out>
 //   node scripts/site/pring.js seed <image2.json> <png> <out> date=… (same figures)   the history, once (2026-12-01)
 // The same code reads StockCharts' Nasdaq Record High Percent ($RHCOMPQ, the owner 2026-12-01: «مع حق قمم الناسداق او
 // قيعانه») with `series=rhcompq` on add and backfill: header figures close, prev, ema20; collection `azrhcompq`, one document
@@ -34,6 +34,13 @@
 // (scripts/site/breadth.js): under 20 heavy selling, under 5 an episode. The layout is assumed to be Pring's: the image could
 // not be fetched from the cloud on 2026-12-01 (StockCharts answered 404, not retried), so a different layout is refused
 // with its reason and the png waits in `azpringin` for the reader to be fixed from it.
+// POST-HOC 2026-12-06 (progress/PRING-DAILY.md, "Why no image"): the daily `add` takes NO image. 3 of the Mac's 4 images
+// arrived broken, the one valid one was the day before's chart (Chrome's cache), and the real $RHCOMPQ chart is a log-scale
+// line this reader cannot scale. A header reading is tied to the saved day before by exact arithmetic instead (checkHeader):
+// Pring's MACD signal is the 9-day EMA of the MACD, so it follows yesterday's signal to 0.01; or the header's change gives
+// the previous close, which must equal the saved exact reading of that day. $RHCOMPQ: StockCharts revises each day once, at
+// the next day's update (1 Dec printed 32.93, then 36.96), so a day's own header is saved as 'hp' (first print), and the
+// next header's previous close replaces it as 'h', tied by the EMA(20), which follows only with the revised close.
 import fs from 'node:fs'
 import zlib from 'node:zlib'
 import { execFileSync } from 'node:child_process'
@@ -46,17 +53,18 @@ export const SRC = {
   d1: "digitized from StockCharts' one-year chart image, ±0.3",
   d10: "digitized from StockCharts' ten-year chart image (the owner's screenshot of 30 Nov 2026); its error is measured against the one-year image (azpring/meta)",
   hv: "read for that day from StockCharts' chart in the owner's browser (the value shown when pointing at the day)",
+  hp: "read from the header of StockCharts' chart on the day itself, its first print: StockCharts revises it at the next day's update, and that day's header replaces it",
 }
-const RANK = { d10: 1, d1: 2, hv: 3, h: 3 }
+const RANK = { d10: 1, d1: 2, hv: 3, h: 3, hp: 3 }
 
 /** A missed day read later from the chart (2026-12-01, the owner: «ولا يتاخر يوم واحد»). Exact like 'h', but only for a
  *  past NYSE trading day that has no exact reading yet; refused when it is more than 1 point from the day's 'd1' dash. */
-export function checkBackfill(date, close, saved) {
+export function checkBackfill(date, close, saved, before) { // before: the day being read in the same run (POST-HOC 2026-12-06)
   const bad = []
   if (!Number.isFinite(close)) bad.push('close is missing or not a number')
   if (!/^\d{4}-\d\d-\d\d$/.test(date ?? '') || tradingDays(date, date).length !== 1) bad.push(`${date} is not an NYSE trading day`)
-  const lastH = Object.keys(saved).filter((d) => saved[d].s === 'h').sort().at(-1)
-  if (!lastH || !(date < lastH)) bad.push(`${date} is not before the last header reading (${lastH ?? 'none'}): use add`)
+  const lastH = [before, ...Object.keys(saved).filter((d) => ['h', 'hp'].includes(saved[d].s))].filter(Boolean).sort().at(-1)
+  if (!lastH || !(date < lastH)) bad.push(`${date} is not before the last header reading or the day being read (${lastH ?? 'none'}): use add`)
   if (['h', 'hv'].includes(saved[date]?.s)) bad.push(`${date} already has an exact reading (${saved[date].v})`)
   if (saved[date]?.s === 'd1' && Math.abs(saved[date].v - close) > 1) bad.push(`${date}: the one-year image reads ${saved[date].v}, more than 1 point from ${close}`)
   return bad
@@ -252,6 +260,58 @@ export function checkReading(r, dated, saved, fields = FIELDS) {
   return bad
 }
 
+/** POST-HOC 2026-12-06. Checks a header reading with no image: every figure, an NYSE day newer than every exact reading,
+ *  SC3's Last equal to the close, Pring's hist = macd − signal, and at least one exact tie to the saved day before (pd):
+ *  - the previous close (given, or close − chg) equals pd's saved 'h'/'hv' (0.02 for Pring, 0.1 for $RHCOMPQ: the rule of
+ *    2026-12-01); a $RHCOMPQ first print ('hp') is not compared: StockCharts revises it, and the EMA tie below decides;
+ *  - Pring: signal = pd's signal + 0.2 (macd − pd's signal) within 0.01, counted only when that step is over 0.02;
+ *  - $RHCOMPQ: ema20 = e + (2/21)(close − e), e = pd's ema20 + (2/21)(prev − pd's first print), within 0.015, counted only
+ *    when the step is over 0.03.
+ *  A step too small to tell the day from the one before does not tie it. Returns the problems (none = good). */
+export function checkHeader(r, saved, series = 'pring') {
+  const S = SERIES[series], bad = [], ties = [], near = (a, b, t) => Math.abs(a - b) <= t + 1e-9, k = 2 / 21
+  for (const f of S.fields) if (!Number.isFinite(r[f])) bad.push(`${f} is missing or not a number`)
+  if (!/^\d{4}-\d\d-\d\d$/.test(r.date ?? '') || tradingDays(r.date, r.date).length !== 1) bad.push(`${r.date} is not an NYSE trading day`)
+  if (bad.length) return bad
+  const newest = Object.keys(saved).filter((d) => ['h', 'hp', 'hv'].includes(saved[d].s)).sort().at(-1)
+  if (newest && !(r.date > newest)) bad.push(`${r.date} is not newer than the newest exact reading (${newest})`)
+  if (r.sc3Last != null && r.sc3Last !== r.close) bad.push(`SC3's Last ${r.sc3Last} is not the header's close ${r.close}`)
+  let prev = r.prev
+  if (Number.isFinite(r.chg)) {
+    if (!Number.isFinite(prev)) prev = +(r.close - r.chg).toFixed(2)
+    else if (!near(r.close - r.chg, prev, 0.015)) bad.push(`close ${r.close} − change ${r.chg} is not the previous close ${prev}`)
+  }
+  const pd = dayBefore(r.date), p = saved[pd]
+  if (Number.isFinite(prev) && ['h', 'hv'].includes(p?.s)) {
+    if (near(p.v, prev, series === 'pring' ? 0.02 : 0.1)) ties.push('previous close')
+    else bad.push(`the header's previous close ${prev} is not the saved exact reading of ${pd} (${p.v})`)
+  }
+  if (series === 'pring') {
+    if (!near(r.hist, r.macd - r.signal, 0.01)) bad.push(`hist ${r.hist} is not macd − signal (${(r.macd - r.signal).toFixed(3)})`)
+    if (Number.isFinite(p?.signal)) {
+      const step = 0.2 * (r.macd - p.signal)
+      if (!near(r.signal, p.signal + step, 0.01)) bad.push(`signal ${r.signal} does not follow ${pd}'s (${p.signal}) with macd ${r.macd}: expected ${(p.signal + step).toFixed(3)}`)
+      else if (Math.abs(step) > 0.02) ties.push('signal')
+    }
+  } else if (Number.isFinite(p?.ema20)) {
+    const e = p.ema20 + k * (prev - p.v), step = k * (r.close - e)
+    if (!near(r.ema20, e + step, 0.015)) bad.push(`ema20 ${r.ema20} does not follow ${pd}'s (${p.ema20}, first print ${p.v}) with previous close ${prev} and close ${r.close}: expected ${(e + step).toFixed(3)}`)
+    else if (Math.abs(step) > 0.03) ties.push('ema20')
+  }
+  if (!bad.length && !ties.length) bad.push(`nothing ties this reading to ${pd}: read ${pd} first (a missed day) or give the header's change (chg=)`)
+  return bad
+}
+
+/** POST-HOC 2026-12-06. The day's update from a checked header: Pring's day as 'h'; $RHCOMPQ's day as 'hp' (first print),
+ *  and the day before, when it was a first print, as 'h' with the header's previous close (its first print kept in `first`). */
+export function headerUpdate(r, saved, series = 'pring') {
+  const S = SERIES[series], rest = Object.fromEntries(S.fields.filter((f) => f !== 'close').map((f) => [f, r[f]]))
+  if (series === 'pring') return mergeSeries(saved, { [r.date]: { v: r.close, s: 'h', ...rest } })
+  const pd = dayBefore(r.date), fresh = { [r.date]: { v: r.close, s: 'hp', ...rest } }
+  if (saved[pd]?.s === 'hp') fresh[pd] = { v: r.prev, s: 'h', first: saved[pd].v }
+  return mergeSeries(saved, fresh)
+}
+
 /** The day's update: the last 60 trading days of the image as 'd1', the header reading as 'h'. */
 export function dayUpdate(r, dated, saved, keep = 60, fields = FIELDS) {
   const fresh = Object.fromEntries(dated.days.slice(-keep).filter(([d]) => d !== r.date).map(([d, v]) => [d, { v, s: 'd1' }]))
@@ -314,7 +374,7 @@ export function pringPanel(rows) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [cmd, ...a] = process.argv.slice(2)
-  const kv = Object.fromEntries(a.filter((x) => x.includes('=')).map((x) => x.split('=')).map(([k, v]) => [k, ['date', 'series'].includes(k) ? v : +v])), pos = a.filter((x) => !x.includes('='))
+  const kv = Object.fromEntries(a.filter((x) => x.includes('=')).map((x) => x.split('=')).map(([k, v]) => [k, ['date', 'series', 'before'].includes(k) ? v : +v])), pos = a.filter((x) => !x.includes('='))
   const S = SERIES[kv.series ?? 'pring']
   if (!S) { console.error(`unknown series ${kv.series}: ${Object.keys(SERIES).join(' or ')}`); process.exit(1) }
   const readDir = (dir) => { const st = {}; const d = `${dir}/${S.coll}`; if (fs.existsSync(d)) for (const f of fs.readdirSync(d)) if (f.endsWith('.json')) { const j = JSON.parse(fs.readFileSync(`${d}/${f}`, 'utf8')); st[`${S.coll}/${f.slice(0, -5)}`] = j.data ?? j } return fromStore(st, S.coll) }
@@ -328,13 +388,20 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const img = decodePng(fs.readFileSync(file))
     if (img.w !== 700 || img.h !== 530) { console.error(`unexpected image size ${img.w}x${img.h}: stop and report`); process.exit(2) }
     console.log(file)
-  } else if (cmd === 'add' || cmd === 'seed') {
+  } else if (cmd === 'add') { // POST-HOC 2026-12-06: no image
+    const r = { ...kv }, saved = readDir(pos[0]), bad = checkHeader(r, saved, kv.series ?? 'pring')
+    if (bad.length) { console.error(`REFUSED, nothing written:\n- ${bad.join('\n- ')}`); process.exit(1) }
+    const next = headerUpdate(r, saved, kv.series ?? 'pring'), changed = write(pos[1], next, saved)
+    console.log(`${r.date}: close ${r.close} (${next[r.date].s})${next[dayBefore(r.date)]?.first != null ? `; ${dayBefore(r.date)} revised from ${next[dayBefore(r.date)].first} to ${r.prev}` : ''}`)
+    push(r.date, r.close, next)
+    console.log(`write with ArtifactData to collection ${S.coll}: ${changed.map((k) => `${pos[1]}/${k}.json -> ${k}`).join(', ') || 'nothing changed'}`)
+  } else if (cmd === 'seed') {
     const r = { date: kv.date, ...Object.fromEntries(S.fields.map((f) => [f, kv[f]])) }
-    const [png, base, out] = cmd === 'add' ? [pos[0], pos[1], pos[2]] : [pos[1], null, pos[2]]
+    const [png, out] = [pos[1], pos[2]]
     let dated
     try { dated = dateDashes(readChart(decodePng(fs.readFileSync(png))), r.date) } catch (e) { console.error(`REFUSED, nothing written:\n- ${e.message}`); process.exit(1) }
-    let saved = cmd === 'add' ? readDir(base) : {}
-    if (cmd === 'seed') {
+    let saved
+    {
       const cols = JSON.parse(fs.readFileSync(pos[0], 'utf8')), ten = fromColumns(cols, tradingDays('2017-01-01', r.date))
       const err = gaps(ten, Object.fromEntries(dated.days)); console.log('ten-year reading against the one-year image:', err)
       fs.mkdirSync(out, { recursive: true }); fs.writeFileSync(`${out}/meta.json`, JSON.stringify({ seeded: r.date, d10err: err, d10src: 'the owner\'s screenshot prbfish-2017-2026-11-30.webp, read by pring/digitize2.py' }))
@@ -345,18 +412,17 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     }
     const bad = checkReading(r, dated, saved, S.fields)
     if (bad.length) { console.error(`REFUSED, nothing written:\n- ${bad.join('\n- ')}`); process.exit(1) }
-    // the whole image on a series' first reading, then the last 60 days
-    const next = dayUpdate(r, dated, saved, cmd === 'seed' || !Object.keys(saved).length ? Infinity : 60, S.fields), changed = write(out, next, cmd === 'seed' ? {} : saved)
+    const next = dayUpdate(r, dated, saved, Infinity, S.fields), changed = write(out, next, {})
     const p = S === SERIES.pring ? pringPanel(next) : { none: true }
     console.log(`${r.date}: close ${r.close}, image's last dash ${dated.days.at(-1)[1]}; ${dated.days.length} dashes dated (pitch ${dated.pitch.toFixed(3)} px/day, gridlines within ${dated.gridOff.toFixed(2)} px)`)
     push(r.date, r.close, next)
     if (!p.none) console.log(`MA50 from the series ${p.p.at(-1)[2]} (header ${r.ma50}), MA200 ${p.p.at(-1)[3]} (header ${r.ma200}); ${Object.keys(next).length} days ${p.from}..${p.to}`)
     console.log(`write with ArtifactData to collection ${S.coll}: ${changed.map((k) => `${out}/${k}.json -> ${k}`).join(', ') || 'nothing changed'}`)
   } else if (cmd === 'backfill') {
-    const saved = readDir(pos[0]), bad = checkBackfill(kv.date, kv.close, saved)
+    const saved = readDir(pos[0]), bad = checkBackfill(kv.date, kv.close, saved, kv.before)
     if (bad.length) { console.error(`REFUSED, nothing written:\n- ${bad.join('\n- ')}`); process.exit(1) }
     const changed = write(pos[1], mergeSeries(saved, { [kv.date]: { v: kv.close, s: 'hv' } }), saved)
     push(kv.date, kv.close, saved)
     console.log(`${kv.date}: ${kv.close} (hv); write with ArtifactData to collection ${S.coll}: ${changed.map((k) => `${pos[1]}/${k}.json -> ${k}`).join(', ')}`)
-  } else { console.error('usage: node scripts/site/pring.js fetch <dir> | add <png> <export> <out> date=… close=… ma50=… ma200=… macd=… signal=… hist=… rsi=… | backfill <export> <out> date=… close=…  (add series=rhcompq for $RHCOMPQ: close= prev= ema20=)'); process.exit(1) }
+  } else { console.error('usage: node scripts/site/pring.js fetch <dir> | add <export> <out> date=… close=… chg=… sc3Last=… ma50=… ma200=… macd=… signal=… hist=… rsi=… | backfill <export> <out> date=… close=… [before=<day being read>]  (add series=rhcompq for $RHCOMPQ: close= prev= ema20= chg=)'); process.exit(1) }
 }

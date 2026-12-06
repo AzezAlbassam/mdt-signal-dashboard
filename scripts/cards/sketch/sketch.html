@@ -65,6 +65,19 @@ h1 em{font-style:normal;color:var(--em)}
 .x{width:46px;height:46px;display:grid;place-items:center;background:var(--ink);border-radius:7px 9px 6px 10px}
 .x svg{width:24px;height:24px;fill:var(--paper)}
 .disc{direction:rtl;font:500 23px var(--f);color:var(--mut)}
+/* dense story (2026-12-06, dividend kings): 7-8 rows, so the hero sits beside its label and every row is one line */
+.dense .hero{flex-direction:row;align-items:center;gap:24px;margin-top:10px}
+.dense .hero b{font-size:110px}
+.dense .hero span{font-size:30px;max-width:13em}
+.dense .rows{margin-top:16px}
+.dense .row{gap:16px}
+.dense .logo{width:58px;height:58px}
+.dense .tk{font-size:36px}
+.dense .note{font-size:23px;margin-top:0}
+.dense .val{flex-direction:row-reverse;align-items:center;gap:14px}
+.dense .chip{font-size:21px;margin-bottom:0}
+.dense .big{font-size:46px}
+.dense .bl{font-size:22px}
 .tone-up{--tone:var(--up)}.tone-down{--tone:var(--down)}.tone-ink{--tone:var(--ink)}.tone-blue{--tone:var(--blue)}
 </style>
 </head>
@@ -111,6 +124,7 @@ const XLOGO = '<i class="x"><svg viewBox="0 0 24 24"><path d="M18.901 1.153h3.68
 const head = D.kind === 'icons' ? '' : `<div class="top">${logo(D.logo, 'lg')}<div class="tag"><span>${D.tag}</span></div><span class="icon"></span></div><h1>${D.title.pre}<em>${D.title.em}</em>${D.title.post}</h1><div class="sub">${D.sub}</div>`
 const foot = D.kind === 'icons' ? '' : `<div class="foot"><div class="me">${XLOGO}<span>@AzizzUnited</span></div><div class="disc">${D.foot}</div></div>`
 document.body.classList.add('k-' + D.kind)
+if (D.dense) document.body.classList.add('dense')
 card.innerHTML = D.kind === 'donut' ? `${head}<div class="plot" id="plot"></div>${foot}` : D.kind === 'holdings'
   ? `${head}<div class="hero tone-${D.hero.tone}"><b>${D.hero.value}</b><span>${D.hero.label}</span></div>
      <div class="groups">${D.groups.map((g) => { const one = (g) => `<div class="grp tone-${g.tone}"><div class="gh"><b>${g.label}</b><span>${g.note ?? ''}</span></div><div class="chips">${g.items.map((x) => `<span class="chp">${logo(x.logo, 'sm')}<i>${x.t}</i></span>`).join('')}</div></div>`; return g.pair ? `<div class="pair">${one(g)}${one(g.pair)}</div>` : one(g) }).join('')}</div>${foot}`

@@ -1645,7 +1645,7 @@
     const st = fundState(x)
     const why = [fundWhy(x), x.newer ? `فيه تقرير أحدث (لفترة تنتهي ${x.newer}) ما قدرنا نقرأ ربعه` : '', x.est && x.k === 'equity' ? 'فوائد مقدّرة' : '', x.ub && x.k === 'equity' ? 'الفوائد مدموجة مع غيرها' : '',
       x.exact ? 'بمتوسط سعر الربع' : x.k === 'equity' && x.dr != null && (x.s === 'مختلط جائز' || x.why?.includes('R2')) ? 'الديون بسعر التقرير' : ''].filter(Boolean).join(' · ')
-    return `<tr><th>${x.t ? `<b class="n">${esc(x.t)}</b> ` : ''}<small class="dim">${esc(x.n)}</small>${why ? `<small class="fwhy">${esc(why)}</small>` : ''}</th>
+    return `<tr><th>${x.cls ?? x.t ? `<b class="n">${esc(x.cls ?? x.t)}</b> ` : ''}<small class="dim">${esc(x.n)}</small>${why ? `<small class="fwhy">${esc(why)}</small>` : ''}</th>
       <td class="n">${pc(x.w, 2)}</td><td>${st ? `<span class="${SH_CLS[st] ?? 'dim'}">${esc(st)}</span>` : ''}</td></tr>`
   }
   // A7 on the viewer's own date in Riyadh (the data may be days old): holdings past the limit are not judged

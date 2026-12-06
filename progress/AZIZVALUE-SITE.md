@@ -532,6 +532,7 @@ unattended run follows these steps exactly and stops at the first refusal:
 2. Read that PNG with the Read tool. From its header and legends write down: the date (top left, e.g. 30-Nov-2026), Close,
    MA(50), MA(200), RSI(14), MACD(12,26,9) line, signal, histogram (the three numbers after "MACD(12,26,9)").
 3. Export `azpring` to <export> (ArtifactData `list`, collection `azpring`, `out_dir` <export>; note each document's version).
+(Superseded 2026-12-06: the daily reading is progress/PRING-DAILY.md, and `add` takes no image: `add <export> <out> …`.)
 4. `node scripts/site/pring.js add <png> <export> <scratchpad>/pring/out date=YYYY-MM-DD close=… ma50=… ma200=… macd=…
    signal=… hist=… rsi=…`. It refuses (exit 1, "REFUSED, nothing written") when the date is not an NYSE trading day or not
    newer than the last header reading (the image has not moved on: stop, try the next day), when the image's last dash

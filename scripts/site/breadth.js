@@ -56,8 +56,8 @@ export function breadthPanel(data) {
 export function rhPanel(rows) {
   const all = Object.entries(rows ?? {}).filter(([, r]) => Number.isFinite(r?.v)).sort(([a], [b]) => (a < b ? -1 : 1))
   if (all.length < 30) return { none: "Fewer than 30 trading days of StockCharts' $RHCOMPQ are saved" }
-  const lastH = all.filter(([, r]) => r.s === 'h').at(-1)
-  return { ...facts(all.map(([d, r]) => [d, r.v, ['h', 'hv'].includes(r.s) ? 1 : 2])), sc: true, lastSrc: all.at(-1)[1].s, headerAt: lastH?.[0] ?? null, ema20: lastH?.[1].ema20 ?? null }
+  const lastH = all.filter(([, r]) => ['h', 'hp'].includes(r.s)).at(-1) // 'hp': the day's own header, its first print (POST-HOC 2026-12-06)
+  return { ...facts(all.map(([d, r]) => [d, r.v, ['h', 'hv', 'hp'].includes(r.s) ? 1 : 2])), sc: true, lastSrc: all.at(-1)[1].s, headerAt: lastH?.[0] ?? null, ema20: lastH?.[1].ema20 ?? null }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

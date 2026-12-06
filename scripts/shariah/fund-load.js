@@ -7,7 +7,7 @@
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { getter, companies, yieldAverager, inputsFor, newErrors, MAX_NEW_ERRORS, lostFunds, canFlip, foreignContext, onUsSecurity } from './sec-lib.js';
-import { buildMaps, mapHolding, holdingKind, screenHolding, fundSummary, holdingWeight, splitBasis, onShares, needsQuarterAverage, billQuarter, quarterOn } from '../../engine/funds.js';
+import { buildMaps, mapHolding, shareTicker, holdingKind, screenHolding, fundSummary, holdingWeight, splitBasis, onShares, needsQuarterAverage, billQuarter, quarterOn } from '../../engine/funds.js';
 
 const MAX_AGE_DAYS = 150; // A7: holdings up to 150 days old (owner, 2026-11-21)
 const list = JSON.parse(readFileSync('data/shariah/funds-list.json', 'utf8')).funds;
@@ -142,7 +142,9 @@ for (const f of list) {
     const bound = (x) => (x === 'illicit' && c?.illicitEstimated && is > 0.05 ? (c?.estimate != null ? 'illicitHigh' : 'illicitBound') : x);
     const why = [...(s.failed ?? []), ...(s.state === 'غير جائز' ? [] : (s.missing ?? []).map(bound)),
       ...(basis == null && s.state === 'ما ينحكم' && !(s.missing ?? []).includes('split') ? ['split'] : []), ...(s.activity === 'review' ? ['activity'] : [])];
-    return { ...row, t, by: m.by, s: s.state, exact: !!s.exact, why,
+    // cls: the share class's own ticker where it differs from the company's (GOOG beside GOOGL; POST-HOC 2026-12-06)
+    const cls = shareTicker(h, maps, m.cik);
+    return { ...row, t, ...(cls && cls !== t ? { cls } : {}), by: m.by, s: s.state, exact: !!s.exact, why,
       // revenue 0 with interest: an infinite share, written as 100% with a flag (JSON has no Infinity)
       dr: s.numbers?.debtRatio ?? null, is: is === Infinity ? 1 : is, ...(is === Infinity ? { noRev: true } : {}),
       est: !!c?.illicitEstimated && c?.estimate != null, ub: !!c?.illicitEstimated && c?.estimate == null,

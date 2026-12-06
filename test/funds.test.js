@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normName, nameKeys, buildMaps, mapHolding, holdingKind, screenHolding, fundSummary, holdingWeight, splitBasis, onShares, needsQuarterAverage, billQuarter, quarterOn } from '../engine/funds.js';
+import { normName, nameKeys, buildMaps, mapHolding, shareTicker, holdingKind, screenHolding, fundSummary, holdingWeight, splitBasis, onShares, needsQuarterAverage, billQuarter, quarterOn } from '../engine/funds.js';
 import { screenStock } from '../engine/shariah.js';
 
 const SIC = { fail: [[6020, 6036, 'banks']], review: [[5400, 5499, 'food stores']] };
@@ -338,4 +338,18 @@ test('final check: a saved-bars average whose bars include the split stands; onl
   assert.equal(quarterOn({ avg: 80, source: 'TradingView', asOf: '2025-10-01' }, c).avg, 40);
   assert.equal(quarterOn({ avg: 80, source: 'TradingView', asOf: '2026-11-01' }, c).avg, 80);
   assert.equal(quarterOn({ avg: 80, asOf: '2026-11-01' }, { splitRatio: null }).avg, 80);
+});
+
+test('POST-HOC 2026-12-06: a share class keeps its own ticker (SPMO listed GOOG as a second GOOGL row)', () => {
+  const m = buildMaps([{ cik: '0001652044', ticker: 'GOOGL', title: 'Alphabet Inc.' }, { cik: '0001652044', ticker: 'GOOG', title: 'Alphabet Inc.' },
+    { cik: '0001754301', ticker: 'FOXA', title: 'Fox Corp' }, { cik: '0001754301', ticker: 'FOX', title: 'Fox Corp' }],
+    [{ isin: 'US02079K1079', ticker: 'GOOG' }, { isin: 'US02079K3059', ticker: 'GOOGL' }]);
+  const goog = { name: 'Alphabet Inc.', isin: 'US02079K1079', country: 'US' };
+  assert.equal(mapHolding(goog, m).cik, '0001652044');                       // the same company is screened
+  assert.equal(shareTicker(goog, m, '0001652044'), 'GOOG');
+  assert.equal(shareTicker({ name: 'Alphabet Inc.', isin: 'US02079K3059' }, m, '0001652044'), 'GOOGL');
+  assert.equal(shareTicker({ name: 'x', ticker: 'FOX', country: 'US' }, m, '0001754301'), 'FOX');   // a reported ticker
+  assert.equal(shareTicker({ name: 'Fox Corp.', isin: 'US35137L2043' }, m, '0001754301'), null);  // nothing names the class
+  assert.equal(shareTicker(goog, m, '0001754301'), null);                    // never another company's ticker
+  assert.equal(shareTicker(goog, m, null), null);
 });
