@@ -73,6 +73,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { tradingDays } from './pring.js'
+import { allShares, ratioPrice } from '../../engine/fairvalue.js'
 
 const BATCH = 50
 export const MARKETS = {
@@ -147,6 +148,27 @@ export function splitBasis(store, sec) {
     if (fp !== 1) for (const c of PRICES) if (Number.isFinite(r[c])) row[c] = r[c] / fp
     v.row = row
     out.push({ sym: v.sym, f, prices: fp })
+  }
+  return out
+}
+
+// ---- a foreign filer's newer filed share count (POST-HOC 2026-12-06, the C1 outside check; scripts/sec/foreign-statements.js
+// sharesNowOf). TradingView gives no date for its share count, and a foreign filer's lags its 6-Ks by a quarter (a 20-F
+// filer read its 30 June count, 7% under its 6-K's of 30 September). Its count is never newer than the
+// quote's latest fiscal period (fiscal_period_end_fq), so a count the filings print dated on or after that day (or up to 8
+// days before it: the same quarter) wins:
+// total_shares_outstanding = that count, market value = that count x the price the quote's ratios were computed at
+// (engine ratioPrice), so freshQuote then prices it at the close. `counts` = { sym: { v, asOf } } (shadow.js
+// applyStatements). Changes `store` in place; returns [{ sym, was, now, asOf }] for each row changed.
+export function newerCount(store, counts = {}) {
+  const out = []
+  for (const [k, d] of Object.entries(store)) if (k.startsWith('qsnap/')) for (const v of Object.values(d.rows ?? {})) {
+    const c = counts[v?.sym], r = v?.row, fq = r?.fiscal_period_end_fq
+    if (!(c?.v > 0) || !r || !(Date.parse(c.asOf) >= (fq > 0 ? fq * 1000 : v.at) - 8 * 864e5)) continue // (8 days: a 52/53-week quarter ends a few days before the calendar date TradingView gives it, as statements.js's fiscal-year day)
+    const was = allShares(r), px = ratioPrice(r)
+    if (!(px > 0)) continue
+    v.row = { ...r, total_shares_outstanding: c.v, market_cap_basic: c.v * px }
+    out.push({ sym: v.sym, was, now: c.v, asOf: c.asOf })
   }
   return out
 }

@@ -320,6 +320,10 @@ then deploy and check the live page.
   figures as fiscal years (one pick: 71 "years", its years table showing quarters, its P/E history shifted 3 months; 20
   US filers lose 1-54 such columns). NEEDS A REBUILD (statements, compute, snapshot, seal); after it, re-make that
   pick's azdeep row (its 2008 "year" is a trailing figure).
+  2026-12-06, DONE (rebuilt and sealed twice: B8, then the follow-ups): the azdeep rows re-derived without a TradingView call
+  (new document azdeep/2026-12-06-r2, pine-build.mjs rule R7, AZIZVALUE-SITE.md B8 section) and the foreign filers' share
+  counts taken from their 6-Ks when newer (AZIZVALUE-SITE.md "A foreign filer's share count today"). Open: a few US
+  filers' stray-dated 12-month 10-K facts still make duplicate fiscal years in the loader.
 - [ ] C2. An independent review of `scripts/site/*.js` by reviewers who did not write it, each trying to refute one
   rule (zones, listing dates, signals, pace, buybacks); confirmed findings fixed with a test first.
 - [ ] C3. The owner's own checks on his phone: sign-in, the image card, the PDF, every checkbox.

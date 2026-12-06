@@ -249,9 +249,9 @@ export function overlayQuote(q, o) {
 
 /** Puts the SEC statements of <dir>/stocks into the export `store` (compute.cjs); returns { syms, ttm: { sym: o },
  *  info: { sym: secInfo }, qall: { sym: { labels, ends, rev, eps } } (every quarter, for the stock card),
- *  basis: { sym: { splits, shares } } (quotes.js splitBasis) }. */
+ *  basis: { sym: { splits, shares } } (quotes.js splitBasis), counts: { sym: sharesNow } (quotes.js newerCount) }. */
 export function applyStatements(store, dir) {
-  const syms = [], ttm = {}, info = {}, qall = {}, basis = {}
+  const syms = [], ttm = {}, info = {}, qall = {}, basis = {}, counts = {}
   for (const f of fs.readdirSync(path.join(dir, 'stocks')).filter((x) => x.endsWith('.json'))) {
     const sec = JSON.parse(fs.readFileSync(path.join(dir, 'stocks', f), 'utf8')), sym = sec.sym
     if (!sym || !sec.fin || !sec.fq) continue
@@ -264,7 +264,8 @@ export function applyStatements(store, dir) {
     // POST-HOC 2026-12-06 (quotes.js header "split basis"): the split ledger and the latest diluted share count, on today's basis
     const sh = [sec.fq, sec.fin].map((x) => (x?.series?.diluted_shares ?? []).map(val).filter((v) => v > 0).at(-1)).find((v) => v > 0) ?? null
     if (sec.splits?.length) basis[sym] = { splits: sec.splits, shares: sh }
+    if (sec.sharesNow?.v > 0) counts[sym] = sec.sharesNow // a foreign filer's dated count (POST-HOC 2026-12-06, quotes.js newerCount)
     syms.push(sym)
   }
-  return { syms, ttm, info, qall, basis }
+  return { syms, ttm, info, qall, basis, counts }
 }

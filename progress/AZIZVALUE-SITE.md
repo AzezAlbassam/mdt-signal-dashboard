@@ -730,6 +730,16 @@ filing, a decided definition, or a value missing in the SEC data that the page n
   TradingView ones kept under another name as the way back), teach the page not to overwrite them with a TradingView
   save, and show the SEC reasons on the page; the Shariah screen reads its own SEC inputs and is not affected. Not done:
   it changes his own tool and needs his yes.
+- A foreign filer's share count today (POST-HOC 2026-12-06, the C1 outside check; `scripts/sec/foreign-statements.js`
+  sharesNowOf/outstandingIn, `scripts/site/quotes.js` newerCount, test `test/foreign-count.test.js`): the market value
+  used TradingView's saved count, a quarter behind a 6-K filer's (one read its count of the quarter before, 7% under the
+  6-K's; market value and P/S as much too low). Now the count of all outstanding shares that the
+  latest quarter's results exhibit prints with its date (sentence forms only, divided by the shares per ADS, within 25% of
+  that quarter's weighted diluted count) is written as `sharesNow`, and compute.cjs lays it over the saved quote when it is
+  dated on or after the quote's latest fiscal period (8 days' grace for 52/53-week quarters): share count and market value
+  (at the quote's own ratio price). First run: 10 of the 62 foreign filers on the SEC statements print such a count; 4
+  move over 1% (+7.8%, +2.5%, +1.5%, −1.0%), the rest by under 0.5%; the other 52 print none in a form read and keep
+  TradingView's (`sharesNowWhy` in the file).
 - Share counts (POST-HOC 2026-12-02): a fiscal year's shares are the filed weighted diluted count (`diluted_shares`), a twelve months' the mean of its four quarters' filed counts (when within 2x of each other); net income / EPS only as the fallback (TradingView's saves, a year's count over 3x from every neighbouring year's, or a count shadow.js marks as not the filed EPS's denominator, e.g. one class's count of a two-class company); engine/fairvalue.js, test/filed-shares.test.js.
 
 
@@ -1102,6 +1112,16 @@ worked by hand); browser check "the growth block and the 2008-2009 block" in `te
   filed against its 2009 EPS as restated for a change in revenue accounting): the verdict there held either way. One
   favourite's azdeep "2008" row is a trailing twelve months to March 2009 with no EPS (the C1 finding), so its 2008-2009
   record says "cannot be read" until its fiscal years are re-read from its 10-Ks.
+  FIXED the same day (POST-HOC 2026-12-06): every stock of both azdeep documents re-derived from the saved Pine answers
+  (no TradingView call) and the fixed statements; `scripts/deep/pine-build.mjs` rule R7 now takes an SEC year only by its
+  period end, never by its label (test `test/deep-ttm.test.js` fails if a trailing-twelve-month column reaches the
+  document). Two rows changed and are saved as a NEW document, `azdeep/2026-12-06-r2` (the old ones kept; it records each
+  replaced row under `replaces`; compute.cjs and sector-pe.js merge azdeep documents by id, this one last): that favourite
+  (its 2008 and 2009 now the fiscal years of its 10-Ks; its record now reads "held up") and one A7 stock whose 2009 was a 12-month column with a
+  stray date (31 Dec against its March year end). The 9 other A7 stocks whose statements had trailing-twelve-month columns
+  re-derive identically. OPEN (loader): a few US filers' 10-Ks carry 12-month facts dated on another day of the year
+  (e.g. a June year end with December columns), which the C1 rule of 8006223 still lets in as duplicate fiscal years;
+  names and evidence in the scratchpad (deepfix/). The retail sector's P/E from 2007 to 2010 moves with the restored years.
 - Checks of that build: npm test (all pass), azizvalue-check 426 ok (1280 and 390px), Shariah parity "No difference",
   golden 30/30, the foreign golden line in full, reader errors 0; real-data screenshots of three favourites' panels.
 

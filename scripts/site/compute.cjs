@@ -52,6 +52,8 @@ if (SHADOW) console.error(`statements: SEC for ${SHADOW.syms.length} stocks (${S
 // POST-HOC 2026-12-06 (quotes.js header "split basis"): a saved quote still on the basis before a split of the SEC ledger
 if (SHADOW) { const r = require('./quotes.js').splitBasis(store, SHADOW.basis); console.error(`split basis: ${r.length} saved quotes put on today's basis${r.length ? ` (${r.map((x) => `${x.sym} x${+x.f.toFixed(4)}${x.prices !== 1 ? ', its close too' : ''}`).join('; ')})` : ''}`) }
 else if (STATEMENTS === 'none') console.error("statements: TradingView's saves for every stock (--statements none)")
+// POST-HOC 2026-12-06 (quotes.js newerCount, the C1 outside check): a foreign filer's count printed in its latest 6-K, when newer than the quote's
+if (SHADOW) { const r = require('./quotes.js').newerCount(store, SHADOW.counts); console.error(`newer share counts: ${r.length} saved quotes take the count their filings print, ${r.filter((x) => Math.abs(x.now / x.was - 1) > 0.01).length} of them over 1% from TradingView's`) }
 const OVERLAY = SHADOW ? require('./shadow.js').overlayQuote.toString() : null
 let html = fs.readFileSync(root + 'pages/stocks.html', 'utf8')
 const HOOK = '  async function boot() {'

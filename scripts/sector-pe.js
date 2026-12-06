@@ -18,7 +18,8 @@ import { secYears, deepYears, startOf, CUT } from './lib/sec-years.js'
 const argv = process.argv.slice(2), opt = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null }
 // Plan A7 (2026-12-06): `--deep <folder>` also puts the azdeep documents' older years before them (rules Y5-Y6).
 const DEEPDIR = opt('--deep'), DEEP = {}
-if (DEEPDIR) for (const f of fs.readdirSync(DEEPDIR).filter((x) => x.endsWith('.json')).sort()) Object.assign(DEEP, JSON.parse(fs.readFileSync(`${DEEPDIR}/${f}`, 'utf8')).rows ?? {})
+// (sorted by document id, as compute.cjs merges them, so a later version of a document wins: '2026-12-06-r2' after '2026-12-06')
+if (DEEPDIR) for (const f of fs.readdirSync(DEEPDIR).filter((x) => x.endsWith('.json')).map((x) => x.slice(0, -5)).sort().map((x) => `${x}.json`)) Object.assign(DEEP, JSON.parse(fs.readFileSync(`${DEEPDIR}/${f}`, 'utf8')).rows ?? {})
 const SEC = opt('--sec'), OUT = opt('--out') ?? 'pages/sector-pe.json'
 const FIRST = SEC ? '2005-12' : '2011-05'
 const LAST = '2026-10'

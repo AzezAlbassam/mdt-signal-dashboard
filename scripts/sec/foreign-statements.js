@@ -1076,6 +1076,46 @@ export function fredGetter(
   };
 }
 
+// ---- today's share count from the latest results exhibit (POST-HOC 2026-12-06, C1 outside check) ----
+// A foreign filer's share count on the site was TradingView's saved one, which lags its 6-Ks by a quarter (a 20-F filer:
+// its count of 30 June against the count at 30 September printed in its 6-K of November, 7% more; market value and P/S
+// 7% low). The rule: the count of all the company's outstanding shares that the latest quarter's
+// results exhibit prints WITH ITS DATE, in one of the sentence forms below (no table is read: a balance sheet's two
+// columns of counts do not say which date is which), dated on or after that quarter's end; divided by the ordinary shares
+// per ADS; kept only within 25% of that quarter's filed weighted diluted count (a misread, or one class only). Written to
+// the statements file as `sharesNow`; quotes.js newerCount lays it over the saved quote when it is the newer.
+const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+const DATE = `((?:${MONTHS.join('|')}) \\d{1,2},? \\d{4}|\\d{1,2} (?:${MONTHS.join('|')}) \\d{4})`, N = '(\\d{1,3}(?:,\\d{3}){2,})(?![,.]?\\d| thousand| million| billion)', AT = '(?:as of|as at|at|on)';
+const COUNT_FORMS = [ // [regex, index of the date group, index of the number group]
+  [`(?:number of (?:[a-z]+ ){0,4}shares (?:of [a-z]+ stock )?(?:issued and )?outstanding|shares outstanding) ${AT} ${DATE},? (?:was|were|is) ${N}`, 1, 2],
+  [`${AT} ${DATE},? the number of (?:[a-z]+ ){0,4}shares (?:of [a-z]+ stock )?outstanding (?:was|is) ${N}`, 1, 2],
+  [`${AT} ${DATE},? (?:the company|the group|there) (?:had|has|were) ${N}(?: \\([^)]*\\))? (?:[a-z]+ ){0,2}(?:shares outstanding|outstanding shares)`, 1, 2],
+  [`${N} (?:[a-z]+ ){0,2}shares (?:issued and )?outstanding ${AT} ${DATE}`, 2, 1],
+  [`outstanding share data (?:as at |as of )?${DATE} common shares ${N}`, 1, 2],
+].map(([re, d, n]) => [new RegExp(re, 'gi'), d, n]);
+const isoOf = (d) => { const m = d.toLowerCase().replace(',', '').split(' '), [mo, dd, y] = /^\d/.test(m[0]) ? [m[1], m[0], m[2]] : m; return `${y}-${String(MONTHS.indexOf(mo) + 1).padStart(2, '0')}-${dd.padStart(2, '0')}`; };
+/** [{ v, asOf, line }] newest first: the dated counts of all outstanding shares that `t` (a document's text) prints */
+export function outstandingIn(t) {
+  const out = [];
+  for (const [re, d, n] of COUNT_FORMS) for (const m of t.matchAll(re)) {
+    const x = { v: +m[n].replace(/,/g, ''), asOf: isoOf(m[d]), line: m[0].slice(0, 200) };
+    if (!out.some((o) => o.v === x.v && o.asOf === x.asOf)) out.push(x);
+  }
+  return out.sort((a, b) => b.asOf.localeCompare(a.asOf));
+}
+/** `sharesNow` for statements `s` (or `sharesNowWhy`), from the documents its latest quarter was read from */
+export function sharesNowOf(s, read) {
+  const fq = s?.fq, i = (fq?.ends?.length ?? 0) - 1;
+  if (i < 0) return {};
+  const end = fq.ends[i], ads = s.foreign?.ads > 0 ? s.foreign.ads : 1, d = fq.series.diluted_shares?.[i]?.value;
+  const docs = [...new Set(Object.values(fq.series).map((x) => x[i]?.element?.match(/https:\/\/\S+/)?.[0]).filter(Boolean))];
+  const found = docs.flatMap((doc) => { let h; try { h = read(doc); } catch { return []; } return typeof h === 'string' ? outstandingIn(text(h)).map((x) => ({ ...x, doc })) : []; }).filter((x) => x.asOf >= end).sort((a, b) => b.asOf.localeCompare(a.asOf));
+  if (!found.length) return { sharesNowWhy: `its results exhibit for the quarter ended ${end} prints no dated count of its outstanding shares in a form read` };
+  const x = found[0], v = x.v / ads;
+  if (!(d > 0) || Math.abs(v / d - 1) > 0.25) return { sharesNowWhy: `the count printed (${x.v} as of ${x.asOf}${ads !== 1 ? `, ${v} ADS` : ''}) is over 25% from the quarter's weighted diluted count (${d})` };
+  return { sharesNow: { v, asOf: x.asOf, ...(ads !== 1 ? { ordinary: x.v, ads } : {}), doc: x.doc, line: x.line } };
+}
+
 function main() {
   const [out, cache] = process.argv.slice(2);
   if (!out) { console.error('usage: node scripts/sec/foreign-statements.js <out dir of load-statements.js> [cache dir]'); process.exit(1); }
@@ -1098,6 +1138,7 @@ function main() {
     let r;
     try { r = one(row.cik); } catch (e) { if (/SEC (refused|did not answer)|FRED series|Command failed: curl/.test(e.message)) throw e; r = { freq: null, reason: `reader error: ${e.message}`, s: null }; }
     const file = sym.replace(/[^A-Za-z0-9._-]/g, '_') + '.json';
+    if (r.s) Object.assign(r.s, sharesNowOf(r.s, (u) => sec(u, false))); // today's share count (POST-HOC 2026-12-06, above)
     writeFileSync(`${out}/foreign/${file}`, JSON.stringify({ sym, at, freq: r.freq, reason: r.reason, ...(r.foreign ? { foreign: r.foreign } : {}), ...(r.s ?? {}), ...(r.src ? { src: r.src } : {}) }));
     const site = (r.freq === 'quarterly' || r.freq === 'half-year') && !r.reason; // (POST-HOC 2026-12-02: half years too)
     if (site) writeFileSync(`${out}/stocks/${file}`, JSON.stringify({ sym, at, ...r.s, src: r.src }));
