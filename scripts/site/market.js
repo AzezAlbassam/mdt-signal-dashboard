@@ -13,6 +13,8 @@
 // columns; the raw tool answer or a saved { input, answer }). A TVC:GOLD bar opens at 22:00 or 23:00 UTC the evening before
 // its session day; the day is finished at 22:00 UTC (17:00 New York), and a day not finished at `at` (default: now, so
 // run it right after the call) is left out: the bar still forming is never saved. The FRED run keeps `ytd.gold` as it is.
+// `node scripts/site/market.js --cpi-sa <file>` only refreshes `cpiSa` (plan B9): Saudi consumer prices from two TradingView
+// calls saved as { level, yoy } (ECONOMICS:SACPI and ECONOMICS:SAIRYY, date_from 1999-01-01), joined by chainCpi below.
 // These are public figures with no stock of the private list in them, so the file is committed.
 import { execFileSync } from 'node:child_process'
 import { writeFileSync, readFileSync, existsSync } from 'node:fs'
@@ -46,7 +48,35 @@ export function goldYtd(res, now = Date.now()) {
   return { name: 'Gold', src: `TradingView TVC:GOLD (${a.description ?? 'Gold'}, USD per troy ounce), daily close`, d: [start, ...d.filter(([day]) => day >= `${year}-01-01`)] }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv[2] === '--gold') {
+/** Plan B9 (2026-12-06): Saudi consumer prices. GASTAT re-bases its index (2018 = 100, then 2023 = 100) and TradingView's
+ *  ECONOMICS:SACPI keeps each base as published, so its level falls 3% in January 2018 and 9% in July 2025 while prices
+ *  rose. A base change shows as a run of months whose change on a year (level / level a year before) is more than 2 points
+ *  off the published yearly rate (ECONOMICS:SAIRYY); the months before the run are scaled by the median, over the run, of
+ *  level / (level a year before x (1 + rate)), so the newest base is kept as published. A run must last 12 months (or
+ *  reach the newest month) and its ratios must agree within 1%, or this throws: a gap it cannot explain is not patched.
+ *  level, yoy: the raw tool answers ({ series: [{ date, value }] }). Returns { cpi: { 'YYYY-MM': level }, breaks: [...] }. */
+export function chainCpi(level, yoy) {
+  const of = (a) => Object.fromEntries((a?.answer ?? a).series.filter((x) => Number.isFinite(x.value)).map((x) => [x.date.slice(0, 7), x.value]))
+  const L = of(level), Y = of(yoy), ms = Object.keys(L).sort(), ago = (m) => `${+m.slice(0, 4) - 1}${m.slice(4)}`
+  const off = (m) => (L[ago(m)] != null && Y[m] != null ? 100 * (L[m] / L[ago(m)] - 1) - Y[m] : 0), breaks = []
+  for (let i = 0; i < ms.length; i += 1) {
+    if (Math.abs(off(ms[i])) <= 2 || (i && Math.abs(off(ms[i - 1])) > 2)) continue
+    let j = i; while (j + 1 < ms.length && Math.abs(off(ms[j + 1])) > 2) j += 1
+    const run = ms.slice(i, j + 1), f = run.map((m) => L[m] / (L[ago(m)] * (1 + Y[m] / 100))).sort((a, b) => a - b), med = f[f.length >> 1]
+    if ((run.length !== 12 && j !== ms.length - 1) || f.some((x) => Math.abs(x / med - 1) > 0.01)) throw new Error(`Saudi CPI: the gap from ${ms[i]} to ${ms[j]} (${run.length} months, ratios ${f[0].toFixed(4)} to ${f.at(-1).toFixed(4)}) is not a base change: nothing written`)
+    breaks.push({ m: ms[i], f: +med.toFixed(4) })
+  }
+  const cpi = Object.fromEntries(ms.map((m) => [m, +(L[m] * breaks.filter((b) => m < b.m).reduce((x, b) => x * b.f, 1)).toFixed(3)]))
+  return { cpi, breaks }
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv[2] === '--cpi-sa') {
+  const file = new URL('./data/market.json', import.meta.url), m = JSON.parse(readFileSync(file, 'utf8')), raw = JSON.parse(readFileSync(process.argv[3], 'utf8'))
+  const { cpi, breaks } = chainCpi(raw.level, raw.yoy), ms = Object.keys(cpi), fetched = new Date().toISOString().slice(0, 10)
+  if (ms.length < 300 || ms[0] > '2000-01') throw new Error(`Saudi CPI: only ${ms.length} months from ${ms[0]}: nothing written`)
+  writeFileSync(file, JSON.stringify({ ...m, cpiSa: cpi, cpiSaSrc: `TradingView ECONOMICS:SACPI (GASTAT consumer price index, monthly), joined across GASTAT's base changes of ${breaks.map((b) => b.m).join(' and ')} with its published yearly rate (ECONOMICS:SAIRYY), fetched ${fetched}` }))
+  console.log(`Saudi CPI ${ms[0]}..${ms.at(-1)} (${ms.length} months); base changes ${breaks.map((b) => `${b.m} x${b.f}`).join(', ')}`)
+} else if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv[2] === '--gold') {
   const file = new URL('./data/market.json', import.meta.url), m = JSON.parse(readFileSync(file, 'utf8')), at = process.argv.find((x) => x.startsWith('at='))
   const now = at ? Date.parse(at.slice(3)) : Date.now(), gold = goldYtd(JSON.parse(readFileSync(process.argv[3], 'utf8')), now), fetched = new Date(now).toISOString().slice(0, 10)
   gold.src += `, fetched ${fetched}`
@@ -80,6 +110,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv[2] === '-
     if (idx[k]) { const m = Object.keys(idx[k].c).at(-1), last = d.filter(([day]) => day.startsWith(m)).at(-1); if (!last || Math.abs(idx[k].c[m] / last[1] - 1) > 1e-6) throw new Error(`FRED ${id}: the month-end of ${m} (${idx[k].c[m]}) is not its last daily close (${last?.[1]}): nothing written`) }
   }
   const prev = existsSync(new URL('./data/market.json', import.meta.url)) ? JSON.parse(readFileSync(new URL('./data/market.json', import.meta.url), 'utf8')) : {} // the coins (--coins) are kept
-  writeFileSync(new URL('./data/market.json', import.meta.url), JSON.stringify({ fetched: new Date().toISOString().slice(0, 10), cpiSrc: 'FRED CPIAUCSL (US Bureau of Labor Statistics), monthly, seasonally adjusted', cpi, idx, ytd: { ...ytd, ...(prev.ytd?.gold ? { gold: prev.ytd.gold } : {}) }, ...(prev.coins ? { coins: prev.coins, coinsFetched: prev.coinsFetched } : {}), ...(prev.goldFetched ? { goldFetched: prev.goldFetched } : {}) }))
+  writeFileSync(new URL('./data/market.json', import.meta.url), JSON.stringify({ fetched: new Date().toISOString().slice(0, 10), cpiSrc: 'FRED CPIAUCSL (US Bureau of Labor Statistics), monthly, seasonally adjusted', cpi, idx, ytd: { ...ytd, ...(prev.ytd?.gold ? { gold: prev.ytd.gold } : {}) }, ...(prev.coins ? { coins: prev.coins, coinsFetched: prev.coinsFetched } : {}), ...(prev.goldFetched ? { goldFetched: prev.goldFetched } : {}), ...(prev.cpiSa ? { cpiSa: prev.cpiSa, cpiSaSrc: prev.cpiSaSrc } : {}) }))
   console.log('CPI', Object.keys(cpi).length, 'months to', Object.keys(cpi).at(-1), '|', Object.entries(idx).map(([k, x]) => `${k} ${Object.keys(x.c)[0]}..${Object.keys(x.c).at(-1)}`).join(', '))
 }

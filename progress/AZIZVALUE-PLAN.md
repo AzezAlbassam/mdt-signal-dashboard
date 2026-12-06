@@ -239,7 +239,14 @@ then deploy and check the live page.
   and the month-end closes in AZIZVALUE-SITE.md. Not backtested; the page says so.
   2026-12-06: can start for the 19 favourites in `azdeep/2026-12-06` (2008 and 2009 from Pine or SEC); the other US stocks
   wait for A7 and A8.
-- [ ] B9. Saudi stocks: a consumer-price series for the kingdom, so the two lines and their signals can be read there.
+- [x] B9. Saudi stocks: a consumer-price series for the kingdom, so the two lines and their signals can be read there.
+  DONE 2026-12-06 (code; the lines appear once the Saudi bars reach November): GASTAT's index through TradingView
+  (ECONOMICS:SACPI, 1999-01 to 2026-09), joined across GASTAT's base changes of Jan 2018 and Jul 2025 with its published
+  yearly rate (SAIRYY; market.js `chainCpi`, 3 tests; it refuses a gap that is not a base change). Saudi stocks' growth
+  and risk lines and their signals now use it (snapshot `cpiSa`, the page's start-month redraw too). Refreshed on the
+  Monday daily update (AZIZVALUE-SITE.md step 2d2). Found: all 271 Saudi stocks' monthly bars end at October (the 30 Nov
+  Tadawul session was never saved), so their lines still say "more than a month older than its quote"; Monday's
+  recent-bars refresh now adds the missing November bar (its prompt updated).
 - [x] B10. The whole-stock presentation (he will send examples): one designed page per topic, exported as a PDF.
   DONE 2026-12-06: after he saw the five-page sample ("ممتاز العرض") he asked for Arabic and English, the purification
   ratio plain on every stock, and no numbered contents line. Each stock's page now has two buttons under "Save the card
@@ -383,7 +390,7 @@ can take weeks; with the paid add-on (500 calls a day) all of Part A fits in two
   DONE 2026-12-06: the graph removed; the history from May 2009/2010 (SEC fiscal 2008-2009), each card naming its start
   and why (AZIZVALUE-SITE.md, last section). 2000 is out of reach: no structured statements before fiscal 2008.
 - C3: the owner is reviewing the site on his phone; his notes go into Sunday's edits.
-- B9 and the Saudi market: next week.
+- B9: done 2026-12-06. The Saudi market values: next week.
 - $ORCL CDS: dropped (the owner's chart is Bloomberg's, which we cannot read).
 - C3, the owner's site notes from his phone (2026-12-02), for Sunday:
   1. The list's filter checkboxes: REMOVE "Expected return 12%+ a year", "Beat 8% a year plus inflation", "Positive

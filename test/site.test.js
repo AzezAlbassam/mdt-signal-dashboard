@@ -758,3 +758,15 @@ test('review fix 4: the snapshot is valued at the newest quote\'s time, so the s
     assert.equal(buildSnapshot(old).builtAt, new Date(last).toISOString())
   } finally { Date.now = real }
 })
+
+test('B9: a Saudi stock draws its two lines on Saudi consumer prices; with none saved it says so', () => {
+  const t = Array.from({ length: 40 }, (_, k) => Date.UTC(2023, 7 + k, 1) / 1000), px = { t, c: t.map((_, k) => 50 * 1.01 ** k) }
+  const sa = stock({ sym: 'TADAWUL:1120', market: 'sa', q: { ...stock().q, currency: 'SAR' }, quoteAt: Date.UTC(2026, 10, 27), px })
+  const ms = t.map((x) => new Date(x * 1000).toISOString().slice(0, 7)), lvl = (r) => Object.fromEntries(ms.map((m, k) => [m, 100 * r ** k]))
+  const snap = buildSnapshot({ stocks: [sa] }, Date.UTC(2026, 10, 29), { cpi: lvl(1.01), cpiSa: lvl(1.001), cpiSaSrc: 'test SA' })
+  const p = snap.details[bucketOf('TADAWUL:1120')]['TADAWUL:1120'].pace
+  assert.equal(p.cpi, 'sa'); assert.equal(snap.cpiSaSrc, 'test SA')
+  assert.equal(p.base.at(-1), +(1.08 ** p.years * 1.001 ** (p.ret.length - 1) - 1).toFixed(3)) // the Saudi level, not the US one
+  const none = buildSnapshot({ stocks: [sa] }, Date.UTC(2026, 10, 29), { cpi: lvl(1.01) }).details[bucketOf('TADAWUL:1120')]['TADAWUL:1120'].pace
+  assert.equal(none.none, 'No consumer-price series is saved')
+})

@@ -1333,7 +1333,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     return `<div class="fam"><b>${k === 't' ? 'The methods the talk names for its sector' : 'Its method'}</b></div>${ms.map(row).join('')}${na}
       <p class="src">Typical miss: how far the value was from the share price a year later, for the middle stock-date of the test. ${k === 't' ? 'The talk and how each method is built: PROTOCOL-VALUATION-BACKTEST-ADDENDUM-1.md; its results: RESULTS-VALUATION-BACKTEST-ADDENDUM-1.md.' : 'The search and its results: PROTOCOL-VALUATION-BACKTEST-ADDENDUM-2.md and RESULTS-VALUATION-BACKTEST-ADDENDUM-2.md.'} Figures from the company's SEC filings as named; prices as of ${o.at ? day(o.at) : 'the last save'}. Not advice.</p>`
   }
-  const paceSrc = (o) => `The scale is in equal steps of growth, so a doubling is the same height everywhere. The latest months use the last consumer-price level published. Consumer prices: ${SNAP.cpiSrc ?? 'no source saved'}${SNAP.marketAt ? `, fetched ${SNAP.marketAt}` : ''}. ${o.at ? `Price from ${day(o.at)}.` : ''}`
+  const paceSrc = (o) => `The scale is in equal steps of growth, so a doubling is the same height everywhere. The latest months use the last consumer-price level published. Consumer prices: ${o.m === 'sa' ? SNAP.cpiSaSrc ?? 'no source saved' : `${SNAP.cpiSrc ?? 'no source saved'}${SNAP.marketAt ? `, fetched ${SNAP.marketAt}` : ''}`}. ${o.at ? `Price from ${day(o.at)}.` : ''}`
   function drawDetail(o, d) { drawHub(o, d); drawCt(o, d); drawTr(o, d); drawSc(o, d); drawLy(o, d); drawModels(o, d); drawSig(o, d); drawDebt(o, d); drawStudy(o, d); drawTg(o, d); drawSh(o, d); paceBlock($('paceBox'), d.pace, `$${o.s}`, paceSrc(o)); drawVal(o, d); drawB8(o, d); drawDy(o, d); drawBb(o, d); drawBp(o, d); drawKeys(o, d); drawYears(o, d) }
 
   // ---- every model: the counted ones as bars against today's price, then all of them in a table, each with its value or its reason
@@ -2305,8 +2305,8 @@ function pace(months, closes, cpi) {
 }
   function paceBlock(el, p0, what, src, k = 0) {
     const name = what.replace(/^The /, '')
-    const can = p0 && !p0.none && p0.c?.length === p0.ret.length && SNAP.cpi, ym = (i) => { const m = idxOf(p0.from) + (p0.off?.[i] ?? i); return `${Math.floor(m / 12)}-${String(m % 12 + 1).padStart(2, '0')}` }
-    const p = can && k ? pace(p0.c.slice(k).map((_, i) => ym(k + i)), p0.c.slice(k), SNAP.cpi) : p0
+    const cpi = p0?.cpi === 'sa' ? SNAP.cpiSa : SNAP.cpi, can = p0 && !p0.none && p0.c?.length === p0.ret.length && cpi, ym = (i) => { const m = idxOf(p0.from) + (p0.off?.[i] ?? i); return `${Math.floor(m / 12)}-${String(m % 12 + 1).padStart(2, '0')}` }
+    const p = can && k ? pace(p0.c.slice(k).map((_, i) => ym(k + i)), p0.c.slice(k), cpi) : p0
     // the choices: its first month, then each January that leaves 13 months or more
     const starts = can ? [0, ...p0.c.map((_, i) => i).filter((i) => i > 0 && ym(i).endsWith('-01') && p0.ret.length - i >= 13)] : []
     const pick = starts.length > 1 ? `<label class="field pstart"><span>Start both lines from</span><select aria-label="Start both lines from">${starts.map((i) => `<option value="${i}"${i === k ? ' selected' : ''}>${i ? mon(ym(i)) : `${mon(ym(0))}, its first month`}</option>`).join('')}</select></label>` : ''

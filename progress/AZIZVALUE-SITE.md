@@ -251,7 +251,14 @@ sheet, which was enough: growth = "8% CAGR plus inflation", risk = "-40% real" f
 more than 12 quarters. Built in `scripts/site/pace.js` (two deliberate differences from his sheet are in its header:
 compounded instead of added, and 40% of the VALUE at the peak instead of 40% of the gain since day one; both told to the
 owner). Consumer prices and index levels come from FRED through `scripts/site/market.js` into the committed
-`scripts/site/data/market.json` (public figures; re-run it at each update). On the site: a panel with the three lines
+`scripts/site/data/market.json` (public figures; re-run it at each update). Saudi stocks (plan B9, 2026-12-06) use
+Saudi consumer prices instead: GASTAT's index through TradingView (step 2d2 of the update), joined across GASTAT's base
+changes of January 2018 and July 2025 by `chainCpi` in market.js, which finds each base change as 12 months whose change
+on a year is more than 2 points off GASTAT's published yearly rate and scales the older months by the median ratio (6 Dec:
+the 12 ratios agreed within 0.5% at both; after joining, every month's change on a year is within 1 point of the
+published rate, the largest gap 0.98 in Feb 2016, in TradingView's levels before any join). 1999-01 to 2026-09: 58.39 to
+105.8, about 2.3% a year. GASTAT's own site and the World Bank are not reachable from the cloud session, so the cross-check
+is the published yearly rate, a second TradingView series. On the site: a panel with the three lines
 on every US stock, two more checkboxes ("Beat 8% a year plus inflation": 222 stocks; "Deep under its real peak": 408),
 and a new Indexes page with the S&P 500 (FRED only gives it from 2016-12), the Nasdaq-100 and the Nasdaq Composite
 (both from 2000-01). Open: the S&P 500 back to 2000 (one TradingView call for SP:SPX), a choice of starting date (from
@@ -408,6 +415,15 @@ threshold or reason is written a second time in `scripts/site/` or in the templa
    `ytd.gold` as it is.
 2d. (REMOVED 2026-12-06 with the sector rotation graph: the owner did not like it. No sector-fund calls any more; the
    rotation code, `scripts/site/rrg.js`, and its data, `scripts/site/data/sectors.json`, are deleted.)
+2d2. Saudi consumer prices (plan B9, 2026-12-06), on the MONDAY update only (GASTAT publishes once a month, mid-month):
+   TWO TradingView calls, `mcp-tv-get-economic-data` symbol `ECONOMICS:SACPI` and symbol `ECONOMICS:SAIRYY`, both
+   `date_from` 1999-01-01. Save them as <scratchpad>/cpisa/sa.json = { "level": <the SACPI answer>, "yoy": <the SAIRYY
+   answer> }, then `node scripts/site/market.js --cpi-sa <scratchpad>/cpisa/sa.json` (prints the months and each base
+   change it joined: 2018-01 x0.9315 and 2025-07 x0.9111 on 6 Dec). It writes `cpiSa` and `cpiSaSrc` in market.json; the
+   FRED run keeps them. It STOPS, writing nothing, when the level jumps in a way that is not a base change (a run of months
+   off the published yearly rate by more than 2 points that does not last 12 months, or whose ratios differ by more than
+   1%): then read the two series by eye and tell the owner; never patch a month by hand. A refused call: skip, the saved
+   series stays (the lines use the last published level for the newest months, as for the US).
 2e. FRED, at every update (no TradingView): `node scripts/site/market.js` (consumer prices, index month-ends, this year's
    daily closes; writes the committed `scripts/site/data/market.json`; keeps `ytd.gold`). It is part of the update, not
    only of the Market page's history: on 2 Dec 02:00 the committed file still held November's index closes of mid-month.
