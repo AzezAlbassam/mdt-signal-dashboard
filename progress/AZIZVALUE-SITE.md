@@ -384,7 +384,8 @@ threshold or reason is written a second time in `scripts/site/` or in the templa
    Shariah verdict), `azpring` (the Pring Bottom Fisher, below), `azsector` (the sector rules' hand file and rows, below), `aztang` (each US stock's latest SEC balance sheet, below), `azsec` (the capex hand list of the SEC statements, below), `azdelist` (delisted, acquired and renamed companies, below),
    `azchange` (rules H, P and T, below), `azlogo` (the logo map), `azfwd` (the forward P/E log that fwdlog.js merges
    into), `azdeep` (older fiscal years; empty so far) and `azrhcompq` (StockCharts' $RHCOMPQ, PRING-DAILY.md; empty so
-   far). compute.cjs reads every one of them from the folder; a missing one is not an error, it silently drops what it
+   far), `azbackfill` (StockCharts' $BPINFO and Pring dips, read once; the Indicators tab) and `azbpinfo` ($BPINFO's
+   daily readings, PRING-DAILY.md). compute.cjs reads every one of them from the folder; a missing one is not an error, it silently drops what it
    carries (C4, 2026-12-02: an export of the list as it stood before `azchange` and `azlogo` were added gave 694 stocks
    no logo and lost rules H, P and T on 84 stocks, 22 Aziz Values changed; with them the export reproduced the live
    snapshot exactly). A collection with no documents gives no folder: that is fine. A `list` page stops at about
@@ -486,14 +487,25 @@ Known limits: quotes are as fresh as the last step 2b or the stocks page's last 
 stocks have prices too); each update adds about 1 MB to this repository's history (a data branch without history would fix
 that). Next: fresh quotes in a daily run; the page's other analyses (projection, Shariah verdict) on the stock's page.
 
+2f. The Indicators tab (plan E7, 2026-12-06), after 2e: `node scripts/site/indicators.js fred` (T10Y3M, DGS10, DGS3MO,
+   DTB3, FEDFUNDS, USREC, SP500, VIXCLS; refused, writing nothing, on a value out of range, a shorter series or a saved
+   value older than 10 days that moved), then FOUR TradingView calls, `mcp-tv-get-ohlcv` for `SP:SPX`, `AMEX:SPY`,
+   `AMEX:XLK` and `NASDAQ:BKX`, interval `1D`, format `columns`, `date_from` 10 days back, each saved verbatim, then
+   `node scripts/site/indicators.js tv <the 4 files>` (refused, writing nothing, on a gap, a non-NYSE day, a saved close
+   revised by more than 0.5%, a 25% day, or an $SPX close more than 0.05% off FRED's SP500). Both write the committed
+   `scripts/site/data/indicators.json` (public prices and FRED only). After snapshot.js: `node scripts/site/indicators.js
+   show <scratchpad>/sdb` prints each indicator's reading and record and `SIGNAL:` (a signal today), `LIVE:` (a frozen
+   composite of addenda 4-5 fired: write `azlive/<rule>-<date>` once, PRING-DAILY.md B6) and `WARN:` lines; send a push
+   notification for each. A refused step keeps the last saved file; the tab then shows the older date.
+
 ## Checks
 
 Every update and every fresh run, all in the repository folder that builds the snapshot (C4 counts, 25f8b86):
 - The golden checks: validate.js's line "golden: 30 stocks (30 all pass), 300 facts: 300 pass, 0 fail"; the foreign
   line "golden: ..." of step 3 in full; the line before it ends in "reader errors 0" (= `grep -c "reader error" <out>/foreign.json`).
 - The Shariah parity check of step 3: "No difference" (975 stocks, 486 stock calculators, 40 funds, 27 fund calculators).
-- `npm test` (1,069 tests), and `NODE_PATH=$(npm root -g) node test/pages/azizvalue-check.cjs` (370 checks, every line
-  ending ": ok"; it builds its own fixture page, so it does not need the snapshot).
+- `npm test` (1,242 tests on 2026-12-06), and `NODE_PATH=$(npm root -g) node test/pages/azizvalue-check.cjs` (524 checks,
+  every line ending ": ok"; it builds its own fixture page, so it does not need the snapshot).
 - `npm test` (test/site.test.js: sealing, the snapshot rules, the build marks, the rules template).
 - `NODE_PATH=$(npm root -g) node test/pages/azizvalue-check.cjs`: the hosted page in Chromium with a fake Firebase:
   the owner signs in and sees the notebook (desktop and phone), another account is refused, no data yet.
@@ -1306,3 +1318,26 @@ worked by hand); browser check "the growth block and the 2008-2009 block" in `te
   purification amount and ratio, recession buy price and what-if price equal to the stock's page, a real 5-page PDF
   from Chromium, the page put back after printing, no page error. A scratchpad harness did the same on the real
   snapshot for eight varied stocks and the pages were looked at.
+
+## The Indicators tab (2026-12-06, plan E7)
+
+Tab «المؤشرات» / Indicators (`#indicators`): Arabic first, its own English switch (remembered in the browser,
+`azSigLang`), the nav label follows it. The six market signals of PROTOCOL-MARKET-SIGNALS.md: E1 the 10y-3m curve, E2
+$BKX, E3 $BPINFO, E4 $SPX ROC(1), E5 SPY BandWidth, and Pring's Bottom Fisher. Each: a computed claim, the rule and
+success test, today's reading, the chart, a tap-able result card, three tiles (record against its base rate), notes,
+every signal in a table (failures included) and the summary (count, success rate, mean, median, worst, deepest drawdown,
+base rate). A banner on top names any signal live at the last close. Charts follow five-c-charts in the site's colours;
+the marks are addendum 3's, the same on every chart: orange rings on the major $SPX bottoms (a close 20% or more under
+the record before it, lowest before the next record: 1982, 1987, 2002, 2009, 2020, 2022), each rule's dashed line with
+its label, dots filled orange (success), orange ring (failure), black (pending), small grey (overlap). $BPINFO and Pring
+have no full daily history (StockCharts: only their dips were read), so their main line is the market (XLK, $SPX) and a
+strip under it shows the known values only; one line under each chart says so. Pring's section adds addendum 3's
+12-month view, addendum 4's whole-period study (fixed numbers to 4 Dec 2026) and the three composites tracked live from
+2026-12-07 (addenda 4-5), all worded as description written after the results were seen.
+
+Data: `scripts/site/indicators.js` (records ported from the scratchpad's implementation A and checked equal to it);
+FRED and TradingView closes in the public `scripts/site/data/indicators.json` (step 2f); StockCharts values (azbackfill,
+azbpinfo, azpring) only through compute.cjs into the snapshot. The tab's data is the snapshot's `signals`, uploaded as
+its own Firestore document `site/signals` (about 0.5 MB) and read the first time the tab opens; the preview inlines it.
+The $SPX bar of 2001-09-11 (NYSE closed) is dropped (`CLOSED`). Tests: test/site-indicators.test.js and the tab's checks
+in test/pages/azizvalue-check.cjs (Arabic and English, rings, lines, every signal listed, no sideways scroll at 390 px).

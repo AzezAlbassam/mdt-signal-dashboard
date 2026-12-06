@@ -1,4 +1,4 @@
-# Pring Bottom Fisher and the Nasdaq Record High Percent, every trading day (versioned prompts)
+# Pring Bottom Fisher, the Nasdaq Record High Percent and the market-signal symbols, every trading day (versioned prompts)
 
 2026-12-01, the owner: «ولا يتاخر يوم واحد حتى نبي يصير شي استثنائي في القراءه». StockCharts serves the chart only to a
 real browser, and we never get around that, so the reading is taken in the owner's own Chrome, on his iMac, by a
@@ -42,17 +42,19 @@ So A sends numbers only, in one small write, and B ties each day to the saved da
 
 ---
 
-## A. The prompt for the Mac (copy everything between the lines; version of 2026-12-06)
+## A. The prompt for the Mac (copy everything between the lines; version of 2026-12-06, evening: adds the market-signal symbols, plan E7)
 
 ----------------------------------------------------------------------------------------------------------------------
-Read StockCharts' Pring Bottom Fisher (!PRBFISH) and Nasdaq Record High Percent ($RHCOMPQ) for the AzizValue site. Use
-Claude in Chrome, in the owner's own Chrome. Never use any other way to reach StockCharts (no curl, no scripts). If
-Chrome or Claude in Chrome is not available or signed out, stop and say so in one line: the cloud check will warn the
-owner. Save and send NO images: only numbers, typed exactly as printed.
+Read StockCharts' Pring Bottom Fisher (!PRBFISH), Nasdaq Record High Percent ($RHCOMPQ) and the market-signal symbols
+($BPINFO, $BKX, $UST10Y, $UST3M) for the AzizValue site. Use Claude in Chrome, in the owner's own Chrome. Never use any
+other way to reach StockCharts (no curl, no scripts). If Chrome or Claude in Chrome is not available or signed out,
+stop and say so in one line: the cloud check will warn the owner. Save and send NO images: only numbers, typed exactly
+as printed.
 
 1. The last NYSE trading day before now (US Eastern time) is D; the NYSE trading day before D is P. If the stocks
    database https://claude.ai/artifact/TUkdHCEyfRfBorus6K5MDa (ArtifactData) already has collection `azpringin`,
-   document D, with no `error` and with `rhcompq`, stop: today is done.
+   document D, with no `error`, with `rhcompq` and with `signals`, stop: today is done. If it has `rhcompq` but no
+   `signals`, do step 5b only and add `signals` with one pinned update.
 2. Pring header. Open https://stockcharts.com/c-sc/sc?s=%21PRBFISH&p=D&yr=1&mn=0&dy=0&i=t&r=<current Unix time> in a
    new Chrome tab (the r= part keeps Chrome from showing an older cached image, as it did on 3 Dec). The date at the
    image's top left must be D (e.g. 3-Dec-2026). If it is older, open it once more with a new r=; if still older,
@@ -77,11 +79,27 @@ owner. Save and send NO images: only numbers, typed exactly as printed.
    Missed $RHCOMPQ days: collection `azrhcompq`, document y<year>. For every trading day of the 30 before D whose row is
    missing or whose `s` is not `h` or `hv`, except P when its `s` is `hp` (today's prev revises it): point at that day
    and read its value. Keep it only if the date the chart shows is exactly that day.
+5b. Market-signal symbols. For each of $BPINFO, $BKX, $UST10Y and $UST3M, open
+   https://stockcharts.com/c-sc/sc?s=<symbol, with $ written %24>&p=D&yr=1&mn=0&dy=0&i=t&r=<current Unix time> in a new
+   tab. The date at the image's top left must be D (once more with a new r= if older; if still older, write that
+   symbol as {error: "not updated"} and go on). Read exactly as printed from its top line: Open, High, Low, Close and
+   Chg (the change, not the per cent). Check that Close − Chg is a sensible previous close (for $BPINFO between 0 and
+   100; for the yields between 0 and 20); if not, read again.
+   $BPINFO only (it has no other source, so it gets the same checks as Pring): open
+   https://stockcharts.com/sc3/ui/?s=%24BPINFO (Daily, 1 Year). Point at the last bar: the date shown must be D and its
+   value the Close. Point at the bar before it: the date shown must be P; its value is prev, and prev must equal
+   Close − Chg within 0.01. Missed $BPINFO days: collection `azbpinfo`, document y<year>. For every trading day of the
+   30 before D whose row is missing or whose `s` is not `h` or `hv`: point at that day and read its value; keep it only
+   if the date shown is exactly that day.
 6. Write the database document `azpringin`/D in ONE write (ArtifactData set; pin it with `if_version` if the document
    exists): date D, close, chg, ma50, ma200, macd, signal, hist, rsi, sc3Last, missed (a list of {date, close} from
-   step 4), readAt (now, UTC), and rhcompq: {close, chg, prev, ema20, missed: [{date, close}]}. No `png` field. Then
-   read the document back and check every number against what you read; fix a wrong one with one pinned update.
-7. Answer in one line, in Saudi Arabic: D, the Pring close, the $RHCOMPQ close, and how many missed days were read.
+   step 4), readAt (now, UTC), rhcompq: {close, chg, prev, ema20, missed: [{date, close}]}, and signals:
+   {bpinfo: {open, high, low, close, chg, prev, missed: [{date, close}]}, bkx: {open, high, low, close, chg},
+   ust10y: {open, high, low, close, chg}, ust3m: {open, high, low, close, chg}} (a symbol that failed is
+   {error: "<reason in one line>"}). No `png` field. Then read the document back and check every number against what
+   you read; fix a wrong one with one pinned update.
+7. Answer in one line, in Saudi Arabic: D, the Pring close, the $RHCOMPQ close, the $BPINFO close (and «تحت 7» when it
+   is 7 or less), and how many missed days were read.
 ----------------------------------------------------------------------------------------------------------------------
 
 ## B. The cloud check (the AzizValue session's scheduled task)
@@ -114,6 +132,24 @@ owner. Save and send NO images: only numbers, typed exactly as printed.
    (against the previous trading day's saved value); send one notification per printed line.
 5. The site picks the new rows up at the next snapshot build (progress/AZIZVALUE-SITE.md); when a crossing was warned
    about, run that build now.
+6. The market-signal symbols (plan E7, 2026-12-06), for each document with `signals`, after its Pring and $RHCOMPQ:
+   - export `azbpinfo` with the others in step 2 (its own folder; note versions);
+   - $BPINFO: each missed day `node scripts/site/pring.js backfill <sdb> <out> series=bpinfo date=… close=… before=D`, then
+     `node scripts/site/pring.js add <sdb> <out> series=bpinfo date=D close=… chg=… prev=…` (refused, saving nothing,
+     when the close is outside 0..100, the day is not an NYSE day or not newer, or Close − Chg and prev do not tie to
+     the saved day before within 0.02); copy and write the changed `azbpinfo` year documents as in steps 2-3;
+   - $BKX, $UST10Y, $UST3M are cross-checks only (the site uses TradingView's NASDAQ:BKX and FRED's DGS10/DGS3MO, step
+     2f of AZIZVALUE-SITE.md): after that step, compare D's close with `scripts/site/data/indicators.json` (BKX within
+     0.5%; DGS10 and DGS3MO within 0.05 when FRED has D); a mismatch is reported, nothing of it is saved;
+   - after the snapshot build, `node scripts/site/indicators.js show <scratchpad>/sdb`: for each `LIVE: <rule> <date>
+     pring=<day> spx=<close>` line (a composite of addenda 4-5 fired), write `azlive/<rule>-<date>` ONCE (ArtifactData
+     set without if_version only when the document does not exist yet): {rule, date, pring, spx, recordedAt: now}; never
+     change it later (it is the live record judged 12 months on). StockCharts-derived, so never in the repository.
+   Push notifications (one per line), in addition to step 4: a document without `signals` at the 10:17 run, a symbol
+   with an `error`, a REFUSED $BPINFO reading or day, a cross-check mismatch, a `PUSH: $BPINFO went under 7` line
+   («‏$BPINFO نزل تحت 7: إشارة المؤشر 3»), each `SIGNAL:` line («إشارة اليوم: <المؤشر>»), each `LIVE:` line («إشارة من
+   مؤشرنا المركّب <rule> في <date>»), and each `WARN:` line. A refused or odd value is never saved, so it never reaches the
+   snapshot or the site.
 
 $RHCOMPQ (2026-12-01, the owner: «مع حق قمم الناسداق او قيعانه»): his post read StockCharts' Nasdaq Record High Percent;
 our rebuild from TradingView's counts (scripts/site/breadth.js) does not match it (20 Nov: 2.88 against 1.29). From now

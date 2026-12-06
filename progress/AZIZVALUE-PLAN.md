@@ -556,6 +556,14 @@ Steps (one heavy job at a time):
       >= 10% and Pring + VIX >= 30 were 7/7 but had 4 IS events, so not choosable (description only).
 - [ ] E7. Publish after his approval; daily update in the existing routine (cloud: FRED/TradingView after the US close;
       Mac: StockCharts symbols); odd or missing value -> not published, the owner warned.
+      2026-12-06, built on branch e7-indicators, NOT deployed (the parent session reviews and deploys): the tab
+      «المؤشرات» / Indicators (AZIZVALUE-SITE.md "The Indicators tab"), addendum 3 (POST-HOC: Pring's 12-month view, the
+      chart marks, the 2001-09-11 bar; E4's base rate 77.49% of 12,619 days, no result changed). Code
+      scripts/site/indicators.js (equal to the scratchpad's implementation A: 0 differences); public FRED/TradingView file
+      scripts/site/data/indicators.json; StockCharts values only through compute.cjs (azbackfill, azbpinfo, azpring) into
+      the private document site/signals. Addenda 4-5 shown as description; A-CURVE, A-DD10 and A-VIX30 computed live from
+      2026-12-07 (no signal yet). Open: the daily task's new text (step 2f) and the new Mac prompt need the owner/parent
+      to install them; $BPINFO has no daily reading until the Mac prompt runs.
 
 ## Expected request: options page (the owner, 2026-12-06)
 
