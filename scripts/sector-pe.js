@@ -9,13 +9,16 @@
 import fs from 'node:fs'
 import { stateAt, addMonths, lastUsableFiscalYear, liveShift } from '../engine/fairvalue.js'
 import { loadUniverse } from './lib/universe.js'
-import { secYears, startOf, CUT } from './lib/sec-years.js'
+import { secYears, deepYears, startOf, CUT } from './lib/sec-years.js'
 
 // POST-HOC 2026-12-06 (plan B2, the owner): `--sec <SEC out dir> --out <file>` builds the long series for the site
 // (scripts/site/data/sector-pe.json): the SEC's fiscal years before 2010 put before TradingView's (scripts/lib/sec-years.js,
 // rules Y1-Y4), months from the first one any group has a P/E, and each group's start month with its reason (`from`,
 // `why`). Without the flags the output is the stocks page's file exactly as before.
 const argv = process.argv.slice(2), opt = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null }
+// Plan A7 (2026-12-06): `--deep <folder>` also puts the azdeep documents' older years before them (rules Y5-Y6).
+const DEEPDIR = opt('--deep'), DEEP = {}
+if (DEEPDIR) for (const f of fs.readdirSync(DEEPDIR).filter((x) => x.endsWith('.json')).sort()) Object.assign(DEEP, JSON.parse(fs.readFileSync(`${DEEPDIR}/${f}`, 'utf8')).rows ?? {})
 const SEC = opt('--sec'), OUT = opt('--out') ?? 'pages/sector-pe.json'
 const FIRST = SEC ? '2005-12' : '2011-05'
 const LAST = '2026-10'
@@ -39,7 +42,9 @@ for (const dir of ['data/fv', 'data/fv8']) {
     const secFile = SEC && `${SEC}/stocks/${s.sym.replace(':', '_')}.json`
     const add = secFile && fs.existsSync(secFile) ? secYears(JSON.parse(fs.readFileSync(secFile, 'utf8')), s.funds) : []
     if (add.length) s.funds = [...add, ...s.funds]
-    stocks.push({ ...s, secAdded: add.length, industry: industries[s.sym]?.industry ?? null, shift: liveShift(s.funds, LAST) })
+    const deep = DEEPDIR ? deepYears(DEEP[s.sym], s.funds) : []
+    if (deep.length) s.funds = [...deep, ...s.funds]
+    stocks.push({ ...s, secAdded: add.length, deepAdded: deep.length, industry: industries[s.sym]?.industry ?? null, shift: liveShift(s.funds, LAST) })
   }
 }
 
@@ -78,7 +83,7 @@ function group(kind, key, members) {
   const hist = pe.filter((x) => x != null)
   const now = pe.at(-1)
   if (hist.length < 36 || now == null) return null
-  const st = SEC ? startOf(pe, months, EARLIEST, (() => { const i = pe.findIndex((x) => x != null); return i > 0 ? profitable(members, months[i - 1]) : 0 })(), MIN_PROFITABLE) : null
+  const st = SEC ? startOf(pe, months, EARLIEST, (() => { const i = pe.findIndex((x) => x != null); return i > 0 ? profitable(members, months[i - 1]) : 0 })(), MIN_PROFITABLE, stocks.filter((s) => s.deepAdded).length) : null
   return {
     kind, key, n: members.length, ...(st ?? {}),
     top: [...members].sort((a, b) => (b.closes.get(LAST) ?? 0) * (b.funds.at(-1).shares ?? 0) - (a.closes.get(LAST) ?? 0) * (a.funds.at(-1).shares ?? 0)).slice(0, 5).map((s) => s.sym),
@@ -101,9 +106,10 @@ let kept = groups.filter(Boolean), first = FIRST, out = months
 if (SEC) { // months from the first one any group has a P/E
   const i0 = Math.min(...kept.map((g) => g.pe.findIndex((x) => x != null)))
   out = months.slice(i0); first = out[0]; kept = kept.map((g) => ({ ...g, pe: g.pe.slice(i0) }))
+  if (DEEPDIR) console.log(`Pine years (azdeep) added for ${stocks.filter((s) => s.deepAdded).length} stocks`)
   console.log(`SEC years before ${CUT} added for ${stocks.filter((s) => s.secAdded).length} of ${stocks.length} stocks; first usable month ${EARLIEST}; series from ${first}`)
 }
-fs.writeFileSync(OUT, JSON.stringify({ asOf: LAST, first, stocks: stocks.length, months: out, groups: kept, ...(SEC ? { sec: { cut: CUT, added: stocks.filter((s) => s.secAdded).length } } : {}) }))
+fs.writeFileSync(OUT, JSON.stringify({ asOf: LAST, first, stocks: stocks.length, months: out, groups: kept, ...(SEC ? { sec: { cut: CUT, added: stocks.filter((s) => s.secAdded).length, ...(DEEPDIR ? { deep: stocks.filter((s) => s.deepAdded).length } : {}) } } : {}) }))
 console.log(`stocks ${stocks.length}; sectors ${kept.filter((g) => g.kind === 'sector').length}, industries ${kept.filter((g) => g.kind === 'industry').length}`)
 for (const g of kept.filter((x) => x.kind === 'sector').sort((a, b) => a.rank - b.rank)) {
   console.log(`${g.key.padEnd(24)}${g.from ? ` from ${g.from}` : ''} n ${String(g.n).padStart(3)}  now ${String(g.pe.at(-1)).padStart(6)}  p10 ${g.p10}  p50 ${g.p50}  p90 ${g.p90}  rank ${(100 * g.rank).toFixed(0)}%`)

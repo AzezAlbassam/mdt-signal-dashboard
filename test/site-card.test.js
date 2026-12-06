@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { grade, capOf, quarterSeries, ttm, EST_NOTE } from '../scripts/site/card.js'
-import { secYears, startOf } from '../scripts/lib/sec-years.js'
+import { secYears, deepYears, startOf } from '../scripts/lib/sec-years.js'
 import { peMatch } from '../scripts/site/sectors.js'
 import { cutStock } from '../scripts/site/change.js'
 import { applyStatements } from '../scripts/site/shadow.js'
@@ -57,6 +57,19 @@ test('POST-HOC 2026-12-06 Y1-Y3 the SEC\'s years before 2010: only on a matching
   assert.deepEqual(secYears(sec(['2007', '2009', '2010'], [0.5, 0.8, 1], [50, 80, 100]), tv), [{ year: 2009, eps: 0.8, ni: 80, rev: 100 }]) // 2008 missing: the run stops
   assert.deepEqual(secYears(sec(['2008', '2009', '2010'], [0.5, 0.8, 1], [50, null, 100]), tv), []) // no 2009 net income: nothing older carried across
   assert.deepEqual(secYears(sec(['2009', '2010', '2011'], [0.8, 1, 1.2], [8, 10, 12]), [{ year: 2011, eps: 1.2 }]), []) // TradingView starts after 2010: nothing
+})
+
+test('A7 2026-12-06 Y5 the azdeep years: only on a matching first year, unbroken, with EPS and net income', () => {
+  const f = [{ year: 2008, eps: 1.0 }, { year: 2009, eps: 1.1 }]
+  const rows = { 2006: [90, 60, 0.6, 5], 2007: [95, 70, 0.7, 6], 2008: [100, 100, 1.04, 7] }
+  assert.deepEqual(deepYears(rows, f), [{ year: 2006, eps: 0.6, ni: 60, rev: 90 }, { year: 2007, eps: 0.7, ni: 70, rev: 95 }])
+  assert.deepEqual(deepYears({ ...rows, 2008: [100, 100, 1.06, 7] }, f), []) // 2008 EPS 6% apart: another basis
+  assert.deepEqual(deepYears({ ...rows, 2007: [95, null, 0.7, 6] }, f), []) // no 2007 net income: nothing older carried across
+  assert.deepEqual(deepYears({ 2006: rows[2006], 2008: rows[2008] }, f), []) // 2007 missing: the run stops
+  assert.deepEqual(deepYears(undefined, f), [])
+  const months = ['2007-05', '2008-05']
+  assert.match(startOf([12, 13], months, '2007-05', 0, 5, 40).why, /^the oldest fiscal year read is 2006 \(TradingView's, read through Pine/)
+  assert.match(startOf([null, 13], months, '2007-05', 4, 5, 40).why, /\(4\); years before 2010 .* held for 40 companies$/)
 })
 
 test('POST-HOC 2026-12-06 the start month of a group\'s series and its reason', () => {

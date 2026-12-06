@@ -88,10 +88,23 @@ One run does as many steps as TradingView allows, in this order, and stops at th
   and session `azq/<session>-us|sa`; steps and first run in `progress/DAILY-QUOTES.md` (Tadawul 271/271 for 1 Dec, the
   Saudi stocks' first prices; US 701/704 for 30 Nov, 3 not found by TradingView). `fwdlog.js` after it, as before.
   Open: the scheduled task (the owner sets it).
-- [ ] A7. Older fiscal years for the other US stocks. UNBLOCKED 2026-12-06 through Pine (A1's route and tools, 10 symbols a
+- [x] A7. Older fiscal years for the other US stocks. UNBLOCKED 2026-12-06 through Pine (A1's route and tools, 10 symbols a
   call): 619 other US stocks hold saved years, all from after 2006, so at most 62 calls; fewer once the stocks listed
   after their first SEC year are dropped (no history before a listing). Their charts only gain from it once their prices
   go back too (A8). Not started: this run's TradingView allowance went to A1.
+  2026-12-06, DONE (data) through Pine, A1's tools and rules: 30 `mcp-tv-run-pine-indicator` calls (10 symbols each, 40
+  `request.*` each), no refusal. List (`<scratchpad>/pine-a7/list.mjs`): of the US stocks with saved years, 26 were done in
+  A1, 43 have no SEC statements file to check against, 324 were dropped because their first SEC fiscal year is their
+  listing year (rule R5 below), 18 hold no saved years; 299 called. `scripts/deep/pine-build.mjs`, rules R1-R4 as in A1
+  plus R5 (no year before the listing: first 10-K when 2009 or later, blank-cheque merger month, or the first monthly price
+  bar outside the saved windows) and R6 (POST-HOC: only the unbroken run of years back from the first saved year; one stock's
+  2006-2008 belonged to an older company of the same ticker). Result: 168 kept and saved as `azdeep/2026-12-06-a7`
+  (version 1, 49 KB, stocks database), 134 of them from 2006 and 28 from 2007; 128 left out by R3 (Pine and SEC more than 2%
+  apart in a shared year: 27 on revenue, mostly banks, insurers, utilities and oil, whose "revenue" lines differ; 62 on
+  diluted EPS; 39 on both); 3 with nothing older to store (R5/R6). One kept stock had no shared year to check (R3 keeps it, as
+  in A1). Under R5, A1's AMEX stock whose first 10-K is 2015 (40-F filer before) would keep nothing older; A1's document was
+  left as stored: for the owner. Evidence and the tickers: `<scratchpad>/pine-a7/` (cNN.json, build.log, cands.json).
+  Built into the site the same day with the sector P/E cards' older start (AZIZVALUE-SITE.md, last section).
 - [ ] A8. Deeper prices for the stocks that only hold 72 or 120 months (about 500; ONE call each, 1M bars back to
   2006). Favourites first, then by market value. Store as artifact documents `azpx/<date>-<nn>` and merge in
   `compute.cjs` the way `azq` is merged (to build with the first batch).

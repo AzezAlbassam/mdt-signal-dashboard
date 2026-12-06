@@ -1044,6 +1044,16 @@ written before their first run on the list; tests `test/site-card.test.js`; brow
   2008), most May 2010 (fiscal 2009), the rest May 2011 or later; each card and P/E bar names its start and the reason.
   Not 2000: no structured statements reach before fiscal 2008 (the SEC's XBRL) or 2010 (TradingView's saves). pages/
   sector-pe.json and the stocks page are unchanged. Re-run it when out-N changes.
+  Since 2026-12-06 (plan A7, rules Y5-Y6 in scripts/lib/sec-years.js) the command is `node scripts/sector-pe.js --sec
+  <scratchpad>/secstmt/out-6 --deep <export>/azdeep --out scripts/site/data/sector-pe.json`: the azdeep documents' older
+  years (TradingView's through Pine, A1 and A7) go before the first year held when that year's EPS matches within 5%, an
+  unbroken run back. 149 of 818 stocks gain years; the series starts May 2007 (fiscal 2006). From May 2011 the series is
+  unchanged (8,742 group-months, 0 differences). Sectors now from May 2007: Consumer Non-Durables, Consumer Services,
+  Electronic Technology, Finance, Health Technology, Non-Energy Minerals, Producer Manufacturing, Retail Trade,
+  Technology Services; Transportation May 2008; Process Industries May 2010 (was 2011); seven industries earlier too. The
+  start reason names both sources. compute.cjs reads azdeep for `fullHist` (all 187 stocks with a document accepted on
+  6 Dec): 144 valuation charts start earlier, 121 of them in 2007. The Aziz Value itself does not read these years: no
+  stock's value moved; the zone bands and the zone signals of those stocks are now read on the longer history.
 - Size: every SEC quarter of every stock (`qs`, 5 significant digits) brings the largest details document to 853 KB on
   6 Dec (upload.js refuses over 900 KB). If more stocks push a bucket over, drop `qs` quarters older than 10 years first.
 - First build (6 Dec, 981 stocks, the merged reader fixes of 8999c34): npm test 1,136; azizvalue-check 424 ok (1280 and
