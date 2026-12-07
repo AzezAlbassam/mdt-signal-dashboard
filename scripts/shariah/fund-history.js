@@ -10,7 +10,7 @@
 import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { getter, companies, yieldAverager, inputsAt } from './sec-lib.js';
-import { buildMaps, mapHolding, holdingKind, screenHolding, fundSummary, holdingWeight, onShares, billQuarter, saudiHolding, pastQuarter, pastOnShares } from '../../engine/funds.js';
+import { buildMaps, mapHolding, holdingKind, screenHolding, fundSummary, holdingWeight, onShares, splitBasis, billQuarter, saudiHolding, pastQuarter, pastOnShares } from '../../engine/funds.js';
 
 const file = process.argv[2], needFile = process.argv[3];
 if (!file) throw new Error('usage: fund-history.js <nport-history.jsonl> [<need.json>]');
@@ -66,6 +66,11 @@ for (const [cik, dates] of need) {
   if (++n % 50 === 0) process.stderr.write(`${n}/${need.size}\n`);
 }
 
+// review 2026-12-07 (POST-HOC): which side of a split the report price is on, by the dates, as fund-load settles it for
+// the latest reports. Every price of a company that had ever split was left open both ways here, and the lower one
+// taken: Amazon's 2024 prices were divided by 20 for its split of 2022, so a past report's purification came out many
+// times too high (SPUS: 0.09% to 0.17% a quarter in its past rows against 0.047% on its card) and its price band too wide
+const basisOf = (c, price, asOf) => splitBasis({ price, asOf, splitRatio: c?.splitRatio, splitWindow: c?.splitWindow });
 // one price band per company and report date across all funds, as fund-load does for the latest reports
 const prices = new Map();
 for (const r of past) for (const h of r.holdings) {
@@ -73,7 +78,7 @@ for (const r of past) for (const h of r.holdings) {
   const c = cik && at.get(`${cik}@${r.filed}`);
   if (!c?.period) continue;
   const k = `${cik}@${c.period.end}`;
-  for (const x of onShares(p, c.splitRatio ? null : 'post', c.splitRatio)) prices.set(k, [...(prices.get(k) ?? []), { p: x, date: r.as_of }]);
+  for (const x of onShares(p, basisOf(c, p, r.as_of), c.splitRatio)) prices.set(k, [...(prices.get(k) ?? []), { p: x, date: r.as_of }]);
 }
 const rangeOf = (cik, c) => {
   const all = prices.get(`${cik}@${c.period.end}`) ?? [], inq = all.filter((x) => x.date >= c.period.start && x.date <= c.period.end);
@@ -89,7 +94,7 @@ function screen(r) {
     const sa = r.as_of >= saudiFrom ? saudiHolding(h, SAUDI) : null;
     if (sa) return { ...row, ...sa };
     const { cik } = mapHolding(h, maps), c = cik ? at.get(`${cik}@${r.filed}`) : null, raw = nsPrice(h);
-    const price = raw && c?.splitRatio ? Math.min(...onShares(raw, null, c.splitRatio)) : raw;
+    const price = raw ? onShares(raw, basisOf(c, raw, r.as_of), c?.splitRatio)[0] : raw; // the lower one when the side is unknown: more purification
     const t = cik ? tickerOf.get(cik) ?? null : null, q0 = c?.period && raw ? pastQuarter(barsOf(t), c.period.start, c.period.end, r.as_of, raw) : null;
     const q = pastOnShares(q0, c?.splitRatio);
     const s = screenHolding(c, price, sic, q, c?.period ? rangeOf(cik, c) : null);

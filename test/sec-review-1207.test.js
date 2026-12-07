@@ -122,3 +122,22 @@ test('the annual mode ends with its company: the next one is read by quarters ag
   assert.throws(() => secInputs(null, { yieldPct: 5, annual: true }));
   assert.equal(secInputs(quarter, { yieldPct: 5 }).period.start, Q3[0]);
 });
+
+test('a cover count and a weighted count that agree outvote net income / EPS: an EPS tagged a million times too big does not make the share count (an oilfield-services 10-Q, Q3 2024)', () => {
+  // as filed 2024-11-07: net income 571,000,000, basic EPS tagged 650,000 (printed 0.65), weighted 881,000,000, cover
+  // 878,501,985. Net income / EPS is 878 shares; both tagged counts were dropped for it, and a fund's past report showed
+  // 88% of the holding to purify
+  const hal = (eps, extra = {}) => secInputs({ entityName: 'X', facts: { dei: { EntityCommonStockSharesOutstanding: { units: { shares: [i('2026-10-25', 878501985)] } } },
+    'us-gaap': { ...ns({ Revenues: [f(...Q3, 5697e6)], NetIncomeLoss: [f(...Q3, 571e6)] }), EarningsPerShareBasic: { units: { 'USD/shares': [f(...Q3, eps)] } },
+      WeightedAverageNumberOfSharesOutstandingBasic: { units: { shares: [f(...Q3, 881e6)] } }, ...extra } } }, { yieldPct: 5 });
+  const r = hal(650000);
+  assert.equal(r.sharesMV, 878501985); assert.equal(r.shares, 878501985); assert.equal(r.sharesSource, 'cover');
+  assert.equal(hal(0.65).sharesMV, 878501985);
+  // one tagged count alone, far from net income / EPS, is still the unit error (the weighted count in thousands)
+  const lone = secInputs({ entityName: 'X', facts: { dei: {}, 'us-gaap': { ...ns({ Revenues: [f(...Q3, 1000)], NetIncomeLoss: [f(...Q3, -18131100)] }),
+    EarningsPerShareBasic: { units: { 'USD/shares': [f(...Q3, -0.1)] } }, WeightedAverageNumberOfSharesOutstandingBasic: { units: { shares: [f(...Q3, 181311)] } } } } }, { yieldPct: 5 });
+  assert.equal(lone.sharesMV, null);
+  // two tagged counts a thousand times apart do not agree: net income / EPS still settles which one is right
+  const apart = hal(0.65, { WeightedAverageNumberOfSharesOutstandingBasic: { units: { shares: [f(...Q3, 881e3)] } } });
+  assert.equal(apart.sharesMV, 878501985);
+});

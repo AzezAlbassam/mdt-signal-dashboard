@@ -451,3 +451,11 @@ test('review 2026-12-07 (POST-HOC): the source of a debt maximum read by hand is
   const { KEEP } = await import('../scripts/shariah/sec-lib.js');
   assert.ok(KEEP.includes('debtUpperBoundRead'));
 });
+
+test('review 2026-12-07: the fund history settles which side of a split a report price is on by the dates (splitBasis), never by leaving every split open and taking the lower price', () => {
+  // an old split divided every later price (Amazon's 2024 prices by 20), and the past rows' purification came out many times too high
+  const src = readFileSync(new URL('../scripts/shariah/fund-history.js', import.meta.url), 'utf8');
+  assert.match(src, /const basisOf = \(c, price, asOf\) => splitBasis\(\{ price, asOf, splitRatio: c\?\.splitRatio, splitWindow: c\?\.splitWindow \}\)/);
+  assert.equal((src.match(/onShares\([^)]*basisOf\(c, \w+, r\.as_of\)/g) ?? []).length, 2);
+  assert.doesNotMatch(src, /onShares\(\w+, (null|c\.splitRatio \? null)/);
+});

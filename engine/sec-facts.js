@@ -509,9 +509,13 @@ function inputsOver(cf, { yieldPct, minEnd = '', sic = null, zeroCoupon = null, 
   // Implied count = net income / EPS of the quarter, when both are there and not tiny: a count 50x away is a unit error.
   const ni = quarterFacts(g, ['NetIncomeLoss']).find(x => x.end === rev.end)?.val;
   const eps = quarterFacts(g, ['EarningsPerShareBasic'], 'USD/shares').find(x => x.end === rev.end)?.val;
-  const implied = ni && eps && Math.abs(eps) >= 0.01 ? Math.abs(ni / eps) : null;
+  const implied0 = ni && eps && Math.abs(eps) >= 0.01 ? Math.abs(ni / eps) : null;
   const near = (a, b) => a / b <= 50 && b / a <= 50;
   let c = deiShares?.val, w = wavg?.val;
+  // review 2026-12-07 (POST-HOC): the cover count and the weighted count agreeing with each other outvote net income /
+  // EPS (Halliburton's 10-Q for Q3 2024 tags its EPS a million times too big, 650,000 for 0.65: both counts were dropped
+  // for an implied 878 shares, and a fund's past report showed 88% of the holding to purify)
+  const implied = implied0 && c > 0 && w > 0 && c / w <= 1.5 && w / c <= 1.5 && !near(c, implied0) && !near(w, implied0) ? null : implied0;
   if (implied) { if (!(c > 0 && near(c, implied))) c = undefined; if (!(w > 0 && near(w, implied))) w = undefined; }
   // a cover count far below a weighted count that net income / EPS confirms is one share class of several (Mobileye's
   // cover lists Class A only, 252.4M of 824M; audit round 2)
