@@ -548,7 +548,7 @@ export function foreignInputs(cik, sub, cf, { get, fx, avgYield, today = new Dat
   // checks: the quarter's revenue printed by every document alike, and equal to the cumulative figures' difference
   const checks = {};
   const mRev = merged.find((x) => x.concept === 'revenue' && x.months === months && x.end === E);
-  checks.revenueSources = rev.noLine ? `no total revenue line printed: two readers' hand read of ${rev.value}` : mRev ? (mRev.disagree.length ? `differs: ${mRev.disagree.map((d) => d.value).join(', ')}` : `ok (${mRev.sources} printing it)`) : 'derived';
+  checks.revenueSources = rev.noLine ? (rev.value === 0 ? "no revenue line printed: two readers' hand read of 0" : `no total revenue line printed: two readers' hand read of ${rev.value}`) : mRev ? (mRev.disagree.length ? `differs: ${mRev.disagree.map((d) => d.value).join(', ')}` : `ok (${mRev.sources} printing it)`) : 'derived';
   if (months === 3) {
     const cum = merged.filter((x) => x.concept === 'revenue' && x.months > 3 && x.end === E).sort((a, b) => a.months - b.months)[0];
     const prevEnd = cum && merged.find((x) => x.concept === 'revenue' && x.months === cum.months - 3 && Math.abs(days(x.end, addDays(E, -91))) <= 12);

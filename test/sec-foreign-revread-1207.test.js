@@ -107,7 +107,7 @@ test('a 6-K with no revenue line gets its quarter only from a hand read of 0 for
   assert.equal(r.period?.end, '2026-09-30');
   assert.equal(r.revenue, 0);
   assert.equal(r.illicit, 20e3);
-  assert.match(r.foreign.checks.revenueSources, /no total revenue line printed/);
+  assert.match(r.foreign.checks.revenueSources, /^no revenue line printed: two readers' hand read of 0$/);
 });
 
 // POST-HOC 2026-12-07 (plan N3): the shareholders' equity read by hand (two readers) at the quarter's end, where SEC's data
@@ -133,6 +133,7 @@ test('a 6-K with no total revenue line gets its quarter from a hand read of the 
   assert.equal(r.period?.end, '2026-09-30');
   assert.equal(r.revenue, 5000e3);
   assert.equal(r.illicit, 20e3);
+  assert.equal(r.foreign.checks.revenueSources, "no total revenue line printed: two readers' hand read of 5000000");
   assert.match(foreignInputs('0000000001', noLine().sub, null, o(rd(5000e3, '2026-06-30'))).foreignError, /no quarterly or half-year revenue/);
   // the period is the filing the readers read, not a later 6-K printing a balance sheet at the same date
   const a = foreignInputs('0000000001', noLine().sub, null, o({ ...rd(5000e3), acc: '0000000001-26-000001' }));
