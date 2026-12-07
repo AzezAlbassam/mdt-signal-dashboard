@@ -31,6 +31,7 @@ const SHARIAH = [
   shBase('حلال (نقي)', 'ما عليها ديون ربوية ولا إيراد محرم في القوائم.', shRows(['✓', '✓', '✓', null], [null, '0.0%', '0.00%', '$0.0000']), { pps: 0, floor: false }, {}),
   null,
 ]
+const SH_SAUDI_R = { state: 'متوافق (قائمة الراجحي)', why: 'متوافقة في قائمة الراجحي المالية للشركات السعودية عن الربع الثالث 2026. الراجحي ما تنشر نسبة التطهير لكل سهم، فمبلغ التطهير ما ينحسب هنا.', chip: '✓', rows: [], calc: null, sell: null, dates: null, notes: [], period: null, list: 'Q3 2026', newerFiling: null, activityName: null, judge: null } // plan N2
 const SH_SAUDI = { state: 'ما ينحكم', why: 'للحين ما عندنا مصدر لقوائم الشركات السعودية يعطي إيراد الفوائد والديون.', chip: null, rows: [], calc: null, sell: null, dates: null, notes: [], period: null, newerFiling: null, activityName: null, judge: null }
 // Three funds as the stocks page's cards show them (compliant, not compliant, cannot be judged) and one the method does not apply to
 const hold = (t, n, w, s, why) => ({ t, n, why, w, s })
@@ -38,6 +39,12 @@ const fundOf = (sym, state, why, over = {}) => ({ sym, state, old: false, as_of:
   bad: [hold('HPE', 'Hewlett Packard Enterprise Co', '0.48٪', 'غير جائز', 'الديون فوق 30٪')], unknown: { n: 1, title: 'ما ينحكم (1)' }, top: [hold('NVDA', 'NVIDIA Corp', '15.47٪', 'مختلط جائز', 'بمتوسط سعر الربع'), hold('PLTR', 'Palantir Technologies Inc', '2.44٪', 'ما ينحكم', 'النشاط يحتاج مراجعة'), hold('HPE', 'Hewlett Packard Enterprise Co', '0.48٪', 'غير جائز', 'الديون فوق 30٪')], ...over })
 const FUNDS = { built: '2026-11-27T22:38:35.565Z', maxAgeDays: 150000, intro: 'حكم الصندوق بقاعدتك أنت.', notes: ['المكونات من تقرير الصندوق الربعي لـSEC.'], none: [{ sym: 'GLD', why: 'ذهب فعلي، ما فيه شركات' }],
   list: [fundOf('GOOD', 'مختلط جائز', 'جائز بقاعدتك: غير الجائز 0.7٪ والمجهول 1.0٪، أقل من 5٪. يلزمك التطهير.'), fundOf('BADF', 'غير جائز', 'الأسهم والأدوات غير الجائزة 13.8٪ من الصندوق، وقاعدتك تسمح بأقل من 5٪.', { badWeight: 0.138 }), fundOf('UNKF', 'ما ينحكم', 'ما نقدر نحكم: غير الجائز 0.7٪ والمجهول 20.0٪، ومجموعهم يوصل 5٪ أو أكثر.', { unknownWeight: 0.2, calc: null, purificationCoveredWeight: 0.16 })] }
+// plan N4: BADF's past verdicts, newest first: not compliant in its latest two reports, compliant in the two before
+FUNDS.list[1].hist = [
+  { as_of: '2026-09-30', filed: '2026-11-25', live: true, state: 'غير جائز', badWeight: 0.19, unknownWeight: 0.012, purificationPct: 0.0005, purificationCoveredWeight: 0.6 },
+  { as_of: '2026-06-30', filed: '2026-08-25', state: 'غير جائز', badWeight: 0.061, unknownWeight: 0.01, purificationPct: 0.0006, purificationCoveredWeight: 0.97, bad: [] },
+  { as_of: '2026-03-31', filed: '2026-05-28', state: 'مختلط جائز', badWeight: 0.02, unknownWeight: 0.01, purificationPct: 0.00123, purificationCoveredWeight: 0.999, bad: [] },
+  { as_of: '2025-12-31', filed: '2026-02-25', state: 'مختلط جائز', badWeight: 0.015, unknownWeight: 0.004, purificationPct: 0.0011, purificationCoveredWeight: 0.3, bad: [] }]
 const tangRow = (i, close, cap) => {
   const sh = cap / close, at = (lines) => ({ at: '2026-11-30', cik: '0000000009', name: `Test ${i} Corp`, sic: i === 22 ? 6021 : 3571, ns: 'us-gaap', end: '2026-09-30', form: '10-Q', filed: '2026-11-06', accn: 'x',
     lines: Object.fromEntries(Object.entries(lines).map(([k, v]) => [k, { v, tag: { assets: 'Assets', cur: 'AssetsCurrent', liab: 'Liabilities', equity: 'StockholdersEquity', temp: 'TemporaryEquityCarryingAmountAttributableToParent', goodwill: 'Goodwill', intang: 'IntangibleAssetsNetExcludingGoodwill', cash: 'CashAndCashEquivalentsAtCarryingValue', rec: 'AccountsReceivableNetCurrent', inv: 'InventoryNet' }[k] }])),
@@ -64,7 +71,7 @@ const mk = (i) => {
   if (kind === 4) return { ...base, q: { ...base.q, earnings_per_share_diluted_ttm: -2, net_income_ttm: -3e8 }, peNow: null, in: { eps: -2, rev: 1e9, ebitda: -2e8, fcf: -3e8, epsNorm: -2, g: 0.4 }, fair: { profile: 'Unprofitable growth', blend: close * 1.3, capped: [], values: { ps: close * 1.3 } } }
   if (kind === 7) return { ...base, in: { eps: -1, rev: 0, ebitda: -1e8, fcf: -1e8, epsNorm: -1, g: null }, fair: { profile: 'Pre-revenue', blend: 2, capped: [], values: { cash: 2 } } }
   if (kind === 8) return { ...base, q: { ...base.q, close: close / 12 } } // a split the statements have not caught up with
-  if (kind === 9) return { ...base, sym: `TADAWUL:${1000 + i}`, market: 'sa', fav: false, shariah: SH_SAUDI, q: null, fair: null, in: null, quoteAt: null, years: [] }
+  if (kind === 9) return { ...base, sym: `TADAWUL:${1000 + i}`, market: 'sa', fav: false, shariah: i === 9 ? SH_SAUDI_R : SH_SAUDI, q: null, fair: null, in: null, quoteAt: null, years: [] }
   return base
 }
 ;(async () => {
@@ -657,8 +664,10 @@ const mk = (i) => {
       check(`${tag}: a pure stock says so, with the Arabic word whole`, sp.title === `$${pureS.s} is compliant and pure (حلال (نقي)): its statements show no interest-bearing debt and no interest income` && sp.sig === '' && clean(sp.text), sp.title)
       const noneS = lastOf((o) => o.m === 'us' && o.sh == null); await open(noneS); sp = await shPanel()
       check(`${tag}: a stock the stocks page shows no verdict for says so, and that is not a pass`, sp.title === `No Shariah verdict is saved for $${noneS.s}` && sp.rows.length === 0 && !sp.calc && /No verdict is not a pass/.test(sp.text) && sp.sig === '' && clean(sp.text), [sp.title, sp.sig.slice(0, 100)])
-      const saS = lastOf((o) => o.m === 'sa'); await open(saS); sp = await shPanel()
+      const saS = lastOf((o) => o.m === 'sa' && o.sh === 'u'); await open(saS); sp = await shPanel()
       check(`${tag}: a Saudi stock cannot be judged, with the page's own sentence`, sp.title === `$${saS.s} cannot be judged (ما ينحكم): no source of Saudi company statements gives interest income and debt yet` && sp.why[0] === SH_SAUDI.why && sp.rows.length === 0 && !sp.calc && clean(sp.text) && (await noScroll()), [sp.title, sp.why])
+      const saR = lastOf((o) => o.m === 'sa' && o.sh === 'r'); await open(saR); sp = await shPanel()
+      check(`${tag}: a Saudi stock on Al Rajhi's own list is compliant, says the list and its quarter, and works out no purification`, sp.title === `$${saR.s} is compliant on Al Rajhi Capital's list (متوافق (قائمة الراجحي)): Al Rajhi Capital's own list of Saudi companies for the third quarter of 2026 lists it as compliant` && sp.why[0] === SH_SAUDI_R.why && sp.rows.length === 0 && !sp.calc && clean(sp.text) && (await noScroll()), [sp.title, sp.why])
       // the funds page
       // a company that no longer trades: the line at the top saying what happened, the filing, and only the card under it
       for (const [sym, want, succ] of [['NASDAQ:TGTZ', DL_IN.line, null], ['NYSE:OLDZ', DL_GONE.line, DL_SUCC]]) {
@@ -674,7 +683,7 @@ const mk = (i) => {
       // cut by its box, nothing unformatted, the key numbers the same as on the stock's page, and the page put back after
       // printing (the page shows the last row of a ticker two fixture stocks share, so each kind is picked as lastOf picks it).
       // window.print is stubbed; the desktop visit also prints the first one to a real PDF.
-      const sfKinds = [['a full stock', first], ['a Saudi stock', lastOf((o) => o.m === 'sa')], ['a stock with no 2008-2009 record', lastOf((o) => o.m === 'us' && detailOf(o.sym).rc?.none && o.sh === 'm' && o.sym !== first.sym)],
+      const sfKinds = [['a full stock', first], ['a Saudi stock', lastOf((o) => o.m === 'sa' && o.sh === 'u')], ['a Saudi stock on Al Rajhi\'s list', lastOf((o) => o.sh === 'r')], ['a stock with no 2008-2009 record', lastOf((o) => o.m === 'us' && detailOf(o.sym).rc?.none && o.sh === 'm' && o.sym !== first.sym)],
         ['a stock that is not permissible', lastOf((o) => o.sh === 'x')], ['a foreign filer', lastOf((o) => o.sym === 'NYSE:FRNZ')]]
       const sfLogs = logs.length
       for (const [kind, o] of sfKinds) for (const lang of ['ar', 'en']) {
@@ -738,9 +747,24 @@ const mk = (i) => {
         && /^GOOD Compliant · مختلط جائز (not compliant: )?0\.7% (cannot be judged: )?1\.0% (to purify a quarter: )?at least 0\.048% (holdings as of: )?30 Sep 2026$/.test(fp.rows[0]) && /^BADF Not compliant · غير جائز (not compliant: )?13\.8% /.test(fp.rows[1]) && /^UNKF Cannot be judged · ما ينحكم (not compliant: )?0\.7% (cannot be judged: )?20\.0% (to purify a quarter: )?not known /.test(fp.rows[2]) && fp.none.join() === 'GLD ذهب فعلي، ما فيه شركات', fp)
       const readsBefore = (await page.evaluate(() => window.__reads)).length
       await page.click('details[data-fund="BADF"] > summary'); await page.waitForTimeout(400)
-      const fb = await page.evaluate(() => { const d = document.querySelector('details[data-fund="BADF"]'); return { why: d.querySelector('.num').textContent, ar: d.querySelector('.fbody > .ar').textContent, heads: [...d.querySelectorAll('.h3')].map((h) => h.textContent).join('|'), rows: [...d.querySelectorAll('.hrow:not(.th)')].map((r) => r.innerText.replace(/\s+/g, ' ').trim()), text: d.innerText } })
+      const fb = await page.evaluate(() => { const d = document.querySelector('details[data-fund="BADF"]'); return { why: d.querySelector('.num').textContent, ar: d.querySelector('.fbody > .ar').textContent, heads: [...d.querySelectorAll('.h3:not(.fhclaim)')].map((h) => h.textContent).join('|'), rows: [...d.querySelectorAll('.hrow:not(.th)')].map((r) => r.innerText.replace(/\s+/g, ' ').trim()), text: d.innerText } })
       check(`${tag}: opening a fund reads its holdings and shows its reason, the non-compliant holdings and the largest ones with their weights and verdicts`, (await page.evaluate(() => window.__reads)).length === readsBefore + 1 && (await page.evaluate(() => window.__reads)).at(-1) === `site/d-${bucketOf('fund:BADF')}` && fb.why === 'Not compliant: 13.8% of the fund is in non-compliant shares and instruments, and my rule allows under 5%.' && fb.ar === FUNDS.list[1].why && fb.heads === 'Not compliant holdings (1)|All 3 holdings'
         && fb.rows.length === 4 && /^HPE Hewlett Packard Enterprise Co 0\.48% Not compliant · غير جائز الديون فوق 30٪$/.test(fb.rows[0]) && /^NVDA NVIDIA Corp 15\.47% Compliant · مختلط جائز بمتوسط سعر الربع$/.test(fb.rows[1]) && /^PLTR .* 2\.44% Cannot be judged · ما ينحكم النشاط يحتاج مراجعة$/.test(fb.rows[2]) && /1 of its 3 holdings cannot be judged\. Holdings as in its N-PORT report to the SEC for 30 Sep 2026, filed 25 Nov 2026/.test(fb.text), fb)
+      const BADF_CLAIM = 'BADF has been not compliant since its report of 30 Jun 2026; in the report before, 31 Mar 2026, it was compliant, with purification'
+      const hRows = (sel) => page.evaluate((q) => [...document.querySelectorAll(`${q} .fhist .frow:not(.th)`)].map((r) => [...r.children].map((c) => c.textContent.trim()).join(' ')), sel)
+      const hb = await hRows('details[data-fund="BADF"]')
+      check(`${tag}: an opened fund shows its verdict report by report, the claim saying since when the latest verdict holds and what it was before (plan N4)`, (await page.textContent('details[data-fund="BADF"] .fhclaim')) === BADF_CLAIM && hb.length === 4
+        && /^Sep 2026 Not compliant · غير جائز (not compliant: )?19\.0% (cannot be judged: )?1\.2% (to purify a quarter: )?at least 0\.050% (filed: )?25 Nov 2026$/.test(hb[0])
+        && /^Mar 2026 Compliant · مختلط جائز (not compliant: )?2\.0% (cannot be judged: )?1\.0% (to purify a quarter: )?0\.123% (filed: )?28 May 2026$/.test(hb[2])
+        && /— \(figures for 30%\)/.test(hb[3]), [await page.textContent('details[data-fund="BADF"] .fhclaim').catch(() => null), hb])
+      await page.fill('#fhQ', '$badf'); await page.waitForTimeout(300)
+      const hq = await page.evaluate(() => document.querySelector('#fhOut .fhclaim')?.textContent)
+      await page.fill('#fhQ', 'ZZZZ'); await page.waitForTimeout(200)
+      const hz = await page.textContent('#fhOut')
+      await page.fill('#fhQ', 'GOOD'); await page.waitForTimeout(300)
+      const hg = await page.textContent('#fhOut')
+      await page.fill('#fhQ', ''); await page.waitForTimeout(100)
+      check(`${tag}: the search box finds a fund however it is typed and shows its past verdicts; an unknown symbol or a fund with none saved says so`, hq === BADF_CLAIM && hz === 'No fund ZZZZ is on the list.' && hg === 'No past verdicts of GOOD are saved yet.' && (await noScroll()), [hq, hz, hg])
       await page.fill('input[data-fq="BADF"]', '10000'); await page.waitForTimeout(100)
       const fOut = await page.textContent('[data-fo="BADF"]')
       await page.fill('input[data-fq="BADF"]', '0'); await page.waitForTimeout(100)

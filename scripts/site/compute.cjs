@@ -59,7 +59,7 @@ let html = fs.readFileSync(root + 'pages/stocks.html', 'utf8')
 const HOOK = '  async function boot() {'
 if (html.split(HOOK).length !== 2) throw new Error('the page changed: boot() not found exactly once')
 // (the Shariah block's own functions too: nothing of the screen is computed outside the page)
-html = html.replace(HOOK, () => '  window.__az = { state, compute, putQuote, weakFair, preProfit, peNow, closesN, COLS, SHARIAH, FUNDS, shIn, shJudge, shBlock, shChip, fundCard, fundOld, wd, renderFunds }\n' + HOOK)
+html = html.replace(HOOK, () => '  window.__az = { state, compute, putQuote, weakFair, preProfit, peNow, closesN, COLS, SHARIAH, FUNDS, activityRuling, shIn, shJudge, shBlock, shChip, fundCard, fundOld, wd, renderFunds }\n' + HOOK)
 
 ;(async () => {
   const browser = await chromium.launch()
@@ -97,7 +97,7 @@ html = html.replace(HOOK, () => '  window.__az = { state, compute, putQuote, wea
   const CUT = Object.fromEntries(Object.entries(CHANGE).filter(([, r]) => r.change).map(([k, r]) => [k, [r.change.from ?? null, !!r.change.years]]))
   const out = await page.evaluate(([CUT, TTM, OVERLAY]) => {
     const overlay = OVERLAY ? new Function(`return ${OVERLAY}`)() : null // shadow mode only
-    const { state, compute, putQuote, weakFair, preProfit, peNow, closesN, SHARIAH, FUNDS, shIn, shJudge, shBlock, shChip, fundCard, fundOld, wd, renderFunds } = window.__az
+    const { state, compute, putQuote, weakFair, preProfit, peNow, closesN, SHARIAH, FUNDS, activityRuling, shIn, shJudge, shBlock, shChip, fundCard, fundOld, wd, renderFunds } = window.__az
     // ---- the Shariah screen, exactly as the page shows it. Each stock's block is the page's own shBlock(sym), drawn here
     // and read back: the verdict word, the sentence of reasons, the four readings (name, limit, the page's own mark, the
     // value, the line of figures), what the calculator multiplies by (the input's data-pps and data-floor), the line of
@@ -119,7 +119,7 @@ html = html.replace(HOOK, () => '  window.__az = { state, compute, putQuote, wea
           return { id: ROWS[i], k: txt(name), lim: txt(lim), mark: txt(m), cls: m ? m.className : null, v: txt(x.querySelector('b.n')), x: txt(x), det: txt(it.querySelector('.shd')) } }),
         calc: inp ? { pps: Number(inp.dataset.pps), floor: inp.dataset.floor === '1' } : null,
         sell: txt(el.querySelector('.shv + p.dim')), dates: txt(el.querySelector('.shq + p.dim, .shl + p.dim')), notes: [...el.querySelectorAll('.shmore p')].map(txt),
-        period: r?.period ?? null, newerFiling: r?.newerFiling ?? null, activityName: r?.sicDescription ?? null,
+        period: r?.period ?? null, list: sym.startsWith('TADAWUL:') ? SHARIAH?.saudi?.period ?? null : null, newerFiling: r?.newerFiling ?? null, activityName: r?.sicDescription ?? null, activityRuling: r && SHARIAH?.sic ? activityRuling(r, SHARIAH.sic) : null, // plan N1
         judge: j ? jsonable({ failed: j.failed, missing: j.missing, activity: j.activity, numbers: j.numbers, debtRange: j.debtRange ?? null, bound: j.bound ?? null, band: j.band ?? null, avgClose: j.avgClose ?? null, days: j.days ?? null, avgSrc: j.avgSrc ?? null, debtUpper: !!j.debtUpper }) : null }
     }
     // ---- the funds, the same way: each fund's card is the page's own fundCard(f), opened; the funds the method does not
@@ -204,6 +204,8 @@ html = html.replace(HOOK, () => '  window.__az = { state, compute, putQuote, wea
     return { asOf, stocks, funds: fundsOf(), shariahBuilt: SHARIAH?.built ?? null, lists: { us: state.lists.us.length, sa: state.lists.sa.length, fav: state.lists.fav.length } }
   }, [CUT, SHADOW?.ttm ?? {}, OVERLAY])
   await browser.close()
+  // plan N4: each fund's past verdicts (scripts/shariah/fund-history.js), quarter by quarter
+  { const p = path.join(__dirname, '../../data/shariah/fund-history.json'), H = fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')).funds : {}; for (const f of out.funds?.list ?? []) if (H[f.sym]) f.hist = H[f.sym] }
   // rule H's change of business, rule P's AI-infrastructure figures and rule T's treasury figures (azchange/rows)
   for (const s of out.stocks) { const r = CHANGE[s.sym]; s.change = r?.change ?? null; s.ai = r?.ai ?? null; s.treasury = r?.treasury ?? null; s.checked = r?.checked ?? null }
   // delisted, acquired and renamed companies (document azdelist/rows; scripts/site/delisted.js): a stock still on the

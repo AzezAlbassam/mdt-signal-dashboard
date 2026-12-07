@@ -27,7 +27,8 @@
 //          (written before its first run); this file only carries the answer. Not backtested (Y6).
 //   sh     Shariah-compliant (the owner, 2026-11-30). NOT a rule of this file: it is the verdict the stocks page itself
 //          shows (Al Rajhi Capital's method, engine/shariah.js), carried word for word by scripts/site/compute.cjs. It
-//          applies on a compliant verdict («مختلط جائز» or «حلال (نقي)»), does not apply on «غير جائز», and cannot be
+//          applies on a compliant verdict («مختلط جائز», «حلال (نقي)», or for a Saudi stock «متوافق (قائمة الراجحي)»: Al
+//          Rajhi Capital's own list, plan N2), does not apply on «غير جائز», and cannot be
 //          read, with the page's own sentence, on «ما ينحكم» or when the page shows no verdict. Nothing is screened here.
 import { fullHist } from './zones.js'
 import { dividendSignal } from './dividend.js'
@@ -35,7 +36,7 @@ const pos = (x) => Number.isFinite(x) && x > 0
 const r4 = (x) => +x.toFixed(4)
 
 /** The list's code of a verdict word of the stocks page; any word not known here reads as "cannot be judged". */
-export const SH_CODE = { 'حلال (نقي)': 'p', 'مختلط جائز': 'm', 'غير جائز': 'x', 'ما ينحكم': 'u' }
+export const SH_CODE = { 'حلال (نقي)': 'p', 'مختلط جائز': 'm', 'متوافق (قائمة الراجحي)': 'r', 'غير جائز': 'x', 'ما ينحكم': 'u' }
 export const shCode = (sh) => (sh ? SH_CODE[sh.state] ?? 'u' : null)
 
 // "Interesting": earnings up, price down (the owner, 2026-11-30: «للأسهم اللي أرباحهم قاعده تزيد ربع ورا ربع بس السهم ينزل
@@ -91,7 +92,7 @@ export function signals(s, val, bb, pc = null, dy = null) {
 
   // ---- Shariah-compliant: the stocks page's verdict, with the two ratios as the page prints them
   const sh = s.shariah, code = shCode(sh), shown = (id) => sh.rows?.find((r) => r.id === id)?.v ?? null
-  if (code === 'p' || code === 'm' || code === 'x') set('sh', code !== 'x', { st: sh.state, d: shown('debt'), i: shown('int') })
+  if (code === 'p' || code === 'm' || code === 'r' || code === 'x') set('sh', code !== 'x', { st: sh.state, d: shown('debt'), i: shown('int') })
   else set('sh', null, null, sh ? sh.why ?? sh.state : 'The stocks page shows no Shariah verdict for this stock: it is not among the companies whose SEC filings the screen has read')
 
   // ---- the earnings record (steady, cyc), shared with the expected return
