@@ -353,7 +353,8 @@ Steps:
       already signed in), reads that document and opens the data without asking. The box stays only as the fallback
       where Firestore cannot be reached (the GitHub Pages copy). The passphrase never passes through a Claude session:
       the owner adds the secret himself (repository Settings → Secrets → Actions → `OPTIONS_PASS`). If the secret is
-      missing, the deploy writes nothing and the page keeps its box; say so to him. Tests first: the rules template
+      missing, the deploy writes nothing and the page keeps its box; say so to him. The owner said on 2026-12-07 that he added
+      `OPTIONS_PASS`; this session cannot list secrets (the proxy refuses that API), so the first deploy's log is the check. Tests first: the rules template
       still lets nobody else read `site/*`, and the workflow step never prints the secret.
 - [ ] F3. **The site's look.** The page takes the site's tokens, font and header (brand, tabs with "Options"
       current), light and dark, phone first. Its tables and figures keep their meaning; a chart on it is rebuilt with
