@@ -361,6 +361,13 @@ Steps:
       the five-c-charts skill only after the owner approves (CLAUDE.md). Screenshots of both versions at 1280px and
       390px go to the owner before the deploy (it changes the look of a page he uses: Class B of
       `progress/RND-WEEKLY.md` rule 5).
+- From the options session, 2026-12-07 [from that session, not re-checked]: it leaves F1-F4 to this plan and will not
+  touch `options.html` or `options/*` on `main` before then; its daily task pushes only to `options-data`; `main`'s
+  `pages.yml` dispatches `azizvalue.yml` after every Pages deploy. Its weekly review (Saturday 10:17 Riyadh, read-only)
+  runs `options/weekly-check.sh`, which runs `ROOT=<folder with options.html, options/engine.js, data/options/>
+  PASS=... node options/check-page.mjs TICKERS` and drives the page through the passphrase box: if the redesign
+  renames the box's elements or the selectors it uses, update `options/check-page.mjs` in the same commit so both
+  still pass. The GitHub Pages copy keeps the box.
 - [ ] F4. Checks: `options`' own browser check on `main`, this site's `npm test` and `azizvalue-check.cjs`, then the
       deploy and its three checks, then `https://azizvalue.web.app/options.html` opened signed in: data shown, no box.
 - Done when the owner opens Options from the site with no password and it looks like the rest of the site.
