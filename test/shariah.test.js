@@ -274,7 +274,7 @@ test('N1 (POST-HOC 2026-12-07): a company ruled by name shows its own reason, no
   const { activityRuling } = await import('../engine/shariah.js');
   const table = JSON.parse((await import('node:fs')).readFileSync(new URL('../data/shariah/sic-activity.json', import.meta.url)));
   const pltr = activityRuling({ cik: '0001321655', sic: '7372' }, table);
-  assert.match(pltr, /^Palantir: government 53\.7% of revenue/); assert.match(pltr, /\(our reading, not a fatwa\)$/); assert.doesNotMatch(pltr, /N1|POST-HOC/);
+  assert.match(pltr, /^Palantir: government 53\.7% of 2025 revenue/); // (review 2026-12-07: the year named) assert.match(pltr, /\(our reading, not a fatwa\)$/); assert.doesNotMatch(pltr, /N1|POST-HOC/);
   assert.equal(activityRuling({ cik: '0000014693' }, table), table.companies['0000014693'][1]); // an older note stays as written
   assert.equal(activityRuling({ cik: '0000320193', sic: '3571' }, table), null); // no ruling: the SEC industry decides
   assert.equal(activityRuling(null, table), null);
