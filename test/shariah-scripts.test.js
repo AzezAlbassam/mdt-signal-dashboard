@@ -378,6 +378,10 @@ test('N3 (POST-HOC 2026-12-07): a filing with no revenue line in any taxonomy ma
   for (const line of ['<us-gaap:Revenues contextRef="Q" unitRef="usd">12</us-gaap:Revenues>', '<clsk:BitcoinMiningRevenue contextRef="Q" unitRef="usd">1</clsk:BitcoinMiningRevenue>',
     '<x:ProductSales contextRef="Q" unitRef="usd">3</x:ProductSales>', '<x:CollaborationRevenue contextRef="D" unitRef="usd">3</x:CollaborationRevenue>'])
     assert.equal(revenueFree('1', sub, getFor(inst(loss + line)), '2026-06-01'), null, line);
+  // POST-HOC 2026-12-07: a line that names a sale of the company's own shares is no revenue (a pre-revenue company
+  // tags the shares it sold under a name of its own); a sale of anything else still is
+  assert.equal(revenueFree('1', sub, getFor(inst(loss + '<x:SalesOfCommonStockNumberOfSharesIssued contextRef="Q" unitRef="shares">100</x:SalesOfCommonStockNumberOfSharesIssued>')), '2026-06-01'), '2026-09-30');
+  assert.equal(revenueFree('1', sub, getFor(inst(loss + '<x:SalesOfLivestock contextRef="Q" unitRef="usd">100</x:SalesOfLivestock>')), '2026-06-01'), null);
   // a nil line (xsi:nil, the table's dash) carries no value: a nil net loss is no net loss, a nil revenue no revenue
   const nil = (n, c = 'Q') => `<${n}\n contextRef="${c}" unitRef="usd" xsi:nil="true"/>\n  `;
   assert.equal(revenueFree('1', sub, getFor(inst(nil('us-gaap:NetIncomeLoss') + '<us-gaap:Assets contextRef="Q">1</us-gaap:Assets>')), '2026-06-01'), null);

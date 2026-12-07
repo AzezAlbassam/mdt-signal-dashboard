@@ -1688,6 +1688,19 @@
    },
    "read": "2026-12-07",
    "checked": "2026-12-07"
+  },
+  "0000018230": {
+   "t": "CAT",
+   "end": "2026-09-30",
+   "acc": "0000018230-26-000057",
+   "form": "10-Q",
+   "illicit": {
+    "ceil": 918000000,
+    "whereCeil": "(1) Caterpillar Financial Services Corp 10-Q for quarter ended 2026-09-30 (CIK 0000764764, acc 0000764764-26-000030, filed 2026-11-04): Consolidated Statements of Profit (R2), Revenues, column Three Months Ended Sep. 30, 2026, rows Retail finance and Wholesale finance ($ in millions); MD&A table \"Other revenue, net items were as follows\", column Three Months Ended September 30, 2026, all four item rows (all positive). (2) Caterpillar Inc. 10-Q for quarter ended 2026-09-30 (acc 0000018230-26-000057, filed 2026-11-04): Note 19 Other income (expense) (R94/R47), row Investment and interest income, column Three Months Ended September 30, 2026 (millions of dollars).: “CFSC Consolidated Statements of Profit, 3 Months Ended Sep. 30, 2026 | Sep. 30, 2025: \"Retail finance | $ 499 | $ 474\"; \"Operating lease | 241 | 231\"; \"Wholesale finance | 230 | 184\"; \"Other, net | 51 | 37\"; \"Total revenues | 1,021 | 926\". CFSC MD&A \"Other revenue, net items were as follows: (Millio” (499,000,000 (CFSC retail finance) + 230,000,000 (CFSC wholesale finance) + [19,000,000 + 15,000,000 + 8,000,000 + 9,000,000 = 51,000,000] (CFSC other revenue, net items, all positive) + 138,000,000 (Caterpillar Investment and interest income) = 918,000,000. CFSC operating lease revenue 241,000,000 left out (rent). No intercompany eliminations subtracted.) [finance-revenue] (a maximum of the interest income)"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07",
+   "note": "A maximum, not the company's figure (POST-HOC 2026-12-07): Cat Financial's retail and wholesale finance revenue and every item of its other revenue, with no intercompany amount taken out, plus Caterpillar's investment and interest income (Note 19; its tag is a net concept, its printed label is not). Operating lease revenue (241) is rent and is left out. Cross-check on the consolidated figures: revenues of Financial Products 1,028 less operating leases 241, plus 138, is 925, which also holds the insurance subsidiary's revenue, and is still under 5% of 20,682."
   }
  }
 }

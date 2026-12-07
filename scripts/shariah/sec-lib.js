@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { secInputs, factsAsOf, withReads } from '../../engine/sec-facts.js';
+import { secInputs, factsAsOf, withReads, revenueLike } from '../../engine/sec-facts.js';
 import { quarterOn } from '../../engine/funds.js';
 import { foreignInputs, fxRates, archiveCache } from '../sec/foreign-shariah.js';
 
@@ -89,8 +89,11 @@ export function barsQuarterAvg(b, start, end) {
 export function companies(get) {
   const rows = Object.values(get('https://www.sec.gov/files/company_tickers.json') ?? {}).map((r) => ({ cik: String(r.cik_str).padStart(10, '0'), ticker: r.ticker, title: r.title }));
   if (rows.length < 5000) throw new Error('SEC company list did not load');
-  return rows;
+  return [...rows, ...MISSING.filter((m) => !rows.some((r) => r.ticker === m.ticker))];
 }
+// POST-HOC 2026-12-07: listed companies SEC's ticker file leaves out, each checked against the company's own SEC
+// submissions (name and ticker) on the date given. SEC's own row wins if the file gains the ticker.
+const MISSING = [{ cik: '0001428439', ticker: 'ROKU', title: 'ROKU, INC' }]; // submissions: ROKU, INC, tickers [ROKU], Nasdaq (2026-12-07)
 
 // ICE BofA US Corporate Index effective yield (A8), daily, percent -> average over a period; another FRED series by id
 // (DTB3: the 3-month Treasury bill, for the interest a fund earns on its own bills and money funds)
@@ -122,7 +125,12 @@ export const foreignFiler = (sub, today = new Date().toISOString().slice(0, 10))
 };
 // What the foreign path needs (scripts/sec/foreign-shariah.js): the getter, kept on disk for filing documents when
 // SEC_ARCHIVE_CACHE names a folder; FRED's exchange and 3-month rates; the corporate yield
-export const foreignContext = (get, avgYield) => ({ get: archiveCache(get, process.env.SEC_ARCHIVE_CACHE), fx: fxRates(get), avgYield });
+export const foreignContext = (get, avgYield) => {
+  const cached = archiveCache(get, process.env.SEC_ARCHIVE_CACHE);
+  // annualFacts: the latest 20-F / 40-F's own XBRL instance where companyfacts lacks it (it lacked the IFRS annual reports
+  // of June year ends filed in the autumn of 2026 on 2026-12-07), for the annual path of foreign-shariah.js
+  return { get: cached, fx: fxRates(get), avgYield, annualFacts: (cik, cf, sub) => withMissingFiling(cik, cf, sub, cached, /^(20|40)-F$/, true) };
+};
 // No quarter from companyfacts for a 20-F / 40-F / 6-K filer: its quarter from the 6-K (XBRL or the exhibits' tables).
 // The foreign result replaces the US one only when it has a period; else the US one stays, with the reason in `foreign`.
 function orForeign(us, cik, sub, cf, fctx, read = null) {
@@ -180,7 +188,7 @@ export function revenueFree(cik, sub, get, minEnd) {
     const [, nsp, name, attrs, end, raw] = m, c = /contextRef="([^"]+)"/.exec(attrs)?.[1];
     if (!ctx[c] || end === '/>') continue;
     const v = /^\s*-?[\d.]+\s*$/.test(raw) ? Number(raw) : NaN;
-    if (/Revenue|Sales|Turnover/i.test(name) && !/Expense|Marketing|CostOf|Proceeds|Receivable|Payable|Deferred|Unearned/.test(name) && v !== 0) return null;
+    if (revenueLike(name) && v !== 0) return null;
     if (nsp === 'us-gaap' && /^(NetIncomeLoss|ProfitLoss)$/.test(name) && ctx[c] === 'total' && Number.isFinite(v)) loss = true;
   }
   return loss ? end : null;
@@ -191,11 +199,12 @@ export function revenueFree(cik, sub, get, minEnd) {
 // The latest such filing's own XBRL instance then supplies its facts as companyfacts would carry them: contexts without a
 // dimension (a combined filing's subsidiaries are dimensioned), one entry per fact, the unit named as companyfacts names it
 // ('USD', 'shares', 'USD/shares', other currency codes). Returns a new object; cf itself is not changed.
-export function withMissingFiling(cik, cf, sub, get) {
-  const rec = sub?.filings?.recent ?? {}, i = (rec.form ?? []).findIndex((f) => /^10-[QK]$/.test(f));
+// (coverOnly: a filing whose only facts in companyfacts are its cover's (dei) counts as missing: the IFRS annual reports)
+export function withMissingFiling(cik, cf, sub, get, forms = /^10-[QK]$/, coverOnly = false) {
+  const rec = sub?.filings?.recent ?? {}, i = (rec.form ?? []).findIndex((f) => forms.test(f));
   if (i < 0 || !rec.accessionNumber?.[i]) return cf;
   const accn = rec.accessionNumber[i], form = rec.form[i], filed = rec.filingDate[i];
-  const has = Object.values(cf?.facts ?? {}).some((ns) => Object.values(ns).some((t) => Object.values(t.units ?? {}).some((us) => us.some((x) => x.accn === accn))));
+  const has = Object.entries(cf?.facts ?? {}).some(([n, ns]) => !(coverOnly && n === 'dei') && Object.values(ns).some((t) => Object.values(t.units ?? {}).some((us) => us.some((x) => x.accn === accn))));
   if (has) return cf;
   const dir = `https://www.sec.gov/Archives/edgar/data/${+cik}/${accn.replace(/-/g, '')}`;
   const names = get(`${dir}/index.json`)?.directory?.item?.map((x) => x.name) ?? [];

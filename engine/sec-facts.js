@@ -63,13 +63,23 @@ const CUR_GROUPS = [['AccountsReceivableNetCurrent', 'ReceivablesNetCurrent', 'A
   ['ContractWithCustomerAssetNetCurrent', 'ContractWithCustomerAssetNet', 'UnbilledReceivablesCurrent', 'UnbilledContractsReceivable'], ['DerivativeAssetsCurrent'],
   ['AssetsHeldForSaleCurrent', 'DisposalGroupIncludingDiscontinuedOperationAssetsCurrent', 'AssetsOfDisposalGroupIncludingDiscontinuedOperationCurrent'], ['CryptoAssetFairValueCurrent'], ['EquitySecuritiesFvNiCurrent']];
 
+// A fact name that may be revenue (scripts/shariah/sec-lib.js revenueFree and the annual path of
+// scripts/sec/foreign-shariah.js: with such a line a company is not "without revenue"). Broad on purpose: a wrong match
+// only leaves a company unjudged. Names that are plainly costs, balances or cash flows are not revenue; nor is a sale of
+// the company's own shares (POST-HOC 2026-12-07: a company's own tag for the common shares it sold).
+export const revenueLike = (name) => /Revenue|Sales|Turnover/i.test(name)
+  && !/Expense|Marketing|CostOf|Proceeds|Receivable|Payable|Deferred|Unearned|(Common|Preferred|Treasury)Stock|NumberOfShares/.test(name);
+// The length in days of the period read: a quarter; a fiscal year while secInputs runs in its annual mode (POST-HOC
+// 2026-12-07: a foreign filer judged on its latest annual report, scripts/sec/foreign-shariah.js annualInputs)
+const QUARTER = [80, 100], YEAR = [350, 380];
+let SPAN = QUARTER;
 // Three-month facts of one tag (latest filing per period) plus Q4 derived from the annual figure.
 function quartersOfTag(ns, tag, unit, derive = true) {
   const q = new Map(), annual = new Map();
   for (const x of rows(ns, tag, unit)) {
     if (!x.start) continue;
     const n = days(x.start, x.end), key = x.start + '/' + x.end;
-    if (n >= 80 && n <= 100) q.set(key, latestFiled(q.get(key), x));
+    if (n >= SPAN[0] && n <= SPAN[1]) q.set(key, latestFiled(q.get(key), x));
     else if (n >= 350 && n <= 380) annual.set(key, latestFiled(annual.get(key), x));
   }
   const out = [...q.values()].map(x => ({ tag, start: x.start, end: x.end, val: x.val, form: x.form, filed: x.filed }));
@@ -296,7 +306,12 @@ export function factsAsOf(cf, date) {
 // on that quarter with revenue 0 (any interest income then fails R3, as for a company reporting 0)
 // revenueRead (plan N3, POST-HOC 2026-12-07): the quarter's revenue read by hand from the filing when the company tags it
 // under its own name only ({start, end, form, filed, v, where}: data/shariah/filing-reads.json); a tagged quarter as new wins
-export function secInputs(cf, { yieldPct, minEnd = '', sic = null, zeroCoupon = null, noRevenue = null, revenueRead = null }) {
+export function secInputs(cf, opts) {
+  if (!opts.annual) return inputsOver(cf, opts);
+  SPAN = YEAR;
+  try { return inputsOver(cf, opts); } finally { SPAN = QUARTER; }
+}
+function inputsOver(cf, { yieldPct, minEnd = '', sic = null, zeroCoupon = null, noRevenue = null, revenueRead = null }) {
   const g = cf.facts?.['us-gaap'] ?? {}, dei = cf.facts?.dei ?? {};
   let rev = quarterFacts(g, REVENUE).at(-1);
   if (revenueRead && !(rev?.end >= revenueRead.end)) rev = { start: revenueRead.start, end: revenueRead.end, form: revenueRead.form, filed: revenueRead.filed, val: revenueRead.v, tag: null, read: revenueRead.where };

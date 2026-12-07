@@ -37,7 +37,7 @@
 // EPS the release prints per share and per ADS. A company whose US security is an ADS of unknown ratio gets no count.
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { secInputs, debtAt, instantAt } from '../../engine/sec-facts.js';
+import { secInputs, debtAt, instantAt, revenueLike } from '../../engine/sec-facts.js';
 import { estimateInterest } from '../../engine/shariah.js';
 import { tables, textTables, text, period, scaleOf, clean, rowValues, isYear, headerOver, extract, merge, quarterly, snap, adsRatio, adsFromAnnual } from './foreign.js';
 import { cacheKey } from './fetch.js';
@@ -373,6 +373,74 @@ export function annualBalance(cf, ccy, fx, from) {
     bookEquity: v('EquityAttributableToOwnersOfParent') ?? v('Equity'), source: 'annual report XBRL (ifrs-full): borrowings; total liabilities less lease liabilities' };
 }
 
+// ---- the annual path (POST-HOC 2026-12-07, plan N3) ----
+// A filer of a half-year and an annual report only has, for months, its annual report as its latest statements (a June
+// year end: from the 20-F in the autumn until the half-year report in spring). With no interim found, the fiscal year of
+// the latest 20-F / 40-F is the period, from its XBRL, through the same engine over twelve months (secInputs' annual
+// mode). Only while the year end is within 400 days, and only when no 6-K prints a balance sheet after it (that would be
+// an interim we could not read). IFRS facts are read under the us-gaap names below; a tag not listed is not used (the
+// interest then falls back to the engine's estimate, as for any company). First listed, first used. Revenue and interest
+// are the year's; the debt test uses the year-end balance sheet against the average price of the year's last three months.
+const IFRS_AS = [['Revenue', 'Revenues'], ['RevenueFromContractsWithCustomers', 'RevenueFromContractWithCustomerExcludingAssessedTax'],
+  // interest alone (the cash-flow statement's adjustment is the interest income recognised in profit or loss)
+  ['AdjustmentsForInterestIncome', 'InvestmentIncomeInterest'], ['InterestRevenueCalculatedUsingEffectiveInterestMethod', 'InterestIncomeOperating'],
+  ['RevenueFromInterest', 'InterestIncomeOther'],
+  // interest received, from the cash-flow statement: interest alone too, and small filers tag it more reliably (a miner's
+  // 20-F tagged 9,786 as the adjustment beside 1,880,176 received); the engine takes the largest of the exact lines
+  ['InterestReceivedClassifiedAsOperatingActivities', 'InterestIncomeDepositsWithFinancialInstitutions'], ['InterestReceivedClassifiedAsInvestingActivities', 'InterestIncomeSecuritiesTaxable'],
+  // interest with other finance income (currency and fair-value gains): an upper bound only
+  ['FinanceIncome', 'InterestAndOtherIncome'],
+  ['ProfitLossAttributableToOwnersOfParent', 'NetIncomeLoss'], ['ProfitLoss', 'ProfitLoss'], ['BasicEarningsLossPerShare', 'EarningsPerShareBasic'],
+  ['WeightedAverageShares', 'WeightedAverageNumberOfSharesOutstandingBasic'], ['NumberOfSharesOutstanding', 'CommonStockSharesOutstanding'],
+  ['CashAndCashEquivalents', 'CashAndCashEquivalentsAtCarryingValue'], ['CurrentAssets', 'AssetsCurrent'],
+  ['OtherCurrentFinancialAssets', 'ShortTermInvestments'], ['CurrentInvestments', 'MarketableSecuritiesCurrent'],
+  ['TradeAndOtherCurrentReceivables', 'AccountsAndOtherReceivablesNetCurrent'], ['CurrentTradeReceivables', 'AccountsReceivableNetCurrent'],
+  ['Inventories', 'InventoryNet'], ['CurrentInventories', 'InventoryNet'], ['CurrentPrepayments', 'PrepaidExpenseCurrent'], ['OtherCurrentAssets', 'OtherAssetsCurrent'],
+  ['CurrentTaxAssetsCurrent', 'IncomeTaxesReceivable'], ['CurrentContractAssets', 'ContractWithCustomerAssetNetCurrent'],
+  ['Liabilities', 'Liabilities'], ['EquityAttributableToOwnersOfParent', 'StockholdersEquity'], ['Equity', 'StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest']];
+// (RevenueFromInterest is interest, read as such above: not a revenue line the engine cannot read)
+const INTEREST_NAMES = new Set(['RevenueFromInterest']);
+export function ifrsAsUsGaap(cf) {
+  const ifrs = cf.facts?.['ifrs-full'] ?? {}, g = {};
+  for (const [a, b] of IFRS_AS) if (ifrs[a] && !g[b]) g[b] = a !== 'AdjustmentsForInterestIncome' ? ifrs[a]
+    : { ...ifrs[a], units: Object.fromEntries(Object.entries(ifrs[a].units ?? {}).map(([u, xs]) => [u, xs.map((x) => ({ ...x, val: Math.abs(x.val) }))])) }; // (tagged with either sign)
+  return { ...cf, facts: { ...cf.facts, 'us-gaap': g } };
+}
+function annualInputs(cik, sub, cf, { fx, avgYield, today, annualFacts, read }, base, adsOf, interim) {
+  const A = annualOf(sub), D = A?.report;
+  if (!D || D < addDays(today, -400) || interim.some((e) => e > D)) return null;
+  const raw = annualFacts ? annualFacts(cik, cf, sub) : cf;
+  if (!raw?.facts) return null;
+  const ccy = reportingCcy(raw);
+  if (!ccy || (ccy !== 'USD' && !H10[ccy])) return null;
+  const isIfrs = !Object.keys(raw.facts['us-gaap'] ?? {}).length, us = asUsGaapUsd(isIfrs ? ifrsAsUsGaap(raw) : raw, ccy, fx);
+  const yearFact = (x) => x.end === D && x.start && days(x.start, x.end) >= 350 && days(x.start, x.end) <= 380 && x.val !== 0;
+  const hasRevenueLike = Object.values(raw.facts).some((ns) => Object.entries(ns).some(([name, t]) => revenueLike(name) && !INTEREST_NAMES.has(name) && Object.values(t.units ?? {}).some((xs) => xs.some(yearFact))));
+  // a revenue line the list cannot read: two readers' hand read of the fiscal year's revenue (in the reporting currency), of that year only
+  const rr = read?.revenue, rate = ccy === 'USD' ? 1 : rr ? fx.avg(ccy, rr.start, rr.end) : null;
+  const revenueRead = rr?.v >= 0 && rr.end === D && days(rr.start, rr.end) >= 350 && days(rr.start, rr.end) <= 380 && rate != null ? { ...rr, v: rr.v * rate, form: '10-K', filed: A.filed } : null;
+  const opts = { minEnd: D, annual: true, noRevenue: hasRevenueLike || revenueRead ? null : D, revenueRead };
+  const p = secInputs(us, { ...opts, yieldPct: 0 }).period;
+  if (p?.end !== D) return null;
+  const local = ccy === 'USD' ? null : fx.rate(ccy, p.end), yUs = avgYield(p.start, p.end), y = local != null && yUs != null ? Math.max(yUs, local) : ccy === 'USD' ? yUs : null;
+  const r = secInputs(us, { ...opts, yieldPct: y, sic: sub?.sic });
+  const { k, src: kSource } = adsOf();
+  const rates = ccy === 'USD' ? null : { bs: { date: D, usdPer: fx.close(ccy, D) }, flow: { start: p.start, end: D, usdPer: fx.avg(ccy, p.start, D) } };
+  // period.start is where every reader of a period takes the price average from (the page, the funds, the saved
+  // averages): for a fiscal year it is the first day of the year's last three months, so the market value is averaged
+  // over the quarter that ends at the balance sheet, as for every other stock; yearStart is the year's own first day
+  const q0 = new Date(Date.parse(D)); q0.setUTCDate(1); q0.setUTCMonth(q0.getUTCMonth() - 2);
+  const out = { ...base, yieldPct: y, ...r, period: { ...r.period, start: q0.toISOString().slice(0, 10), yearStart: p.start, form: A.form, filed: A.filed, months: 12, annual: true, accession: A.accession },
+    fx: { path: '20-F XBRL', ccy, ads: k, ...(rates ? { ...rates, src: `FRED ${H10[ccy]}` } : {}) },
+    ...(k !== 1 ? { shares: k ? r.shares / k : null, sharesMV: k && r.sharesMV ? r.sharesMV / k : null } : {}),
+    foreign: { path: 'annual report XBRL', ccy, adsRatio: k, adsSource: kSource, months: 12, fx: rates, ...(local != null ? { localRate: local } : {}) } };
+  // IFRS: the borrowings as for a 6-K that prints no balance sheet (annualBalance)
+  const B = isIfrs ? annualBalance(raw, ccy, fx, D) : null;
+  if (B?.date === D) Object.assign(out, { debt: B.debt, debtHigh: B.debtHigh, debtParts: { borrowings: B.debt, leases: B.leases }, debtUpperBound: B.upper, bookEquity: B.bookEquity ?? out.bookEquity });
+  if (out.estimate && ccy !== 'USD' && local == null) Object.assign(out, { illicit: null, illicitEstimated: false, estimate: null, foreign: { ...out.foreign, noEstimate: `no 3-month rate for ${ccy} on FRED` } });
+  return out;
+}
+
 // The latest annual report (20-F / 40-F) in the submissions: { form, accession, filed, report } or null
 export const annualOf = (sub) => { const r = sub?.filings?.recent ?? {}; const i = (r.form ?? []).findIndex((f) => /^(20-F|40-F)$/.test(f)); return i < 0 ? null : { form: r.form[i], accession: r.accessionNumber[i], filed: r.filingDate[i], report: r.reportDate[i] }; };
 
@@ -434,7 +502,7 @@ export function unitFromRead(noUnit, rv) {
 // ctx: {get (sec-lib getter, archive-cached), fx (fxRates), avgYield (sec-lib yieldAverager), today}. sub, cf: the
 // company's submissions and companyfacts (inputsFor already fetched them). Returns the inputs, or {foreignError} with the
 // reason the path could not judge the company.
-export function foreignInputs(cik, sub, cf, { get, fx, avgYield, today = new Date().toISOString().slice(0, 10), since = null, read = null }) {
+export function foreignInputs(cik, sub, cf, { get, fx, avgYield, today = new Date().toISOString().slice(0, 10), since = null, read = null, annualFacts = null }) {
   const minEnd = addDays(today, -200);
   const fye = +String(sub?.fiscalYearEnd ?? '1231').slice(0, 2) || 12;
   const base = { cik, sic: sub?.sic ?? null, sicDescription: sub?.sicDescription ?? null, name: sub?.name ?? cf?.entityName ?? null };
@@ -473,6 +541,10 @@ export function foreignInputs(cik, sub, cf, { get, fx, avgYield, today = new Dat
   // ponytail: a results 6-K under 60 KB is missed; lower the floor if a company's releases are smaller.
   const picks = (r.form ?? []).map((f, i) => i).filter((i) => /^6-K/.test(r.form[i]) && r.filingDate[i] >= (since ?? minEnd) && r.size[i] >= 60e3).slice(0, 25);
   const docs = [];
+  // (POST-HOC 2026-12-07) every interim period end or balance-sheet date the 6-Ks print, used or not (a figure with no
+  // unit stated too): one after the annual report's year end means an interim exists, so the annual path stays out
+  const interim = [];
+  const annual = () => annualInputs(cik, sub, cf, { fx, avgYield, today, annualFacts, read }, base, adsOf, interim);
   let adsText = null, epsAdsText = '', stopAt = null, anchored = false;
   for (const i of picks) {
     if (stopAt && r.filingDate[i] < stopAt) break;
@@ -492,6 +564,7 @@ export function foreignInputs(cik, sub, cf, { get, fx, avgYield, today = new Dat
       if (k) for (const f of noUnit) if (!facts.some((x) => x.concept === f.concept && x.months === f.months && x.end === f.end))
         facts.push({ ...f, value: +(f.value * k).toPrecision(15), scale: k, label: `${f.label} (no unit stated: x${k}, at which the hand-read revenue equals its figure)` });
       const bs = balanceSheets(html, { unit: k });
+      for (const e of [...[...facts, ...(noUnit ?? [])].filter((f) => f.months === 3 || f.months === 6).map((f) => f.end), ...Object.keys(bs)]) if (e <= r.filingDate[i]) interim.push(e);
       if (!facts.length && !Object.keys(bs).length) continue;
       const t = text(html);
       adsText ??= adsRatio(t);
@@ -504,7 +577,7 @@ export function foreignInputs(cik, sub, cf, { get, fx, avgYield, today = new Dat
       if (!stopAt && d.facts.some((f) => f.concept === 'revenue' && (f.months === 3 || f.months === 6) && f.end >= minEnd && Object.keys(d.bs).some((e) => snap(e) === snap(f.end)))) stopAt = addDays(filed, -120);
     }
   }
-  if (!docs.length) return { ...base, foreignError: 'no 6-K results exhibit with statements in the last 200 days' };
+  if (!docs.length) return annual() ?? { ...base, foreignError: 'no 6-K results exhibit with statements in the last 200 days' };
   const merged = merge(docs), qs = quarterly(merged);
   // the latest period with revenue: a quarter, else a half year (never cut into quarters)
   const revQ = qs.filter((x) => x.concept === 'revenue' && x.end >= minEnd).sort((a, b) => a.end.localeCompare(b.end)).at(-1);
@@ -520,7 +593,7 @@ export function foreignInputs(cik, sub, cf, { get, fx, avgYield, today = new Dat
     const d0 = docs.find((d) => d.accession === read.acc && prints(d)) ?? docs.find(prints);
     if (d0) rev = { value: hr0.v, end: E0, endReported: hr0.end, months: m0, half: m0 === 6, doc: d0.doc, filed: d0.filed, noLine: true };
   }
-  if (!rev) return { ...base, foreignError: 'no quarterly or half-year revenue in the 6-K exhibits of the last 200 days' };
+  if (!rev) return annual() ?? { ...base, foreignError: 'no quarterly or half-year revenue in the 6-K exhibits of the last 200 days' };
   // (a unit settled by a read of another period than the one used is not used: the read must be of the period judged)
   if (anchored && snap(read.revenue.end) !== snap(rev.end)) return { ...base, foreignError: `the unit of a 6-K is settled by a hand read of ${read.revenue.end}, not of the latest period ${rev.end}` };
   // (a 0 is used only when two readers' hand read says 0 for this quarter: a pre-revenue company, POST-HOC 2026-12-07)
