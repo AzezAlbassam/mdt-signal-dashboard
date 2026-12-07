@@ -239,6 +239,11 @@ export function scaleOf(s) {
   // a currency code before the unit: Novo Nordisk's 'DKK million' (the last one stated, as above)
   const iso = [...s.matchAll(/\b(?:DKK|EUR|USD|GBP|CHF|SEK|NOK|JPY|KRW|TWD|HKD|CNY|RMB|CAD|AUD|BRL|MXN|INR|ZAR|MYR|SGD)\s+(thousand|million|billion)s?\b/g)].at(-1);
   if (iso) return { thousand: 1e3, million: 1e6, billion: 1e9 }[iso[1]];
+  // (POST-HOC 2026-12-07) the unit as a bare capitalised word heading a header cell: 'Thousands, except share counts and
+  // per-share amounts', 'Thousands | December 31, 2025' (a software company's quarterly statements); not 'Thousands of
+  // shares' (a count)
+  const bare = /(?:^|\s)(Thousands|Millions|Billions)\b(?!\s+of\b)/.exec(s);
+  if (bare) return { Thousands: 1e3, Millions: 1e6, Billions: 1e9 }[bare[1]];
   // a column unit like Nomad's '€m' (a currency mark glued to m / bn / k)
   const g = /(?:^|[\s(])(?:€|£|US\$|C\$|\$)\s?(m|bn|k)(?![a-z])/i.exec(s);
   if (g) return { m: 1e6, bn: 1e9, k: 1e3 }[g[1].toLowerCase()];
@@ -365,7 +370,7 @@ export function concept(heading, label) {
   if (/^(total )?(bank )?interest (income|revenue)$|^interest income (on|from) (bank )?(deposits|cash|investments|financial assets)$/i.test(l)) return 'interest_income';
   if (/^(total )?(finance|financial) income$|^interest and (other|investment|dividend) income$|^interest income and other( income)?$|^investment income$/i.test(l)) return 'finance_income';
   if (/^interest (income|revenue),? net$|^net interest income$|^interest income \(expense\),? net$/i.test(l)) return 'interest_net';
-  if (/^(total )?(consolidated )?(net )?(sales )?(revenues?|sales|turnover)(, net)?( and other income)?$|^total net (sales|revenues?)$|^revenues? from (products and services|contracts with customers|product sales)$|^operating revenues?$|^net operating revenues?$|^total revenues? and income( from continuing operations)?$|^(total )?metal (sales|revenues?)$|^income from voyages and related services$/i.test(l)) return 'revenue'; // ('Revenue from product sales': a gold miner's statements and its annual report's revenue line, POST-HOC 2026-12-07; 'Consolidated sales revenue': a miner's income statement, POST-HOC 2026-12-06; Kinross: 'Metal sales'; a container shipper's revenue line, POST-HOC 2026-12-02; 'Net operating revenue', an iron-ore miner's statements, and 'Total revenue and income from continuing operations', a Brazilian payments company's top line, third round)
+  if (/^(total )?(consolidated )?(net )?(sales )?(revenues?|sales|turnover)(, net)?( and other income)?$|^total net (sales|revenues?)$|^revenues? from (products and services|contracts with customers|product sales)$|^operating revenues?$|^net operating revenues?$|^total revenues? and income( from continuing operations)?$|^(total )?metal (sales|revenues?)$|^income from voyages and related services$|^royalty revenues?$/i.test(l)) return 'revenue'; // ('Revenue from product sales': a gold miner's statements and its annual report's revenue line, POST-HOC 2026-12-07; 'Consolidated sales revenue': a miner's income statement, POST-HOC 2026-12-06; Kinross: 'Metal sales'; a container shipper's revenue line, POST-HOC 2026-12-02; 'Royalty revenues', a drug developer's only revenue line, POST-HOC 2026-12-07; 'Net operating revenue', an iron-ore miner's statements, and 'Total revenue and income from continuing operations', a Brazilian payments company's top line, third round)
   // (POST-HOC 2026-12-02) revenue printed only as its parts from third and related parties, no total (Himax): their sum
   if (/^(net )?(revenues?|sales) (from|to) (third|related) part(y|ies)(, net)?$/i.test(l)) return 'revenue_party';
   if (/^(total )?(costs? of (revenues?|sales|products and services sold|goods sold))$/i.test(l)) return 'cost_of_revenue';

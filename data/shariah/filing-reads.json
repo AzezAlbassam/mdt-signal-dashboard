@@ -1599,6 +1599,40 @@
    },
    "read": "2026-12-07",
    "checked": "2026-12-07"
+  },
+  "0001698535": {
+   "t": "NXE",
+   "end": "2026-09-30",
+   "acc": "0001062993-26-005850",
+   "form": "6-K",
+   "revenue": {
+    "start": "2026-07-01",
+    "end": "2026-09-30",
+    "form": "6-K",
+    "filed": "2026-11-10",
+    "v": 0,
+    "ccy": "CAD",
+    "where": "6-K filed 2026-11-10, exhibit99-1.htm (Unaudited Condensed Interim Consolidated Financial Statements, Sept 30 2026), 'Condensed Interim Consolidated Statements of Net Loss and Comprehensive Loss' (expressed in thousands of Canadian Dollars), columns 'Three months ended September 30, 2026 | 2025 | Nine months ended ...': “No revenue line: statement opens with 'Expenses | Salaries, benefits and directors' fees | $ 3,004 | $ 2,305 | $ 16,227 | $ 8,000 ...'. Note 1: 'As an exploration and development stage company, the Company does not have revenues'.”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001796073": {
+   "t": "VZLA",
+   "end": "2026-07-31",
+   "acc": "0001062993-26-004830",
+   "form": "6-K",
+   "revenue": {
+    "start": "2026-05-01",
+    "end": "2026-07-31",
+    "form": "6-K",
+    "filed": "2026-09-04",
+    "v": 0,
+    "ccy": "USD",
+    "where": "6-K filed 2026-09-04, exhibit99-1.htm (Unaudited Condensed Interim Consolidated Financial Statements for the three months ended July 31, 2026 and 2025), 'Unaudited Condensed Interim Consolidated Statements of Income (Loss) and Comprehensive Income (Loss)' (Presented in thousands of United States dollars), column 'Three months ended July 31, 2026': “No revenue line: statement opens with 'Exploration and Evaluation expenses | 7b | (1,338) | (17)' then 'General and administrative expenses ...'; 'Other Income (expense) | Interest and finance income | 4,289 | 1,704'.”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
   }
  }
 }
