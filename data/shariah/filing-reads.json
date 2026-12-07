@@ -134,6 +134,17 @@
    "debt": {
     "v": 113932000000,
     "where": "10-Q filed 2026-10-21 (nee-20260930.htm), Condensed Consolidated Balance Sheets (NEE), column Sep. 30, 2026: Current liabilities: Commercial paper, Other short-term debt, Current portion of long-term debt; Other liabilities and deferred credits: Long-term debt: “$ in Millions | Sep. 30, 2026 | Dec. 31, 2025 || Commercial paper | 3,716 | 1,955 || Other short-term debt | 4,258 | 608 || Current portion of long-term debt | 8,833 | 3,500 || Long-term debt | 97,125 | 89,556”"
+   },
+   "bookEquity": {
+    "v": 61498000000,
+    "where": "10-Q filed 2026-10-21 (combined NEE/FPL 10-Q, nee-20260930.htm), R5 CONDENSED CONSOLIDATED BALANCE SHEETS ($ in Millions), NextEra Energy, Inc. section, row \"TOTAL EQUITY\", column Sep. 30, 2026 — used: total common shareholders equity (attributable to NEE) 61,498 (total equity with non-controlling interests 72,865) (the engine reads the attributable total first): “Sep. 30, 2026 | Dec. 31, 2025 ... REDEEMABLE NONCONTROLLING INTERESTS | 1,477 | 0 ... Total common shareholders' equity | 61,498 | 54,608 | Noncontrolling interests | 11,367 | 11,871 | TOTAL EQUITY | 72,865 | 66,479”"
+   },
+   "shares": {
+    "v": 2097306049,
+    "date": "2026-09-30",
+    "ordinary": 2097306049,
+    "adsRatio": 1,
+    "where": "10-Q filed 2026-10-21 (combined NEE/FPL 10-Q, nee-20260930.htm), cover page; also dei:EntityCommonStockSharesOutstanding (R1 Document Entity Information) for NextEra Energy, Inc.: “Number of shares of NextEra Energy, Inc. common stock, $0.01 par value, outstanding at September 30, 2026: 2,097,306,049”"
    }
   },
   "0000794170": {
@@ -1118,6 +1129,10 @@
    "debt": {
     "v": 25638000000,
     "where": "6-K filed 2026-11-12, pbrfs3q26usd_6k.htm (interim financial statements, expressed in millions of US Dollars), Note 24 Finance debt, 24.1 Balance by type of finance debt, row 'Total finance debt', column 09.30.2026: “09.30.2026 | 12.31.2025 || Total finance debt | 25,638 | 26,441 || Current | 1,324 | 2,186 || Non-current | 24,314 | 24,255”"
+   },
+   "bookEquity": {
+    "v": 97415000000,
+    "where": "6-K filed 2026-11-12, pbrfs3q26usd_6k.htm (unaudited condensed consolidated interim financial statements in US$, 3Q26), Statement of Financial Position, Liabilities/Equity section, row \"Equity\", column 09.30.2026 — used: equity attributable to the shareholders of Petrobras 97,415 (total with non-controlling interests 97,595) (the engine reads the attributable total first): “Note | 09.30.2026 | 12.31.2025 ... Attributable to the shareholders of Petrobras | 97,415 | 75,565 | Non-controlling interests | 180 | 326 | Equity | 97,595 | 75,891 | Total liabilities and equity | 256,030 | 222,337”"
    }
   },
   "0001576789": {
@@ -1134,7 +1149,11 @@
     "where": "6-K filed 2026-11-10, exhibit thirdquarter2026results.htm (Q3 2026 results), Wix.com Ltd. Consolidated Statements of Operations - GAAP (In thousands), Revenues section, unlabeled total row under Creative Subscriptions and Business Solutions, column Three Months Ended September 30, 2026: “Three Months Ended | Nine Months Ended | September 30, | 2026 | 2025 | 2026 | 2025 | Revenues | Creative Subscriptions $ 406,709 | $ 356,174 | $ 1,187,420 | $ 1,039,306 | Business Solutions 163,456 | 149,020 | 486,974 | 429,469 | [total] 570,165 | 505,194 | 1,674,394 | 1,468,775”"
    },
    "read": "2026-12-07",
-   "checked": "2026-12-07"
+   "checked": "2026-12-07",
+   "bookEquity": {
+    "v": -1689733000,
+    "where": "6-K filed 2026-11-10, exhibit thirdquarter2026results.htm, CONDENSED CONSOLIDATED BALANCE SHEETS (In thousands), row \"Total shareholders deficiency\", column Period ended September 30, 2026 (unaudited): “Period ended September 30, 2026 | December 31, 2025 ... Total shareholders' deficiency | (1,689,733) | (366,002)”"
+   }
   },
   "0001944552": {
    "t": "ANL",
@@ -1366,6 +1385,124 @@
    "illicit": {
     "floor": 56293000,
     "where": "10-Q filed 2026-11-03 (xyz-20260930.htm), Note 17 Segment and Geographical Information, row 'Interest revenue', column Three Months Ended September 30, 2026, Total (in thousands): “Three Months Ended September 30, 2026: Cash App | Square | Corporate and Other | Total || Interest revenue | $ 44,727 | $ 11,566 | $ — | $ 56,293 (Nine months: 132,351 | 29,732 | — | 162,083)” (part of the interest income: a floor)"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001863934": {
+   "t": "ADUR",
+   "end": "2026-08-31",
+   "acc": "0001062993-26-005366",
+   "form": "6-K",
+   "revenue": {
+    "start": "2026-06-01",
+    "end": "2026-08-31",
+    "form": "6-K",
+    "filed": "2026-10-16",
+    "v": 0,
+    "ccy": "CAD",
+    "where": "6-K filed 2026-10-16, exhibit99-1.htm (Interim Condensed Consolidated Financial Statements for the three months ended August 31, 2026, unaudited, expressed in Canadian Dollars), Consolidated Statements of Income (Loss) and Comprehensive Income (Loss), row \"Revenue (Note 12)\", column Three months ended August 31, 2026: “Three months ended August 31, 2026 | Three months ended August 31, 2025 | Revenue (Note 12) | $ - | $ 44,500”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001821866": {
+   "t": "BTQ",
+   "end": "2026-09-30",
+   "acc": "0001062993-26-006141",
+   "form": "6-K",
+   "revenue": {
+    "start": "2026-07-01",
+    "end": "2026-09-30",
+    "form": "6-K",
+    "filed": "2026-11-17",
+    "v": 0,
+    "ccy": "CAD",
+    "where": "6-K filed 2026-11-17, exhibit99-1.htm (Condensed Interim Consolidated Financial Statements, Three and Nine Months Ended September 30, 2026 and 2025, expressed in Canadian dollars, unaudited), Condensed Interim Consolidated Statements of Operations and Comprehensive Loss, row \"Revenue (Note 16)\", column Three months ended September 30, 2026: “Three months ended September 30, | Nine months ended September 30, | 2026 $ | 2025 $ | 2026 $ | 2025 $ | Revenue (Note 16) | - | - | - | 315,497”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001477641": {
+   "t": "DQ",
+   "end": "2026-09-30",
+   "acc": "0001104659-26-119887",
+   "form": "6-K",
+   "shares": {
+    "v": 67666301,
+    "date": "2026-09-30",
+    "ordinary": 338331505,
+    "adsRatio": 5,
+    "weighted": true,
+    "where": "6-K filed 2026-10-29, exhibit tm2628527d1_ex99-1.htm (Q3 2026 unaudited results), Unaudited Condensed Consolidated Statements of Operations, row \"Weighted average ADS outstanding - Basic\", column Three months ended Sep. 30, 2026: “Three months ended | Sep. 30, 2026 | Jun. 30, 2026 | Sep. 30, 2025 | Nine months ended ... Weighted average ADS outstanding | Basic | 67,666,301 | 67,666,301 | 67,547,032 | 67,666,301 | 67,245,022” (basic weighted average for the quarter: no point-in-time count is printed)"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001526125": {
+   "t": "GDS",
+   "end": "2026-09-30",
+   "acc": "0001104659-26-131909",
+   "form": "6-K",
+   "shares": {
+    "v": 195313685,
+    "date": "2026-09-30",
+    "ordinary": 1562509483,
+    "adsRatio": 8,
+    "weighted": true,
+    "where": "6-K filed 2026-11-25, exhibit tm2630647d1_ex99-1.htm (GDS Reports Third Quarter 2026 Results), UNAUDITED CONDENSED CONSOLIDATED STATEMENTS OF OPERATIONS, row \"Weighted average number of ordinary share outstanding - Basic\", column Three months ended September 30, 2026 (RMB and US$ columns print the same figure): “Three months ended | September 30, 2025 RMB | June 30, 2026 RMB | September 30, 2026 RMB | September 30, 2026 US$ | Nine months ended ... Weighted average number of ordinary share outstanding | Basic | 1,541,705,225 | 1,555,075,833 | 1,562,509,483 | 1,562,509,483 | 1,509,155,484 | 1,557,651,145 | 1,” (basic weighted average for the quarter: no point-in-time count is printed)"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001736541": {
+   "t": "NIO",
+   "end": "2026-09-30",
+   "acc": "0001104659-26-133029",
+   "form": "6-K",
+   "bookEquity": {
+    "v": 679707808,
+    "where": "6-K filed 2026-12-01 (acc 0001104659-26-133029), exhibit tm2630826d1_ex99-1.htm (Q3 2026 unaudited results), Unaudited Condensed Consolidated Balance Sheets (All amounts in thousands), row \"Total shareholders equity\", column September 30, 2026 RMB — used: total NIO Inc. shareholders equity (attributable) RMB 4,557,101 thousand (with non-controlling interests 4,567,225) (the engine reads the attributable total first): “As of | December 31, 2025 RMB | September 30, 2026 RMB | September 30, 2026 US$ ... Total NIO Inc. shareholders' equity | 4,159,460 | 4,557,101 | 679,708 | Non-controlling interests | (18,757) | 10,124 | 1,510 | Total shareholders' equity | 4,140,703 | 4,567,225 | 681,218” (CNY 4,557,101,000 at 0.14915355358341412 USD per CNY (FRED DEXCHUS, at 2026-09-30, the engine's own rate))"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07",
+   "shares": {
+    "v": 2501221034,
+    "date": "2026-09-30",
+    "ordinary": 2501221034,
+    "adsRatio": 1,
+    "weighted": true,
+    "where": "6-K filed 2026-12-01 (acc 0001104659-26-133029), exhibit tm2630826d1_ex99-1.htm (Q3 2026 unaudited results), Unaudited Condensed Consolidated Statements of Comprehensive Loss, row \"Weighted average number of ordinary shares/ADSs used in computing net loss per share/ADS - Basic and diluted\", column Three Months Ended September 30, 2026: “Three Months Ended | September 30, 2025 RMB | June 30, 2026 RMB | September 30, 2026 RMB | September 30, 2026 US$ ... Weighted average number of ordinary shares/ADSs used in computing net loss per share/ADS | Basic and diluted | 2,428,558,076 | 2,496,741,061 | 2,501,221,034 | 2,501,221,034” (basic weighted average for the quarter: no point-in-time count is printed)"
+   }
+  },
+  "0001737806": {
+   "t": "PDD",
+   "end": "2026-09-30",
+   "acc": "0001104659-26-130116",
+   "form": "6-K",
+   "shares": {
+    "v": 1407750000,
+    "date": "2026-09-30",
+    "ordinary": 5631000000,
+    "adsRatio": 4,
+    "weighted": true,
+    "where": "6-K filed 2026-11-19, exhibit tm2630261d1_ex99-1.htm (PDD Holdings Q3 2026 unaudited results), CONDENSED CONSOLIDATED STATEMENTS OF INCOME (Amounts in millions of RMB and US$, except for per share data), row \"Weighted-average number of ordinary shares outstanding (in millions): -Basic\", column For the three months ended September 30, 2026: “For the three months ended September 30, | 2025 RMB | 2026 RMB | 2026 US$ | For the nine months ended September 30, | 2025 RMB | 2026 RMB | 2026 US$ ... Weighted-average number of ordinary shares outstanding (in millions): | -Basic | 5,597 | 5,631 | 5,631 | 5,584 | 5,625 | 5,625” (basic weighted average for the quarter: no point-in-time count is printed)"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001734107": {
+   "t": "SOHU",
+   "end": "2026-09-30",
+   "acc": "0001193125-26-452512",
+   "form": "6-K",
+   "shares": {
+    "v": 24765000,
+    "date": "2026-09-30",
+    "ordinary": 24765000,
+    "adsRatio": 1,
+    "weighted": true,
+    "where": "6-K filed 2026-11-09, exhibit d157642dex991.htm (Q3 2026 unaudited results), CONDENSED CONSOLIDATED STATEMENTS OF OPERATIONS (UNAUDITED, IN THOUSANDS EXCEPT PER SHARE AMOUNTS), row \"Shares/ADSs used in computing basic net income/(loss) per share/ADS attributable to Sohu.com Limited\", column Three Months Ended Sep. 30, 2026: “Three Months Ended | Sep. 30, 2026 | Jun. 30, 2026 | Sep. 30, 2025 ... Shares/ADSs used in computing basic net income/(loss) per share/ADS attributable to Sohu.com Limited | 24,765 | 25,451 | 27,491” (basic weighted average for the quarter: no point-in-time count is printed)"
    },
    "read": "2026-12-07",
    "checked": "2026-12-07"
