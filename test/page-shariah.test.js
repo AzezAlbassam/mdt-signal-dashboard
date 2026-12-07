@@ -9,6 +9,9 @@ test('audit: a combined interest figure is called an upper bound, not an estimat
   assert.equal(P.illNote({ illicitEstimated: true, illicitTag: 'InvestmentIncomeInterestAndDividend' }), 'رقم مدموج (حد أعلى)');
   assert.equal(P.illNote({ illicitEstimated: true, illicitTag: null }), 'تقدير');
   assert.equal(P.illNote({ illicitEstimated: false, illicitTag: 'InvestmentIncomeInterest' }), '');
+  // a maximum read from the filing (N3, POST-HOC 2026-12-07) is named as one, and its paragraph says why it passes
+  assert.equal(P.illNote({ illicitEstimated: false, illicitTag: null, illicitCeil: true }), 'حد أعلى');
+  assert.match(readFileSync(new URL('../pages/stocks.app.js', import.meta.url), 'utf8'), /r\.illicitRead && r\.illicitCeil \? `تقرير الشركة ما يفصل إيراد الفوائد عن دخل ثاني، فقرأنا منه حداً أعلى لها/);
 });
 test('audit: a company SEC gave no numbers for is not called a foreign annual filer (a refused fetch read that way)', () => {
   assert.match(P.shNoPeriod({ error: 'no XBRL facts' }), /ما لقينا أرقامها في SEC/);
@@ -195,6 +198,8 @@ test('N3 (POST-HOC 2026-12-07): a share count well below the market\'s (other cl
 test('N3 (POST-HOC 2026-12-07): a fail on a confirmed minimum of the interest income says so: the minimum, its source, and that the full figure is not needed (the row showed an estimate beside a fail)', () => {
   const src = readFileSync(new URL('../pages/stocks.app.js', import.meta.url), 'utf8');
   const block = src.slice(src.indexOf('  function shBlock(sym) {'), src.indexOf('\n  // 7c. Funds'));
-  assert.match(block, /const flo = r\.illicitFloor > 0 && r\.revenue > 0 && r\.illicitFloor \/ r\.revenue > 0\.05/);
+  // (a company with no revenue fails on any interest, so its minimum decides too: POST-HOC 2026-12-07)
+  assert.match(block, /const flo = r\.illicitFloor > 0 && r\.revenue >= 0 && \(r\.revenue === 0 \|\| r\.illicitFloor \/ r\.revenue > 0\.05\)/);
+  assert.match(block, /ما عندها إيرادات في الربع، فأي إيراد فوائد يتجاوز الحد' : 'وهذا وحده فوق 5٪ من الإيرادات'/);
   assert.match(block, /على الأقل/); assert.match(block, /illicitFloorRead/); assert.match(block, /فالمنع ثابت ولو ما عرفنا الرقم الكامل/);
 });

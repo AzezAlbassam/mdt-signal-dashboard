@@ -1047,3 +1047,29 @@ test('N3 (POST-HOC 2026-12-07): a hand-read minimum of the interest income (a ne
   // a larger tagged floor stays
   assert.equal(withReads({ ...base, illicitFloor: 9, illicitFloorTag: 'X' }, { end: Q[1], illicit: { floor: 8, where } }).illicitFloorTag, 'X');
 });
+test('N3 (POST-HOC 2026-12-07): a hand-read maximum of the interest income (a line holding all of it beside other income only) can only prove a pass', async () => {
+  const { withReads } = await import('../engine/sec-facts.js');
+  const { screenStock, purificationIllicit } = await import('../engine/shariah.js');
+  const sic = { fail: [], review: [], companies: {} };
+  // an estimate above 5% leaves R3 open; the read maximum under 5% passes it, and purification is paid on that maximum
+  const base = secInputs(company(ns({ Revenues: [f(...Q, 100)], CashAndCashEquivalentsAtCarryingValue: [i(Q[0], 900), i(Q[1], 900)], LongTermDebt: [i(Q[1], 5)], Liabilities: [i(Q[1], 40)] })), { yieldPct: 5 });
+  assert.equal(base.illicitEstimated, true); assert.ok(base.illicit > 5);
+  assert.notEqual(screenStock(base, 1000, sic).state, 'مختلط جائز');
+  const where = '10-Q note 5: “Interest and dividend income 4.0”';
+  const r = withReads(base, { end: Q[1], illicit: { ceil: 4, where } });
+  assert.deepEqual([r.illicit, r.illicitCeil, r.illicitEstimated, r.estimate, r.illicitHigh, r.illicitOpen, r.illicitTag, r.illicitRead], [4, true, false, null, null, false, null, where]);
+  const v = screenStock(r, 1000, sic);
+  assert.ok(!v.failed.includes('R3') && !v.missing.some((m) => m.startsWith('illicit')));
+  assert.equal(purificationIllicit(r), 4);
+  // above 5% it proves nothing: the inputs stay as they were
+  assert.deepEqual(withReads(base, { end: Q[1], illicit: { ceil: 6, where } }), base);
+  // no revenue: only a maximum of 0 proves anything
+  const none = { ...base, revenue: 0 };
+  assert.deepEqual(withReads(none, { end: Q[1], illicit: { ceil: 1, where } }), none);
+  assert.equal(withReads(none, { end: Q[1], illicit: { ceil: 0, where } }).illicit, 0);
+  // an exact read wins over the maximum; a floor above 5% beside it still fails
+  assert.equal(withReads(base, { end: Q[1], illicit: { v: 2, ceil: 4, where } }).illicit, 2);
+  // beside a floor, the maximum names its own line
+  assert.equal(withReads(base, { end: Q[1], illicit: { floor: 1, where, ceil: 4, whereCeil: 'gross line' } }).illicitRead, 'gross line');
+  assert.equal(screenStock(withReads(base, { end: Q[1], illicit: { ceil: 4, floor: 7, where } }), 1000, sic).state, 'غير جائز');
+});

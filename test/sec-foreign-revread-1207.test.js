@@ -94,6 +94,22 @@ test('a revenue of 0 is used only when a hand read says 0 for that quarter', () 
   assert.equal(r.illicit, 20e3);
 });
 
+// POST-HOC 2026-12-07 (plan N3): a pre-revenue foreign filer whose statement of operations has no revenue line at all
+// (NexGen, Vizsla, Critical Metals) had no quarter. The same two readers' hand read of 0 for a quarter whose balance sheet
+// the 6-K prints gives it that quarter on revenue 0; without the read, or for a quarter the 6-K does not print, nothing
+test('a 6-K with no revenue line gets its quarter only from a hand read of 0 for a quarter it prints', () => {
+  const noLine = () => { const f = fake(); const g = f.get; return { sub: f.sub, get: (u, j) => { const x = g(u, j); return typeof x === 'string' ? x.replace(/<tr><td>Total revenue<\/td>.*?<\/tr>/, '') : x; } }; };
+  const o = (read) => ({ ...opts(read), get: noLine().get });
+  assert.match(foreignInputs('0000000001', noLine().sub, null, o(null)).foreignError, /no quarterly or half-year revenue/);
+  assert.match(foreignInputs('0000000001', noLine().sub, null, o(rd(5000e3))).foreignError, /no quarterly or half-year revenue/);
+  assert.match(foreignInputs('0000000001', noLine().sub, null, o(rd(0, '2026-06-30'))).foreignError, /no quarterly or half-year revenue/);
+  const r = foreignInputs('0000000001', noLine().sub, null, o(rd(0)));
+  assert.equal(r.period?.end, '2026-09-30');
+  assert.equal(r.revenue, 0);
+  assert.equal(r.illicit, 20e3);
+  assert.match(r.foreign.checks.revenueSources, /no revenue line/);
+});
+
 // POST-HOC 2026-12-07 (plan N3): the shareholders' equity read by hand (two readers) at the quarter's end, where SEC's data
 // gives none (the debt ratio's denominator is the larger of market value and book equity); a figure the data gives stays
 test('a hand-read book equity fills a missing one only, for the quarter read', async () => {

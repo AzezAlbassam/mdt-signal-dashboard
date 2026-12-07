@@ -489,7 +489,14 @@ export function foreignInputs(cik, sub, cf, { get, fx, avgYield, today = new Dat
   // the latest period with revenue: a quarter, else a half year (never cut into quarters)
   const revQ = qs.filter((x) => x.concept === 'revenue' && x.end >= minEnd).sort((a, b) => a.end.localeCompare(b.end)).at(-1);
   const revH = merged.filter((x) => x.concept === 'revenue' && x.months === 6 && x.end >= minEnd).sort((a, b) => a.end.localeCompare(b.end)).at(-1);
-  const rev = revQ && (!revH || revQ.end >= revH.end) ? revQ : revH ? { ...revH, half: true } : null;
+  let rev = revQ && (!revH || revQ.end >= revH.end) ? revQ : revH ? { ...revH, half: true } : null;
+  // POST-HOC 2026-12-07 (plan N3): no revenue line at all (a pre-revenue company): two readers' hand read of 0 for a quarter
+  // (or half year) whose balance sheet a 6-K prints gives that period, on revenue 0
+  const hr0 = read?.revenue;
+  if (!rev && hr0?.v === 0 && hr0.end >= minEnd) {
+    const E0 = snap(hr0.end), m0 = days(hr0.start, hr0.end) > 120 ? 6 : 3, d0 = docs.find((d) => Object.keys(d.bs).some((e) => snap(e) === E0));
+    if (d0) rev = { value: 0, end: E0, endReported: hr0.end, months: m0, half: m0 === 6, doc: d0.doc, noLine: true };
+  }
   if (!rev) return { ...base, foreignError: 'no quarterly or half-year revenue in the 6-K exhibits of the last 200 days' };
   // (a 0 is used only when two readers' hand read says 0 for this quarter: a pre-revenue company, POST-HOC 2026-12-07)
   const zeroRead = rev.value === 0 && read?.revenue?.v === 0 && (snap(read.revenue.end) === rev.end || read.revenue.end === rev.endReported);
@@ -511,7 +518,7 @@ export function foreignInputs(cik, sub, cf, { get, fx, avgYield, today = new Dat
   // checks: the quarter's revenue printed by every document alike, and equal to the cumulative figures' difference
   const checks = {};
   const mRev = merged.find((x) => x.concept === 'revenue' && x.months === months && x.end === E);
-  checks.revenueSources = mRev ? (mRev.disagree.length ? `differs: ${mRev.disagree.map((d) => d.value).join(', ')}` : `ok (${mRev.sources} printing it)`) : 'derived';
+  checks.revenueSources = rev.noLine ? 'no revenue line printed: a hand read of 0' : mRev ? (mRev.disagree.length ? `differs: ${mRev.disagree.map((d) => d.value).join(', ')}` : `ok (${mRev.sources} printing it)`) : 'derived';
   if (months === 3) {
     const cum = merged.filter((x) => x.concept === 'revenue' && x.months > 3 && x.end === E).sort((a, b) => a.months - b.months)[0];
     const prevEnd = cum && merged.find((x) => x.concept === 'revenue' && x.months === cum.months - 3 && Math.abs(days(x.end, addDays(E, -91))) <= 12);
