@@ -181,7 +181,7 @@ function finLiabilitiesAreDebt(tbs) {
     return ls.length >= 1 && ls.every((l) => bsKind(l) === 'debt');
   })());
 }
-export function balanceSheets(html) {
+export function balanceSheets(html, { unit = null } = {}) {
   const out = {}, lock = new Map(), soft = new Map(), lockGrand = new Map(); // lock: the date's statement (a table with its rows); soft: a summary until one comes
   let prev = null; // the balance sheet just read: {ends, scale, ccy, side, sid}
   const tbs = [...tables(html), ...textTables(html)], finDebt = finLiabilitiesAreDebt(tbs);
@@ -190,7 +190,9 @@ export function balanceSheets(html) {
     if (first < 0) continue;
     const hdr = tb.rows.slice(0, first), hdrText = hdr.flat().map((c) => c.t).join(' ');
     const over = headerOver(tb, hdr);
-    const stated = statedCcy(`${hdrText} ${tb.pre}`);
+    // (POST-HOC 2026-12-07: an amount in prose, '€2.5 billion' or '£30 million', and an inline-XBRL unit declaration,
+    // 'iso4217:EUR', before the table say nothing of its currency)
+    const stated = statedCcy(`${hdrText} ${tb.pre.replace(/\biso4217:[A-Z]{3}\b/g, ' ').replace(/(€|£|¥|₩|\b(?:EUR|GBP|JPY|CHF|CAD|AUD|HKD|KRW|CNY|RMB|USD|US\$|C\$|A\$|HK\$|NT\$|R\$))\s?\d[\d,.]*/gi, ' ')}`);
     const cols = new Map(); // grid column -> date
     for (const r of tb.rows.slice(first)) for (const v of rowValues(r).vals) {
       const hs = over(v);
@@ -207,7 +209,7 @@ export function balanceSheets(html) {
     const shifted = hdr.flat().some((c) => /^notes?$/i.test(c.t.trim())) && dates.length >= 2
       && tb.rows.slice(first).some((r) => { const vs = rowValues(r).vals; return vs.length === dates.length + 1 && NOTE_NO.test(vs[0].raw) && cols.has(vs[0].c0); });
     if (cols.size && totals.some((k) => k !== 'eqp' && k !== 'eq')) {
-      ends = shifted ? dates.map((c) => period(c.t).end) : [...new Set(cols.values())]; scale = scaleOf(hdrText) ?? scaleOf(tb.pre); ccy = stated;
+      ends = shifted ? dates.map((c) => period(c.t).end) : [...new Set(cols.values())]; scale = scaleOf(hdrText) ?? scaleOf(tb.pre) ?? unit; ccy = stated;
       side = /liabilit/i.test(hdrText) && !/assets/i.test(hdrText) ? 'liab' : 'assets';
     } else if (!cols.size && first === 0 && prev && totals.length) {
       ({ ends, scale, ccy, side, sid } = prev); positional = true;
@@ -417,6 +419,18 @@ export function adsFor(cik, sub, get, today = new Date().toISOString().slice(0, 
 const LENDING_TEXT = /revenues?\b[^.]{0,200}\b(?:credit|lending|loan) (?:business|segment|operations)\b|\b(?:credit|lending|loan) (?:business|segment)\b[^.]{0,200}\brevenues?\b/i;
 
 // ---- one company ----
+// the unit (1, 1e3, 1e6, 1e9) at which a hand-read revenue {start, end, v} equals a document's own revenue figure, printed
+// without a unit, for the same period (snapped end, same length): null when none does
+export function unitFromRead(noUnit, rv) {
+  if (!(rv?.v > 0) || !rv.end) return null;
+  const months = rv.start ? (days(rv.start, rv.end) > 120 ? 6 : 3) : null;
+  for (const f of noUnit ?? []) {
+    if (f.concept !== 'revenue' || !(f.value > 0) || snap(f.end) !== snap(rv.end) || (months && f.months !== months)) continue;
+    const k = [1, 1e3, 1e6, 1e9].find((u) => Math.abs(f.value * u - rv.v) <= 1e-9 * rv.v);
+    if (k) return k;
+  }
+  return null;
+}
 // ctx: {get (sec-lib getter, archive-cached), fx (fxRates), avgYield (sec-lib yieldAverager), today}. sub, cf: the
 // company's submissions and companyfacts (inputsFor already fetched them). Returns the inputs, or {foreignError} with the
 // reason the path could not judge the company.
@@ -459,7 +473,7 @@ export function foreignInputs(cik, sub, cf, { get, fx, avgYield, today = new Dat
   // ponytail: a results 6-K under 60 KB is missed; lower the floor if a company's releases are smaller.
   const picks = (r.form ?? []).map((f, i) => i).filter((i) => /^6-K/.test(r.form[i]) && r.filingDate[i] >= (since ?? minEnd) && r.size[i] >= 60e3).slice(0, 25);
   const docs = [];
-  let adsText = null, epsAdsText = '', stopAt = null;
+  let adsText = null, epsAdsText = '', stopAt = null, anchored = false;
   for (const i of picks) {
     if (stopAt && r.filingDate[i] < stopAt) break;
     const dir = `https://www.sec.gov/Archives/edgar/data/${+cik}/${r.accessionNumber[i].replace(/-/g, '')}/`;
@@ -470,8 +484,14 @@ export function foreignInputs(cik, sub, cf, { get, fx, avgYield, today = new Dat
       const head = text(html.slice(0, 20000));
       if (/standalone|parent company only/i.test(head)) continue;
       const ccy = cfCcy ?? statedCcy(head);
-      const { facts } = extract(html, { ccy, fyeMonth: fye });
-      const bs = balanceSheets(html);
+      const { facts, noUnit } = extract(html, { ccy, fyeMonth: fye });
+      // POST-HOC 2026-12-07 (plan N3): statements that state no unit in their text (titles printed as images) take the unit at which two readers' hand read of the period's revenue equals the
+      // document's own revenue figure for that period (1, a thousand, a million or a billion); none otherwise
+      const k = unitFromRead(noUnit, read?.revenue);
+      if (k) anchored = true;
+      if (k) for (const f of noUnit) if (!facts.some((x) => x.concept === f.concept && x.months === f.months && x.end === f.end))
+        facts.push({ ...f, value: +(f.value * k).toPrecision(15), scale: k, label: `${f.label} (no unit stated: x${k}, at which the hand-read revenue equals its figure)` });
+      const bs = balanceSheets(html, { unit: k });
       if (!facts.length && !Object.keys(bs).length) continue;
       const t = text(html);
       adsText ??= adsRatio(t);
@@ -498,6 +518,8 @@ export function foreignInputs(cik, sub, cf, { get, fx, avgYield, today = new Dat
     if (d0) rev = { value: 0, end: E0, endReported: hr0.end, months: m0, half: m0 === 6, doc: d0.doc, noLine: true };
   }
   if (!rev) return { ...base, foreignError: 'no quarterly or half-year revenue in the 6-K exhibits of the last 200 days' };
+  // (a unit settled by a read of another period than the one used is not used: the read must be of the period judged)
+  if (anchored && snap(read.revenue.end) !== snap(rev.end)) return { ...base, foreignError: `the unit of a 6-K is settled by a hand read of ${read.revenue.end}, not of the latest period ${rev.end}` };
   // (a 0 is used only when two readers' hand read says 0 for this quarter: a pre-revenue company, POST-HOC 2026-12-07)
   const zeroRead = rev.value === 0 && read?.revenue?.v === 0 && (snap(read.revenue.end) === rev.end || read.revenue.end === rev.endReported);
   if (!(rev.value > 0) && !zeroRead) return { ...base, foreignError: `the quarter's revenue reads ${rev.value}${rev.derived ? ` (${rev.derived})` : ''}: not used` };
