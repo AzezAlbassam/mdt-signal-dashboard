@@ -78,3 +78,18 @@ test('a 6-K revenue read never makes a 10-Q-style quarter on the US path (it onl
     assert.equal(inputsFor('0000000009', (u) => (u.includes('companyfacts') ? cf : sub), () => 5, null, us).period?.end, '2026-09-30');
   } finally { if (old != null) process.env.SEC_CACHE = old; }
 });
+
+// POST-HOC 2026-12-07 (plan N3): a pre-revenue foreign filer (Adamas One, BTQ) prints revenue 0. The reader refuses a 0 on
+// its own (a missed line can read as 0); two readers' hand read of 0 for that quarter lets it be screened on revenue 0,
+// as the US path does (any interest income then fails R3)
+test('a revenue of 0 is used only when a hand read says 0 for that quarter', () => {
+  const zero = () => { const f = fake(); const g = f.get; return { sub: f.sub, get: (u, j) => { const x = g(u, j); return typeof x === 'string' ? x.replace(/5,[02]00/, '0') : x; } }; };
+  const o = (read) => ({ ...opts(read), get: zero().get });
+  assert.match(foreignInputs('0000000001', zero().sub, null, o(null)).foreignError, /reads 0/);
+  assert.match(foreignInputs('0000000001', zero().sub, null, o(rd(5000e3))).foreignError, /reads 0/);
+  assert.match(foreignInputs('0000000001', zero().sub, null, o(rd(0, '2026-06-30'))).foreignError, /reads 0/);
+  const r = foreignInputs('0000000001', zero().sub, null, o(rd(0)));
+  assert.equal(r.period?.end, '2026-09-30');
+  assert.equal(r.revenue, 0);
+  assert.equal(r.illicit, 20e3);
+});

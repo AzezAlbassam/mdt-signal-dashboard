@@ -491,7 +491,9 @@ export function foreignInputs(cik, sub, cf, { get, fx, avgYield, today = new Dat
   const revH = merged.filter((x) => x.concept === 'revenue' && x.months === 6 && x.end >= minEnd).sort((a, b) => a.end.localeCompare(b.end)).at(-1);
   const rev = revQ && (!revH || revQ.end >= revH.end) ? revQ : revH ? { ...revH, half: true } : null;
   if (!rev) return { ...base, foreignError: 'no quarterly or half-year revenue in the 6-K exhibits of the last 200 days' };
-  if (!(rev.value > 0)) return { ...base, foreignError: `the quarter's revenue reads ${rev.value}${rev.derived ? ` (${rev.derived})` : ''}: not used` };
+  // (a 0 is used only when two readers' hand read says 0 for this quarter: a pre-revenue company, POST-HOC 2026-12-07)
+  const zeroRead = rev.value === 0 && read?.revenue?.v === 0 && (snap(read.revenue.end) === rev.end || read.revenue.end === rev.endReported);
+  if (!(rev.value > 0) && !zeroRead) return { ...base, foreignError: `the quarter's revenue reads ${rev.value}${rev.derived ? ` (${rev.derived})` : ''}: not used` };
   const months = rev.half ? 6 : 3, E = rev.end; // E: the snapped end; rev.endReported: the company's own date
   const endReported = rev.endReported ?? merged.find((x) => x.concept === 'revenue' && x.end === E)?.endReported ?? E;
   // the balance sheet at the period's end: the finest-unit document, the latest among equals
