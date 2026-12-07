@@ -140,7 +140,7 @@ test('audit: R1 table fixes: wine and spirits makers filed under 2080 Beverages 
   assert.equal(activityFromSic('5180', table), 'fail');                  // wholesale beer, wine and spirits
   assert.equal(activityFromSic('5810', table), 'review');                // Starbucks, Wendy's: SEC's eating and drinking places
   assert.equal(activityFromSic('2015', table, '0000100493'), 'fail');    // Tyson: pork 8.7% of revenue (N1, POST-HOC 2026-12-07; review before)
-  assert.equal(activityFromSic('5500', table, '0000726958'), 'review');  // Casey's: convenience stores selling beer, wine, tobacco
+  assert.equal(activityFromSic('5500', table, '0000726958'), 'fail');    // Casey's: beer, wine, tobacco (N1 second round, POST-HOC 2026-12-07; review before)
 });
 test('final check: an estimate a finance business cannot pass on is open with its own reason, and purifies nothing (Ameriprise)', async () => {
   const { screenStock, purificationIllicit } = await import('../engine/shariah.js');
@@ -193,8 +193,8 @@ test("owner's decisions of 2026-11-22 (post-hoc): Al Rajhi's type two fails outr
   assert.equal(activityFromSic('7372', table, '0001321655'), 'fail');    // Palantir (N1)
   assert.equal(activityFromSic('3812', table), 'ok');                    // Garmin shares the navigation code
   // credit ratings await Al Rajhi; exchanges whose revenue is mostly derivatives fail (AAOIFI SS20)
-  assert.equal(activityFromSic('7320', table, '0001059556'), 'review');  // Moody's
-  assert.equal(activityFromSic('7320', table, '0000064040'), 'review');  // S&P Global
+  assert.equal(activityFromSic('7320', table, '0001059556'), 'fail');    // Moody's (N1 second round, POST-HOC 2026-12-07: no answer came; review before)
+  assert.equal(activityFromSic('7320', table, '0000064040'), 'fail');    // S&P Global (same)
   assert.equal(activityFromSic('7320', table), 'ok');                    // other credit reporting
   assert.equal(activityFromSic('6200', table, '0001156375'), 'fail');    // CME
   assert.equal(activityFromSic('6200', table), 'review');
@@ -241,13 +241,34 @@ test('N3 (POST-HOC 2026-12-07): a confirmed interest floor above 5% fails R3 eve
   // an exact figure above the floor stays the figure
   assert.equal(purificationIllicit({ ...r, illicitEstimated: false, estimate: null, illicit: 25 }), 25);
 });
-test('N1 (POST-HOC 2026-12-07): the open activities settled by company: defense makers, media and conventional finance fail, crypto miners and treasuries pass, unpublished side lines and rating agencies stay open', async () => {
+test('N1 (POST-HOC 2026-12-07): the open activities settled by company: defense makers, media and conventional finance fail, crypto miners and treasuries pass (the side lines and rating agencies left open here were settled later the same day: next test)', async () => {
   const { activityFromSic } = await import('../engine/shariah.js');
   const table = JSON.parse((await import('node:fs')).readFileSync(new URL('../data/shariah/sic-activity.json', import.meta.url)));
   for (const [cik, want] of [['0001501585', 'fail'], ['0001321655', 'fail'], ['0001069183', 'fail'], ['0001133421', 'fail'],   // Huntington Ingalls, Palantir, Axon, Northrop
-    ['0001639920', 'fail'], ['0002012383', 'fail'], ['0001167419', 'ok'], ['0000104169', 'review'], ['0001059556', 'review'], ['0000064040', 'review'], ['0001000045', 'ok']]) // Spotify, BlackRock, Riot, Walmart, Moody's, S&P Global, Old Market Capital
+    ['0001639920', 'fail'], ['0002012383', 'fail'], ['0001167419', 'ok'], ['0001000045', 'ok']]) // Spotify, BlackRock, Riot, Old Market Capital
     assert.equal(activityFromSic('9999', table, cik), want, cik);
   for (const [cik, [v, note]] of Object.entries(table.companies)) { assert.ok(['fail', 'review', 'ok'].includes(v), cik); assert.ok(note.length > 10, cik); }
+});
+// POST-HOC 2026-12-07 (later the same day; the owner asked for every open activity to be decided by the evidence, none
+// left waiting): the companies whose prohibited share is not published are settled by what the two Shariah index funds
+// do (SPUS on S&P's screen, HLAL on FTSE's, holdings of 2026-08-31): both leave out the grocers, the restaurant chains
+// with pork or alcohol and the rating agencies although their debt and interest pass, and hold retailers without these
+// lines. Segment shares are two readers' figures from the Q3 2026 reports. No company and no SIC-range stock in the
+// list is left on 'review'.
+test('N1 (POST-HOC 2026-12-07, second round): every open activity is decided, none left on review', async () => {
+  const { activityFromSic } = await import('../engine/shariah.js');
+  const fs = await import('node:fs');
+  const table = JSON.parse(fs.readFileSync(new URL('../data/shariah/sic-activity.json', import.meta.url)));
+  const fail = ['0000104169', '0000909832', '0000029534', '0000829224', '0001058090', '0001575515', '0000030697', '0000726958', // Walmart, Costco, Dollar General, Starbucks, Chipotle, Sprouts, Wendy's, Casey's
+    '0001059556', '0000064040', '0001860160', '0001775734', '0001381197', '0001754581', '0001872195', '0000064803',             // Moody's, S&P Global, Firefly, Beneficient, Interactive Brokers, Futu, Bullish, CVS
+    '0001166691', '0001091667', '0001411579', '0001099160', '0001428439'];                                                     // Comcast, Charter, AMC, Beasley, Roku
+  const ok = ['0001520358', '0001710350', '0001899123', '0001819989', '0000827876', '0001839341', '0001964789', '0001878848',   // Mama's Creations, Bit Digital, Bitdeer, Cipher, CleanSpark, Core Scientific, Hut 8, IREN
+    '0001507605', '0001050446', '0001956744', '0001083301', '0002070457'];                                                     // MARA, Strategy, Tron, TeraWulf, Twenty One
+  for (const cik of fail) assert.equal(activityFromSic('9999', table, cik), 'fail', cik);
+  for (const cik of ok) assert.equal(activityFromSic('6199', table, cik), 'ok', cik);
+  for (const [cik, [v, note]] of Object.entries(table.companies)) { assert.notEqual(v, 'review', cik); assert.doesNotMatch(note, /awaits/, cik); }
+  const stocks = JSON.parse(fs.readFileSync(new URL('../data/shariah/sec-inputs.json', import.meta.url))).stocks;
+  for (const [t, r] of Object.entries(stocks)) assert.notEqual(activityFromSic(r.sic, table, r.cik), 'review', t);
 });
 test('N1 (POST-HOC 2026-12-07): a company ruled by name shows its own reason, not only its SEC industry', async () => {
   const { activityRuling } = await import('../engine/shariah.js');
