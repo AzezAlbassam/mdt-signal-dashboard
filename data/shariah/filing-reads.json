@@ -475,7 +475,13 @@
     "zero": 5800000
    },
    "read": "2026-12-07",
-   "checked": "2026-12-07"
+   "checked": "2026-12-07",
+   "illicit": {
+    "floor": 2527574,
+    "where": "6-K filed 2026-11-16 (acc 0001493152-26-051994), ex99-1.htm (interim condensed consolidated financial statements), Statements of Operations, row 'Other income, including interest', column three months ended September 30, 2026; sentence: 6-K filed 2026-11-16 (acc 0001493152-26-051994), ex99-2.htm (MD&A), Q3 2026 vs Q3 2025 discussion: “Other income, including interest increased by $4,066,142 (411%) to $5,055,149 in Q3 2026 from $989,007 in Q3 2025. The amounts recognized in both periods were primarily interest income earned on the Company's cash reserves.” (5,055,149 / 2 = 2,527,574.5) [primarily] (a minimum of the interest income)",
+    "ceil": 5055149,
+    "whereCeil": "6-K filed 2026-11-16 (acc 0001493152-26-051994), ex99-1.htm (interim condensed consolidated financial statements), Statements of Operations, row 'Other income, including interest', column three months ended September 30, 2026: “Other income, including interest | 5,055,149; ex99-1 accounting policies: 'Other income / Interest income / Interest income on cash and cash equivalents, short-term investments and loan receivable is recognized as earned using the effective interest method.' 20-F FY2025: 'Other income, including int” (line value 5,055,149) [gross-line] (a maximum of the interest income)"
+   }
   },
   "0001467858": {
    "t": "GM",
@@ -683,7 +689,11 @@
     "where": "10-Q filed 2026-11-09, R4 Condensed Consolidated Statements of Operations: starts at 'Operating Expenses', no revenue line; three months ended September 30, 2026: “R4: 'Operating Expenses | Research and development | $ 22,334 ... Total operating expenses | 31,154 ... Loss from operations | (31,154)'; Note 1: 'The Company does not have any products approved for commercial sale, has ”"
    },
    "read": "2026-12-07",
-   "checked": "2026-12-07"
+   "checked": "2026-12-07",
+   "illicit": {
+    "floor": 2007000,
+    "where": "10-Q (2026-09-30), statement of operations: “Investment and other income, net 2,457” ($ thousands, three months); MD&A: “Investment and other income (expense), net consists of interest earned on cash, cash equivalents and available-for-sale marketable securities, sublease income and the change in value of equity securities during the period.”; equity securities note: net gains “—” for the quarter; lease note: sublease “lease income of $0.4 million” (at most 450,000 as rounded): interest at least 2,457,000 − 450,000 = 2,007,000 (a minimum of the interest income)"
+   }
   },
   "0001745431": {
    "t": "STNE",
@@ -919,7 +929,11 @@
     "where": "10-Q filed 2026-11-13, R4 Condensed Consolidated Statements of Operations (Unaudited): starts at 'Operating expenses:', no revenue line; three months ended September 30, 2026: “R4: 'Operating expenses: | Research and development | $ 222 ... Total operating expenses | 4,853 ... Loss from operations | (4,853)'; Note 1: 'The Company is currently pursuing renewed CE Mark certification ... to suppor”"
    },
    "read": "2026-12-07",
-   "checked": "2026-12-07"
+   "checked": "2026-12-07",
+   "illicit": {
+    "ceil": 20000,
+    "whereCeil": "10-Q filed 2026-11-13 (ea0310619-10q_profusa.htm), Condensed Consolidated Statements of Operations (in thousands), row 'Other income', column Three Months Ended September 30, 2026: 20; MD&A 'Other Income' description: “Other income consists primarily of interest income earned from our operating cash account and a short-term sublease of a portion of our facilities. ... Sublease income was recorded in other income on the condensed consolidated statements of operations.” (line value 20 thousand = 20,000) [gross-line] (a maximum of the interest income)"
+   }
   },
   "0001920406": {
    "t": "ASST",
@@ -1299,7 +1313,10 @@
     "where": "10-Q filed 2026-11-09, gpcr-20260930x10q.htm, R2 Condensed Consolidated Balance Sheets, column Sep. 30, 2026 (liabilities section); main document grepped for borrowing/loan/credit facility/notes payable/indebtedness: “Current liabilities: Accounts payable 33,878; Accrued expenses and other current liabilities 70,463; Operating lease liabilities, current portion 2,763; Total current liabilities 107,104; Operating lease liabilities, net of current portion 4,065; Other non-current liabilities 1,380; Total liabilitie”"
    },
    "read": "2026-12-07",
-   "checked": "2026-12-07"
+   "checked": "2026-12-07",
+   "illicit": {
+    "positive": "10-Q filed 2026-11-09, MD&A, Comparison of the Three Months Ended September 30, 2026 and 2025, Interest and Other Income, Net: “Interest and other income, net, increased by $3.6 million to $11.7 million during the three months ended September 30, 2026, compared to $8.2 million during the three months ended September 30, 2025. The increase in interest and other income, net, was primarily due to an increase in interest income ”"
+   }
   },
   "0001720424": {
    "t": "HIVE",
@@ -1489,7 +1506,11 @@
     "where": "6-K filed 2026-11-19, exhibit tm2630261d1_ex99-1.htm (PDD Holdings Q3 2026 unaudited results), CONDENSED CONSOLIDATED STATEMENTS OF INCOME (Amounts in millions of RMB and US$, except for per share data), row \"Weighted-average number of ordinary shares outstanding (in millions): -Basic\", column For the three months ended September 30, 2026: “For the three months ended September 30, | 2025 RMB | 2026 RMB | 2026 US$ | For the nine months ended September 30, | 2025 RMB | 2026 RMB | 2026 US$ ... Weighted-average number of ordinary shares outstanding (in millions): | -Basic | 5,597 | 5,631 | 5,631 | 5,584 | 5,625 | 5,625” (basic weighted average for the quarter: no point-in-time count is printed)"
    },
    "read": "2026-12-07",
-   "checked": "2026-12-07"
+   "checked": "2026-12-07",
+   "illicit": {
+    "floor": 399749530,
+    "where": "6-K filed 2026-11-19, ex99-1 (tm2630261d1_ex99-1.htm), Condensed Consolidated Statements of Income (amounts in millions of RMB), row 'Interest and investment income, net', column three months ended September 30, 2026 RMB: 5,389; description from 20-F filed 2026-04-29 (FY2025), Item 5 Operating results, 'Other income/(expenses)': “Interest and investment income, net. Net interest and investment income mainly represents interest earned on short-term investments and debt investments included in other non-current assets.” (5,389 million RMB / 2 = 2,694.5 million RMB) (RMB 2,694,500,000 at the engine's own quarter-average rate 0.148358) [primarily] (a minimum of the interest income)"
+   }
   },
   "0001734107": {
    "t": "SOHU",
@@ -1503,6 +1524,78 @@
     "adsRatio": 1,
     "weighted": true,
     "where": "6-K filed 2026-11-09, exhibit d157642dex991.htm (Q3 2026 unaudited results), CONDENSED CONSOLIDATED STATEMENTS OF OPERATIONS (UNAUDITED, IN THOUSANDS EXCEPT PER SHARE AMOUNTS), row \"Shares/ADSs used in computing basic net income/(loss) per share/ADS attributable to Sohu.com Limited\", column Three Months Ended Sep. 30, 2026: “Three Months Ended | Sep. 30, 2026 | Jun. 30, 2026 | Sep. 30, 2025 ... Shares/ADSs used in computing basic net income/(loss) per share/ADS attributable to Sohu.com Limited | 24,765 | 25,451 | 27,491” (basic weighted average for the quarter: no point-in-time count is printed)"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001818274": {
+   "t": "ARAI",
+   "end": "2026-09-30",
+   "acc": "0001493152-26-051695",
+   "form": "10-Q",
+   "illicit": {
+    "ceil": 26388,
+    "whereCeil": "10-Q filed 2026-11-13 (form10-q.htm), MD&A Results of Operations, three months ended September 30, 2026, 'Other Income'; statement of operations row 'Other income' 45,070: “Other Income of $45,070 for the three months ended September 30, 2026 was primarily recognized from R&D Tax Credits of $18,682 and dividend and interest income of $26,388. Line description: 'Other income includes payroll tax refunds earned under the federal research and development (R&D) tax credit ” (printed 'dividend and interest income' 26,388 (= 45,070 - 18,682); its only other part is dividends) [gross-line] (a maximum of the interest income)"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001761612": {
+   "t": "BCYC",
+   "end": "2026-09-30",
+   "acc": "0001104659-26-119864",
+   "form": "10-Q",
+   "illicit": {
+    "floor": 2106500,
+    "where": "10-Q filed 2026-10-29 (bcyc-20260930x10q.htm), Condensed Consolidated Statements of Operations and Comprehensive Loss (in thousands), row 'Interest and other income', column Three Months Ended September 30, 2026: 4,213 (XBRL InterestAndOtherIncome 4213000); description in MD&A Components of Results of Operations: “Interest and other income consists primarily of interest earned on our cash held in operating accounts and our cash equivalents.” (4,213,000 / 2 = 2,106,500) [primarily] (a minimum of the interest income)"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001709941": {
+   "t": "BIOA",
+   "end": "2026-09-30",
+   "acc": "0001193125-26-450023",
+   "form": "10-Q",
+   "illicit": {
+    "floor": 1696500,
+    "where": "10-Q filed 2026-11-05 (bioa-20260930.htm), Unaudited Condensed Consolidated Statements of Operations and Comprehensive Loss (in thousands), row 'Interest and other income (expense), net', column three months ended September 30, 2026: 3,393; description in MD&A, Components of Results of Operations, 'Interest and Other Income (Expense), Net': “Interest and other income (expense), net primarily consist of interest income generated from interest bearing cash, cash equivalents, and marketable securities.” (3,393,000 / 2 = 1,696,500) [primarily] (a minimum of the interest income)"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0002021728": {
+   "t": "CBRS",
+   "end": "2026-09-30",
+   "acc": "0001628280-26-073494",
+   "form": "10-Q",
+   "illicit": {
+    "v": 81578000,
+    "where": "10-Q filed 2026-11-12 (cbrs-20260930.htm), Note 9 Other Income, Net, three months ended September 30, 2026: “Interest and dividend income $81,578” ($ thousands); its fair-value note holds money-market funds and U.S. Treasury securities and no equity securities, so the dividends are money-market fund distributions, counted as interest (our reading)"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001821769": {
+   "t": "NVTS",
+   "end": "2026-09-30",
+   "acc": "0001628280-26-069551",
+   "form": "10-Q",
+   "illicit": {
+    "floor": 4412000,
+    "where": "10-Q filed 2026-11-03 (nvts-20260930.htm), statement of operations, three months ended September 30, 2026: “Dividend income 3,985” and “Interest income (expense), net 427” ($ thousands); FY2025 10-K (nvts-20251231.htm), MD&A: “Dividend income consists of income earned on money market treasury funds that are recorded as cash equivalents.” (3,985,000 of money-market fund income, counted as interest, + 427,000 interest net of interest expense) (a minimum of the interest income)"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0000101538": {
+   "t": "UAMY",
+   "end": "2026-09-30",
+   "acc": "0001104659-26-126202",
+   "form": "10-Q",
+   "illicit": {
+    "floor": 300569,
+    "where": "10-Q filed 2026-11-12 (uamy-20260930x10q.htm): (a) Investment in debt securities held to maturity note (U.S. Treasury Strips) - accretion income three months ended Sep 30, 2026 $198,347 (XBRL InterestAndDividendIncomeSecuritiesHeldToMaturity); (b) Convertible Note receivable note - interest income three months ended Sep 30, 2026 $102,222 (XBRL InvestmentIncomeInterest): “Total recognized accretion income for these investments during the three and nine months ended September 30, 2026was $198,347 and $584,995, respectively. / During the three and nine months ended September 30, 2026, the Company recognized interest income on the Convertible Note of $102,222 and $137,7” (198,347 + 102,222 = 300,569 (Treasury Strip discount accretion is interest: FY2025 10-K 'recognized $416,004 of interest income from the accretion of its U.S. Treasury Strips')) [part] (a minimum of the interest income)"
    },
    "read": "2026-12-07",
    "checked": "2026-12-07"
