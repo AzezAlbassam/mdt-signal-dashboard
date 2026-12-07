@@ -1,6 +1,6 @@
 // Fund look-through (progress/SHARIAH-PLAN.md part E): holdings from the fund's N-PORT report, each matched to its SEC
 // company and screened with Al Rajhi's stock rules; the fund verdict is the OWNER's proportional rule (fundVerdict).
-import { screenStock, fundVerdict, purificationIllicit } from './shariah.js'
+import { screenStock, fundVerdict, purificationIllicit, purificationOnFloor } from './shariah.js'
 
 // GROUP stays: "Compass Group PLC" (the UK caterer) is not "Compass, Inc." (review 2026-11-22).
 // Foreign legal forms too (Nokia Oyj, Merck KGaA, Equinor ASA, Eni SpA; audit 2026-11-22), and "public limited company".
@@ -163,7 +163,8 @@ export function screenHolding(r, price, sicTable, quarter = null, range = null) 
   // cautious side; final check 2026-11-22, said on the funds tab)
   const shares = r.sharesMV ?? r.shares
   const pmv = shares > 0 ? (price > 0 ? price : quarter?.avg > 0 ? quarter.avg : NaN) * shares : NaN
-  const ill = purificationIllicit(r), purification = ill != null && pmv > 0 ? ill / pmv : null
+  // (review 2026-12-07, POST-HOC: none on a confirmed minimum of the interest; the fund's figure then says "at least")
+  const ill = purificationOnFloor(r) ? null : purificationIllicit(r), purification = ill != null && pmv > 0 ? ill / pmv : null
   const judge = (lo, hi, extra) => (lo.state !== hi.state
     ? { ...lo, state: 'ما ينحكم', failed: both(lo, hi), missing: union(lo, hi, extra) }
     : { ...lo, failed: both(lo, hi), missing: union(lo, hi) })

@@ -446,3 +446,8 @@ test('review 2026-12-07 (POST-HOC): quarter averages of stocks only on the priva
   assert.deepEqual(Object.keys(out).sort(), ['ZZQA', 'ZZQN', 'ZZQP']);                           // kept and added, in the private file
   assert.throws(() => readFileSync(join(d, 'data/shariah/quarter-prices.json')));                // and nothing public was written
 });
+
+test('review 2026-12-07 (POST-HOC): the source of a debt maximum read by hand is saved for the page', async () => {
+  const { KEEP } = await import('../scripts/shariah/sec-lib.js');
+  assert.ok(KEEP.includes('debtUpperBoundRead'));
+});

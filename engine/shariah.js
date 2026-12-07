@@ -87,6 +87,9 @@ const onFloor = (r) => {
   const exact = !r.illicitEstimated && amount(r.illicit) && r.illicit >= r.illicitFloor
   return { ...r, illicit: exact ? r.illicit : r.illicitFloor, illicitTag: exact ? r.illicitTag : r.illicitFloorTag, illicitEstimated: false, estimate: null, illicitHigh: null, illicitOpen: false }
 }
+// review 2026-12-07 (POST-HOC): R3 was decided by that minimum and no exact figure reaches it, so the amount worked out
+// on it is "at least", not the amount (a fund counted it as a known purification)
+export const purificationOnFloor = (r) => onFloor(r) !== r && !(!r.illicitEstimated && amount(r.illicit) && r.illicit >= r.illicitFloor)
 // The interest income purification is paid on: the figure that decided R3 — the higher reading when it passes (the
 // cautious figure), the exact one when it fails — and none while R3 is open, because a loose bound is no amount to pay
 // (audit 2026-11-22: Ford's loan book at the lending rate came to 40% of the holding a quarter). R3 does not depend on

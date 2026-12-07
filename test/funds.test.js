@@ -397,3 +397,14 @@ test('N4 pastOnShares: the past average on the filing\'s share basis: one figure
   assert.deepEqual(pastOnShares({ avg: 30, n: 60, k: 3 }, 10), { avg: 30, n: 60, k: 3, alt: 3 }); // another split: both
   assert.equal(pastOnShares(null, 4), null);
 });
+
+test('review 2026-12-07 (POST-HOC): a holding failed on a confirmed MINIMUM of its interest gives the fund no purification figure (the minimum was counted as the amount, and its weight as covered)', () => {
+  const floor = co({ illicit: 20, illicitEstimated: true, estimate: {}, illicitFloor: 80, illicitFloorTag: 'InterestIncomeOperating' }); // 8% of revenue at least
+  const v = screenHolding(floor, 10, SIC);
+  assert.equal(v.state, 'غير جائز');
+  assert.equal(v.purification, null);
+  // an exact figure at or above the floor is the amount, as before
+  assert.equal(screenHolding(co({ illicit: 90, illicitFloor: 80 }), 10, SIC).purification, 90 / 1000);
+  // the fund's figure is then "at least": that weight is not covered
+  assert.equal(fundSummary([{ w: 0.6, kind: 'equity', state: 'مختلط جائز', purification: 0.001 }, { w: 0.4, kind: 'equity', state: v.state, purification: v.purification }]).purificationCoveredWeight, 0.6);
+});
