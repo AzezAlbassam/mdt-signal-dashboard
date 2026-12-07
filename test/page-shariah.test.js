@@ -201,5 +201,7 @@ test('N3 (POST-HOC 2026-12-07): a fail on a confirmed minimum of the interest in
   // (a company with no revenue fails on any interest, so its minimum decides too: POST-HOC 2026-12-07)
   assert.match(block, /const flo = r\.illicitFloor > 0 && r\.revenue >= 0 && \(r\.revenue === 0 \|\| r\.illicitFloor \/ r\.revenue > 0\.05\)/);
   assert.match(block, /ما عندها إيرادات في الربع، فأي إيراد فوائد يتجاوز الحد' : 'وهذا وحده فوق 5٪ من الإيرادات'/);
+  // interest earned with no amount printed (a company with no revenue): said so, never «$1 at least»
+  assert.match(block, /r\.illicitPositive \? 'فيه إيراد فوائد \(بلا مبلغ منشور\)'/); assert.match(block, /r\.illicitPositive \? 'تقرير الشركة يقول إنها كسبت فوائد في الربع ولو ما ذكر مبلغها'/);
   assert.match(block, /على الأقل/); assert.match(block, /illicitFloorRead/); assert.match(block, /فالمنع ثابت ولو ما عرفنا الرقم الكامل/);
 });

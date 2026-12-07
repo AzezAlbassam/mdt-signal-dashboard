@@ -1073,3 +1073,19 @@ test('N3 (POST-HOC 2026-12-07): a hand-read maximum of the interest income (a li
   assert.equal(withReads(base, { end: Q[1], illicit: { floor: 1, where, ceil: 4, whereCeil: 'gross line' } }).illicitRead, 'gross line');
   assert.equal(screenStock(withReads(base, { end: Q[1], illicit: { ceil: 4, floor: 7, where } }), 1000, sic).state, 'غير جائز');
 });
+test('N3 (POST-HOC 2026-12-07): a company with no revenue whose filing says it earned interest in the quarter (no amount printed) fails R3', async () => {
+  const { withReads } = await import('../engine/sec-facts.js');
+  const { screenStock } = await import('../engine/shariah.js');
+  const sic = { fail: [], review: [], companies: {} };
+  const base = { ...secInputs(company(ns({ Revenues: [f(...Q, 100)], CashAndCashEquivalentsAtCarryingValue: [i(Q[0], 900), i(Q[1], 900)], LongTermDebt: [i(Q[1], 5)], Liabilities: [i(Q[1], 40)] })), { yieldPct: 5 }), revenue: 0 };
+  assert.notEqual(screenStock(base, 1000, sic).state, 'غير جائز'); // an estimate alone decides nothing
+  const where = '10-Q MD&A: “the increase was primarily due to an increase in interest income”';
+  const r = withReads(base, { end: Q[1], illicit: { positive: where } });
+  assert.deepEqual([r.illicitPositive, r.illicitFloor, r.illicitFloorRead], [true, 1, where]);
+  const v = screenStock(r, 1000, sic);
+  assert.equal(v.state, 'غير جائز'); assert.ok(v.failed.includes('R3'));
+  // with revenue it proves nothing, and a floor read beside it stays
+  const withRev = { ...base, revenue: 100 };
+  assert.deepEqual(withReads(withRev, { end: Q[1], illicit: { positive: where } }), withRev);
+  assert.equal(withReads(base, { end: Q[1], illicit: { positive: where, floor: 7, where: 'note' } }).illicitFloor, 7);
+});

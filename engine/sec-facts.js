@@ -263,6 +263,9 @@ export function withReads(r, read) {
   const out = { ...r };
   // a minimum read by hand (interest income net of interest expense): a floor beside the reading, which can only prove a fail
   if (read.illicit?.floor > 0 && !(out.illicitFloor >= read.illicit.floor)) Object.assign(out, { illicitFloor: read.illicit.floor, illicitFloorTag: null, illicitFloorRead: read.illicit.where });
+  // no revenue and the filing says interest was earned in the quarter, with no amount printed: a floor of one unit, which
+  // with revenue 0 is enough for R3 (the page says no amount is printed)
+  if (read.illicit?.positive && out.revenue === 0 && !(out.illicitFloor > 0)) Object.assign(out, { illicitFloor: 1, illicitPositive: true, illicitFloorTag: null, illicitFloorRead: read.illicit.positive });
   if (read.illicit?.v != null) Object.assign(out, { illicit: read.illicit.v, illicitTag: null, illicitRead: read.illicit.where, illicitEstimated: false, estimate: null, illicitHigh: null, illicitOpen: false, illicitPublished: null });
   // a maximum read by hand (a line holding all the interest beside income only): it can only prove a pass, so it is used
   // only when it is within 5% of revenue, as the cautious figure (no revenue: only a maximum of 0)
