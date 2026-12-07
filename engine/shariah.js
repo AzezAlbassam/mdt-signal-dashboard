@@ -124,6 +124,7 @@ export function activityRuling(r, table) {
 // One stock from its SEC inputs (engine/sec-facts.js) and a market value (the quarter-average price x shares on the page;
 // a band around the fund report's price for fund holdings). When the debt figure is incomplete, total liabilities minus
 // leases bound it from above: that bound can prove a pass (30% even counting all of it), never a fail.
+// (review 2026-12-07 (POST-HOC): a maximum of the debt read by hand is such a bound too: engine/sec-facts.js withReads)
 export function screenStock(r, marketValue, sicTable) {
   // a quarter the company itself reports below zero (a reversal of earlier revenue) has no revenue: any exact interest
   // fails R3 as at 0 (POST-HOC 2026-12-07; any other negative revenue stays bad data, G6.6)

@@ -46,10 +46,54 @@ test('securities and unexplained current assets are not in the minimum; no reven
   assert.equal(run(base(0)).illicitFloorCash, undefined);
 });
 
+// review 2026-12-07 (POST-HOC): this test could not fail: a tagged interest line above zero is itself a floor, which
+// hides a cash minimum whether or not the guard is there. The guard matters where a figure is tagged that is no floor:
+// a combined line (interest with other income) and an interest line of exactly zero
 test('a tagged interest figure is never replaced by the minimum', () => {
   const r = run(base(413e3, { InvestmentIncomeInterest: [f(...Q3, 5e3)] }));
   assert.equal(r.illicit, 5e3);
   assert.equal(r.illicitFloorCash, undefined);
+  for (const tag of [{ InterestAndOtherIncome: [f(...Q3, 5e3)] }, { InvestmentIncomeInterest: [f(...Q3, 0)] }]) {
+    const x = run(base(413e3, tag)), name = Object.keys(tag)[0];
+    assert.deepEqual([x.illicit, x.illicitTag, x.illicitFloor, x.illicitFloorCash], [tag[name][0].val, name, null, undefined], name);
+    assert.equal(screenStock({ ...x, sic: '3674' }, 1e9, SIC).state, 'مختلط جائز', name); // 1.2% at most; exactly none
+  }
+});
+
+// review 2026-12-07 (POST-HOC): "the smaller of the two balances" needs both. With the closing balance alone, cash that
+// arrived on the quarter's last day (a listing, a placement) proved a minimum of interest that was never earned
+const rest = { LongTermDebt: [i(Q3[1], 10)], DebtCurrent: [i(Q3[1], 0)], StockholdersEquity: [i(Q3[1], 500)] };
+const none = (r, name) => {
+  assert.deepEqual([r.illicitFloor, r.illicitFloorCash], [null, undefined], name);
+  assert.equal(screenStock({ ...r, sic: '3674' }, 1e9, SIC).state, 'ما ينحكم', name);
+};
+test('with one of the two balances missing there is no minimum', () => {
+  none(run(co(ns({ Revenues: [f(...Q2, 2e6), f(...Q3, 2e6)], CashAndCashEquivalentsAtCarryingValue: [i(Q3[1], 300e6)], ...rest }))), 'no opening balance');
+  // (the same company with its opening balance: 1 million, the smaller of the two, proves nothing either)
+  none(run(co(ns({ Revenues: [f(...Q2, 2e6), f(...Q3, 2e6)], CashAndCashEquivalentsAtCarryingValue: [i(Q2[1], 1e6), i(Q3[1], 300e6)], ...rest }))), 'opening 1M');
+});
+
+// review 2026-12-07 (POST-HOC): the opening balance is the one at the day before the quarter starts; it was looked for
+// at the end of the previous quarter of TAGGED revenue, which is another date when that quarter is missing or the
+// revenue was read by hand
+test('the opening balance is the one at the day before the quarter starts', () => {
+  // the first quarter with revenue: no earlier revenue quarter at all
+  none(run(co(ns({ Revenues: [f(...Q3, 2e6)], CashAndCashEquivalentsAtCarryingValue: [i(Q2[1], 1e6), i(Q3[1], 300e6)], ...rest }))), 'first revenue quarter');
+  // revenue read by hand for Q3 while the tagged revenue stops at Q1: 400M at the end of 2025 is not the opening balance
+  none(secInputs(co(ns({ Revenues: [f('2025-10-01', '2025-12-31', 2e6), f('2026-01-01', '2026-03-31', 2e6)],
+    CashAndCashEquivalentsAtCarryingValue: [i('2025-12-31', 400e6), i(Q2[1], 1e6), i(Q3[1], 300e6)], ...rest })),
+  { yieldPct: 5.47, revenueRead: { start: Q3[0], end: Q3[1], form: '10-Q', filed: '2026-11-05', v: 2e6, where: 'statement' } }), 'revenue read');
+  // a quarter of revenue not tagged: 30M at March 31 is not this quarter's opening balance, 400M at June 30 is
+  const gap = run(co(ns({ Revenues: [f('2026-01-01', '2026-03-31', 2e6), f(...Q3, 2e6)],
+    CashAndCashEquivalentsAtCarryingValue: [i('2026-03-31', 30e6), i(Q2[1], 400e6), i(Q3[1], 300e6)], ...rest })));
+  assert.deepEqual(gap.illicitFloorCash, { balance: 300e6, yieldPct: 0.547 });
+  assert.ok(Math.abs(gap.illicitFloor - 300e6 * 0.547 / 100 * 92 / 365) < 1e-6);
+});
+
+test('a tagged floor comes before the cash minimum, which is then not named', () => {
+  // net interest of 150,000 is tagged (7.5% of revenue); the cash minimum would be 160,185
+  const r = run(base(2000e3, { InterestIncomeExpenseNonoperatingNet: [f(...Q3, 150e3)] }));
+  assert.deepEqual([r.illicitFloor, r.illicitFloorTag, r.illicitFloorCash], [150e3, 'InterestIncomeExpenseNonoperatingNet', undefined]);
 });
 
 test('a balance under 25 million proves nothing, however small the revenue', () => {
