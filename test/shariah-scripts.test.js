@@ -459,3 +459,15 @@ test('review 2026-12-07: the fund history settles which side of a split a report
   assert.equal((src.match(/onShares\([^)]*basisOf\(c, \w+, r\.as_of\)/g) ?? []).length, 2);
   assert.doesNotMatch(src, /onShares\(\w+, (null|c\.splitRatio \? null)/);
 });
+
+test('unjudged.mjs: the stocks it lists as needing an average are unjudged ones with a period, and the private folder is read the same way', () => {
+  const need = JSON.parse(execFileSync('node', ['scripts/shariah/unjudged.mjs', '--need'], { encoding: 'utf8' }));
+  assert.ok(Array.isArray(need));
+  for (const x of need) assert.ok(/^[A-Z.-]+$/.test(x.t) && x.start < x.end, JSON.stringify(x));
+  // a made-up export: one stock with a share count and no average (needed), one with no share count (not needed)
+  const dir = mkdtempSync(join(tmpdir(), 'unj-'));
+  const row = (t, extra) => ({ t, in: { cik: '0000000001', sic: '3674', period: { start: '2026-07-01', end: '2026-09-30' }, revenue: 100, illicit: 0, debt: 0, ...extra } });
+  for (let i = 0; i < 8; i++) writeFileSync(join(dir, `b${i}.json`), JSON.stringify({ rows: i ? {} : { AAA: row('AAA', { shares: 10 }), BBB: row('BBB', {}) } }));
+  writeFileSync(join(dir, 'rules.json'), JSON.stringify({ data: { companies: {}, reads: {} } }));
+  assert.deepEqual(JSON.parse(execFileSync('node', ['scripts/shariah/unjudged.mjs', '--need', dir], { encoding: 'utf8' })), [{ t: 'AAA', start: '2026-07-01', end: '2026-09-30' }]);
+});

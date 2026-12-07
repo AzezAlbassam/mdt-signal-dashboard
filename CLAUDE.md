@@ -16,3 +16,6 @@
   own look as it is; do not convert them.
 - This week's work orders for the AzizValue site, and the rules for doing them safely, are in
   `progress/AZIZVALUE-HANDOFF.md` (written 2026-11-30): read it first.
+- What is left, in order, except the Saudi market (the owner, 2026-12-07: postponed until he says): `progress/REMAINING-PLAN.md`.
+  Work from its first unticked step; its section 0 holds the rules and section 8 his decisions, which are never applied
+  without his yes.
