@@ -267,7 +267,9 @@ test('review of the final check: the fund loader writes nothing when a fund lost
   assert.ok(failed, 'the run stops'); assert.match(err, /XLK/);
   assert.equal(readFileSync(join(d, 'data/shariah/funds.json'), 'utf8'), before);   // last week's file stays, so a rerun stops too
 });
-test('review of the final check: a company on the zero-coupon list gets its 0.00% notes out of the fail-proving reading (Akamai)', async () => {
+// POST-HOC 2026-12-07: reversed. 0.00% convertible notes count as borrowing (test/sec-zero-coupon-1207.test.js), so the
+// whole of the tagged notes is the debt
+test('a company on the zero-coupon list has its 0.00% notes in the debt since 2026-12-07 (Akamai)', async () => {
   const { inputsFor } = await import('../scripts/shariah/sec-lib.js');
   const cf = { entityName: 'AKAMAI', facts: { 'us-gaap': { Revenues: { units: { USD: [{ start: '2026-07-01', end: '2026-09-30', val: 1000e6, form: '10-Q', filed: '2026-11-06' }] } },
     ConvertibleLongTermNotesPayable: { units: { USD: [{ end: '2026-09-30', val: 7567.687e6, form: '10-Q', filed: '2026-11-06' }] } },
@@ -275,7 +277,7 @@ test('review of the final check: a company on the zero-coupon list gets its 0.00
   const old = process.env.SEC_CACHE; delete process.env.SEC_CACHE;
   try {
     const r = inputsFor('0001086222', (u) => (u.includes('companyfacts') ? cf : { sic: '7389', filings: { recent: {} } }), () => 5);
-    assert.ok(Math.abs(r.debt - (7567.687e6 - 3455.562e6)) < 1, String(r.debt));
+    assert.ok(Math.abs(r.debt - 7567.687e6) < 1, String(r.debt));
   } finally { if (old != null) process.env.SEC_CACHE = old; }
 });
 test('2026-11-23: a quarter average from saved daily bars needs the whole quarter (the page shows it when TradingView does not answer)', async () => {

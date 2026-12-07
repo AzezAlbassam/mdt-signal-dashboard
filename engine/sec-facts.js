@@ -443,6 +443,17 @@ export function secInputs(cf, { yieldPct, minEnd = '', sic = null, zeroCoupon = 
   // Ameriprise's 154M estimate beside 908M of net investment income in its 10-Q; M13: Apollo, Virtus). REITs, patent
   // and royalty owners (6700-6799) keep theirs.
   if (estimate && /^(6[12]\d\d|6411)$/.test(String(sic ?? ''))) illicitOpen = true;
+  // POST-HOC 2026-12-07 (plan N3): no interest printed at all, and the smaller of the quarter's two balances of cash and
+  // cash equivalents alone at a TENTH of the corporate yield is already above 5% of a positive revenue: a minimum that
+  // proves the R3 fail (Al Rajhi's R3 estimates undisclosed interest on the cautious side; the tenth is our margin). Only
+  // for 25 million dollars or more: a smaller balance may sit in an operating account that pays nothing
+  const CASH_FLOOR_MIN = 25e6;
+  let cashFloor = null;
+  if (int == null && estimate && rev.val > 0) {
+    const cs = [instantAt(g, CASH, rev.end), prevEnd ? instantAt(g, CASH, prevEnd) : null].filter((x) => x != null);
+    const balance = cs.length ? Math.min(...cs) : 0, y = +(yieldPct / 10).toPrecision(12), v = balance * y / 100 * qDays / 365;
+    if (balance >= CASH_FLOOR_MIN && v > 0.05 * rev.val) cashFloor = { v, balance, yieldPct: y };
+  }
   const d0 = debtAt(g, rev.end, { zero: zeroCoupon && zeroCoupon.period <= rev.end ? zeroCoupon.zero : 0 });
   // total liabilities; when not tagged, liabilities-and-equity minus the parent's equity (includes minority and mezzanine
   // equity, so it can only overstate: still an upper bound of the borrowings)
@@ -530,7 +541,8 @@ export function secInputs(cf, { yieldPct, minEnd = '', sic = null, zeroCoupon = 
     // the company's own quarter below zero (not one derived from the annual figure): a reversal, no revenue for R3 (POST-HOC 2026-12-07)
     ...(rev.val < 0 && !rev.derived ? { revenueReversal: true } : {}),
     illicit, illicitHigh, illicitOpen, illicitPublished, illicitTag: int?.tag ?? null, illicitEstimated, estimate,
-    illicitFloor: floor?.val ?? null, illicitFloorTag: floor?.tag ?? null,
+    illicitFloor: floor?.val ?? cashFloor?.v ?? null, illicitFloorTag: floor?.tag ?? null,
+    ...(!floor && cashFloor ? { illicitFloorCash: { balance: cashFloor.balance, yieldPct: cashFloor.yieldPct } } : {}),
     debt: d.debt, debtHigh: d.debtHigh, debtParts: d.parts, // all liabilities minus the lease liabilities still bound the borrowings from above
     ...(d.partial ? { debtPartial: true } : {}),   // debtHigh is that bound, not a reading of debt lines (the page says so)
     debtUpperBound: d.debt == null && liabilities != null ? Math.max(0, liabilities - d.parts.leases) : null,

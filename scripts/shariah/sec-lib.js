@@ -101,10 +101,15 @@ export function yieldAverager(get, id = 'BAMLC0A0CMEY') {
   return (a, b) => { const v = yields.filter(([d]) => d >= a && d <= b).map(([, y]) => y); return v.length ? v.reduce((s, y) => s + y, 0) / v.length : null; };
 }
 
-// 0.00% convertible notes read from the filings (data/shariah/zero-coupon.json): in the high debt reading only, until the
-// owner decides (A4)
+// 0.00% convertible notes read from the filings (data/shariah/zero-coupon.json). POST-HOC 2026-12-07 (plan M17/N1): they
+// COUNT as borrowing in the debt test (our reading of the research, Al Rajhi Capital did not answer; not a fatwa).
+// ZERO_COUNTS = false puts them back in the high reading only, as before
+export const ZERO_COUNTS = true;
 const ZERO = (() => { try { return JSON.parse(readFileSync(new URL('../../data/shariah/zero-coupon.json', import.meta.url), 'utf8')).companies ?? {}; } catch { return {}; } })();
-export const zeroCouponOf = (cik) => ZERO[cik] ?? null;
+export const zeroCouponOf = (cik) => (ZERO_COUNTS ? null : ZERO[cik] ?? null);
+// a hand read of the debt with 0.00% notes read beside it (debt.zero): one figure, the notes included
+export const countZero = (read) => (ZERO_COUNTS && read?.debt?.zero > 0
+  ? { ...read, debt: { ...read.debt, v: read.debt.v + read.debt.zero, zero: 0, where: `${read.debt.where} (with the 0.00% convertible notes, ${read.debt.zero})` } } : read);
 
 // does SEC's data hold any fact from a filing made on or after that date?
 // (only a 10-Q's or 10-K's facts: a prospectus's fee exhibit filed later is not the report, POST-HOC 2026-12-07)
@@ -143,7 +148,7 @@ export function staleReads(stocks, reads = savedReads()) {
 export function inputsAt(cik, cf, sub, asOf, avgYield, reads = savedReads()) {
   if (!cf) return { cik, error: 'no XBRL facts', sic: sub?.sic ?? null };
   const past = factsAsOf(cf, asOf), minEnd = new Date(Date.parse(asOf) - 200 * 864e5).toISOString().slice(0, 10);
-  const read = reads?.[cik], revenueRead = read?.revenue?.filed <= asOf ? read.revenue : null;
+  const read = countZero(reads?.[cik]), revenueRead = read?.revenue?.filed <= asOf ? read.revenue : null;
   const probe = secInputs(past, { yieldPct: 0, minEnd, revenueRead });
   const y = probe.period ? avgYield(probe.period.start, probe.period.end) : null;
   const r = withReads(probe.period ? secInputs(past, { yieldPct: y, minEnd, sic: sub?.sic, zeroCoupon: zeroCouponOf(cik), revenueRead }) : probe, read);
@@ -226,11 +231,11 @@ export function inputsFor(cik, get, avgYield, fctx = null, reads = savedReads())
   const cached = process.env.SEC_CACHE && existsSync(`${process.env.SEC_CACHE}/${cik}.json`);
   let cf = cached ? JSON.parse(readFileSync(`${process.env.SEC_CACHE}/${cik}.json`)) : get(`https://data.sec.gov/api/xbrl/companyfacts/CIK${cik}.json`);
   const sub = get(`https://data.sec.gov/submissions/CIK${cik}.json`);
-  if (!cf) return orForeign({ cik, error: 'no XBRL facts', sic: sub?.sic ?? null }, cik, sub, cf, fctx, reads?.[cik]);
+  if (!cf) return orForeign({ cik, error: 'no XBRL facts', sic: sub?.sic ?? null }, cik, sub, cf, fctx, countZero(reads?.[cik]));
   cf = withMissingFiling(cik, cf, sub, get);
   const minEnd = new Date(Date.now() - 200 * 864e5).toISOString().slice(0, 10);
   // (a 6-K's revenue read only settles the foreign reader's check: foreign-shariah.js; never a US-path quarter)
-  const read = reads?.[cik], revenueRead = read?.revenue && /^10-[QK]/.test(read.revenue.form ?? '10-Q') ? read.revenue : null;
+  const read = countZero(reads?.[cik]), revenueRead = read?.revenue && /^10-[QK]/.test(read.revenue.form ?? '10-Q') ? read.revenue : null;
   let probe = secInputs(cf, { yieldPct: 0, minEnd, revenueRead });
   const noRevenue = probe.period ? null : revenueFree(cik, sub, get, minEnd);
   if (noRevenue) probe = secInputs(cf, { yieldPct: 0, minEnd, noRevenue });
@@ -273,7 +278,7 @@ export function loadTickers(tickers, get, reads = savedReads()) {
 // where a split may fall after the last bar: the share count would be on another basis. The same for the inputs built
 // into the page (build-stocks-page.js) and for those kept in its database (sec-extra.js).
 // (fx: a foreign filer's currency and the rates its figures were converted at, which the page names)
-export const KEEP = ['cik', 'sic', 'sicDescription', 'revenueTag', 'period', 'revenue', 'illicit', 'illicitHigh', 'illicitOpen', 'illicitPublished', 'illicitTag', 'illicitEstimated', 'estimate', 'illicitFloor', 'illicitFloorTag', 'illicitFloorRead', 'illicitRead', 'debtRead', 'revenueRead', 'revenueReversal', 'debt', 'debtHigh', 'debtPartial', 'debtParts', 'debtUpperBound', 'bookEquity', 'bookEquityRead', 'illicitCeil', 'illicitPositive', 'shares', 'sharesMV', 'sharesRead', 'yieldPct', 'newerFiling', 'nonReliance', 'error', 'stale', 'fx', 'foreignError'];
+export const KEEP = ['cik', 'sic', 'sicDescription', 'revenueTag', 'period', 'revenue', 'illicit', 'illicitHigh', 'illicitOpen', 'illicitPublished', 'illicitTag', 'illicitEstimated', 'estimate', 'illicitFloor', 'illicitFloorTag', 'illicitFloorRead', 'illicitFloorCash', 'illicitRead', 'debtRead', 'revenueRead', 'revenueReversal', 'debt', 'debtHigh', 'debtPartial', 'debtParts', 'debtUpperBound', 'bookEquity', 'bookEquityRead', 'illicitCeil', 'illicitPositive', 'shares', 'sharesMV', 'sharesRead', 'yieldPct', 'newerFiling', 'nonReliance', 'error', 'stale', 'fx', 'foreignError'];
 const savedQuarterPrices = () => (existsSync('data/shariah/quarter-prices.json') ? JSON.parse(readFileSync('data/shariah/quarter-prices.json', 'utf8')).prices : {});
 export function pageInputs(all, qp = savedQuarterPrices()) {
   const stocks = Object.fromEntries(Object.entries(all).map(([t, r]) => [t, Object.fromEntries(KEEP.filter((k) => r[k] != null).map((k) => [k, r[k]]))]));
