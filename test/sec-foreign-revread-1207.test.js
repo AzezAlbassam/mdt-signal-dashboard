@@ -93,3 +93,16 @@ test('a revenue of 0 is used only when a hand read says 0 for that quarter', () 
   assert.equal(r.revenue, 0);
   assert.equal(r.illicit, 20e3);
 });
+
+// POST-HOC 2026-12-07 (plan N3): the shareholders' equity read by hand (two readers) at the quarter's end, where SEC's data
+// gives none (the debt ratio's denominator is the larger of market value and book equity); a figure the data gives stays
+test('a hand-read book equity fills a missing one only, for the quarter read', async () => {
+  const { withReads } = await import('../engine/sec-facts.js');
+  const base = { period: { end: '2026-09-30' }, bookEquity: null };
+  const read = { end: '2026-09-30', bookEquity: { v: 1.5e9, where: 'balance sheet' } };
+  assert.equal(withReads(base, read).bookEquity, 1.5e9);
+  assert.equal(withReads(base, read).bookEquityRead, 'balance sheet');
+  assert.equal(withReads({ ...base, bookEquity: 1.2e9 }, read).bookEquity, 1.2e9);
+  assert.equal(withReads(base, { ...read, end: '2026-06-30' }).bookEquity, null);
+  assert.equal(withReads(base, { ...read, bookEquity: { v: -3e8, where: 'deficit' } }).bookEquity, -3e8); // a deficit is a figure too
+});

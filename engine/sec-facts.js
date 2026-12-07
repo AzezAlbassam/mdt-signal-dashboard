@@ -268,6 +268,7 @@ export function withReads(r, read) {
   // only where SEC's data gives none the engine can use (POST-HOC 2026-12-07)
   if (read.shares?.v > 0 && !(out.sharesMV > 0) && read.shares.date >= r.period.end && days(r.period.end, read.shares.date) <= 120)
     Object.assign(out, { shares: read.shares.v, sharesMV: read.shares.v, sharesSource: 'read', sharesRead: read.shares.where });
+  if (Number.isFinite(read.bookEquity?.v) && !Number.isFinite(out.bookEquity)) Object.assign(out, { bookEquity: read.bookEquity.v, bookEquityRead: read.bookEquity.where });
   if (read.debt) { Object.assign(out, { debt: read.debt.v, debtHigh: read.debt.zero > 0 ? read.debt.v + read.debt.zero : null, debtRead: read.debt.where }); delete out.debtPartial; } // zero: 0.00% convertibles, high reading only (A4)
   return out;
 }
