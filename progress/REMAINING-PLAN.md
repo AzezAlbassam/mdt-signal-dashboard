@@ -94,6 +94,7 @@ another session, the owner re-creates them there (Routines page): tell him, do n
 | One-shot: A8 resume | 2026-12-08 16:47 | section 6, step D1 |
 | Weekly R&D | Sunday 04:05 | `progress/RND-WEEKLY.md` |
 | One-shot: options page | 2026-12-13 04:06, after the R&D run | section 12 |
+| Thesis lab (the Ideas page) | Sunday 04:07, after the R&D run | `progress/THESIS-LAB.md` |
 
 The one-shot of 2026-12-08 03:06 names two scratchpad scripts for its lists; use `scripts/shariah/unjudged.mjs` instead (same
 result, and it is in the repository). Its third item (recent-bars refresh) is section 4, for US stocks only.

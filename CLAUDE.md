@@ -21,3 +21,6 @@
   without his yes.
 - Weekly R&D for the AzizValue site (the owner, 2026-12-07; every Sunday 04:05 Riyadh): the steps, the rotation, the
   backlog and the log are `progress/RND-WEEKLY.md`. One improvement a week; its rule 5 says what ships without asking.
+- The Ideas page (theses; the owner, 2026-12-07; every Sunday after the R&D run): `progress/THESIS-LAB.md`. Slow on
+  purpose, every claim from a primary source read by two readers; its content is private (database and sealed
+  snapshot), never in this repository.
