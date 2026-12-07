@@ -1656,6 +1656,21 @@
    },
    "read": "2026-12-07",
    "checked": "2026-12-07"
+  },
+  "0001498403": {
+   "t": "BLRX",
+   "end": "2026-09-30",
+   "acc": "0001178913-26-005315",
+   "form": "6-K",
+   "shares": {
+    "v": 4978216,
+    "date": "2026-09-30",
+    "ordinary": 2986929790,
+    "adsRatio": 600,
+    "where": "6-K filed 2026-11-23 (0001178913-26-005315), exhibit_2.htm, Note 7 Shareholders' Equity, number of ordinary shares at September 30, 2026: “Issued and paid-up share capital | 2,610,814,390 | 2,986,929,790” (December 31, 2025 | September 30, 2026); Note 1: “Each ADS represents 600 ordinary shares.” (two readers)"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
   }
  }
 }
