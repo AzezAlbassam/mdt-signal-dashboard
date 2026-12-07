@@ -1025,6 +1025,18 @@ On 2026-12-06, 295 of 710 US stocks could not be judged (207 public). The fixes,
   drops it until it is read again. Foreign figures are converted at the rates the loader used for that company.
 - Upkeep: after each quarter's filings, the weekly refresh lists the reads that no longer apply; re-read them the same way.
 
+- Interest bounds read by hand (POST-HOC 2026-12-07, after the owner's «لازم نحصل حل» on the stocks left unjudged; two
+  readers, kept only where both agree, brief in the session's n5/brief-reads4.md): where a filing prints the interest only
+  inside a combined line, a MINIMUM is (a) a printed part of it, (b) half of a positive line the filing says "consists
+  primarily (mainly, principally, substantially) of" interest income, or (c) a positive net-interest line; a MAXIMUM is a
+  line holding all the interest beside income only (dividends, rent, sublease income: never a line net of expenses,
+  losses, currency or fair-value changes), or a net line less its printed negative parts. Distributions from money-market
+  funds count as interest. A minimum above 5% of revenue (any minimum, with no revenue) proves the fail; a maximum within
+  5% proves the pass and the purification is paid on it (engine/sec-facts.js `withReads`, `illicitCeil`). Neither decides
+  otherwise. The "primarily → half" reading is ours, not a published body's: the owner can reverse it.
+- Foreign filers with no revenue line at all in their 6-K (pre-revenue miners and developers): the quarter whose balance
+  sheet the 6-K prints, on revenue 0, only from two readers' hand read of 0 (scripts/sec/foreign-shariah.js).
+
 ### N4. Each fund's verdict over its past reports (owner, 2026-12-06; built 2026-12-07)
 The owner asked for a box per fund that shows its verdict report by report (about eight), with dates and the purification
 of each, so a change from compliant to not compliant is visible.
