@@ -509,7 +509,12 @@ export function foreignInputs(cik, sub, cf, { get, fx, avgYield, today = new Dat
   const B = bsDocs[0];
   // the currency: the annual XBRL's; without one (a first year: SK hynix), the one the balance sheet states
   const bsCcy = B?.d.bs[B.e].ccy ?? null;
-  const ccy = cfCcy ?? bsCcy ?? docs.find((d) => d.doc === rev.doc)?.ccy;
+  // POST-HOC 2026-12-07 (plan N3): two readers' read of the quarter's revenue in a currency settles a currency no statement
+  // states (a software company's '$' statements, whose document's one '€' in a share capital note made them euros), or
+  // interim statements stated in another currency than the last annual report's (a miner's US dollars after its Canadian-
+  // dollar 40-F); only when the read equals the figure the parser found, and never against the statement's own currency
+  const rv = read?.revenue, readCcy = rv?.ccy && (snap(rv.end) === E || rv.end === endReported) && (rev.value > 0 ? Math.abs(rv.v / rev.value - 1) <= 0.001 : rv.v === 0 && rev.value === 0) ? rv.ccy : null;
+  const ccy = readCcy && (bsCcy ? readCcy === bsCcy : !cfCcy) ? readCcy : cfCcy ?? bsCcy ?? docs.find((d) => d.doc === rev.doc)?.ccy;
   if (!ccy) return { ...base, foreignError: 'reporting currency not found' };
   if (bsCcy && bsCcy !== ccy) return { ...base, foreignError: `the balance sheet states ${bsCcy}, the annual XBRL ${ccy}` };
   if (ccy !== 'USD' && !H10[ccy]) return { ...base, foreignError: `reports in ${ccy}, which FRED's H.10 does not quote` };

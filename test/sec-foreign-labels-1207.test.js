@@ -26,3 +26,7 @@ test('a statement with Thousands in its header and the prior year first reads th
   const f = extract(html, { ccy: 'USD' }).facts.find((x) => x.concept === 'revenue' && x.months === 3 && x.end === '2026-09-30');
   assert.equal(f?.value, 780222e3);
 });
+
+test('Interest and finance income is a line that holds interest and maybe more (an upper figure)', () => {
+  assert.equal(concept('', 'Interest and finance income'), 'finance_income');
+});
