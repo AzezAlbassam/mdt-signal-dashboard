@@ -17,10 +17,17 @@ if (!file) throw new Error('usage: fund-history.js <nport-history.jsonl> [<need.
 const reports = readFileSync(file, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((r) => r.holdings && r.as_of);
 const list = JSON.parse(readFileSync('data/shariah/funds-list.json', 'utf8')).funds.filter((f) => f.kind !== 'none').map((f) => f.sym);
 const live = Object.fromEntries(JSON.parse(readFileSync('data/shariah/funds.json', 'utf8')).funds.filter((f) => f.rows).map((f) => [f.sym, f]));
+// review 2026-12-07 (POST-HOC): a fund with rows in the saved history and no report line now (nport.py prints one error
+// line for the whole fund) stops the run, nothing written, as fund-load's lostFunds does: the file was rewritten without it
+const lost = existsSync('data/shariah/fund-history.json') ? Object.entries(JSON.parse(readFileSync('data/shariah/fund-history.json', 'utf8')).funds)
+  .filter(([s, rows]) => rows.length && list.includes(s) && !reports.some((r) => r.fund === s)).map(([s]) => s) : [];
+if (lost.length) { console.error(`stopped, nothing written: no report lines for ${lost.join(', ')}, which the saved history holds`); process.exit(1); }
 const sic = JSON.parse(readFileSync('data/shariah/sic-activity.json', 'utf8'));
 const SAUDI = JSON.parse(readFileSync('data/shariah/alrajhi-saudi.json', 'utf8'));
-const qEnd = (p) => { const m = /^Q([1-4]) (\d{4})$/.exec(p); return m ? `${m[2]}-${['03-31', '06-30', '09-30', '12-31'][m[1] - 1]}` : null; };
-const saudiFrom = qEnd(SAUDI.period); // the list applies to reports dated in its own quarter or later
+// review 2026-12-07 (POST-HOC): the quarter's first day, not its last: a report dated inside the list's quarter is judged
+// by the list, as the plan says and the live card does (KSA's report of 2026-08-31 would have turned unjudged in the history)
+const qStart = (p) => { const m = /^Q([1-4]) (\d{4})$/.exec(p); return m ? `${m[2]}-${['01-01', '04-01', '07-01', '10-01'][m[1] - 1]}` : null; };
+const saudiFrom = qStart(SAUDI.period); // the list applies to reports dated in its own quarter or later
 
 const get = getter();
 const cos = companies(get);

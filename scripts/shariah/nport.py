@@ -72,7 +72,9 @@ def main():
               x = fetch(acc); i = want.get(period(x))
               # the amended holdings, but the date the period was first reported: a past report is screened on the
               # facts filed by then (fund-history.js), not on those of the amendment's date
-              if i is not None and filed > seen.get(i, got[i][1]): got[i], seen[i] = (acc, orig[i][2], x), filed
+              # review 2026-12-07 (POST-HOC): the feed is newest first, so the first amendment met for a period is the
+              # newest; one filed on the report's own day counts (dates have no time of day: it had been ignored)
+              if i is not None and i not in seen and filed >= orig[i][2]: got[i], seen[i] = (acc, orig[i][2], x), filed
       except Refused: raise
       except Exception as e:
           # never an older report in place of one that failed: the fund's line says the fetch failed

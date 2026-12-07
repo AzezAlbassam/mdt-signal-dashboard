@@ -69,11 +69,13 @@ export function fundVerdict(holdings, listedTotal) {
     else purificationUnknownWeight += h.weight;
   }
   const total = known(listedTotal) ? listedTotal : listed;
-  if (total > 1 + 0.005) invalid = true;
+  // review 2026-12-07 (POST-HOC): a listed total over 100.5% no longer hides a non-compliant weight of 5% or more when
+  // every weight is itself valid (history rows 66%, 23% and 26% non-compliant read «ما ينحكم»); under 5% it still does
+  const over = total > 1 + 0.005;
   unknownWeight += Math.max(0, 1 - total);
   purificationUnknownWeight += Math.max(0, 1 - total);
   const state = invalid ? 'ما ينحكم' : badWeight >= ILLICIT_MAX - EPS ? 'غير جائز'
-    : badWeight + unknownWeight >= ILLICIT_MAX - EPS ? 'ما ينحكم' : 'مختلط جائز';
+    : over || badWeight + unknownWeight >= ILLICIT_MAX - EPS ? 'ما ينحكم' : 'مختلط جائز';
   return { state, badWeight, unknownWeight, purificationPct, purificationUnknownWeight };
 }
 

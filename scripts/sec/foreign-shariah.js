@@ -406,7 +406,7 @@ export function ifrsAsUsGaap(cf) {
     : { ...ifrs[a], units: Object.fromEntries(Object.entries(ifrs[a].units ?? {}).map(([u, xs]) => [u, xs.map((x) => ({ ...x, val: Math.abs(x.val) }))])) }; // (tagged with either sign)
   return { ...cf, facts: { ...cf.facts, 'us-gaap': g } };
 }
-function annualInputs(cik, sub, cf, { fx, avgYield, today, annualFacts, read }, base, adsOf, interim) {
+function annualInputs(cik, sub, cf, { fx, avgYield, today, annualFacts, annualRevenueFree, read }, base, adsOf, interim) {
   const A = annualOf(sub), D = A?.report;
   if (!D || D < addDays(today, -400) || interim.some((e) => e > D)) return null;
   const raw = annualFacts ? annualFacts(cik, cf, sub) : cf;
@@ -422,6 +422,10 @@ function annualInputs(cik, sub, cf, { fx, avgYield, today, annualFacts, read }, 
   const opts = { minEnd: D, annual: true, noRevenue: hasRevenueLike || revenueRead ? null : D, revenueRead };
   const p = secInputs(us, { ...opts, yieldPct: 0 }).period;
   if (p?.end !== D) return null;
+  // review 2026-12-07 (POST-HOC): revenue under the company's own tag, or only in dimensioned contexts, read as "no
+  // revenue" and failed R3 on any exact interest. A year on revenue 0 now needs the scan of the report's own XBRL that
+  // the US path uses (sec-lib.js revenueFree, through the context's annualRevenueFree); else no annual verdict
+  if (opts.noRevenue && !annualRevenueFree?.(cik, sub, D)) return { ...base, foreignError: "the annual report's XBRL does not confirm a year without revenue (a revenue-like fact in it, no net result line, or it did not load)" };
   const local = ccy === 'USD' ? null : fx.rate(ccy, p.end), yUs = avgYield(p.start, p.end), y = local != null && yUs != null ? Math.max(yUs, local) : ccy === 'USD' ? yUs : null;
   const r = secInputs(us, { ...opts, yieldPct: y, sic: sub?.sic });
   const { k, src: kSource } = adsOf();
@@ -502,7 +506,7 @@ export function unitFromRead(noUnit, rv) {
 // ctx: {get (sec-lib getter, archive-cached), fx (fxRates), avgYield (sec-lib yieldAverager), today}. sub, cf: the
 // company's submissions and companyfacts (inputsFor already fetched them). Returns the inputs, or {foreignError} with the
 // reason the path could not judge the company.
-export function foreignInputs(cik, sub, cf, { get, fx, avgYield, today = new Date().toISOString().slice(0, 10), since = null, read = null, annualFacts = null }) {
+export function foreignInputs(cik, sub, cf, { get, fx, avgYield, today = new Date().toISOString().slice(0, 10), since = null, read = null, annualFacts = null, annualRevenueFree = null }) {
   const minEnd = addDays(today, -200);
   const fye = +String(sub?.fiscalYearEnd ?? '1231').slice(0, 2) || 12;
   const base = { cik, sic: sub?.sic ?? null, sicDescription: sub?.sicDescription ?? null, name: sub?.name ?? cf?.entityName ?? null };
@@ -544,15 +548,20 @@ export function foreignInputs(cik, sub, cf, { get, fx, avgYield, today = new Dat
   // (POST-HOC 2026-12-07) every interim period end or balance-sheet date the 6-Ks print, used or not (a figure with no
   // unit stated too): one after the annual report's year end means an interim exists, so the annual path stays out
   const interim = [];
-  const annual = () => annualInputs(cik, sub, cf, { fx, avgYield, today, annualFacts, read }, base, adsOf, interim);
+  const annual = () => annualInputs(cik, sub, cf, { fx, avgYield, today, annualFacts, annualRevenueFree, read }, base, adsOf, interim);
   let adsText = null, epsAdsText = '', stopAt = null, anchored = false;
   for (const i of picks) {
     if (stopAt && r.filingDate[i] < stopAt) break;
     const dir = `https://www.sec.gov/Archives/edgar/data/${+cik}/${r.accessionNumber[i].replace(/-/g, '')}/`;
-    for (const it of get(`${dir}index.json`)?.directory?.item ?? []) {
+    // review 2026-12-07 (POST-HOC): a 6-K listed in the submissions has an index and the exhibits it lists, so one that
+    // does not load is a failed fetch, never "no documents" (the company was judged, with no mark, on an older quarter
+    // or on the annual report: a fail could turn into a pass)
+    const idx = get(`${dir}index.json`);
+    if (!idx) return { ...base, foreignError: `a 6-K folder did not load (${r.accessionNumber[i]}): not judged on older statements` };
+    for (const it of idx.directory?.item ?? []) {
       if (!/\.htm$/i.test(it.name) || /index|^R\d+\.htm$/i.test(it.name) || +it.size > 12e6) continue;
       const html = get(dir + it.name, false);
-      if (!html) continue;
+      if (!html) return { ...base, foreignError: `a 6-K exhibit did not load (${r.accessionNumber[i]}, ${it.name}): not judged on older statements` };
       const head = text(html.slice(0, 20000));
       if (/standalone|parent company only/i.test(head)) continue;
       const ccy = cfCcy ?? statedCcy(head);

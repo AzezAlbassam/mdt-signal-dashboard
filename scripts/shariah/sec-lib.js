@@ -129,7 +129,9 @@ export const foreignContext = (get, avgYield) => {
   const cached = archiveCache(get, process.env.SEC_ARCHIVE_CACHE);
   // annualFacts: the latest 20-F / 40-F's own XBRL instance where companyfacts lacks it (it lacked the IFRS annual reports
   // of June year ends filed in the autumn of 2026 on 2026-12-07), for the annual path of foreign-shariah.js
-  return { get: cached, fx: fxRates(get), avgYield, annualFacts: (cik, cf, sub) => withMissingFiling(cik, cf, sub, cached, /^(20|40)-F$/, true) };
+  // annualRevenueFree (review 2026-12-07, POST-HOC): that report's own XBRL shows a year ending on D without revenue (revenueFree)
+  return { get: cached, fx: fxRates(get), avgYield, annualFacts: (cik, cf, sub) => withMissingFiling(cik, cf, sub, cached, /^(20|40)-F$/, true),
+    annualRevenueFree: (cik, sub, D) => revenueFree(cik, sub, cached, D, /^(20|40)-F$/) === D };
 };
 // No quarter from companyfacts for a 20-F / 40-F / 6-K filer: its quarter from the 6-K (XBRL or the exhibits' tables).
 // The foreign result replaces the US one only when it has a period; else the US one stays, with the reason in `foreign`.
@@ -156,7 +158,9 @@ export function staleReads(stocks, reads = savedReads()) {
 export function inputsAt(cik, cf, sub, asOf, avgYield, reads = savedReads()) {
   if (!cf) return { cik, error: 'no XBRL facts', sic: sub?.sic ?? null };
   const past = factsAsOf(cf, asOf), minEnd = new Date(Date.parse(asOf) - 200 * 864e5).toISOString().slice(0, 10);
-  const read = countZero(reads?.[cik]), revenueRead = read?.revenue?.filed <= asOf ? read.revenue : null;
+  // review 2026-12-07 (POST-HOC): a 6-K's revenue read never makes a US-path quarter here either (inputsFor's guard): it
+  // gave the history a "6-K" quarter the live path never builds, in the read's own currency
+  const read = countZero(reads?.[cik]), revenueRead = read?.revenue?.filed <= asOf && /^10-[QK]/.test(read.revenue.form ?? '10-Q') ? read.revenue : null;
   const probe = secInputs(past, { yieldPct: 0, minEnd, revenueRead });
   const y = probe.period ? avgYield(probe.period.start, probe.period.end) : null;
   const r = withReads(probe.period ? secInputs(past, { yieldPct: y, minEnd, sic: sub?.sic, zeroCoupon: zeroCouponOf(cik), revenueRead }) : probe, read);
@@ -171,8 +175,10 @@ export function inputsAt(cik, cf, sub, asOf, avgYield, reads = savedReads()) {
 // segments included; else null. A pre-revenue company (Lithium Americas, Structure Therapeutics) is then screened on
 // revenue 0 (secInputs noRevenue). ponytail: any name with Revenue, Sales or Turnover counts as revenue (only names that
 // are plainly costs are not): a broad match can only leave a company unjudged, never fail one wrongly.
-export function revenueFree(cik, sub, get, minEnd) {
-  const rec = sub?.filings?.recent ?? {}, i = (rec.form ?? []).findIndex((f) => /^10-[QK]$/.test(f));
+// review 2026-12-07 (POST-HOC): `forms` names the report scanned, so the annual path of foreign-shariah.js asks the same of
+// a 20-F / 40-F (its own test saw less: no custom tag, no segment); a report under IFRS has its net result in ifrs-full
+export function revenueFree(cik, sub, get, minEnd, forms = /^10-[QK]$/) {
+  const rec = sub?.filings?.recent ?? {}, i = (rec.form ?? []).findIndex((f) => forms.test(f));
   if (i < 0 || !(rec.reportDate?.[i] >= minEnd) || !rec.accessionNumber?.[i]) return null;
   const end = rec.reportDate[i], dir = `https://www.sec.gov/Archives/edgar/data/${+cik}/${rec.accessionNumber[i].replace(/-/g, '')}`;
   const names = get(`${dir}/index.json`)?.directory?.item?.map((x) => x.name) ?? [];
@@ -189,7 +195,7 @@ export function revenueFree(cik, sub, get, minEnd) {
     if (!ctx[c] || end === '/>') continue;
     const v = /^\s*-?[\d.]+\s*$/.test(raw) ? Number(raw) : NaN;
     if (revenueLike(name) && v !== 0) return null;
-    if (nsp === 'us-gaap' && /^(NetIncomeLoss|ProfitLoss)$/.test(name) && ctx[c] === 'total' && Number.isFinite(v)) loss = true;
+    if ((nsp === 'us-gaap' || nsp === 'ifrs-full') && /^(NetIncomeLoss|ProfitLoss)$/.test(name) && ctx[c] === 'total' && Number.isFinite(v)) loss = true;
   }
   return loss ? end : null;
 }
