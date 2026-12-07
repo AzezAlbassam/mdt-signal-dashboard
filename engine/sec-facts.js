@@ -272,7 +272,8 @@ export function withReads(r, read) {
   if (!read || !r?.period || read.end !== r.period.end) return r;
   const out = { ...r };
   // a minimum read by hand (interest income net of interest expense): a floor beside the reading, which can only prove a fail
-  if (read.illicit?.floor > 0 && !(out.illicitFloor >= read.illicit.floor)) Object.assign(out, { illicitFloor: read.illicit.floor, illicitFloorTag: null, illicitFloorRead: read.illicit.where });
+  // review 2026-12-07 (POST-HOC): a read minimum that replaces a cash minimum takes its mark off too (it was shown as our cash reading)
+  if (read.illicit?.floor > 0 && !(out.illicitFloor >= read.illicit.floor)) { Object.assign(out, { illicitFloor: read.illicit.floor, illicitFloorTag: null, illicitFloorRead: read.illicit.where }); delete out.illicitFloorCash; }
   // no revenue and the filing says interest was earned in the quarter, with no amount printed: a floor of one unit, which
   // with revenue 0 is enough for R3 (the page says no amount is printed)
   if (read.illicit?.positive && out.revenue === 0 && !(out.illicitFloor > 0)) Object.assign(out, { illicitFloor: 1, illicitPositive: true, illicitFloorTag: null, illicitFloorRead: read.illicit.positive });
@@ -281,12 +282,22 @@ export function withReads(r, read) {
   // only when it is within 5% of revenue, as the cautious figure (no revenue: only a maximum of 0)
   else if (read.illicit?.ceil >= 0 && out.revenue >= 0 && read.illicit.ceil <= 0.05 * out.revenue + 1e-9)
     Object.assign(out, { illicit: read.illicit.ceil, illicitCeil: true, illicitTag: null, illicitRead: read.illicit.whereCeil ?? read.illicit.where, illicitEstimated: false, estimate: null, illicitHigh: null, illicitOpen: false, illicitPublished: null });
+  // review 2026-12-07 (POST-HOC): an exact read or an accepted maximum is the filing's figure and beats the cash minimum, our own estimate
+  // (it stayed and failed R3 against the read). A tagged or hand-read floor above the read stays: the cautious fail.
+  if ((read.illicit?.v != null || out.illicitCeil) && out.illicitFloorCash) { out.illicitFloor = null; delete out.illicitFloorCash; }
   // the share count (every ordinary class, on the US-listed security's basis), dated within 120 days after the quarter,
   // only where SEC's data gives none the engine can use (POST-HOC 2026-12-07)
   if (read.shares?.v > 0 && !(out.sharesMV > 0) && read.shares.date >= r.period.end && days(r.period.end, read.shares.date) <= 120)
     Object.assign(out, { shares: read.shares.v, sharesMV: read.shares.v, sharesSource: 'read', sharesRead: read.shares.where });
   if (Number.isFinite(read.bookEquity?.v) && !Number.isFinite(out.bookEquity)) Object.assign(out, { bookEquity: read.bookEquity.v, bookEquityRead: read.bookEquity.where });
-  if (read.debt) { Object.assign(out, { debt: read.debt.v, debtHigh: read.debt.zero > 0 ? read.debt.v + read.debt.zero : null, debtRead: read.debt.where }); delete out.debtPartial; } // zero: 0.00% convertibles, high reading only (A4)
+  // review 2026-12-07 (POST-HOC): a read that is only the most the debt can be (debt.ceil) was stored as the exact debt and could fail R2 by itself
+  // (instruments counted whole, their loan part not printed apart). It can prove a pass only: debtUpperBound, with its
+  // source in debtUpperBoundRead (debtRead is the source of an exact `debt`); beside a debt figure from the statements
+  // it is the high reading, and that figure alone can fail
+  if (read.debt?.ceil != null) {
+    Object.assign(out, { debtUpperBound: read.debt.ceil, debtUpperBoundRead: read.debt.where, debtHigh: out.debt != null && read.debt.ceil > out.debt ? read.debt.ceil : null });
+    delete out.debtPartial;
+  } else if (read.debt) { Object.assign(out, { debt: read.debt.v, debtHigh: read.debt.zero > 0 ? read.debt.v + read.debt.zero : null, debtRead: read.debt.where }); delete out.debtPartial; } // zero: 0.00% convertibles, high reading only (A4)
   return out;
 }
 
@@ -462,11 +473,13 @@ function inputsOver(cf, { yieldPct, minEnd = '', sic = null, zeroCoupon = null, 
   // cash equivalents alone at a TENTH of the corporate yield is already above 5% of a positive revenue: a minimum that
   // proves the R3 fail (Al Rajhi's R3 estimates undisclosed interest on the cautious side; the tenth is our margin). Only
   // for 25 million dollars or more: a smaller balance may sit in an operating account that pays nothing
+  // review 2026-12-07 (POST-HOC): both balances are needed (cash that arrived on the last day earned nothing), the opening one at the day before the quarter starts
+  // (it was looked for at the end of the previous TAGGED revenue quarter: another date when a quarter is missing or the revenue was read by hand)
   const CASH_FLOOR_MIN = 25e6;
   let cashFloor = null;
   if (int == null && estimate && rev.val > 0) {
-    const cs = [instantAt(g, CASH, rev.end), prevEnd ? instantAt(g, CASH, prevEnd) : null].filter((x) => x != null);
-    const balance = cs.length ? Math.min(...cs) : 0, y = +(yieldPct / 10).toPrecision(12), v = balance * y / 100 * qDays / 365;
+    const cs = [instantAt(g, CASH, rev.end), instantAt(g, CASH, new Date(Date.parse(rev.start) - 864e5).toISOString().slice(0, 10))];
+    const balance = cs.every((x) => x != null) ? Math.min(...cs) : 0, y = +(yieldPct / 10).toPrecision(12), v = balance * y / 100 * qDays / 365;
     if (balance >= CASH_FLOOR_MIN && v > 0.05 * rev.val) cashFloor = { v, balance, yieldPct: y };
   }
   const d0 = debtAt(g, rev.end, { zero: zeroCoupon && zeroCoupon.period <= rev.end ? zeroCoupon.zero : 0 });

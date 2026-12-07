@@ -17,16 +17,31 @@ test('no price: a liabilities bound within 30% of the book equity alone proves t
   assert.ok(Math.abs(v.numbers.debtRatio - 0.2) < 1e-9);
 });
 
+// review 2026-12-07 (POST-HOC): these two could not fail (the range reports an R2 fail at its low end as «ما ينحكم» too,
+// and an unknown price is unjudged whatever the bound branch does): they now look at the no-price end itself and at what
+// the bound was used for
 test('no price: a bound above 30% of the book equity, or no positive book equity, proves nothing', () => {
-  assert.equal(screenStockRange({ ...r, debtUpperBound: 40 }, 0, null, table).state, 'ما ينحكم'); // the price decides
-  assert.equal(screenStockRange({ ...r, bookEquity: -5 }, 0, null, table).state, 'ما ينحكم');
-  assert.equal(screenStockRange({ ...r, bookEquity: 0 }, 0, null, table).state, 'ما ينحكم');
-  assert.equal(screenStockRange({ ...r, bookEquity: null }, 0, null, table).state, 'ما ينحكم');
+  for (const x of [{ debtUpperBound: 40 }, { bookEquity: -5 }, { bookEquity: 0 }, { bookEquity: null }]) {
+    const v = screenStock({ ...r, ...x }, 0, table); // the no-price end of the range
+    assert.equal(v.state, 'ما ينحكم', JSON.stringify(x));
+    assert.deepEqual(v.failed, [], JSON.stringify(x)); // a bound never fails
+    assert.equal(v.debtUpper, false, JSON.stringify(x));
+    assert.ok(v.missing.includes('debt'), JSON.stringify(x));
+    const range = screenStockRange({ ...r, ...x }, 0, null, table);
+    assert.equal(range.state, 'ما ينحكم', JSON.stringify(x));
+    assert.equal(range.bound, undefined, JSON.stringify(x));
+  }
 });
 
 test('an unknown market value is still unknown, and a known one works as before', () => {
-  assert.equal(screenStock(r, null, table).state, 'ما ينحكم');
-  assert.equal(screenStock(r, undefined, table).state, 'ما ينحكم');
-  assert.equal(screenStock({ ...r, debtUpperBound: 40 }, 200, table).state, 'مختلط جائز'); // 40 / 200 = 20%
-  assert.equal(screenStock({ ...r, debtUpperBound: 40 }, 110, table).state, 'ما ينحكم');   // 40 / 110 = 36%: a bound never fails
+  for (const mv of [null, undefined]) {
+    const v = screenStock(r, mv, table);
+    assert.equal(v.state, 'ما ينحكم');
+    assert.equal(v.debtUpper, false); // not read as "no price": the bound (20% of the book equity) is not used
+    assert.ok(v.missing.includes('debt') && v.missing.includes('marketValue'), v.missing.join());
+  }
+  const pass = screenStock({ ...r, debtUpperBound: 40 }, 200, table); // 40 / 200 = 20%
+  assert.deepEqual([pass.state, pass.debtUpper, pass.numbers.debtRatio], ['مختلط جائز', true, 0.2]);
+  const open = screenStock({ ...r, debtUpperBound: 40 }, 110, table); // 40 / 110 = 36%: a bound never fails
+  assert.deepEqual([open.state, open.failed, open.debtUpper], ['ما ينحكم', [], false]);
 });
