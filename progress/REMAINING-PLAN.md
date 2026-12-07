@@ -52,6 +52,13 @@ compute, do not copy a number from here.
     The full update chain is `progress/AZIZVALUE-SITE.md`, "First data, and every update".
 12. The owner's decisions (section 8) are his. Nothing in that section is applied until he says yes to that item.
 13. The stocks database returns a document's keys sorted: compare documents by content with keys sorted, never as text.
+14. **Usage limits (the owner, 2026-12-07): «في اي وقت تخلص حدود الاستخدام تجدولها كلها تبدا بعد جدوله البحث والتطوير».**
+    When the session's Claude usage limit stops the work, nothing is restarted before Sunday: the weekly R&D run
+    (Sunday 04:05 Riyadh) goes first, then section 12 below if it is still open, then this plan from its first
+    unticked step, and every one-shot that fired while the limit held is re-armed or done then. A session cannot act
+    once the limit has hit, so this is wired in advance: the R&D task's own prompt ends with that resume
+    (`progress/RND-WEEKLY.md` step 9). Before stopping near a limit, tick what is done and write where the step stands.
+    TradingView's daily quota is not this limit: a TradingView job still continues the next day (rule 9).
 
 `<S>` is the session's scratchpad. In the session that wrote this plan it is
 `/tmp/claude-0/-home-user-mdt-signal-dashboard/54968d20-8dbc-546c-8282-8a92848f6362/scratchpad`. If that folder is gone
@@ -84,9 +91,11 @@ another session, the owner re-creates them there (Routines page): tell him, do n
 | Tweets | every two days, 06:39 | `progress/TWEETS-ROUTINE.md` |
 | Investor portfolios | daily 23:53 | `progress/INVESTOR-PORTFOLIOS.md` |
 | One-shot: TradingView steps | 2026-12-08 03:06 | section 3 of this plan replaces its text |
-| One-shot: A8 resume | 2026-12-08 16:47 | section 5, step D1 |
+| One-shot: A8 resume | 2026-12-08 16:47 | section 6, step D1 |
+| Weekly R&D | Sunday 04:05 | `progress/RND-WEEKLY.md` |
+| One-shot: options page | 2026-12-13 04:06, after the R&D run | section 12 |
 
-The one-shot of 03:06 names two scratchpad scripts for its lists; use `scripts/shariah/unjudged.mjs` instead (same
+The one-shot of 2026-12-08 03:06 names two scratchpad scripts for its lists; use `scripts/shariah/unjudged.mjs` instead (same
 result, and it is in the repository). Its third item (recent-bars refresh) is section 4, for US stocks only.
 
 ## 3. Stage A: the waiting quarter averages (first, after 00:00 UTC; about 30 TradingView calls)
@@ -317,3 +326,40 @@ Internet Archive. The backtest of rule L. One fund that is a unit investment tru
 
 A8 for the 160 Saudi stocks; the missing November bar of the Saudi series and their recent-bars refresh; any new
 work on the Saudi list, its verdicts or its prices. Resume only when the owner says so, and write the steps here first.
+
+## 12. Sunday 2026-12-13, right after the R&D run: the options page (the owner, 2026-12-07)
+
+His words: «الاحد الجاي نعدل صفحه الاوبشن ليش تصميمها مب نفس موقعنا!! ونشيل الرقم السري لانه مخرب كل شي». A one-shot
+task fires at 04:06 Riyadh; it waits until the R&D run's turn ends.
+
+Facts [checked 2026-12-07]:
+- The page is `options.html` with `options/engine.js` on the branch `main`, and its data (one JSON a ticker, sealed:
+  gzip, then AES-256-GCM under a PBKDF2 key from a passphrase) on the branch `options-data`. Both are kept by the
+  owner's separate options session. `.github/workflows/azizvalue.yml` (commit `9ffca0a`) copies them into the site at
+  deploy, and the site's nav links to `/options.html`. `main`'s `pages.yml` also serves the page on GitHub Pages.
+- Why it looks different: it was built in that session with its own design (system fonts, grey `#F2F2EF`), before it
+  joined the site; the site is Playpen Sans on paper `#ECE0C2` with the orange accent `#F2762E`
+  (`site/azizvalue.template.html` lines 3-38).
+- The passphrase exists because the data's licence is for one person (comment at `options.html` line 397), and
+  this repository is PUBLIC: unsealed, the data would be readable by anyone in the `options-data` branch and on both
+  hosts. So the passphrase box goes, but the seal stays.
+
+Steps:
+- [ ] F1. Before touching `main`: `git fetch origin main options-data`; if `main` has a commit from the last 24 hours,
+      the options session is working on it: stop and tell the owner instead of editing over it.
+- [ ] F2. **No second password.** The site already lets only the owner's Google account read Firestore `site/*`. The
+      deploy writes the options passphrase into one owner-only document (`site/optkey`), from a GitHub secret
+      `OPTIONS_PASS`; on `azizvalue.web.app` the page uses the site's own Firebase sign-in (same origin, so he is
+      already signed in), reads that document and opens the data without asking. The box stays only as the fallback
+      where Firestore cannot be reached (the GitHub Pages copy). The passphrase never passes through a Claude session:
+      the owner adds the secret himself (repository Settings → Secrets → Actions → `OPTIONS_PASS`). If the secret is
+      missing, the deploy writes nothing and the page keeps its box; say so to him. Tests first: the rules template
+      still lets nobody else read `site/*`, and the workflow step never prints the secret.
+- [ ] F3. **The site's look.** The page takes the site's tokens, font and header (brand, tabs with "Options"
+      current), light and dark, phone first. Its tables and figures keep their meaning; a chart on it is rebuilt with
+      the five-c-charts skill only after the owner approves (CLAUDE.md). Screenshots of both versions at 1280px and
+      390px go to the owner before the deploy (it changes the look of a page he uses: Class B of
+      `progress/RND-WEEKLY.md` rule 5).
+- [ ] F4. Checks: `options`' own browser check on `main`, this site's `npm test` and `azizvalue-check.cjs`, then the
+      deploy and its three checks, then `https://azizvalue.web.app/options.html` opened signed in: data shown, no box.
+- Done when the owner opens Options from the site with no password and it looks like the rest of the site.

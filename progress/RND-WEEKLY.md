@@ -87,6 +87,11 @@ ranked for the next weeks.
    Sunday whose day of the month is 1 to 7). That run does steps 1 to 3, then the section "The monthly report" below
    in place of steps 4 and 5, then steps 6 and 7.
 
+9. **Then resume what a usage limit stopped** (the owner, 2026-12-07: «في اي وقت تخلص حدود الاستخدام تجدولها كلها تبدا
+   بعد جدوله البحث والتطوير»): after the reply, any task scheduled for this Sunday after the R&D run (it waits for this
+   turn to end), then `progress/REMAINING-PLAN.md` from its first unticked step, and every one-shot task whose run the
+   limit cut is done or re-armed (`list_triggers`: a one-shot that fired while the limit held). Rule 14 of that file.
+
 ## Rotation (first cycle)
 
 | Sunday | Area | What "in depth" means |
