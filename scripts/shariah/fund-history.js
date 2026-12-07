@@ -10,7 +10,7 @@
 import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { getter, companies, yieldAverager, inputsAt } from './sec-lib.js';
-import { buildMaps, mapHolding, holdingKind, screenHolding, fundSummary, holdingWeight, onShares, billQuarter, saudiHolding, pastQuarter } from '../../engine/funds.js';
+import { buildMaps, mapHolding, holdingKind, screenHolding, fundSummary, holdingWeight, onShares, billQuarter, saudiHolding, pastQuarter, pastOnShares } from '../../engine/funds.js';
 
 const file = process.argv[2], needFile = process.argv[3];
 if (!file) throw new Error('usage: fund-history.js <nport-history.jsonl> [<need.json>]');
@@ -84,7 +84,7 @@ function screen(r) {
     const { cik } = mapHolding(h, maps), c = cik ? at.get(`${cik}@${r.filed}`) : null, raw = nsPrice(h);
     const price = raw && c?.splitRatio ? Math.min(...onShares(raw, null, c.splitRatio)) : raw;
     const t = cik ? tickerOf.get(cik) ?? null : null, q0 = c?.period && raw ? pastQuarter(barsOf(t), c.period.start, c.period.end, r.as_of, raw) : null;
-    const q = q0 && c.splitRatio ? { ...q0, alt: q0.avg / c.splitRatio } : q0; // the filing's count may sit on either side of its split
+    const q = pastOnShares(q0, c?.splitRatio);
     const s = screenHolding(c, price, sic, q, c?.period ? rangeOf(cik, c) : null);
     if (!q && t && s.missing?.includes('priceBand')) needQ.set(`${t}@${c.period.end}`, { t, start: c.period.start, end: c.period.end, asOf: r.as_of });
     const is = s.numbers?.illicitShare ?? null;

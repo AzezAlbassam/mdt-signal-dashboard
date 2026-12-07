@@ -376,9 +376,9 @@ test('N4 pastQuarter: the quarter average from saved bars, on the report price b
   const bars = { date, close };
   // the same basis: the bar on the report date (a Saturday: the Friday bar) matches the report price
   const q = pastQuarter(bars, '2026-01-01', '2026-03-31', '2026-05-30', 20.1);
-  assert.equal(q.avg, 10); assert.ok(q.n >= 60);
+  assert.equal(q.avg, 10); assert.ok(q.n >= 60); assert.equal(q.k, 1);
   // a 4-for-1 split after the report: the bars sit at 1/4 of the report price, the average goes back up with them
-  assert.equal(pastQuarter(bars, '2026-01-01', '2026-03-31', '2026-05-29', 80.4).avg, 40);
+  assert.deepEqual([pastQuarter(bars, '2026-01-01', '2026-03-31', '2026-05-29', 80.4).avg, pastQuarter(bars, '2026-01-01', '2026-03-31', '2026-05-29', 80.4).k], [40, 4]);
   // a reverse split: the bars sit at 10 times the report price
   assert.equal(pastQuarter(bars, '2026-01-01', '2026-03-31', '2026-05-29', 2.01).avg, 1);
   // a ratio that is no split (another listing, a wrong price): no average
@@ -387,4 +387,13 @@ test('N4 pastQuarter: the quarter average from saved bars, on the report price b
   assert.equal(pastQuarter(bars, '2025-10-01', '2025-12-31', '2026-05-29', 20), null);
   assert.equal(pastQuarter(bars, '2026-01-01', '2026-03-31', '2026-08-31', 20), null);
   assert.equal(pastQuarter(bars, '2026-01-01', '2026-03-31', '2026-05-29', null), null);
+});
+test('N4 pastOnShares: the past average on the filing\'s share basis: one figure when the bars and the report price settle the split, both when they do not (Broadcom 5.6% of SPUS was left open on its 2024 split)', async () => {
+  const { pastOnShares } = await import('../engine/funds.js');
+  const q = { avg: 40, n: 60, k: 4 }; // the report price is 4x the bar: the bars are after a 4:1 split the report is before
+  assert.deepEqual(pastOnShares(q, null), q);                                  // no split in the filing: the report's basis
+  assert.deepEqual(pastOnShares({ avg: 10, n: 60, k: 1 }, 10), { avg: 10, n: 60, k: 1 }); // the filing's split is in the bars and the report
+  assert.deepEqual(pastOnShares(q, 4), { avg: 10, n: 60, k: 4 });              // the report before the filing's split: the bars' post-split basis
+  assert.deepEqual(pastOnShares({ avg: 30, n: 60, k: 3 }, 10), { avg: 30, n: 60, k: 3, alt: 3 }); // another split: both
+  assert.equal(pastOnShares(null, 4), null);
 });

@@ -136,7 +136,16 @@ export function pastQuarter(bars, start, end, asOf, price) {
   const q = price / close[i], k = [...SPLITS, ...SPLITS.map((x) => 1 / x)].find((x) => Math.abs(q / x - 1) < 0.03)
   if (!k) return null
   const c = close.filter((x, j) => date[j] >= start && date[j] <= end && x > 0)
-  return c.length ? { avg: k * c.reduce((a, x) => a + x, 0) / c.length, n: c.length } : null
+  return c.length ? { avg: k * c.reduce((a, x) => a + x, 0) / c.length, n: c.length, k } : null
+}
+// ... and on the share basis of a filing that reports a split (splitRatio): the bars (adjusted to their last date, after
+// that split) are on its post-split basis when the report price sits at the bar (k 1) or at the split ratio from it (the
+// report before the split); any other ratio is another split, and both bases stay open (alt)
+export function pastOnShares(q, splitRatio) {
+  if (!q || !(splitRatio > 0)) return q
+  const near = (a, b) => Math.abs(a / b - 1) < 0.03
+  if (near(q.k, 1) || near(q.k, splitRatio)) return { ...q, avg: q.avg / q.k }
+  return { ...q, alt: q.avg / splitRatio }
 }
 // the price on the share count's basis; both candidates when the basis is unknown
 export const onShares = (price, basis, k) => (basis === 'pre' ? [price / k] : basis === 'post' || !(k > 0) ? [price] : [Math.min(price, price / k), Math.max(price, price / k)])
