@@ -133,7 +133,9 @@ export function screenStock(r, marketValue, sicTable) {
   if (!r?.period) return r && activityFromSic(r.sic, sicTable, r.cik) === 'fail'
     ? { state: 'غير جائز', failed: ['R1'], missing: [], numbers: {}, debtUpper: false, activity: 'fail', marketValue } : null
   let debt = r.debt, debtUpper = false, debtRange = null, open = false
-  if (debt == null && r.debtUpperBound > 0 && marketValue > 0) {
+  // (a market value of zero is the "no price at all" end of screenStockRange: the denominator is then the book equity,
+  // and a bound within 30% of it proves the pass at any price; no positive book equity gives no ratio. POST-HOC 2026-12-07)
+  if (debt == null && r.debtUpperBound > 0 && known(marketValue) && marketValue >= 0) {
     const dr = debtRatio(r.debtUpperBound, marketValue, r.bookEquity ?? 0)
     if (dr != null && dr <= DEBT_MAX + EPS) { debt = r.debtUpperBound; debtUpper = true }
   }

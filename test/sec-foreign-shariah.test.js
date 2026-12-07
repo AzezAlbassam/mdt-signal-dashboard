@@ -223,3 +223,12 @@ test('a balance sheet in "€m" columns (Nomad Foods\' layout) and an 8-A12B old
   k.sub.filings.recent.filingDate[2] = '2010-10-01';
   assert.equal(foreignInputs('0000000001', k.sub, null, { get: k.get, fx: usdOnly, avgYield: () => 5, today: '2026-12-01' }).fx.ads, null);
 });
+
+// POST-HOC 2026-12-07: a balance sheet that calls its cash 'Cash at bank' had no cash line, so no interest estimate and
+// no verdict (a Danish drug maker's quarterly report)
+test('balance sheet: "Cash at bank" is the cash line', () => {
+  assert.equal(bsKind('Cash at bank', '', 'assets'), 'cash');
+  assert.equal(bsKind('Cash at banks and on hand', '', 'assets'), 'cash');
+  assert.equal(bsKind('Cash and cash equivalents', '', 'assets'), 'cash');
+  assert.notEqual(bsKind('Bank overdrafts', '', 'assets'), 'cash');
+});

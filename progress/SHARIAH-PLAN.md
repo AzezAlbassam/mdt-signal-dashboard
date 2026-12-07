@@ -1092,6 +1092,18 @@ tests before its code:
   when it is of that year end and spans 350 to 380 days (test/sec-foreign-annual-1207.test.js).
 - A line that names a sale of the company's own shares is not revenue (`revenueLike` in engine/sec-facts.js, shared by
   the loader's no-revenue rule and the annual path).
+- A balance sheet that names its cash "Cash at bank" (or "Cash at banks and on hand") has a cash line
+  (scripts/sec/foreign-shariah.js `bsKind`); without it there was no interest estimate and no verdict.
+- No price at all and an incomplete debt figure: the liabilities bound over a positive book equity proves the debt test
+  when it is within 30%, because the denominator is never below the book equity (engine/shariah.js `screenStock`,
+  test/shariah-bound-noprice-1207.test.js). Before, the bound was used only beside a positive market value.
+- Floors by reading, where two readers quote a line the filing calls "primarily" interest: half of that line is the
+  floor (the reading above; ours, reversible). Revenue of a segment whose business is making interest-bearing loans counts
+  as prohibited revenue beside the interest floor. These reads are marked "our reading of the two readers' quotes".
+- Left unjudged on purpose: a company that prints no interest line anywhere, whose estimate is above 5% of revenue and
+  whose cash minimum is not. The owner's rule (A8, M3) makes the estimate an upper bound only, so nothing proves either
+  side; two or three rounds of two readers found no figure. The page says «ما ينحكم» with that reason. No general rule
+  was added for them; they are listed for the owner.
 
 ### N4. Each fund's verdict over its past reports (owner, 2026-12-06; built 2026-12-07)
 The owner asked for a box per fund that shows its verdict report by report (about eight), with dates and the purification

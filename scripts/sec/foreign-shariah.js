@@ -143,7 +143,7 @@ export function bsKind(label, heading = '', side = 'liab') {
   if (/^total (stockholders'?|shareholders'?)? ?equity$|^total equity$/i.test(l)) return 'eq';
   if (/^total\b/i.test(l)) return null; // other subtotals (sums of rows read one by one)
   if (side === 'assets') {
-    if (/^cash and (cash )?equivalents$|^cash$|^cash and bank balances$|^cash and (short[- ]term )?deposits$/i.test(l)) return 'cash';
+    if (/^cash and (cash )?equivalents$|^cash$|^cash and bank balances$|^cash and (short[- ]term )?deposits$|^cash at banks?( and (in|on) hand)?$/i.test(l)) return 'cash'; // ('Cash at bank': a Danish drug maker's balance sheet, POST-HOC 2026-12-07)
     if (/deposits|short[- ]term investments?|marketable securities|financial instruments|debt (securities|investments|instruments)|\bbonds\b|treasury|financial assets|investments? (in|at) (debt|amortized)|available[- ]for[- ]sale|held[- ]to[- ]maturity|^(long[- ]term|other|current|non-?current) investments$|^investments$|money market|fixed income/i.test(l)
       && !/equity[- ]method|associate|joint venture|equity (investments?|securities|instruments)|hedging|derivative|refundable|guarantee/i.test(l)) return 'invest';
     if (/receivable|inventor|prepa|contract (assets|fulfil+ment)|\btax|derivative|hedging|held for sale|^other (current |non-?current )?assets$|deferred (charges|costs)|advances?\b|refundable|guarantee deposits|equity[- ]method|associate|joint venture|equity (investments?|securities|instruments)|right[- ]of[- ]use|property|plant|equipment|goodwill|intangible|biological|investment propert/i.test(l)) return 'plain';
