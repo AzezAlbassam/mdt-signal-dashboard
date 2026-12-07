@@ -991,6 +991,30 @@ each company's own filing for the share of revenue from the activity, and the ru
 - Each ruling is a line in data/shariah/sic-activity.json `companies` with its reason, ending "(N1, POST-HOC 2026-12-07, our
   reading, not a fatwa)". The stocks page and the site show that reason (engine/shariah.js `activityRuling`) beside the SEC
   industry. Companies only on the owner's private list are ruled in the private database, never in a public file.
+- Second round (POST-HOC 2026-12-07, later the same day; owner: «خلصهم كلهم بالدور … اللي ابيه انا هو الاصح»: decide each
+  open item by the evidence, none left waiting). The companies left on «يحتاج مراجعة» above are decided, and so is every
+  stock that only its SIC range left open:
+  - Evidence for an unpublished share: what the two Shariah index funds do (SPUS on S&P's screen, HLAL on FTSE's;
+    their N-PORT holdings of 2026-08-31, data/shariah/funds.json). Neither holds any grocer, convenience chain or
+    restaurant chain, nor either rating agency, although the debt and interest of these pass; they hold retailers without
+    these lines (Home Depot, TJX, Lowe's, Ross, Dollar Tree, Burlington). So Walmart, Costco, Dollar General, Starbucks,
+    Chipotle, Sprouts, Wendy's and Casey's fail, and Moody's (ratings 53.7% of Q3 2026 revenue) and S&P Global (34.6%) fail
+    as conventional financial services (fees for rating interest-bearing debt). This is an inference from holdings, not a
+    published share: the funds can leave a company out for another reason.
+  - Printed shares, two readers each (Q3 2026 reports): CVS (insurance premiums 31.9%), Comcast (Media, Studios and Theme
+    Parks 37.3% before eliminations), Charter (video 22.1%), AMC (admissions 55.7%), Beasley (audio 77.0%), Roku (platform
+    87.1%), Interactive Brokers (interest 77.9%), Futu (interest 47.3%) fail. Firefly fails as defense: it calls itself "a
+    space and defense technology company" and its revenue rose "driven by the inclusion of SciTec" (missile warning and
+    defense software); the defense share itself is not printed. Beneficient fails (its business is loans against
+    alternative assets). Bullish fails as a derivatives exchange with margin lending.
+  - Pass: Mama's Creations (its reports name chicken, beef and turkey and no pork line; one "sausage and peppers" product
+    whose meat is not stated) and the remaining crypto miners and treasuries (Bit Digital, Bitdeer, Cipher, CleanSpark, Core
+    Scientific, Hut 8, IREN, MARA, Strategy, Tron, TeraWulf, Twenty One); their interest and debt are still tested.
+  - The closest calls, for the owner to reverse with one line each: the rating agencies (the sources disagree; S&P Global's
+    ratings are a third of its revenue), Bullish (on total revenue, the base the owner chose for its interest test, its
+    interest is under 0.1% and its debt passes), Mama's Creations (a pork line is possible but not named), and the grocers
+    as a class (an inference from two funds' holdings).
+  - test/shariah.test.js "N1 … second round" pins every ruling and that no company and no listed stock is left on review.
 
 ### N2. Saudi stocks from Al Rajhi Capital's own list (applied 2026-12-06)
 - Source: Al Rajhi Capital's published list of Shariah-compliant Saudi companies, period Q3 2026, read 2026-12-06. Saved as
@@ -1036,6 +1060,38 @@ On 2026-12-06, 295 of 710 US stocks could not be judged (207 public). The fixes,
   otherwise. The "primarily → half" reading is ours, not a published body's: the owner can reverse it.
 - Foreign filers with no revenue line at all in their 6-K (pre-revenue miners and developers): the quarter whose balance
   sheet the 6-K prints, on revenue 0, only from two readers' hand read of 0 (scripts/sec/foreign-shariah.js).
+
+Added on 2026-12-07 after the owner's «اهم شي نحصل حل للاسهم … اللي ماحصلت بياناتهم» and «خلصهم كلهم»; each POST-HOC, its
+tests before its code:
+- A filing newer than SEC's companyfacts: the loader reads the latest 10-Q/10-K's own XBRL instance when companyfacts
+  trails it (scripts/shariah/sec-lib.js `withMissingFiling`); only 10-Q/10-K facts count as fresh data.
+- 6-K statements whose unit is printed only as an image: the unit at which two readers' hand-read revenue equals the
+  document's own figure (1, a thousand, a million or a billion) applies to that document and its balance sheet. A read of
+  another period settles nothing (test/sec-foreign-unitread-1207.test.js).
+- A 6-K with revenue lines and no total line: total revenue is the sum of the printed revenue lines, from two readers
+  (the owner's decision of 2026-12-07; he also decided that Bullish is measured on its total revenue).
+- A quarter the company itself tags below zero is a revenue reversal and is judged as no revenue: any exact interest
+  income fails R3. A negative quarter derived from the annual figure stays bad data.
+- No interest printed anywhere: when the smaller of the quarter's two cash balances (25 million or more) at a tenth of
+  the corporate yield is above 5% of revenue, R3 fails (`illicitFloorCash`). Al Rajhi's R3 estimates undisclosed interest
+  on the cautious side; the 25 million and the tenth are our margins.
+- 0.00% convertible notes count as interest-bearing debt (research M17; Al Rajhi Capital did not answer). This replaces
+  «ننتظر رد الراجحي» of M17; one line reverses it.
+- A maximum with a caveat (Caterpillar): both readers' ceiling for interest and finance revenue leaves operating lease
+  revenue out; the read's note says so and gives the cross-check. 4.44% of revenue, so it passes R3 on a ceiling.
+- A ticker SEC's company list omits (Roku on 2026-12-07) is added by CIK from its submissions; SEC's own row wins when
+  it returns (`MISSING` in scripts/shariah/sec-lib.js).
+- Annual statements for foreign filers: when no interim is found, a foreign filer is judged on the fiscal year of its
+  latest 20-F / 40-F from the filing's own XBRL (scripts/sec/foreign-shariah.js `annualInputs`): only while the year end
+  is within 400 days, and never when any 6-K prints a later interim date we could not read. Revenue and interest are the
+  year's; debt and equity the year-end balance sheet's; the market value uses the average price of the year's last three
+  months (`period.start`; `period.yearStart` keeps the year's first day; `period.annual` true). IFRS tags are read through
+  a fixed list of equivalents (`IFRS_AS`); a tag not on it is not used, so the interest falls back to the estimate.
+  Interest is the largest of the interest-alone lines (income statement or interest received in the cash flow). No
+  revenue-like line in the year and no hand read means revenue 0. A two-reader read of the year's revenue is accepted
+  when it is of that year end and spans 350 to 380 days (test/sec-foreign-annual-1207.test.js).
+- A line that names a sale of the company's own shares is not revenue (`revenueLike` in engine/sec-facts.js, shared by
+  the loader's no-revenue rule and the annual path).
 
 ### N4. Each fund's verdict over its past reports (owner, 2026-12-06; built 2026-12-07)
 The owner asked for a box per fund that shows its verdict report by report (about eight), with dates and the purification
