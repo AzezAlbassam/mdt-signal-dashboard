@@ -1104,6 +1104,18 @@ tests before its code:
   whose cash minimum is not. The owner's rule (A8, M3) makes the estimate an upper bound only, so nothing proves either
   side; two or three rounds of two readers found no figure. The page says «ما ينحكم» with that reason. No general rule
   was added for them; they are listed for the owner.
+- Debt reads (later the same day): two readers read the period-end borrowings of twelve stocks whose debt the tags did not
+  give (data/shariah/filing-reads.json). Six have none. One half-year release gives no breakdown of its two
+  "financial liabilities" lines; they are counted in full as the most its borrowings can be (our reading, marked so in the
+  read). Not counted, and named in the readers' notes: bank acceptance notes that a company's liquidity sentence groups
+  with debt (MVST), and a revenue-interest liability a company books as long-term debt with imputed interest (IBRX,
+  426 million): both matter only if the price puts the stock near the 30% line, and IBRX is still open on its interest.
+- State after this round (2026-12-07): public US stocks 248 pass, 222 not compliant, 49 not judged, of which 23 wait only
+  for a quarter-average price (TradingView), 21 have no printed interest, 4 have two interest readings and 1 has
+  withdrawn statements.
+- Known gap, not fixed: a 10-K that tags its revenue under another element than the year's 10-Qs gives no fourth
+  quarter (the year minus nine months needs one element), so the stock stays on its third quarter with the newer filing
+  flagged. Seen once (a private-list stock; its verdict is the same on either quarter).
 
 ### N4. Each fund's verdict over its past reports (owner, 2026-12-06; built 2026-12-07)
 The owner asked for a box per fund that shows its verdict report by report (about eight), with dates and the purification
