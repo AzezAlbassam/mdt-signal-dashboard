@@ -157,10 +157,12 @@ for (const f of list) {
   });
   // look-through share of illicit revenue (plan E3): a share above 100% means the revenue tag leaves interest out (lenders
   // with fee-only revenue, review 2026-11-22), so it counts as 100%
-  const sum = fundSummary(rows.map((x) => ({ w: x.w, kind: x.k, state: x.s, purification: x.pur, illicitShare: x.is == null ? null : Math.min(1, x.is) })));
   // with their sign (a swap can be worth less than nothing); cash the report does not list stays outside
   const held = rows.filter((x) => x.k !== 'collateral').reduce((a, x) => a + x.w, 0);
-  if (held < 0.95 || held > 1.05) problems.push(`${f.sym}: holdings add up to ${(100 * held).toFixed(2)}% without collateral`);
+  // POST-HOC 2026-12-07: a report listing 90-95% of net assets (LYTE 93.6%: the rest is cash and receivables it does not
+  // list) is screened; fundVerdict counts the remainder as unjudged weight, never as compliant. Below 90% the run stops.
+  const sum = fundSummary(rows.map((x) => ({ w: x.w, kind: x.k, state: x.s, purification: x.pur, illicitShare: x.is == null ? null : Math.min(1, x.is) })));
+  if (held < 0.9 || held > 1.05) problems.push(`${f.sym}: holdings add up to ${(100 * held).toFixed(2)}% without collateral`);
   const old = ageDays(r.as_of) > MAX_AGE_DAYS;
   const kinds = {};
   for (const x of rows) kinds[x.k] = (kinds[x.k] ?? 0) + Math.abs(x.w);

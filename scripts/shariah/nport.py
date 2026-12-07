@@ -33,10 +33,18 @@ def get(u):
         time.sleep(2 + 3 * (quick - 1))
     raise Refused(f'SEC refused {u}')
 
+# Funds SEC's ticker file leaves out (new series not yet in company_tickers_mf.json), as [CIK, series], each found in the
+# trust's own N-PORT and its summary prospectus naming the ticker (2026-12-07): DRAM Roundhill Memory ETF (497K 2026-03-31,
+# "Cboe – DRAM"), NCLD Roundhill Neocloud ETF (497K 2026-08-05, "Nasdaq – NCLD"), LYTE Roundhill Photonics & Optics ETF
+# (ProShares 497K 2026-11-27, "Cboe BZX: LYTE"), URNM Sprott Uranium Miners ETF (Sprott Funds Trust, urnm-497k). The
+# ticker file wins once it lists them.
+EXTRA = {'DRAM': [1976517, 'S000102337'], 'NCLD': [1976517, 'S000107434'], 'LYTE': [1976517, 'S000107086'],
+         'URNM': [1728683, 'S000075060']}
+
 def main():
   d = json.load(open(sys.argv[1])); f = d['fields']; bysym = {r[f.index('symbol')]: r for r in d['data']}
   for sym in sys.argv[2:]:
-      r = bysym.get(sym)
+      r = bysym.get(sym) or EXTRA.get(sym)
       if not r: print(json.dumps({'fund': sym, 'err': 'not in SEC fund list'})); continue
       cik, sid = r[0], r[1]
       try:
