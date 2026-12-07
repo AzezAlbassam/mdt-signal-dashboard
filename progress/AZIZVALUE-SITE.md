@@ -1385,3 +1385,22 @@ azbpinfo, azpring) only through compute.cjs into the snapshot. The tab's data is
 its own Firestore document `site/signals` (about 0.5 MB) and read the first time the tab opens; the preview inlines it.
 The $SPX bar of 2001-09-11 (NYSE closed) is dropped (`CLOSED`). Tests: test/site-indicators.test.js and the tab's checks
 in test/pages/azizvalue-check.cjs (Arabic and English, rings, lines, every signal listed, no sideways scroll at 390 px).
+
+### On the Market page, with a hover and level lines (2026-12-07, the owner's note)
+
+The owner: the Market page is the glance at the market, Pring is already there, so the indicators go there; the mouse
+must give the exact date and move smoothly; the wide shaded zones said nothing, a thin exact line does. Done:
+- No tab of their own. `#sigView` is now a block inside `#idxView`, after the Pring panel (Pring's daily line since 2017
+  stays there; the indicators' Pring section is its signal record, and its note now points up the page). `drawIdx()`
+  calls `sigTab.show()`, so `site/signals` is read the first time the Market page opens. An old `#indicators` link opens
+  the Market page scrolled to the indicators; the banner's links stay on `#indexes` and scroll within it.
+- The indicators' chart engine has a hover: a vertical line at the saved day nearest the pointer (weekly closes for
+  $SPX, $BKX, the curve and XLK; daily for BBW and Pring's known values), that day's exact date and each panel's value
+  on it, a dot on each panel's line. Found by halving the sorted days, drawn once per animation frame; a horizontal
+  finger drag moves it on a phone (`touch-action: pan-y`), a vertical one still scrolls. E4's ROC panel reads the week's
+  lowest and highest day.
+- Each rule's level is one thin orange line (1.4 px) with the rule's own record beside it, from the summary the table
+  already shows: E1 0, E2 120 (135 a thin dashed mark), E3 7, E4 −4% (+4% dashed), E5 2.40 (or a 250-day low), Pring
+  −30. The shaded bands under them are gone. A display change only: no rule, window or count changed.
+- Context grey `--ctx` one step darker (#A8A291 to #948E7C), still lighter than the benchmark grey: the growth charts'
+  "40% under its real peak" line and every other grey line were too faint on the card.

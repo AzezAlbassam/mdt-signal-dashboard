@@ -352,7 +352,7 @@ const mk = (i) => {
         check(`${tag}: the Pring panel switches to its whole history and names each day's source on hover`, (await page.getAttribute('#prSeg button[data-v="all"]', 'aria-pressed')) === 'true' && /2026/.test(await page.textContent('#prBox svg')) && /, 2025: .*\((digitized from the ten-year chart|digitized from the one-year chart)\)/.test(await page.textContent('#prBox .vtip')), await page.textContent('#prBox .vtip'))
         await page.mouse.move(0, 0); await page.click('#prSeg button[data-v="y1"]'); await page.waitForTimeout(100) }
       check(`${tag}: no sideways scroll on the indexes page`, await noScroll())
-      check(`${tag}: nothing unformatted on the Market page`, (await seen('idxView')).leak === null && (await seen('idxView')).claims.length === 8, await seen('idxView')) // 9 with the index zones (plan B1) and the share of the gain (B3); 8 since the rotation graph went (POST-HOC 2026-12-06)
+      check(`${tag}: nothing unformatted on the Market page`, (await seen('idxView')).leak === null && (await seen('idxView')).claims.length === 8 + (await page.evaluate(() => [...document.querySelectorAll('#sigView .claim')].filter((e) => e.offsetParent).length)), await seen('idxView')) // the indicators' own claims apart (on this page since 2026-12-07); 9 with the index zones (plan B1) and the share of the gain (B3); 8 since the rotation graph went (POST-HOC 2026-12-06)
       // the owner's edits beside each stock (POST-HOC 2026-12-06, his note C3.5): favourite, unfavourite, delete, put back, saved to site/edits
       await page.click('#tabAll'); await page.waitForTimeout(300); await page.click('#segMarket button[data-v="us"]'); await page.fill('#search', ''); await page.waitForTimeout(300)
       const favB = (s) => page.locator(`#rows button.act[data-act="fav"][data-sym="${s}"]`), lastW = () => page.evaluate(() => window.__writes.at(-1))
@@ -835,32 +835,42 @@ const mk = (i) => {
       await page.click('#vwSeg button[data-v="az"]'); await page.waitForTimeout(100)
       sw = await vwOpen(bnk.sym)
       check(`${tag}: switching back gives the Aziz Value card and keeps that choice`, sw.eye === 'Aziz Value' && sw.store === 'az' && sw.det === null && !/Analysts' view/.test(sw.bench ?? ''), sw)
-      if (snap.signals) { // plan E7: the Indicators tab, Arabic first, its own document read when it opens
+      if (snap.signals) { // plan E7: the indicators, Arabic first, on the Market page since 2026-12-07 (the owner's note); an old #indicators link opens them there
         const G = snap.signals
-        await page.click('#tabSig'); await page.waitForTimeout(900)
-        const iv = () => page.evaluate(() => { const v = document.getElementById('sigView'), q = (s) => [...v.querySelectorAll(s)]
-          return { vis: !v.hidden, lang: v.lang, dir: v.dir, tab: document.getElementById('tabSig').textContent, cur: document.getElementById('tabSig').getAttribute('aria-current'), idx: !document.getElementById('idxView').hidden,
+        await page.evaluate(() => { location.hash = '#indicators' }); await page.waitForTimeout(900)
+        const iv = () => page.evaluate(() => { const v = document.getElementById('sigView'), q = (s) => [...v.querySelectorAll(s)], r = v.getBoundingClientRect()
+          return { vis: !!v.offsetParent, lang: v.lang, dir: v.dir, tab: document.getElementById('tabSig'), cur: document.getElementById('tabIdx').getAttribute('aria-current'), idx: !document.getElementById('idxView').hidden, inIdx: !!v.closest('#idxView'),
+            after: !!(document.getElementById('prBox').compareDocumentPosition(v) & Node.DOCUMENT_POSITION_FOLLOWING), top: Math.round(r.top), levels: q('svg line[stroke="var(--acc)"]').length, recs: q('svg text.zonel.halo').map((e) => e.textContent),
             secs: q('section.panel').map((e) => e.id), claims: q('.claim').map((e) => e.textContent.trim()), banner: v.querySelector('.banner h2')?.textContent, rings: q('circle[fill-opacity]').length, dots: q('.dot').length,
             lines: q('svg line[stroke-dasharray]').length, rows: Object.fromEntries(q('section.panel').map((e) => [e.id, e.querySelector('table')?.tBodies[0].rows.length ?? 0])), live: v.querySelector('.livep')?.textContent ?? '', text: v.innerText } })
         let s0 = await iv()
-        check(`${tag}: the Indicators tab opens in Arabic, its tab marked, its document read only now`, s0.vis && !s0.idx && s0.cur === 'page' && s0.lang === 'ar' && s0.dir === 'rtl' && s0.tab === 'المؤشرات' && (await page.evaluate(() => window.__reads)).includes('site/signals'), [s0.vis, s0.lang, s0.tab, s0.cur])
+        check(`${tag}: #indicators opens the Market page at the indicators, in Arabic, after the Pring panel; no tab of their own; their document read`, s0.vis && s0.idx && s0.inIdx && s0.after && s0.tab === null && s0.cur === 'page' && Math.abs(s0.top) < 40 && s0.lang === 'ar' && s0.dir === 'rtl' && (await page.evaluate(() => window.__reads)).includes('site/signals'), [s0.vis, s0.idx, s0.inIdx, s0.after, s0.cur, s0.top, s0.lang])
         check(`${tag}: six indicators, each with a computed claim, the banner first`, JSON.stringify(s0.secs) === JSON.stringify(['sig-E1', 'sig-E2', 'sig-E3', 'sig-E4', 'sig-E5', 'sig-PRING']) && s0.claims.length === 6 && s0.claims.every((c) => /\d/.test(c)) && !!s0.banner, [s0.secs, s0.claims.length, s0.banner])
         check(`${tag}: every signal is listed, failures included`, s0.rows['sig-E1'] === G.E1.events.length && s0.rows['sig-E4'] === G.E4.events.length && s0.rows['sig-E5'] === G.E5.events.length && s0.rows['sig-E3'] === G.E3.rule.events.length && s0.rows['sig-PRING'] === G.PRING.full.events.length && G.E4.events.some((e) => e.result === 'fail'), s0.rows)
-        check(`${tag}: the major bottoms are ringed and the rule lines drawn`, s0.rings >= 6 && s0.lines >= 6 && s0.dots > 50, [s0.rings, s0.lines, s0.dots])
+        check(`${tag}: the major bottoms are ringed, and each rule's level is one thin line with its record, no shaded zone`, s0.rings >= 6 && s0.levels === 6 && s0.recs.filter((t) => / من \d+/.test(t)).length === 6 && s0.recs.some((t) => t.startsWith(`120: ${G.E2.summary.successes} من ${G.E2.summary.decided}`)) && s0.dots > 50 && (await page.locator('#sigView svg rect[opacity="0.1"], #sigView svg rect[opacity="0.2"], #sigView svg rect[opacity="0.12"]').count()) === 0, [s0.rings, s0.levels, s0.recs, s0.dots])
+        { const bx = await page.locator('#sc-E2 svg').boundingBox(); await page.mouse.move(bx.x + bx.width * 0.5, bx.y + 60); await page.waitForTimeout(150)
+          const t1 = await page.textContent('#sc-E2 .vtip'), on = await page.isVisible('#sc-E2 .vtip'), cx1 = await page.getAttribute('#sc-E2 .hov line', 'x1')
+          await page.mouse.move(bx.x + bx.width * 0.52, bx.y + 60); await page.waitForTimeout(150)
+          const t2 = await page.textContent('#sc-E2 .vtip'), cx2 = await page.getAttribute('#sc-E2 .hov line', 'x1'), d1 = t1.split(' · ')[0]
+          const dd = G.E2.bkx.map((p) => p[0]), dayOk = dd.some((d) => { const [y, m, x] = d.split('-').map(Number); return d1 === `${x} ${['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'][m - 1]} ${y}` })
+          check(`${tag}: the pointer on a chart gives a saved day's exact date and each panel's value, and follows the pointer`, on && dayOk && /\$BKX: [\d,.]+/.test(t1) && t1 !== t2 && +cx2 > +cx1, [t1, t2, cx1, cx2])
+          await page.mouse.move(0, 0); await page.waitForTimeout(100)
+          check(`${tag}: the hover goes when the pointer leaves`, !(await page.isVisible('#sc-E2 .vtip'))) }
         check(`${tag}: Arabic text: nothing unformatted, no sideways scroll`, !/undefined|NaN|\bnull\b|\[object|Infinity/.test(s0.text) && (await noScroll()), s0.text.match(/.{30}(undefined|NaN|null|\[object|Infinity).{30}/)?.[0])
         if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/indicators-${vp.width}-ar.png`, fullPage: true })
         await page.click('#sigLang'); await page.waitForTimeout(400)
         s0 = await iv()
         const m = G.PRING.m12, e4 = G.E4.events[0], mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-        check(`${tag}: English switches the tab and its nav label, and Pring's claim states its computed one-year count`, s0.lang === 'en' && s0.dir === 'ltr' && s0.tab === 'Indicators' && s0.claims[5].includes(`${m.n}`) && /a year later/.test(s0.claims[5]) && (await page.evaluate(() => localStorage.getItem('azSigLang'))) === 'en', [s0.lang, s0.tab, s0.claims[5]])
+        check(`${tag}: English switches the indicators, and Pring's claim states its computed one-year count`, s0.lang === 'en' && s0.dir === 'ltr' && s0.claims[5].includes(`${m.n}`) && /a year later/.test(s0.claims[5]) && (await page.evaluate(() => localStorage.getItem('azSigLang'))) === 'en', [s0.lang, s0.claims[5]])
         check(`${tag}: the three live composites say they have no signal yet since the freeze`, ['A-CURVE', 'A-DD10', 'A-VIX30'].every((n) => s0.live.includes(n)) && (s0.live.match(/no signal yet since the freeze/g) ?? []).length === 3, s0.live)
         await page.evaluate(() => document.querySelector('#sc-E4 .dot[data-k="E4"][data-i="0"]').dispatchEvent(new MouseEvent('click', { bubbles: true }))); await page.waitForTimeout(300)
         const res = await page.textContent('#sig-E4 .res')
         check(`${tag}: a tapped signal shows its own result`, res.startsWith(`${+e4.date.slice(8)} ${mon[+e4.date.slice(5, 7) - 1]} ${e4.date.slice(0, 4)}`), res)
         check(`${tag}: English text: nothing unformatted, no sideways scroll`, !/undefined|NaN|\bnull\b|\[object|Infinity/.test(s0.text) && (await noScroll()))
         if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/indicators-${vp.width}-en.png`, fullPage: true })
-        await page.click('#tabIdx'); await page.waitForTimeout(300)
-        check(`${tag}: leaving the tab hides it`, !(await page.isVisible('#sigView')) && (await page.getAttribute('#tabSig', 'aria-current')) === 'false')
+        await page.click('#sigLang'); await page.waitForTimeout(300) // back to Arabic for the rest
+        await page.click('#tabAll'); await page.waitForTimeout(300)
+        check(`${tag}: leaving the Market page hides the indicators with it`, !(await page.isVisible('#sigView')))
       }
       check(`${tag}: no preview wording`, !(await page.content()).includes('preview'))
       await page.click('#out'); await page.waitForTimeout(300)

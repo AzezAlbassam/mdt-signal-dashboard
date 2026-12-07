@@ -594,6 +594,10 @@ Steps (one heavy job at a time):
       the private document site/signals. Addenda 4-5 shown as description; A-CURVE, A-DD10 and A-VIX30 computed live from
       2026-12-07 (no signal yet). Open: the daily task's new text (step 2f) and the new Mac prompt need the owner/parent
       to install them; $BPINFO has no daily reading until the Mac prompt runs.
+      2026-12-07: the owner has scheduled the Mac routine (Pring + $RHCOMPQ), which now reads every indicator.
+- [x] E8. (2026-12-07, the owner's note) The indicators move into the Market page (no tab), a hover with the exact
+      date on every indicator chart, each rule's level a thin line with its record instead of a shaded zone, context grey
+      one step darker. AZIZVALUE-SITE.md "On the Market page, with a hover and level lines".
 
 ## Expected request: options page (the owner, 2026-12-06)
 
