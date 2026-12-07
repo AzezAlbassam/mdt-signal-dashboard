@@ -6,6 +6,10 @@
 // there is one, else the price band.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
+// review 2026-12-07 (POST-HOC): QP_FILE names another file to merge into: <export dir>/secx/qp.json for the stocks only
+// on the private list, whose averages never go into data/shariah (sec-lib.js secxQp)
+const OUT = process.env.QP_FILE ?? 'data/shariah/quarter-prices.json';
+
 const reports = readFileSync('data/shariah/nport-latest.jsonl', 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((r) => !r.err);
 const funds = JSON.parse(readFileSync('data/shariah/funds.json', 'utf8')).funds;
 // N-PORT price per ticker (value / shares), from the fund rows matched to that ticker
@@ -22,7 +26,7 @@ for (const f of funds) {
 // uses an entry only while its dates are the company's current quarter, and a newer one for the ticker replaces it
 // Each entry keeps asOf, the date its prices were split-adjusted to (fund-load divides it by a split that came later):
 // its own, else its old file's date; a new one its line's asOf, else today (the merge runs on the day of the fetch).
-const old = existsSync('data/shariah/quarter-prices.json') ? JSON.parse(readFileSync('data/shariah/quarter-prices.json', 'utf8')) : {};
+const old = existsSync(OUT) ? JSON.parse(readFileSync(OUT, 'utf8')) : {};
 const prices = Object.fromEntries(Object.entries(old.prices ?? {}).map(([t, e]) => [t, { ...e, asOf: e.asOf ?? old.built?.slice(0, 10) }]));
 const fresh = new Set(), rejected = [], today = new Date().toISOString().slice(0, 10);
 const dayDiff = (a, b) => (Date.parse(b) - Date.parse(a)) / 864e5;
@@ -44,6 +48,6 @@ for (const file of process.argv.slice(2)) {
 }
 // a ticker that one source refused and another delivered is not a rejection
 const rejectedFinal = rejected.filter((r) => !fresh.has(r.t));
-writeFileSync('data/shariah/quarter-prices.json', JSON.stringify({ built: new Date().toISOString(), source: 'daily closes, split-adjusted, averaged over the company\'s own latest quarter: FMP historical-price-eod-light or TradingView 1D bars (per entry)', prices, rejected: rejectedFinal }, null, 1));
+writeFileSync(OUT, JSON.stringify({ built: new Date().toISOString(), source: 'daily closes, split-adjusted, averaged over the company\'s own latest quarter: FMP historical-price-eod-light or TradingView 1D bars (per entry)', prices, rejected: rejectedFinal }, null, 1));
 console.log(`quarter prices: ${fresh.size} accepted now, ${Object.keys(prices).length} kept in all, ${rejectedFinal.length} rejected`);
 for (const r of rejectedFinal) console.log('  rejected', r.t, '-', r.why);

@@ -9,7 +9,7 @@
 // Stops like sec-load.js, writing nothing, with exit 1: SEC refusing for about 15 minutes, or more than 5 stocks that had
 // SEC numbers last week having none now.
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { getter, loadTickers, extraTickers, pageInputs, secxDocs, prevSecx, newErrors, MAX_NEW_ERRORS, secxReads } from './sec-lib.js';
+import { getter, loadTickers, extraTickers, pageInputs, secxDocs, prevSecx, newErrors, MAX_NEW_ERRORS, secxReads, secxQp } from './sec-lib.js';
 
 const [dir, outDir] = process.argv.slice(2);
 if (!dir || !outDir) { console.error('usage: node scripts/shariah/sec-extra.js <export dir> <out dir>'); process.exit(1); }
@@ -18,7 +18,7 @@ const tickers = extraTickers(dir);
 const all = loadTickers(tickers, get, secxReads(dir)); // plan N3: the private hand reads too (secx/rules)
 const lost = newErrors(prevSecx(dir), all);
 if (lost.length > MAX_NEW_ERRORS) { console.error(`\nSTOPPED: ${lost.length} stocks newly without SEC numbers (more than ${MAX_NEW_ERRORS}): ${lost.join(', ')}`); process.exit(1); }
-const { stocks, avg } = pageInputs(all);
+const { stocks, avg } = pageInputs(all, secxQp(dir)); // and the private quarter averages (secx/qp)
 const docs = secxDocs(stocks, avg, Date.now());
 mkdirSync(`${outDir}/secx`, { recursive: true });
 let bytes = 0;

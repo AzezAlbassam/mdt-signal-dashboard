@@ -63,6 +63,12 @@ the industry table): rules change only with the owner, tests first (progress/SHA
    The export's X/secx/rules.json (plan N1/N3) holds the activity rulings and hand reads of companies only on his list;
    sec-extra.js applies its reads and the page reads its rulings. It is written by hand (never by step 8) and never copied
    into the repository.
+   The same for the quarter averages of stocks only on his list (review 2026-12-07, POST-HOC: 52 had been merged into
+   data/shariah/quarter-prices.json and were moved out): they are the document secx/qp ({prices}, exported to
+   X/secx/qp.json), which sec-extra.js reads beside the public file (a public average wins). A batch of averages for
+   his stocks is merged with `QP_FILE=X/secx/qp.json node scripts/shariah/merge-quarter-prices.js <parts>` and
+   X/secx/qp.json is then saved as the document secx/qp; it never goes through step 4b's plain merge. A stock of his
+   that a fund holds may have its average in the public file: there it is a fund's holding like any other.
 3c. Hand reads (plan N3): steps 3 and 3b print "hand reads left behind by a newer quarter" when a company's figures read
    from its filing were for an older quarter. Re-read those companies' new filings the same way (two independent readers,
    only figures both read the same kept: progress/SHARIAH-PLAN.md N3) into data/shariah/filing-reads.json (public

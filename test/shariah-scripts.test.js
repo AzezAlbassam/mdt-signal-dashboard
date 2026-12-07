@@ -427,3 +427,22 @@ test('N3 (POST-HOC 2026-12-07): sec-extra reads the private hand reads from the 
   assert.deepEqual(secxReads(d, { 1: { t: 'F' } }), { 1: { t: 'F' }, 2: { t: 'P', end: '2026-09-30' } });
   assert.deepEqual(prevSecx(d), { A: { cik: '5' } });
 });
+test('review 2026-12-07 (POST-HOC): quarter averages of stocks only on the private list are kept in the database document secx/qp, not in data/shariah (52 had been merged into the public file)', async () => {
+  const { secxQp } = await import('../scripts/shariah/sec-lib.js');
+  const d = mkdtempSync(join(tmpdir(), 'qpx-'));
+  mkdirSync(join(d, 'secx'), { recursive: true });
+  const e = (avg) => ({ start: '2026-07-01', end: '2026-09-30', avg, n: 64, first: '2026-07-01', last: '2026-09-30', source: 'TradingView 1D', asOf: '2026-12-07' });
+  assert.deepEqual(secxQp(d, { ZZQA: e(5) }), { ZZQA: e(5) });                                   // no private document: the public ones alone
+  writeFileSync(join(d, 'secx/qp.json'), JSON.stringify({ prices: { ZZQP: e(7), ZZQA: e(9) } }));
+  assert.deepEqual(secxQp(d, { ZZQA: e(5) }), { ZZQP: e(7), ZZQA: e(5) });                      // the private one is added; a public one wins, like the reads
+  assert.match(readFileSync('scripts/shariah/sec-extra.js', 'utf8'), /pageInputs\(all, secxQp\(dir\)\)/);
+  // the merge writes to the file it is given (QP_FILE), so a private batch never touches data/shariah
+  mkdirSync(join(d, 'data/shariah'), { recursive: true });
+  writeFileSync(join(d, 'data/shariah/nport-latest.jsonl'), JSON.stringify({ fund: 'X', holdings: [] }) + '\n');
+  writeFileSync(join(d, 'data/shariah/funds.json'), JSON.stringify({ funds: [] }));
+  writeFileSync(join(d, 'part.jsonl'), JSON.stringify({ t: 'ZZQN', ...e(12), min: 11, max: 13 }));
+  execFileSync('node', [MERGE, 'part.jsonl'], { cwd: d, env: { ...process.env, QP_FILE: 'secx/qp.json' } });
+  const out = JSON.parse(readFileSync(join(d, 'secx/qp.json'), 'utf8')).prices;
+  assert.deepEqual(Object.keys(out).sort(), ['ZZQA', 'ZZQN', 'ZZQP']);                           // kept and added, in the private file
+  assert.throws(() => readFileSync(join(d, 'data/shariah/quarter-prices.json')));                // and nothing public was written
+});

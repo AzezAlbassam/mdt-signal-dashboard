@@ -343,6 +343,13 @@ export function secxReads(dir, pub = savedReads()) {
   const f = `${dir}/secx/rules.json`;
   return { ...(existsSync(f) ? docOf(f).reads ?? {} : {}), ...pub };
 }
+// review 2026-12-07 (POST-HOC): the quarter averages of stocks only on the private list are kept the same way, in the
+// document secx/qp ({prices}, the shape of quarter-prices.json; merge-quarter-prices.js writes it when QP_FILE names
+// it), never in data/shariah: 52 of them had been merged into the public file. A public average wins.
+export function secxQp(dir, pub = savedQuarterPrices()) {
+  const f = `${dir}/secx/qp.json`;
+  return { ...(existsSync(f) ? docOf(f).prices ?? {} : {}), ...pub };
+}
 // last week's inputs from the export (<dir>/secx/*.json), for the stop on stocks newly without SEC numbers
 export function prevSecx(dir) {
   if (!existsSync(`${dir}/secx`)) return {};
