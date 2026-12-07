@@ -1016,7 +1016,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     $('rows').innerHTML = items.slice(0, view.shown).map((o) => (EDIT ? `<div class="roww">${rowHtml(o)}${actsHtml(o)}</div>` : rowHtml(o))).join('')
     const shN = (cs) => scope().filter((o) => cs.includes(o.sh ?? '-')).length // what the Shariah box leaves out, by verdict
     $('rowsCap').textContent = (items.length ? `Showing ${Math.min(view.shown, items.length)} of ${items.length}. Each row: price → Aziz Value, and how far the price is below or above it.` : 'No stock matches. Clear the search or pick another filter.')
-      + (view.sig.includes('sh') ? ` Shariah verdicts of all ${scope().length} ${scopeWord()}: ${shN('pm')} compliant, ${shN('x')} not compliant, ${shN('u')} cannot be judged, ${shN('-')} with no verdict.` : '')
+      + (view.sig.includes('sh') ? ` Shariah verdicts of all ${scope().length} ${scopeWord()}: ${shN('pmr')} compliant, ${shN('x')} not compliant, ${shN('u')} cannot be judged, ${shN('-')} with no verdict.` : '')
     $('more').hidden = items.length <= view.shown
     const gone = view.fav ? [] : GONE.filter((o) => o.m === view.market)
     const mine = EDIT ? ALL.filter((o) => o.del && (view.fav ? o.fav : o.m === view.market)) : []
@@ -1516,7 +1516,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   const zoneText = (v) => `${v.k === 'pe' ? 'P/E' : v.k === 'ps' ? 'P/S' : 'P/FCF'} ${v.now >= 100 ? v.now.toFixed(0) : v.now.toFixed(1)}× against a middle value of ${v.m >= 100 ? v.m.toFixed(0) : v.m.toFixed(1)}×: ${ZONE_WORD[v.z]}`
   const record = (v) => `${v.n} fiscal years from ${v.from}: ${v.l ? `${v.l} with a loss` : 'no loss year'}${v.w == null ? '' : `, worst year for profit per share ${v.w <= -1 ? 'a fall into a loss' : rate(v.w)}`}`
   // the Shariah screen's words: the stocks page's verdict word, its code in the list, and the English beside it
-  const SH = { 'حلال (نقي)': ['p', 'is compliant and pure', 'Compliant, pure', 'Pure'], 'مختلط جائز': ['m', 'is compliant with purification', 'Compliant, with purification', 'Compliant'], 'غير جائز': ['x', 'is not compliant', 'Not compliant', 'Not compliant'], 'ما ينحكم': ['u', 'cannot be judged', 'Cannot be judged', 'Cannot be judged'] } // [list code, in a title, in full, in a table cell beside the Arabic word]
+  const SH = { 'حلال (نقي)': ['p', 'is compliant and pure', 'Compliant, pure', 'Pure'], 'مختلط جائز': ['m', 'is compliant with purification', 'Compliant, with purification', 'Compliant'], 'متوافق (قائمة الراجحي)': ['r', "is compliant on Al Rajhi Capital's list", "Compliant (Al Rajhi Capital's list)", 'Compliant'], 'غير جائز': ['x', 'is not compliant', 'Not compliant', 'Not compliant'], 'ما ينحكم': ['u', 'cannot be judged', 'Cannot be judged', 'Cannot be judged'] } // [list code, in a title, in full, in a table cell beside the Arabic word]
   const shLab = (st, i = 2) => (SH[st] ?? SH['ما ينحكم'])[i] // a word not known here is never read as a pass
   const lat = (t) => String(t ?? '').replace(/٪/g, '%').replace(/ إلى /g, ' to ') // the stocks page's figures, in Latin punctuation
   const SIG = {
@@ -1572,8 +1572,11 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   const fmtP = (x, d) => (Number.isFinite(x) ? (+x.toFixed(d) || 0).toFixed(d) : '—') // the stocks page's fmt(): the calculators round as it does
   const arp = (t) => (t ? `<p class="ar" dir="rtl" lang="ar">${esc(t)}</p>` : '')
   const arw = (t) => `<span class="arw" dir="rtl" lang="ar">${esc(t)}</span>`
-  const verdictCell = (st) => (st ? `<span class="st${'pm'.includes(shLab(st, 0)) ? ' on' : shLab(st, 0) === 'x' ? ' bad' : ''}">${shLab(st, 3)} · ${arw(st)}</span>` : '<span class="st"></span>')
+  const verdictCell = (st) => (st ? `<span class="st${'pmr'.includes(shLab(st, 0)) ? ' on' : shLab(st, 0) === 'x' ? ' bad' : ''}">${shLab(st, 3)} · ${arw(st)}</span>` : '<span class="st"></span>')
   const SH_ROW = { act: 'Activity', debt: 'Interest-bearing debt ÷ market value', int: 'Interest income ÷ revenue', pur: 'To purify per share, for the quarter' }
+  // what the statements read cover: a year (a foreign filer with no interim statements), a half-year, or a quarter
+  // (review 2026-12-07: a half-year's and a year's interest were called the quarter's)
+  const perEn = (p) => (p?.annual ? 'year' : p?.months === 6 ? 'half-year' : 'quarter'), perAr = (p) => (p?.annual ? 'السنة' : p?.months === 6 ? 'النصف السنوي' : 'الربع')
   const SH_MARK = { '✓': ['within the limit', ' on'], '✕': ['over the limit', ' bad'], '؟': ['not settled', ''], '—': ['no figure', ''] } // the stocks page's own mark on each reading
   const SH_ACT = { '✓': ['permissible', ' on'], '✕': ['prohibited', ' bad'], '؟': ['needs review', ''], '—': ['not classified', ''] }
   // what a stock that cannot be judged lacks: the stocks page's codes, in English (its Arabic sentence is shown under the title)
@@ -1591,29 +1594,29 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     }
     const row = (id) => h.rows.find((r) => r.id === id), lim = (id) => lat(row(id)?.lim).replace('الحد', '').trim(), j = h.judge, because = shBecause(o, h)
     $('shTitle').innerHTML = `${esc(S)} ${shLab(h.state, 1)} (<bdi lang="ar">${esc(h.state)}</bdi>): ${esc(because)}`
-    $('shSub').textContent = 'The stocks page’s Shariah screen: Al Rajhi Capital’s method applied to the company’s SEC filings. A permissible activity, interest-bearing debt (leases left out) at most 30% of the quarter’s average market value, and interest income at most 5% of revenue. It applies a published method mechanically; it is not a fatwa.'
+    $('shSub').textContent = o.m === 'sa' ? 'The stocks page’s Shariah verdict for a Saudi company is Al Rajhi Capital’s own published list of compliant and non-compliant Saudi companies (its Shariah group’s guidelines page), as read on the date the stocks page names. The list gives no purification ratio and no reason. It is shown as published; it is not a fatwa.' : 'The stocks page’s Shariah screen: Al Rajhi Capital’s method applied to the company’s SEC filings. A permissible activity, interest-bearing debt (leases left out) at most 30% of the quarter’s average market value, and interest income at most 5% of revenue. It applies a published method mechanically; it is not a fatwa.'
     $('shWhy').innerHTML = arp(h.why) + (h.sell ? '<p class="sub">Al Rajhi’s rule: when a share you hold stops complying, it is sold as soon as possible, within 90 days of knowing at most.</p>' : '')
     if (h.rows.length) $('shRows').innerHTML = '<div class="shr th"><span>Reading</span><span>Value</span><span>Against its limit</span></div>' + h.rows.map((r) => {
       const [w, c] = r.id === 'pur' ? ['', ''] : (r.id === 'act' ? SH_ACT : SH_MARK)[r.mark] ?? ['not settled', '']
-      const note = r.id === 'act' ? (h.activityName ? `its SEC industry: ${h.activityName}` : '') : r.lim ? `limit ${lim(r.id)}` : ''
+      const note = r.id === 'act' ? shActNote(h) : r.lim ? `limit ${lim(r.id)}` : ''
       const value = r.id === 'act' ? '' : `${r.id === 'pur' && /على الأقل/.test(r.x) ? 'at least ' : ''}${lat(r.v)}`
-      return `<div class="shr" data-r="${r.id}"><b>${SH_ROW[r.id]}${note ? ` <small>${esc(note)}</small>` : ''}</b><span class="mv">${esc(value)}</span><span class="st${c}">${w}</span>${r.det ? `<div class="ar" dir="rtl" lang="ar">${esc(r.det)}</div>` : ''}</div>` }).join('')
+      return `<div class="shr" data-r="${r.id}"><b>${r.id === 'pur' ? `To purify per share, for the ${perEn(h.period)}` : SH_ROW[r.id]}${note ? ` <small>${esc(note)}</small>` : ''}</b><span class="mv">${esc(value)}</span><span class="st${c}">${w}</span>${r.det ? `<div class="ar" dir="rtl" lang="ar">${esc(r.det)}</div>` : ''}</div>` }).join('')
     // the calculator: shares in, the amount to purify out. The stocks page's own line: shares × the amount per share, to two decimals.
     const c = h.calc
     if (c) $('shCalc').innerHTML = `<div class="calc"><label class="field"><span>How many shares of ${esc(S)} do you hold?</span><input id="shN" type="number" min="0" step="any" inputmode="decimal"></label><output id="shOut" for="shN" aria-live="polite"></output></div>
-      <div class="src">Your shares times $${fmtP(c.pps, 4)} a share for this quarter${c.floor ? ', a minimum: its full interest income is not settled' : ''}. It is owed by whoever holds the share when the statements are issued, dividend or not, and is given to charity; it does not count as zakat or tax.</div>`
+      <div class="src">Your shares times $${fmtP(c.pps, 4)} a share for this ${perEn(h.period)}${c.floor ? ', a minimum: its full interest income is not settled' : ''}. It is owed by whoever holds the share when the statements are issued, dividend or not, and is given to charity; it does not count as zakat or tax.</div>`
     else if (h.rows.length) $('shCalc').innerHTML = `<p class="sub">The stocks page gives no amount per share for ${esc(S)}, so there is nothing to multiply your shares by; the last row says what is missing.</p>`
     const p = h.period, nf = h.newerFiling, usd = (x) => `$${fmtP(x, 2)}`
-    const price = !j ? '' : j.avgClose ? ` Average price in the quarter ${usd(j.avgClose)}${j.days ? `, over ${j.days} trading days` : ''}${j.avgSrc === 'bars' ? ', from the saved daily prices' : j.avgSrc === 'db' ? ', saved from an earlier visit' : ''}.`
+    const price = !j ? '' : j.avgClose ? ` Average price in the ${p?.annual ? 'last three months of the fiscal year' : perEn(p)} ${usd(j.avgClose)}${j.days ? `, over ${j.days} trading days` : ''}${j.avgSrc === 'bars' ? ', from the saved daily prices' : j.avgSrc === 'db' ? ', saved from an earlier visit' : ''}.`
       : j.band ? ` No average price of the quarter was at hand, so the verdict rests on the share’s 52-week low and high (${usd(j.band[0])} to ${usd(j.band[1])}): the quarter’s average lies between them.` : j.bound === 'max' ? ' No share price was at hand, and the verdict holds without one: its debt is within the limit even against shareholders’ equity.' : ' No share price was at hand.'
-    $('shSrc').textContent = `${p ? `Statements: the quarter ended ${dmy(p.end)} (Form ${p.form}${p.derived ? ', the fourth quarter worked out as the year less three quarters' : ''}, filed ${dmy(p.filed)}).${nf ? ` A newer report (${nf.f}${nf.d ? `, ${dmy(nf.d)}` : ''}) has not been read yet.` : ''}` : ''}${price} Source: the Shariah screen of the stocks page.${at}${h.rows.length ? ' Orange: the compliant side.' : ''}`
+    $('shSrc').textContent = `${p ? `Statements: the ${perEn(p)} ended ${dmy(p.end)} (Form ${p.form}${p.derived ? ', the fourth quarter worked out as the year less three quarters' : ''}, filed ${dmy(p.filed)}).${nf ? ` A newer report (${nf.f}${nf.d ? `, ${dmy(nf.d)}` : ''}) has not been read yet.` : ''}` : ''}${price} Source: the Shariah screen of the stocks page.${at}${h.rows.length ? ' Orange: the compliant side.' : ''}`
     const own = [h.sell, h.dates, ...h.notes].filter(Boolean)
     if (own.length) $('shNotes').innerHTML = `<details class="more"><summary>The stocks page’s own notes, in Arabic</summary>${own.map(arp).join('')}</details>`
   }
   $('shCalc').addEventListener('input', (e) => {
     if (e.target.id !== 'shN') return
     const c = openDetail?.shariah?.calc, n = Number(e.target.value)
-    $('shOut').textContent = c && n > 0 && Number.isFinite(c.pps) ? `${c.floor ? 'At least ' : ''}$${fmtP(n * c.pps, 2)} to purify for this quarter` : ''
+    $('shOut').textContent = c && n > 0 && Number.isFinite(c.pps) ? `${c.floor ? 'At least ' : ''}$${fmtP(n * c.pps, 2)} to purify for this ${perEn(openDetail?.shariah?.period)}` : ''
   })
 
   // ---- B10, the stock file (the owner, 2026-12-06, on the $MSFT sample: «ممتاز العرض بس خله يمديني اطلعه عربي وانجليزي»):
@@ -1682,7 +1685,8 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     const purLine = !h ? t('صفحة الأسهم ما تعطي حكم لهذا السهم، وعدم الحكم مو إجازة', 'The stocks page gives no verdict for it; no verdict is not a pass')
       : code === 'p' ? t('ما يحتاج تطهير: قوائمه ما فيها إيراد فوائد', 'No purification needed: its statements show no interest income')
       : code === 'x' ? t('غير جائز، والتطهير ما يجعله جائز', 'Not compliant: purification does not make it permissible')
-      : amt ? `${t('التطهير', 'Purify')} ${amt} ${t('لكل سهم عن الربع', 'a share for the quarter')}${ratio ? t(`، نسبة التطهير ${L(ratio)} من سعر السهم`, `, ${ratio} of the share price`) : ''}`
+      : code === 'r' ? t('الراجحي المالية ما تنشر نسبة التطهير لكل سهم سعودي، فالمبلغ ما ينحسب', 'Al Rajhi Capital publishes no purification ratio for each Saudi stock, so no amount is worked out')
+      : amt ? `${t('التطهير', 'Purify')} ${amt} ${t(`لكل سهم عن ${perAr(h.period)}`, `a share for the ${perEn(h.period)}`)}${ratio ? t(`، نسبة التطهير ${L(ratio)} من سعر السهم`, `, ${ratio} of the share price`) : ''}`
       : `${t('مبلغ التطهير ما ينحسب', 'No purification amount')}: ${ar ? esc(h.why) : `${esc(shBecause(o, h))}.`}`
 
     // ================= page 1: the cover
@@ -1827,34 +1831,39 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
       title5 = ar ? `${SS}: «${esc(h.state)}»` : `${S} ${shLab(h.state, 1)} (<bdi lang="ar">${esc(h.state)}</bdi>): ${esc(shBecause(o, h))}`
       sub5 = ar ? esc(h.why) : 'The stocks page’s Shariah screen: Al Rajhi Capital’s method applied to the company’s SEC filings. It is not a fatwa.'
       const act = row('act'), dr = row('debt'), ir = row('int'), lim = (x) => lat(x?.lim).replace('الحد', '').trim(), rv = (x) => (ar ? String(x?.v ?? '').replace(/٪/g, '%') : lat(x?.v))
-      const left = h.rows.length ? `${act ? `<div class="sfact"><span>${t('النشاط', 'Activity')}</span><b class="${act.mark === '✓' ? 'acc' : ''}">${ar ? esc(act.x) : (SH_ACT[act.mark] ?? ['not settled'])[0]}</b><em>${ar ? esc(act.det ?? '') : h.activityName ? `its SEC industry: ${esc(h.activityName)}` : ''}</em></div>` : ''}
+      const left = h.rows.length ? `${act ? `<div class="sfact"><span>${t('النشاط', 'Activity')}</span><b class="${act.mark === '✓' ? 'acc' : ''}">${ar ? esc(act.x) : (SH_ACT[act.mark] ?? ['not settled'])[0]}</b><em>${ar ? esc(act.det ?? '') : esc(shActNote(h))}</em></div>` : ''}
           ${dr && Number.isFinite(J.debtRatio) ? meter('debt', J.debtRatio, 0.30, t('الديون الربوية ÷ القيمة السوقية', 'Interest-bearing debt ÷ market value'), rv(dr), lim(dr)) : dr ? `<div class="mh"><span>${t('الديون الربوية ÷ القيمة السوقية', 'Interest-bearing debt ÷ market value')}</span><b>${L(rv(dr))}</b></div>` : ''}
           ${dr?.det ? `<p class="cap" dir="rtl" lang="ar">${esc(dr.det)}</p>` : ''}
           ${ir && Number.isFinite(J.illicitShare) ? meter('int', J.illicitShare, 0.05, t('إيراد الفوائد ÷ الإيرادات', 'Interest income ÷ revenue'), rv(ir), lim(ir)) : ir ? `<div class="mh"><span>${t('إيراد الفوائد ÷ الإيرادات', 'Interest income ÷ revenue')}</span><b>${L(rv(ir))}</b></div>` : ''}
           ${ir?.det ? `<p class="cap" dir="rtl" lang="ar">${esc(ir.det)}</p>` : ''}`
         : `<div class="sfnone"><p dir="rtl" lang="ar">${esc(h.why)}</p></div>`
-      const purBox = `<div class="pur" data-k="pur">${amt && code === 'm' ? `<b>${amt}</b><span>${t('لكل سهم عن الربع', 'a share for the quarter')}</span>` : ''}
+      const purBox = `<div class="pur" data-k="pur">${amt && code === 'm' ? `<b>${amt}</b><span>${t(`لكل سهم عن ${perAr(h.period)}`, `a share for the ${perEn(h.period)}`)}</span>` : ''}
           ${ratio && code === 'm' ? `<div class="ratio" data-k="ratio"><span>${t('نسبة التطهير', 'Purification ratio')}</span><b>${L(ratio)}</b><em>${t('من سعر السهم', 'of the share price')}</em></div>` : ''}
-          ${code === 'm' && amt ? '' : `<p class="para strong">${amt || code === 'p' || code === 'x' ? purLine : t('مبلغ التطهير ما ينحسب لهذا السهم، والسبب فوق', 'No purification amount can be worked out; the reason is above')}</p>`}
+          ${code === 'm' && amt ? '' : `<p class="para strong">${amt || code === 'p' || code === 'x' || code === 'r' ? purLine : t('مبلغ التطهير ما ينحسب لهذا السهم، والسبب فوق', 'No purification amount can be worked out; the reason is above')}</p>`}
           ${code === 'm' && amt ? `<p class="para">${t(`أسهمك × ${L(lat(pr.v))}. يلزم اللي يملك السهم وقت صدور القوائم، وزّعت الشركة أرباح أو لا، ويُصرف في وجوه الخير، وما ينحسب من الزكاة.`, `Your shares × ${lat(pr.v)}. It is owed by whoever holds the share when the statements are issued, dividend or not, and is given to charity; it does not count as zakat or tax.`)}</p>` : ''}
           ${code === 'x' && h.sell ? `<p class="para">${ar ? esc(h.sell) : 'Al Rajhi’s rule: when a share you hold stops complying, it is sold as soon as possible, within 90 days of knowing at most.'}</p>` : ''}
-          ${code === 'x' && amt ? `<p class="para">${t(`مبلغ صفحة الأسهم عن الربع: ${amt} للسهم${ratio ? ` (${L(ratio)} من سعر السهم)` : ''}، لمن ملكه وقت صدور القوائم.`, `The stocks page's amount for the quarter: ${amt} a share${ratio ? ` (${ratio} of the share price)` : ''}, for whoever held it when the statements were issued.`)}</p>` : ''}
+          ${code === 'x' && amt ? `<p class="para">${t(`مبلغ صفحة الأسهم عن ${perAr(h.period)}: ${amt} للسهم${ratio ? ` (${L(ratio)} من سعر السهم)` : ''}، لمن ملكه وقت صدور القوائم.`, `The stocks page's amount for the ${perEn(h.period)}: ${amt} a share${ratio ? ` (${ratio} of the share price)` : ''}, for whoever held it when the statements were issued.`)}</p>` : ''}
           ${code === 'u' && amt ? `<p class="para">${t('الحكم ما ينحكم، فالمبلغ من صفحة الأسهم للعلم.', 'The verdict cannot be given, so the stocks page\'s amount is for reference.')}</p>` : ''}</div>`
       body5 = `<div class="two s"><div class="chart">${left}</div><div class="side"><h3>${t('التطهير', 'Purification')}</h3>${purBox}</div></div>`
     }
     const j = h?.judge, p = h?.period, de = (d.key ?? []).find((x) => x.k === 'de')
     const p5 = page('', t('الحكم الشرعي والديون', 'Shariah and debt'), title5, sub5, body5,
-      tiles([j?.avgClose ? [L(`$${fmtP(j.avgClose, 2)}`), t(`متوسط السعر في الربع${j.days ? ` (${L(j.days)} يوم تداول)` : ''}`, `average price in the quarter${j.days ? `, over ${j.days} trading days` : ''}`)] : j?.band ? [L(`$${fmtP(j.band[0], 2)} – $${fmtP(j.band[1], 2)}`), t('ما فيه متوسط سعر للربع: الحكم على أدنى وأعلى سعر في 52 أسبوع', 'no average price of the quarter: the verdict rests on the 52-week low and high')] : [null, t('ما فيه متوسط سعر للربع', 'no average price of the quarter is at hand')],
-        p ? [L(dd(p.end)), t(`نهاية الربع المقروء (${L(p.form)}، نُشر ${dd(p.filed)})`, `end of the quarter read (Form ${p.form}, filed ${dmy(p.filed)})`)] : [null, t('ما فيه ربع مقروء من قوائمه', 'no quarter of its statements was read')],
+      tiles([j?.avgClose ? [L(`$${fmtP(j.avgClose, 2)}`), t(`متوسط السعر في ${p?.annual ? 'آخر ثلاثة أشهر من السنة المالية' : perAr(p)}${j.days ? ` (${L(j.days)} يوم تداول)` : ''}`, `average price in the ${p?.annual ? 'last three months of the fiscal year' : perEn(p)}${j.days ? `, over ${j.days} trading days` : ''}`)] : j?.band ? [L(`$${fmtP(j.band[0], 2)} – $${fmtP(j.band[1], 2)}`), t('ما فيه متوسط سعر للربع: الحكم على أدنى وأعلى سعر في 52 أسبوع', 'no average price of the quarter: the verdict rests on the 52-week low and high')] : [null, t('ما فيه متوسط سعر للربع', 'no average price of the quarter is at hand')],
+        p ? [L(dd(p.end)), t(`نهاية ${perAr(p)} في القوائم المقروءة (${L(p.form)}، نُشر ${dd(p.filed)})`, `end of the ${perEn(p)} read (Form ${p.form}, filed ${dmy(p.filed)})`)] : [null, t('ما فيه ربع مقروء من قوائمه', 'no quarter of its statements was read')],
         de?.v != null ? [L(de.v.toFixed(de.v >= 100 ? 0 : 2)), t('الدين إلى حقوق المساهمين (من الأرقام الأساسية في الموقع)', 'debt to equity (from the site\'s key numbers)')] : [null, `${t('الدين إلى حقوق المساهمين', 'Debt to equity')}: ${why(de?.why ?? t('مو محفوظ', 'not saved'))}`]]),
       t('فحص صفحة الأسهم بطريقة الراجحي', "the stocks page's screen, Al Rajhi Capital's method"), 5)
 
     return cover + p2 + p3 + p4 + p5
   }
+  // plan N1: a company ruled by name gives its own reason; otherwise its SEC industry
+  const shActNote = (h) => (h.activityRuling ? `our ruling on the company: ${h.activityRuling}` : h.activityName ? `its SEC industry: ${h.activityName}` : '')
   // the reading that decided a verdict, in English (the Shariah panel's title and the file's page 5 say it the same way)
   function shBecause(o, h) {
     const row = (id) => h.rows.find((r) => r.id === id), val = (id) => lat(row(id)?.v), has = (id) => /^\d/.test(val(id)), lim = (id) => lat(row(id)?.lim).replace('الحد', '').trim()
-    const j = h.judge, code = shLab(h.state, 0), act = h.activityName ? ` (${h.activityName})` : ''
+    const j = h.judge, code = shLab(h.state, 0), act = h.activityRuling ? ` (${h.activityRuling.split(';')[0].replace(/ \(our reading, not a fatwa\)$/, '')}; our reading, not a fatwa)` : h.activityName ? ` (${h.activityName})` : ''
+    const qn = /^Q([1-4]) (\d{4})$/.exec(h.list ?? ''), alr = `Al Rajhi Capital's own list of Saudi companies${qn ? ` for the ${['first', 'second', 'third', 'fourth'][qn[1] - 1]} quarter of ${qn[2]}` : ''}`
+    if (o.m === 'sa' && (code === 'r' || code === 'x')) return code === 'r' ? `${alr} lists it as compliant` : `${alr} lists it as not compliant (the list gives no reason)`
+    if (o.m === 'sa' && !j && h.list) return `it is not on ${alr}`
     return code === 'x' ? (j?.failed?.length ? j.failed : ['R1']).map((r) => (r === 'R1' ? `its activity is prohibited${act}` : r === 'R2' ? `its interest-bearing debt is ${has('debt') ? `${j.bound === 'min' ? 'at least ' : ''}${val('debt')} of its market value, ` : ''}over the ${lim('debt')} limit` : r === 'R3' ? `its interest income is ${has('int') ? `${val('int')} of its revenue, ` : ''}over the ${lim('int')} limit` : `it fails the test ${r}`)).join('; ')
       : code === 'm' ? `its interest-bearing debt is ${j?.bound === 'max' ? 'at most ' : ''}${val('debt')} of its market value against a ${lim('debt')} limit, and its interest income ${val('int')} of its revenue against ${lim('int')}`
       : code === 'p' ? 'its statements show no interest-bearing debt and no interest income'
@@ -1986,22 +1995,45 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     el.innerHTML = `<h2 class="claim">${k ? `${k} of the ${n} funds read ${plural(k, 'is', 'are')} compliant with purification (<bdi lang="ar">مختلط جائز</bdi>)` : `None of the ${n} funds read is compliant: ${x} ${plural(x, 'is', 'are')} not compliant and ${u} cannot be judged`}</h2>
       <p class="sub">Each fund’s holdings from its latest report to the SEC, every company in it screened by Al Rajhi Capital’s method. The fund’s verdict is my own rule, not Al Rajhi’s: compliant when its non-compliant holdings weigh under 5% of it and, together with the holdings that cannot be judged, still under 5%</p>
       <div class="tiles">${tilesHtml([[`${k}`, 'compliant with purification (مختلط جائز)', k > 0], [`${x}`, 'not compliant (غير جائز): 5% or more of the fund is in non-compliant holdings'], [`${u}`, 'cannot be judged (ما ينحكم): non-compliant and unknown holdings together reach 5%, or the holdings are too old']])}</div>
+      <div class="calc"><label class="field"><span>A fund’s verdict over its past reports</span><input id="fhQ" list="fhList" placeholder="SPUS" autocomplete="off" spellcheck="false"></label></div>
+      <datalist id="fhList">${list.map((f) => `<option value="${esc(f.sym)}">`).join('')}</datalist><div id="fhOut" aria-live="polite"></div>
       <div class="flist"><div class="frow th"><span>Fund</span><span>Verdict</span><span class="n">Not compliant</span><span class="n">Cannot be judged</span><span class="n">To purify a quarter</span><span class="n">Holdings as of</span></div>
       ${list.map((f) => `<details class="fund" data-fund="${esc(f.sym)}"><summary class="frow"><b class="t">${esc(f.sym)}</b>${verdictCell(f.st)}<span class="n" data-l="not compliant">${pcw(f.badWeight, f.wd)}</span><span class="n" data-l="cannot be judged">${pcw(f.unknownWeight, f.wd)}</span><span class="n" data-l="to purify a quarter">${f.calc ? `${f.calc.floor ? 'at least ' : ''}${pcw(f.calc.p, 3)}` : 'not known'}</span><span class="n" data-l="holdings as of">${dmy(f.as_of)}</span></summary>${body(f)}</details>`).join('')}</div>
       <div class="src">Tap a fund for its reason, its holdings and its calculator. Weights are shares of the fund. Screened ${dmy(F.built.slice(0, 10))}; holdings older than ${F.maxAgeDays} days are not judged. Orange: the compliant side.</div>
       ${F.none.length ? `<h3 class="h3">Funds the method does not apply to</h3><div class="shtab">${F.none.map((f) => `<div class="hrow two"><b>${esc(f.sym)}</b><div class="ar" dir="rtl" lang="ar">${esc(f.why)}</div></div>`).join('')}</div>` : ''}
       <details class="more"><summary>The stocks page’s own notes on the funds, in Arabic</summary>${[F.intro, ...F.notes].map(arp).join('')}</details>`
   }
+  // plan N4: a fund's verdict report by report (scripts/shariah/fund-history.js). The claim says how long the latest
+  // verdict has held and what it was before, computed from the rows; compliant cells carry the accent, as everywhere here.
+  function fundHist(sym, hist) {
+    const rows = (hist ?? []).filter((r) => r.state), pcw = (x, dp = 1) => (Number.isFinite(x) ? `${fmtP(100 * x, dp)}%` : '—')
+    if (!rows.length) return `<p class="sub">No past verdicts of ${esc(sym)} are saved yet.</p>`
+    const word = (st) => shLab(st, 2).toLowerCase(), now = rows[0], run = rows.findIndex((r) => r.state !== now.state), k = run < 0 ? rows.length : run
+    const claim = k === rows.length ? `${esc(sym)} was ${word(now.state)} in all ${rows.length} of its reports read, ${dmy(rows.at(-1).as_of)} to ${dmy(now.as_of)}`
+      : `${esc(sym)} has been ${word(now.state)} since its report of ${dmy(rows[k - 1].as_of)}; in the report before, ${dmy(rows[k].as_of)}, it was ${word(rows[k].state)}`
+    const pur = (r) => (r.purificationCoveredWeight >= 0.995 ? pcw(r.purificationPct, 3) : r.purificationCoveredWeight >= 0.5 ? `at least ${pcw(r.purificationPct, 3)}` : `— (figures for ${pcw(r.purificationCoveredWeight, 0)})`)
+    return `<h3 class="h3 fhclaim">${claim}</h3>
+      <p class="sub">Each past report is screened on its companies’ figures as filed with the SEC by the report’s own filing date, at the report’s prices; the latest one is the fund’s verdict above. Purification is a share of your holding, for one quarter.</p>
+      <div class="flist fhist"><div class="frow th"><span>Report</span><span>Verdict</span><span class="n">Not compliant</span><span class="n">Cannot be judged</span><span class="n">To purify a quarter</span><span class="n">Filed</span></div>
+      ${rows.map((r) => `<div class="frow"><b class="t">${mon(r.as_of)}</b>${verdictCell(r.state)}<span class="n" data-l="not compliant">${pcw(r.badWeight)}</span><span class="n" data-l="cannot be judged">${pcw(r.unknownWeight)}</span><span class="n" data-l="to purify a quarter">${pur(r)}</span><span class="n" data-l="filed">${dmy(r.filed)}</span></div>`).join('')}</div>`
+  }
   // a fund's holdings are read when it is opened (the snapshot's details, under `fund:<symbol>`)
   const holdings = (f, d) => { const tbl = (rows) => `<div class="shtab"><div class="hrow th"><span>Holding</span><span>Weight</span><span>Verdict</span></div>${rows.map((r) => `<div class="hrow"><b>${r.t ? `${esc(r.t)} ` : ''}<small>${esc(r.n)}</small></b><span class="mv">${esc(lat(r.w))}</span>${verdictCell(r.s)}${r.why ? `<div class="ar" dir="rtl" lang="ar">${esc(r.why)}</div>` : ''}</div>`).join('')}</div>`
-    return `${d.bad.length ? `<h3 class="h3">Not compliant holdings (${d.bad.length})</h3>${tbl(d.bad)}` : ''}<h3 class="h3">${d.top.length < f.n ? `Its ${d.top.length} largest holdings, of ${f.n}; the stocks page lists them all` : `All ${f.n} holdings`}</h3>${tbl(d.top)}` }
+    return `${d.hist ? fundHist(f.sym, d.hist) : ''}${d.bad.length ? `<h3 class="h3">Not compliant holdings (${d.bad.length})</h3>${tbl(d.bad)}` : ''}<h3 class="h3">${d.top.length < f.n ? `Its ${d.top.length} largest holdings, of ${f.n}; the stocks page lists them all` : `All ${f.n} holdings`}</h3>${tbl(d.top)}` }
   $('fundsBox').addEventListener('toggle', async (e) => {
     const box = e.target.open ? e.target.querySelector('[data-rows]') : null; if (!box || box.dataset.done) return
     box.dataset.done = '1'
     const f = SNAP.funds.list.find((x) => x.sym === box.dataset.rows)
     try { const d = await getDetail(`fund:${f.sym}`); box.innerHTML = d ? holdings(f, d) : '<p class="sub">Its holdings are not saved yet.</p>' } catch (err) { delete box.dataset.done; box.innerHTML = `<p class="sub">Could not load its holdings: ${esc(err.message)}</p>` }
   }, true)
-  $('fundsBox').addEventListener('input', (e) => {
+  $('fundsBox').addEventListener('input', async (e) => {
+    if (e.target.id === 'fhQ') {
+      const q = e.target.value.trim().replace(/^\$/, '').toUpperCase(), f = SNAP.funds.list.find((x) => x.sym === q), out = $('fhOut')
+      if (!f) { out.innerHTML = q && !SNAP.funds.list.some((x) => x.sym.startsWith(q)) ? `<p class="sub">No fund ${esc(q)} is on the list.</p>` : ''; return }
+      out.dataset.sym = f.sym
+      try { const d = await getDetail(`fund:${f.sym}`); if (out.dataset.sym === f.sym) out.innerHTML = fundHist(f.sym, d?.hist) } catch (err) { out.innerHTML = `<p class="sub">Could not load its past verdicts: ${esc(err.message)}</p>` }
+      return
+    }
     const i = e.target.closest('input[data-fq]'); if (!i) return
     const c = SNAP.funds.list.find((f) => f.sym === i.dataset.fq)?.calc, n = Number(i.value)
     $('fundsBox').querySelector(`[data-fo="${CSS.escape(i.dataset.fq)}"]`).textContent = c && n > 0 && Number.isFinite(c.p) ? `${c.floor ? 'At least ' : ''}${fmtP(n * c.p, 2)} to purify for this quarter` : ''

@@ -495,6 +495,7 @@ const SH_CASES = {
   'NYSE:BAD': shOf('غير جائز', { rows: shRows(['✓', '✕', '✓', null], [null, '98.2%', '0.77%', '$0.0372']), sell: 'الراجحي: يُباع في أقرب وقت', judge: { ...shOf('x').judge, failed: ['R2'] } }),
   'NYSE:UNK': shOf('ما ينحكم', { why: 'ما نقدر نحكم: ناقصنا إيراد الفوائد الكامل.', rows: shRows(['✓', '؟', '—', null], [null, '0.5% إلى 5.6%', '—', '$0.1060']), calc: { pps: 0.106, floor: true }, judge: { ...shOf('x').judge, missing: ['illicitRange'] } }),
   'TADAWUL:2222': { state: 'ما ينحكم', why: 'للحين ما عندنا مصدر لقوائم الشركات السعودية.', chip: null, rows: [], calc: null, sell: null, dates: null, notes: [], period: null, newerFiling: null, activityName: null, judge: null },
+  'TADAWUL:1120': { state: 'متوافق (قائمة الراجحي)', why: 'متوافقة في قائمة الراجحي المالية للشركات السعودية عن الربع الثالث 2026.', chip: '✓', rows: [], calc: null, sell: null, dates: null, notes: [], period: null, list: 'Q3 2026', newerFiling: null, activityName: null, judge: null }, // plan N2
   'NYSE:ACT': { state: 'غير جائز', why: 'نشاط الشركة محرم (Finance Services)، فما يجوز بغض النظر عن أرقامها.', chip: '✕', rows: [], calc: null, sell: null, dates: null, notes: [], period: null, newerFiling: null, activityName: 'Finance Services', judge: null },
   'NYSE:NEW': shOf('حكم جديد'), // a verdict word this site does not know
   'NASDAQ:NONE': null, // the stocks page shows no block for it
@@ -510,7 +511,7 @@ test('Shariah: every verdict of the stocks page reaches the snapshot unchanged, 
   assert.equal(JSON.stringify(computed), before) // the builder does not touch what it was given
   for (const [sym, sh] of Object.entries(SH_CASES)) assert.deepEqual(snap.details[bucketOf(sym)][sym].shariah, sh, sym) // state, readings, reasons, notes, dates, pps: word for word
   // the list's code: pure, compliant with purification, not compliant, cannot be judged; none where the page shows none; an unknown word is never a pass
-  assert.deepEqual(Object.fromEntries(snap.stocks.map((o) => [o.sym, o.sh])), { 'NASDAQ:PURE': 'p', 'NASDAQ:MIX': 'm', 'NYSE:BAD': 'x', 'NYSE:UNK': 'u', 'TADAWUL:2222': 'u', 'NYSE:ACT': 'x', 'NYSE:NEW': 'u', 'NASDAQ:NONE': null })
+  assert.deepEqual(Object.fromEntries(snap.stocks.map((o) => [o.sym, o.sh])), { 'NASDAQ:PURE': 'p', 'NASDAQ:MIX': 'm', 'NYSE:BAD': 'x', 'NYSE:UNK': 'u', 'TADAWUL:2222': 'u', 'TADAWUL:1120': 'r', 'NYSE:ACT': 'x', 'NYSE:NEW': 'u', 'NASDAQ:NONE': null })
   // the signal: applies on a compliant verdict, does not apply on غير جائز, cannot be read (the page's own sentence) on ما ينحكم or none
   const sig = (sym) => snap.details[bucketOf(sym)][sym].sig.sh
   assert.deepEqual(sig('NASDAQ:MIX'), { on: true, v: { st: 'مختلط جائز', d: '12.3%', i: '1.09%' } })
@@ -520,9 +521,10 @@ test('Shariah: every verdict of the stocks page reaches the snapshot unchanged, 
   assert.deepEqual(sig('NYSE:UNK'), { on: null, why: 'ما نقدر نحكم: ناقصنا إيراد الفوائد الكامل.' })
   assert.deepEqual(sig('TADAWUL:2222'), { on: null, why: 'للحين ما عندنا مصدر لقوائم الشركات السعودية.' })
   assert.deepEqual(sig('NYSE:NEW'), { on: null, why: 'سبب حكم جديد' })
+  assert.deepEqual(sig('TADAWUL:1120'), { on: true, v: { st: 'متوافق (قائمة الراجحي)', d: null, i: null } }) // Al Rajhi's own Saudi list (plan N2)
   assert.equal(sig('NASDAQ:NONE').on, null); assert.match(sig('NASDAQ:NONE').why, /shows no Shariah verdict/)
   // the checkbox filters on the list row: only the compliant ones carry the signal there
-  assert.deepEqual(snap.stocks.filter((o) => o.sg.sh).map((o) => o.sym), ['NASDAQ:PURE', 'NASDAQ:MIX'])
+  assert.deepEqual(snap.stocks.filter((o) => o.sg.sh).map((o) => o.sym), ['NASDAQ:PURE', 'NASDAQ:MIX', 'TADAWUL:1120'])
   // the other signals are what they were without a Shariah result
   const plain = buildSnapshot({ stocks: [stock({ sym: 'NASDAQ:MIX' })] }, Date.UTC(2026, 10, 30)), { sh, ...rest } = snap.details[bucketOf('NASDAQ:MIX')]['NASDAQ:MIX'].sig, { sh: none, ...rest0 } = plain.details[bucketOf('NASDAQ:MIX')]['NASDAQ:MIX'].sig
   assert.deepEqual(rest, rest0); assert.equal(none.on, null); assert.equal(plain.funds, undefined)
@@ -537,6 +539,16 @@ test('Shariah: the funds keep their verdicts, weights and dates; holdings wait i
   assert.deepEqual(list.funds, snap.funds); assert.equal(list.shAt, snap.shAt)
   assert.deepEqual(JSON.parse(docs[`site/d-${bucketOf('fund:BADF')}`].json)['fund:BADF'], { bad: FUNDS.list[1].bad, top: FUNDS.list[1].top })
   assert.equal('funds' in JSON.parse(Object.fromEntries(documentsOf(buildSnapshot({ stocks: [stock(), stock({ sym: 'NYSE:BBB' })] }, Date.UTC(2026, 10, 30))))['site/snapshot'].json), false)
+})
+
+test('N4: a fund\'s past verdicts wait in its details beside its holdings, never in the list document', () => {
+  const hist = [{ as_of: '2026-09-30', filed: '2026-11-25', live: true, state: 'غير جائز', badWeight: 0.19, unknownWeight: 0.01, purificationPct: 0.001, purificationCoveredWeight: 0.6 },
+    { as_of: '2026-06-30', filed: '2026-08-25', state: 'مختلط جائز', badWeight: 0.02, unknownWeight: 0.01, purificationPct: 0.0012, purificationCoveredWeight: 0.97, bad: [] }]
+  const funds = { ...FUNDS, list: FUNDS.list.map((f, i) => (i === 1 ? { ...f, hist } : f)) }
+  const snap = buildSnapshot({ stocks: [stock(), stock({ sym: 'NYSE:BBB' })], funds }, Date.UTC(2026, 10, 30))
+  assert.deepEqual(snap.details[bucketOf('fund:BADF')]['fund:BADF'].hist, hist)
+  assert.equal(snap.details[bucketOf('fund:GOOD')]['fund:GOOD'].hist, undefined)
+  assert.equal(snap.funds.list.some((f) => 'hist' in f), false)
 })
 
 test('what if it goes back: each zone edge and the middle value as a price on today\'s figure, and the change from today', () => {

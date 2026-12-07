@@ -355,6 +355,10 @@ threshold or reason is written a second time in `scripts/site/` or in the templa
 - `scripts/site/signals.js`: the eleventh signal, `sh` "Shariah-compliant": applies on «مختلط جائز» or «حلال (نقي)»,
   does not apply on «غير جائز», cannot be read on «ما ينحكم» (the page's own sentence) or with no block. A verdict word
   this site does not know reads as "cannot be judged", never as a pass.
+- Saudi stocks (plan N2, 2026-12-06): read from Al Rajhi Capital's own list (`data/shariah/alrajhi-saudi.json`, carried
+  by the stocks page as `SHARIAH.saudi`). A listed compliant stock gets «متوافق (قائمة الراجحي)» (code `r`, a pass, the
+  signal applies) with no purification amount (none is published); a listed non-compliant one «غير جائز»; one not on the
+  list «ما ينحكم». Each quarter, re-read the list, update `period` and `read`, then rebuild (progress/SHARIAH-PLAN.md N2).
 - The page: a "Shariah screen and purification" panel on every stock (after the signals and the debt panel): the claim
   is the verdict in English with the Arabic word beside it and the reading that decided it; the readings as a light
   table; the page's Arabic sentences under the English, right to left; the dates; the calculator (shares in, the amount
