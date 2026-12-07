@@ -1671,6 +1671,23 @@
    },
    "read": "2026-12-07",
    "checked": "2026-12-07"
+  },
+  "0001872195": {
+   "t": "BLSH",
+   "end": "2026-09-30",
+   "acc": "0001437749-26-037471",
+   "form": "6-K",
+   "revenue": {
+    "start": "2026-07-01",
+    "end": "2026-09-30",
+    "form": "6-K",
+    "filed": "2026-11-18",
+    "v": 32148024000,
+    "ccy": "USD",
+    "where": "6-K filed 2026-11-18 (Bullish Reports Third Quarter 2026 Results), ex_1007397.htm (Exhibit 99.2), 'CONDENSED CONSOLIDATED STATEMENTS OF PROFIT OR LOSS AND OTHER COMPREHENSIVE INCOME/(LOSS) (UNAUDITED)' (In thousands), rows 'Digital assets sales' and 'Other revenues', column 'Three months ended September 30, 2026': “| Three months ended September 30, | Nine months ended September 30, | Notes | 2026 | 2025 | 2026 | 2025 Digital assets sales | 4 | $ | 32,091,417 | $ | 41,599,507 | $ | 116,489,251 | $ | 180,466,309 ... Other revenues | 6 | 56,607 | 50,150 | 179,040 | 102,746”; no total revenue line is printed: v is the sum of the two revenue lines (32,091,417 + 56,607 thousand), total revenue by the owner's decision of 2026-12-07"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
   }
  }
 }

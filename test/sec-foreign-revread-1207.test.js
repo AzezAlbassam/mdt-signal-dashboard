@@ -101,13 +101,13 @@ test('a 6-K with no revenue line gets its quarter only from a hand read of 0 for
   const noLine = () => { const f = fake(); const g = f.get; return { sub: f.sub, get: (u, j) => { const x = g(u, j); return typeof x === 'string' ? x.replace(/<tr><td>Total revenue<\/td>.*?<\/tr>/, '') : x; } }; };
   const o = (read) => ({ ...opts(read), get: noLine().get });
   assert.match(foreignInputs('0000000001', noLine().sub, null, o(null)).foreignError, /no quarterly or half-year revenue/);
-  assert.match(foreignInputs('0000000001', noLine().sub, null, o(rd(5000e3))).foreignError, /no quarterly or half-year revenue/);
   assert.match(foreignInputs('0000000001', noLine().sub, null, o(rd(0, '2026-06-30'))).foreignError, /no quarterly or half-year revenue/);
+  assert.match(foreignInputs('0000000001', noLine().sub, null, o(rd(-5e3))).foreignError, /no quarterly or half-year revenue/);
   const r = foreignInputs('0000000001', noLine().sub, null, o(rd(0)));
   assert.equal(r.period?.end, '2026-09-30');
   assert.equal(r.revenue, 0);
   assert.equal(r.illicit, 20e3);
-  assert.match(r.foreign.checks.revenueSources, /no revenue line/);
+  assert.match(r.foreign.checks.revenueSources, /no total revenue line printed/);
 });
 
 // POST-HOC 2026-12-07 (plan N3): the shareholders' equity read by hand (two readers) at the quarter's end, where SEC's data
@@ -121,4 +121,20 @@ test('a hand-read book equity fills a missing one only, for the quarter read', a
   assert.equal(withReads({ ...base, bookEquity: 1.2e9 }, read).bookEquity, 1.2e9);
   assert.equal(withReads(base, { ...read, end: '2026-06-30' }).bookEquity, null);
   assert.equal(withReads(base, { ...read, bookEquity: { v: -3e8, where: 'deficit' } }).bookEquity, -3e8); // a deficit is a figure too
+});
+
+// POST-HOC 2026-12-07 (the owner's decision, plan N3): a statement with revenue lines but no total line (an exchange's IFRS
+// statement: 'Digital assets sales' and 'Other revenues') is judged on its total revenue, the sum of its revenue lines,
+// read by two readers for a quarter whose balance sheet the 6-K prints; not for another quarter
+test('a 6-K with no total revenue line gets its quarter from a hand read of the total for a quarter it prints', () => {
+  const noLine = () => { const f = fake(); const g = f.get; return { sub: f.sub, get: (u, j) => { const x = g(u, j); return typeof x === 'string' ? x.replace(/<tr><td>Total revenue<\/td>.*?<\/tr>/, '') : x; } }; };
+  const o = (read) => ({ ...opts(read), get: noLine().get });
+  const r = foreignInputs('0000000001', noLine().sub, null, o(rd(5000e3)));
+  assert.equal(r.period?.end, '2026-09-30');
+  assert.equal(r.revenue, 5000e3);
+  assert.equal(r.illicit, 20e3);
+  assert.match(foreignInputs('0000000001', noLine().sub, null, o(rd(5000e3, '2026-06-30'))).foreignError, /no quarterly or half-year revenue/);
+  // the period is the filing the readers read, not a later 6-K printing a balance sheet at the same date
+  const a = foreignInputs('0000000001', noLine().sub, null, o({ ...rd(5000e3), acc: '0000000001-26-000001' }));
+  assert.deepEqual([a.period?.accession, a.period?.filed], ['0000000001-26-000001', '2026-11-11']);
 });

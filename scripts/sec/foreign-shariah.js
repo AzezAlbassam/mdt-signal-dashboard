@@ -511,11 +511,14 @@ export function foreignInputs(cik, sub, cf, { get, fx, avgYield, today = new Dat
   const revH = merged.filter((x) => x.concept === 'revenue' && x.months === 6 && x.end >= minEnd).sort((a, b) => a.end.localeCompare(b.end)).at(-1);
   let rev = revQ && (!revH || revQ.end >= revH.end) ? revQ : revH ? { ...revH, half: true } : null;
   // POST-HOC 2026-12-07 (plan N3): no revenue line at all (a pre-revenue company): two readers' hand read of 0 for a quarter
-  // (or half year) whose balance sheet a 6-K prints gives that period, on revenue 0
+  // (or half year) whose balance sheet a 6-K prints gives that period, on revenue 0. The same day, the owner's decision: a
+  // statement with revenue lines but no total line is judged on its total revenue, the two readers' hand read of the sum
   const hr0 = read?.revenue;
-  if (!rev && hr0?.v === 0 && hr0.end >= minEnd) {
-    const E0 = snap(hr0.end), m0 = days(hr0.start, hr0.end) > 120 ? 6 : 3, d0 = docs.find((d) => Object.keys(d.bs).some((e) => snap(e) === E0));
-    if (d0) rev = { value: 0, end: E0, endReported: hr0.end, months: m0, half: m0 === 6, doc: d0.doc, noLine: true };
+  if (!rev && hr0?.v >= 0 && hr0.end >= minEnd) {
+    const E0 = snap(hr0.end), m0 = days(hr0.start, hr0.end) > 120 ? 6 : 3, prints = (d) => Object.keys(d.bs).some((e) => snap(e) === E0);
+    // (the filing the readers read, when it prints that balance sheet: a later 6-K may print another one at that date, e.g. a pro forma)
+    const d0 = docs.find((d) => d.accession === read.acc && prints(d)) ?? docs.find(prints);
+    if (d0) rev = { value: hr0.v, end: E0, endReported: hr0.end, months: m0, half: m0 === 6, doc: d0.doc, filed: d0.filed, noLine: true };
   }
   if (!rev) return { ...base, foreignError: 'no quarterly or half-year revenue in the 6-K exhibits of the last 200 days' };
   // (a unit settled by a read of another period than the one used is not used: the read must be of the period judged)
@@ -545,7 +548,7 @@ export function foreignInputs(cik, sub, cf, { get, fx, avgYield, today = new Dat
   // checks: the quarter's revenue printed by every document alike, and equal to the cumulative figures' difference
   const checks = {};
   const mRev = merged.find((x) => x.concept === 'revenue' && x.months === months && x.end === E);
-  checks.revenueSources = rev.noLine ? 'no revenue line printed: a hand read of 0' : mRev ? (mRev.disagree.length ? `differs: ${mRev.disagree.map((d) => d.value).join(', ')}` : `ok (${mRev.sources} printing it)`) : 'derived';
+  checks.revenueSources = rev.noLine ? `no total revenue line printed: two readers' hand read of ${rev.value}` : mRev ? (mRev.disagree.length ? `differs: ${mRev.disagree.map((d) => d.value).join(', ')}` : `ok (${mRev.sources} printing it)`) : 'derived';
   if (months === 3) {
     const cum = merged.filter((x) => x.concept === 'revenue' && x.months > 3 && x.end === E).sort((a, b) => a.months - b.months)[0];
     const prevEnd = cum && merged.find((x) => x.concept === 'revenue' && x.months === cum.months - 3 && Math.abs(days(x.end, addDays(E, -91))) <= 12);
