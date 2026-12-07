@@ -3,6 +3,7 @@
 The scheduled task "AzizValue R&D الأسبوعي" (every Sunday 04:05 Riyadh, first run 2026-12-13) sends a pointer to this
 file. Change the steps here, not in the scheduled task.
 
+2026-12-07, the owner, later the same day: a monthly report with charts on how R&D did (first Sunday of each month).
 2026-12-07, the owner: a research-and-development routine for the AzizValue site (https://azizvalue.web.app), as a
 company's R&D team works: it checks nearly everything every week, improves the site in baby steps, brings good ideas
 without being asked, and after a while proposes changes to this plan itself. «بعد شهر شهرين بنشوف الفرق».
@@ -82,10 +83,9 @@ ranked for the next weeks.
 7. **Reply to the owner**, Saudi dialect, short: the scorecard lines that moved since last week and since the
    baseline; what was shipped and how he can see it; what the examination found; one to three ideas with a
    recommendation each; the questions, if any. If nothing moved, one line.
-8. **Every fourth run, a retrospective** (2027-01-03, 2027-01-31, then every four weeks): which shipped steps moved
-   a scorecard line and which did not; which lines never move and should be replaced; whether the rotation still
-   fits; what the owner asked for during the month. Then rewrite the rotation and the backlog here, dated, and tell
-   him what changed in the plan and why. This is where the plan improves itself.
+8. **The first Sunday of every month: the monthly report and the retrospective** (2027-01-03, 2027-02-07, …; a
+   Sunday whose day of the month is 1 to 7). That run does steps 1 to 3, then the section "The monthly report" below
+   in place of steps 4 and 5, then steps 6 and 7.
 
 ## Rotation (first cycle)
 
@@ -94,11 +94,49 @@ ranked for the next weeks.
 | 2026-12-13 | Week 0: baseline | Write `scripts/site/rnd-scorecard.cjs` (one test) and take the first scorecard. No other improvement. Set a two-month target for each line from the baseline and tell him. |
 | 2026-12-20 | Weight and speed | The details document against its limit (reported at 853 KB of 900 KB on 2026-12-06: measure it), what a first visit downloads, what blocks the first row, the repository's growth with each deploy. |
 | 2026-12-27 | Valuation | The twenty largest gaps between price and AzizValue, both ways: is each a real opinion or a data fault? Stocks with a single model. Stocks with no value, by reason. |
-| 2027-01-03 | Phone (and retrospective 1) | Every panel at 390px: overflow, tap targets, text size, what needs sideways scrolling, how many taps to the verdict and to the value. |
-| 2027-01-10 | Shariah | A sample of verdicts against the two published Shariah funds' holdings, every unjudged stock's reason, the wording of each reason, the purification figures. |
-| 2027-01-17 | Wording | Every Arabic sentence on the stock page and the list: can it be misread, is a term used two ways, is a number without its unit or date. |
-| 2027-01-24 | Routines and freshness | Each routine's runs, failures and duration over the month; the oldest figure a visitor can see and why; what would have gone unnoticed if a routine had stopped. |
-| 2027-01-31 | Research (and retrospective 2) | What a value investor expects that the site does not answer; read three public sources on method (annual letters, index methodology papers); three proposals with the evidence of rule 6. |
+| 2027-01-03 | Monthly report 1 and retrospective | The section "The monthly report": December's four scorecards. Its generator is written this Sunday (one test). |
+| 2027-01-10 | Phone | Every panel at 390px: overflow, tap targets, text size, what needs sideways scrolling, how many taps to the verdict and to the value. |
+| 2027-01-17 | Shariah | A sample of verdicts against the two published Shariah funds' holdings, every unjudged stock's reason, the wording of each reason, the purification figures. |
+| 2027-01-24 | Wording | Every Arabic sentence on the stock page and the list: can it be misread, is a term used two ways, is a number without its unit or date. |
+| 2027-01-31 | Routines and freshness | Each routine's runs, failures and duration over the month; the oldest figure a visitor can see and why; what would have gone unnoticed if a routine had stopped. |
+| 2027-02-07 | Monthly report 2 and retrospective | The two-month comparison the owner asked for: every line against the baseline of 2026-12-13 and its target. |
+| 2027-02-14 | Research | What a value investor expects that the site does not answer; read three public sources on method (annual letters, index methodology papers); three proposals with the evidence of rule 6. |
+
+## The monthly report (the owner, 2026-12-07: «تقرير شهري مع شارتات كيف ادينا في قسم R&D»)
+
+One page, in Arabic, that answers "how did R&D do this month?" with charts, built from the weekly scorecards and
+published as a private artifact (the same link every month, each publish labelled with its month; the earlier months
+stay on the page as the history in its charts). The page's data includes the private lines, so the built page lives
+in the scratchpad and the artifact only: never in the repository. Its generator, `scripts/site/rnd-report.cjs`, is
+code and is committed, with one test on made-up scorecards.
+
+Every chart is built with the `five-c-charts` skill, loaded before any chart code (CLAUDE.md); this is material for
+a decision, so all five Cs and the story panel apply. What that means here:
+
+- **One message for the page**, computed from the data, as the title: the line that moved most against the baseline,
+  with its two values (for example "the first row now appears in X ms, down from Y on 13 December"). If nothing moved
+  more than its week-to-week noise, the title says so. The claim must hold on every scorecard, not only the best one.
+- **Charts, one message each:**
+  1. The line that moved most: its weekly values, the baseline and the target as a dashed line, a marker with a short
+     note at the Sunday whose shipped step moved it (timing is stated as timing unless the step's own check proves the
+     cause).
+  2. Accuracy: figures compared and figures that differed in each week's trace (bars from zero; the accent on the
+     differing ones).
+  3. Coverage: stocks with a value and stocks with a verdict, each against its total, week by week.
+  4. A table, "what we shipped": each Sunday's step, the line it was meant to move, the line before and after, and
+     whether it moved. Steps that moved nothing are listed as plainly as the others.
+- **Tiles** for the questions he will ask: how many Sundays ran of those due; how many steps shipped; how many wrong
+  figures were found and how many are fixed; how many lines are better, the same and worse than the baseline.
+- **A line that got worse is shown** with the same weight as one that improved, and explained if the cause is known.
+- **The story panel:** what happened, why, what it cost (hours, TradingView calls), and next month's plan as a
+  recommendation labelled as R&D's proposal.
+- Every number is computed by the generator from the `azrnd` documents; none is typed by hand. Source line: the dates
+  of the scorecards used.
+
+The retrospective, in the same run, is what the report is read for: which shipped steps moved a line and which did
+not; which lines never move and should be replaced; whether the rotation still fits; what the owner asked for during
+the month. Then the rotation and the backlog here are rewritten, dated, and the reply tells him what changed in the
+plan and why, with the report's link. This is where the plan improves itself.
 
 ## Backlog (ranked; re-ranked every Sunday)
 
