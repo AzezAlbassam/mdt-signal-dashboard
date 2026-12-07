@@ -1615,7 +1615,10 @@
     "where": "6-K filed 2026-11-10, exhibit99-1.htm (Unaudited Condensed Interim Consolidated Financial Statements, Sept 30 2026), 'Condensed Interim Consolidated Statements of Net Loss and Comprehensive Loss' (expressed in thousands of Canadian Dollars), columns 'Three months ended September 30, 2026 | 2025 | Nine months ended ...': “No revenue line: statement opens with 'Expenses | Salaries, benefits and directors' fees | $ 3,004 | $ 2,305 | $ 16,227 | $ 8,000 ...'. Note 1: 'As an exploration and development stage company, the Company does not have revenues'.”"
    },
    "read": "2026-12-07",
-   "checked": "2026-12-07"
+   "checked": "2026-12-07",
+   "illicit": {
+    "positive": "6-K filed 2026-11-10 (0001062993-26-005850), exhibit99-2.htm MD&A, quarter ended September 30, 2026: “Interest income recorded as finance income has fluctuated depending on cash balances available to generate interest and the earned rate of interest.”; “NexGen does not derive any revenue from its operations except for interest income from its cash.” Finance income C$5,709 thousand for the quarter (exhibit99-1.htm); no revenue line (two readers)"
+   }
   },
   "0001796073": {
    "t": "VZLA",
@@ -1632,7 +1635,10 @@
     "where": "6-K filed 2026-09-04, exhibit99-1.htm (Unaudited Condensed Interim Consolidated Financial Statements for the three months ended July 31, 2026 and 2025), 'Unaudited Condensed Interim Consolidated Statements of Income (Loss) and Comprehensive Income (Loss)' (Presented in thousands of United States dollars), column 'Three months ended July 31, 2026': “No revenue line: statement opens with 'Exploration and Evaluation expenses | 7b | (1,338) | (17)' then 'General and administrative expenses ...'; 'Other Income (expense) | Interest and finance income | 4,289 | 1,704'.”"
    },
    "read": "2026-12-07",
-   "checked": "2026-12-07"
+   "checked": "2026-12-07",
+   "illicit": {
+    "positive": "6-K filed 2026-09-04 (0001062993-26-004830), exhibit99-1.htm, quarter ended July 31, 2026: statement of loss line “Interest and finance income” 4,289 (US$ thousands); Note 5: “The term deposits earn interest at a range between 2.75%-4.41%”; Note 11.v: “The average interest rate earned by the Company during the period ended July 31, 2026 on its cash and cash equivalents and short-term investments was 3.97%”; no revenue line (two readers)"
+   }
   },
   "0002004711": {
    "t": "BSP",
