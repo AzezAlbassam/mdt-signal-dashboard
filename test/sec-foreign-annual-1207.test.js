@@ -19,7 +19,7 @@ const sub = (extra = { form: [], filingDate: [], reportDate: [], accessionNumber
 const files = { [`${base}000000000126000002/R1.htm`]: '<p>Title of 12(b) Security Class A ordinary shares Trading Symbol X</p>' };
 const get = (more = {}) => (url, json = true) => { const x = { ...files, ...more }[url]; return x == null ? null : json ? JSON.parse(x) : x; };
 const usd = { close: (c) => (c === 'USD' ? 1 : null), avg: (c) => (c === 'USD' ? 1 : null), rate: () => null };
-const run = (cf, { today = '2026-12-07', s = sub(), more, read = null } = {}) => foreignInputs('0000000001', s, cf, { get: get(more), fx: usd, avgYield: () => 4, today, read });
+const run = (cf, { today = '2026-12-07', s = sub(), more, read = null, annualRevenueFree = null } = {}) => foreignInputs('0000000001', s, cf, { get: get(more), fx: usd, avgYield: () => 4, today, read, annualRevenueFree });
 const dei = { EntityCommonStockSharesOutstanding: { units: { shares: [f(10e6, '2026-06-30')] } } };
 const gaap = { entityName: 'Test Ltd', facts: { dei, 'us-gaap': {
   Revenues: u(f(50e6, ...P), f(60e6, ...Y)), InvestmentIncomeInterest: u(f(1.2e6, ...Y)), NetIncomeLoss: u(f(4e6, ...Y)),
@@ -72,7 +72,9 @@ test('IFRS with no interest line on the list: the estimate over the twelve month
 });
 
 test('no revenue line in the annual report and a result line: revenue 0, so exact interest fails R3', () => {
-  const r = run(ifrs({ Revenue: undefined }));
+  // review 2026-12-07 (POST-HOC): only when the scan of the report's own XBRL confirms it (test/loaders-review-1207.test.js)
+  assert.match(run(ifrs({ Revenue: undefined })).foreignError, /does not confirm a year without revenue/);
+  const r = run(ifrs({ Revenue: undefined }), { annualRevenueFree: () => true });
   assert.equal(r.revenue, 0);
   assert.equal(r.revenueTag, 'none');
   assert.deepEqual(screenStock(r, 100e6, { fail: [], review: [], companies: {} }).failed, ['R3']);
