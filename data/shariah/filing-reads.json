@@ -612,7 +612,14 @@
     "zero": 336069000
    },
    "read": "2026-12-07",
-   "checked": "2026-12-07"
+   "checked": "2026-12-07",
+   "shares": {
+    "v": 63683153,
+    "date": "2026-09-30",
+    "ordinary": 63683153,
+    "adsRatio": 1,
+    "where": "10-Q for quarter ended 2026-09-30, filed 2026-11-03 (metc-20260930x10q.htm), XBRL R3 Condensed Consolidated Balance Sheets (Parentheticals), Common stock shares outstanding per class, column Sep. 30, 2026: “Sep. 30, 2026 | Dec. 31, 2025 | Treasury stock, common, shares 4,558,404 | 0 | Class A Common Stock: shares issued 56,433,665 | 55,170,042; shares outstanding 51,875,261 | 55,170,042 | Class B Common Stock: shares issued 11,807,892 | 10,998,695; shares outstanding 11,807,892 | 10,998,695”"
+   }
   },
   "0001706431": {
    "t": "VIR",
@@ -670,6 +677,13 @@
    "illicit": {
     "v": 589979828,
     "where": "6-K filed for the quarter ended 2026-09-30, stoneco_09x2026.htm (6-K 0002070979-26-000291, unaudited interim condensed consolidated statement of profit or loss), three months ended September 30, 2026: 'Financial income' 2,796,858 + 'Other financial income' 232,769: “Financial income | 15.1 | | 8,044,976 | | | 7,256,260 | | 2,796,858 | | 2,544,028 | / Other financial income | 15.1 | | 745,312 | | | 568,478 | | 232,769 | | 172,667 |” (BRL at 0.194737 USD); third look: both read 3,029,627 thousand BRL; financial income is prepayment of card receivables (a discount), credit and float revenue, interest in substance"
+   },
+   "shares": {
+    "v": 227140090,
+    "date": "2026-09-30",
+    "ordinary": 227140090,
+    "adsRatio": 1,
+    "where": "6-K filed 2026-11-12 (report date 2026-09-30), stoneco_09x2026.htm (Unaudited interim condensed consolidated financial statements), Note 13.2 Subscribed and paid-in capital (Number of shares table, row As of September 30, 2026) and Note 13.3 Treasury shares (movements table, row September 30, 2026): “Number of shares | Class A | Class B | Total | As of September 30, 2026 | 239,633,477 | 14,051,164 | 253,684,641 || Treasury shares: Shares | Amount | September 30, 2026 | (26,544,551) | (1,608,442)”"
    }
   },
   "0001750106": {
@@ -822,7 +836,14 @@
     "where": "10-K filed for the quarter ended 2026-09-26, R3 Consolidated Balance Sheets at Sep. 26, 2026 (no debt line among liabilities; no debt note in the 10-K's notes list; XBRL facts carry no debt element); Item 7 Liquidity and Capital Resources: “Current liabilities: Accounts payable 430,263; Accrued expenses and other current liabilities 299,480; Deferred revenue 1,731,252; Total current liabilities 2,460,995; Deferred revenue 135,326; Other liabilities 65,491; ”"
    },
    "read": "2026-12-07",
-   "checked": "2026-12-07"
+   "checked": "2026-12-07",
+   "shares": {
+    "v": 604999625,
+    "date": "2026-09-26",
+    "ordinary": 604999625,
+    "adsRatio": 1,
+    "where": "10-K for fiscal year ended 2026-09-26, filed 2026-11-23 (sym-20260926.htm), XBRL R4 Consolidated Balance Sheets (Parenthetical), Common stock outstanding (total and per class), column Sep. 26, 2026: “Sep. 26, 2026 | Sep. 27, 2025 | Sep. 28, 2024 | Common stock, outstanding (in shares) | 604,999,625 | 590,888,439 | 585,963,959 | Class A Common Stock: outstanding 130,079,298 | 112,635,932 | 104,689,377 | Class V-1 Common Stock: outstanding 71,361,131 | 74,693,311 | Class V-3 Common Stock: outstand”"
+   }
   },
   "0001841666": {
    "t": "APA",
@@ -1000,6 +1021,192 @@
    "illicit": {
     "v": 2479000,
     "where": "10-Q filed for the quarter ended 2026-07-31, R4 Condensed Interim Consolidated Statements of Income (Loss) and Comprehensive Income (Loss), Other items, line 'Interest income', three months ended Jul. 31, 2026 (original 10-Q filed 2026-09-14): “Interest expense | (499) | 0 ; Interest income | 2,479 | 66”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0000756894": {
+   "t": "B",
+   "end": "2026-09-30",
+   "acc": "0001193125-26-453391",
+   "form": "6-K",
+   "revenue": {
+    "start": "2026-07-01",
+    "end": "2026-09-30",
+    "form": "6-K",
+    "filed": "2026-11-09",
+    "v": 5073000000,
+    "where": "6-K filed 2026-11-09, exhibit d141003dex992.htm (Q3 2026 MD&A and financial statements), Consolidated Statements of Income (in millions of United States dollars, unaudited), row \"Revenue (notes 5 and 6)\", column Three months ended September 30, 2026: “Three months ended September 30, | Nine months ended September 30, | 2026 | 2025 | 2026 | 2025 | Revenue (notes 5 and 6) $5,073 | $4,148 | $15,583 | $10,959”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001899123": {
+   "t": "BTDR",
+   "end": "2026-09-30",
+   "acc": "0001213900-26-117797",
+   "form": "6-K",
+   "revenue": {
+    "start": "2026-07-01",
+    "end": "2026-09-30",
+    "form": "6-K",
+    "filed": "2026-11-10",
+    "v": 320746000,
+    "where": "6-K filed 2026-11-10, exhibit ea031140301ex99-1.htm (Q3 2026 results press release), Bitdeer Group Unaudited Condensed Consolidated Statements of Operations and Comprehensive Income (Loss) (US $ in thousands), row \"Total revenues\", column Three months ended September 30, 2026: “Three months ended September 30 | Nine months ended September 30, | (US $ in thousands) | 2026 | 2025 | 2026 | 2025 | Total revenues | 320,746 | 169,708 | 738,460 | 395,418”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001709048": {
+   "t": "GFS",
+   "end": "2026-09-30",
+   "acc": "0001709048-26-000261",
+   "form": "6-K",
+   "revenue": {
+    "start": "2026-07-01",
+    "end": "2026-09-30",
+    "form": "6-K",
+    "filed": "2026-11-04",
+    "v": 1899000000,
+    "where": "6-K filed 2026-11-04 (report date 2026-09-30), gfs-20260930.htm, XBRL R4 Interim Condensed Consolidated Statements of Operations ($ in Millions), row \"Net revenue\", column 3 Months Ended Sep. 30, 2026: “3 Months Ended | 9 Months Ended | Sep. 30, 2026 | Sep. 30, 2025 | Sep. 30, 2026 | Sep. 30, 2025 | Net revenue | $ 1,899 | $ 1,688 | $ 5,319 | $ 4,961”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0000771992": {
+   "t": "PAAS",
+   "end": "2026-09-30",
+   "acc": "0000771992-26-000075",
+   "form": "6-K",
+   "revenue": {
+    "start": "2026-07-01",
+    "end": "2026-09-30",
+    "form": "6-K",
+    "filed": "2026-11-04",
+    "v": 1006000000,
+    "where": "6-K filed 2026-11-04, exhibit paas09-30x2026financialsex.htm (Q3 2026 condensed interim financial statements), Condensed Interim Consolidated Statements of Earnings and Comprehensive Earnings (unaudited, in millions of U.S. dollars), row \"Revenue (Note 16)\", column Three months ended September 30, 2026: “Three months ended September 30, | Nine months ended September 30, | 2026 | 2025 | 2026 | 2025 | Revenue (Note 16) | $ 1,006 | $ 855 | $ 3,284 | $ 2,440”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001119639": {
+   "t": "PBR",
+   "end": "2026-09-30",
+   "acc": "0001292814-26-005248",
+   "form": "6-K",
+   "revenue": {
+    "start": "2026-07-01",
+    "end": "2026-09-30",
+    "form": "6-K",
+    "filed": "2026-11-12",
+    "v": 32962000000,
+    "where": "6-K filed 2026-11-12, pbrfs3q26usd_6k.htm (Unaudited Condensed Consolidated Interim Financial Statements in US dollars), Unaudited Condensed Consolidated Statements of Income (Expressed in millions of US Dollars), row \"Sales revenues\" (Note 4), column Jul-Sep/2026: “Note | Jan-Sep/2026 | Jan-Sep/2025 | Jul-Sep/2026 | Jul-Sep/2025 | Sales revenues | 4 | 90,104 | 65,587 | 32,962 | 23,477”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001576789": {
+   "t": "WIX",
+   "end": "2026-09-30",
+   "acc": "0001628280-26-072477",
+   "form": "6-K",
+   "revenue": {
+    "start": "2026-07-01",
+    "end": "2026-09-30",
+    "form": "6-K",
+    "filed": "2026-11-10",
+    "v": 570165000,
+    "where": "6-K filed 2026-11-10, exhibit thirdquarter2026results.htm (Q3 2026 results), Wix.com Ltd. Consolidated Statements of Operations - GAAP (In thousands), Revenues section, unlabeled total row under Creative Subscriptions and Business Solutions, column Three Months Ended September 30, 2026: “Three Months Ended | Nine Months Ended | September 30, | 2026 | 2025 | 2026 | 2025 | Revenues | Creative Subscriptions $ 406,709 | $ 356,174 | $ 1,187,420 | $ 1,039,306 | Business Solutions 163,456 | 149,020 | 486,974 | 429,469 | [total] 570,165 | 505,194 | 1,674,394 | 1,468,775”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001944552": {
+   "t": "ANL",
+   "end": "2026-06-30",
+   "acc": "0001213900-26-089447",
+   "form": "6-K",
+   "shares": {
+    "v": 64397938,
+    "date": "2026-06-30",
+    "ordinary": 193193813,
+    "adsRatio": 3,
+    "where": "6-K filed 2026-08-14 (H1 2026 interim results, main document ea0301517-6k_adlai.htm), unaudited condensed consolidated balance sheet, SHAREHOLDERS EQUITY section, Class A and Class B Ordinary shares rows; ADS ratio from 20-F filed 2026-04-10 (acc 0001213900-26-042520) cover page: “Class A Ordinary shares (par value of $0.0001 per share; 103,010,803 shares outstanding as of December 31, 2025; and 176,203,813 shares outstanding as of June 30, 2026) | Class B Ordinary shares (par value of $0.0001 per share; 16,990,000 shares outstanding as of December 31, 2025 and June 30, 2026)”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001855612": {
+   "t": "GRAB",
+   "end": "2026-09-30",
+   "acc": "0001855612-26-000148",
+   "form": "6-K",
+   "shares": {
+    "v": 4037000000,
+    "date": "2026-09-30",
+    "ordinary": 4037000000,
+    "adsRatio": 1,
+    "where": "6-K filed 2026-11-03, exhibit a2026q3-earningspressrelea.htm (Q3 2026 earnings release), note beneath the EPS / weighted-average shares table: “The number of outstanding Class A and Class B ordinary shares was 3,942 million and 95 million as of September 30, 2026, and 3,965 million and 122 million, respectively, as of September 30, 2025.”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001342338": {
+   "t": "HIMX",
+   "end": "2026-09-30",
+   "acc": "0001171843-26-007146",
+   "form": "6-K",
+   "shares": {
+    "v": 174500000,
+    "date": "2026-09-30",
+    "ordinary": 349000000,
+    "adsRatio": 2,
+    "where": "6-K filed 2026-11-05, exhibit exh_991.htm (Q3 2026 results press release), section \"Outstanding Share\"; ADS ratio from 20-F filed 2026-03-27 (acc 0001104659-26-035507): “Outstanding Share: As of September 30, 2026, Himax had 174.5 million ADS outstanding, little changed from last quarter. On a fully diluted basis, the total number of ADS outstanding for the third quarter was 174.4 million. || 20-F: ADSs refers to our American depositary shares, each of which represe”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001987240": {
+   "t": "SHMD",
+   "end": "2026-06-30",
+   "acc": "0001104659-26-086427",
+   "form": "424B3",
+   "shares": {
+    "v": 60675726,
+    "date": "2026-07-17",
+    "ordinary": 65675726,
+    "adsRatio": 1,
+    "where": "424B3 prospectus dated July 24, 2026 (tm2620582-5_424b3.htm), cover page controlled-company paragraph and The Offering summary (Ordinary Shares outstanding prior to the offering): “collectively hold 30,857,893 Ordinary Shares consisting of 50.86% of the issued and outstanding shares totaling 60,675,726 Ordinary Shares as of the date of this prospectus (and not including 5,000,000 earn-out shares, which have been issued but have not vested). Including the 5,000,000 earn-out sha” (decision: No count printed at June 30, 2026 itself (checked H1 6-K acc 0001104659-26-100518 and POS AM acc 0001104659-26-109439 incl. capitalization table and XBRL; XBRL NumberOfSharesOutstanding only at 2025-1; unvested earn-out shares left out)"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001717115": {
+   "t": "TEM",
+   "end": "2026-09-30",
+   "acc": "0001193125-26-442624",
+   "form": "10-Q",
+   "shares": {
+    "v": 182225851,
+    "date": "2026-09-30",
+    "ordinary": 182225851,
+    "adsRatio": 1,
+    "where": "10-Q for quarter ended 2026-09-30, filed 2026-11-02 (tem-20260930.htm), XBRL R3 Condensed Consolidated Balance Sheets (Parenthetical), Common stock shares outstanding per class, column Sep. 30, 2026: “Sep. 30, 2026 | Dec. 31, 2025 | Treasury stock common shares 203,431 | 183,229 | Common Class A [Member] Common stock shares outstanding | 177,182,062 | 173,235,428 | Common Class B [Member] Common stock shares outstanding | 5,043,789 | 5,043,789”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0000924613": {
+   "t": "NOK",
+   "end": "2026-09-30",
+   "acc": "0001104659-26-117972",
+   "form": "6-K",
+   "shares": {
+    "v": 5658935619,
+    "date": "2026-09-30",
+    "ordinary": 5658935619,
+    "adsRatio": 1,
+    "where": "6-K filed 2026-10-22 (Q3 2026 interim report, tm2628115d1_6k.htm), section \"Shares\"; cross-check: Consolidated statement of financial position (condensed), row Number of shares (000 shares, excluding treasury shares), column 30 September 2026. ADS ratio from 20-F filed 2026-03-05 (acc 0001628280-26-015034): “Shares: The total number of Nokia shares on 30 September 2026, equaled 5 742 239 696. On 30 September 2026, Nokia held 83 304 077 Nokia shares, representing approximately 1.5% of the total number of Nokia shares and voting rights. || EUR million 30 September 2026 30 September 2025 31 December 2025 .”"
    },
    "read": "2026-12-07",
    "checked": "2026-12-07"

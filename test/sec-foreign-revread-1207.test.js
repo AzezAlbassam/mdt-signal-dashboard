@@ -65,3 +65,16 @@ test('a hand-read share count fills a missing count only, for the quarter read',
   assert.equal(withReads(base, { ...read, shares: { ...read.shares, date: '2027-03-01' } }).sharesMV, null); // too late
 });
 
+
+test('a 6-K revenue read never makes a 10-Q-style quarter on the US path (it only settles the foreign reader\'s check)', async () => {
+  const { inputsFor } = await import('../scripts/shariah/sec-lib.js');
+  const cf = { entityName: 'X', facts: { 'us-gaap': { Assets: { units: { USD: [{ end: '2026-09-30', val: 1, form: '6-K', filed: '2026-11-09' }] } } } } };
+  const sub = { sic: '1040', filings: { recent: { form: ['6-K'], filingDate: ['2026-11-09'], reportDate: [''] } } };
+  const reads = { '0000000009': { end: '2026-09-30', revenue: { start: '2026-07-01', end: '2026-09-30', form: '6-K', filed: '2026-11-09', v: 5073e6, where: 'hand read' } } };
+  const old = process.env.SEC_CACHE; delete process.env.SEC_CACHE;
+  try {
+    assert.equal(inputsFor('0000000009', (u) => (u.includes('companyfacts') ? cf : sub), () => 5, null, reads).period ?? null, null);
+    const us = { '0000000009': { ...reads['0000000009'], revenue: { ...reads['0000000009'].revenue, form: '10-Q' } } };
+    assert.equal(inputsFor('0000000009', (u) => (u.includes('companyfacts') ? cf : sub), () => 5, null, us).period?.end, '2026-09-30');
+  } finally { if (old != null) process.env.SEC_CACHE = old; }
+});

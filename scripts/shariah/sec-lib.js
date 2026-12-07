@@ -188,7 +188,8 @@ export function inputsFor(cik, get, avgYield, fctx = null, reads = savedReads())
   const sub = get(`https://data.sec.gov/submissions/CIK${cik}.json`);
   if (!cf) return orForeign({ cik, error: 'no XBRL facts', sic: sub?.sic ?? null }, cik, sub, cf, fctx, reads?.[cik]);
   const minEnd = new Date(Date.now() - 200 * 864e5).toISOString().slice(0, 10);
-  const read = reads?.[cik], revenueRead = read?.revenue ?? null;
+  // (a 6-K's revenue read only settles the foreign reader's check: foreign-shariah.js; never a US-path quarter)
+  const read = reads?.[cik], revenueRead = read?.revenue && /^10-[QK]/.test(read.revenue.form ?? '10-Q') ? read.revenue : null;
   let probe = secInputs(cf, { yieldPct: 0, minEnd, revenueRead });
   const noRevenue = probe.period ? null : revenueFree(cik, sub, get, minEnd);
   if (noRevenue) probe = secInputs(cf, { yieldPct: 0, minEnd, noRevenue });
