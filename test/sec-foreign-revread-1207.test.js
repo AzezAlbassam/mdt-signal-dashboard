@@ -1,0 +1,52 @@
+// POST-HOC 2026-12-07 (plan N3): a foreign filer whose 6-K revenue checks disagree (two documents print different
+// figures for the quarter, or the cumulative columns do not add up) is settled by the quarter's revenue read by hand by
+// two readers (data/shariah/filing-reads.json), but only when that read equals a figure the reader itself found; any
+// other read leaves the error, so a misread document is never replaced by a number from nowhere.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { foreignInputs } from '../scripts/sec/foreign-shariah.js';
+
+// two results exhibits printing the quarter's revenue differently (5,000 vs 5,200), with the balance sheet
+const doc = (rev) => `<p>CONDENSED CONSOLIDATED STATEMENT OF OPERATIONS Amounts expressed in thousands of US dollars ("$")</p>
+<table><tr><td></td><td>Three Months ended September 30, 2025</td><td>Three Months ended September 30, 2026</td></tr>
+<tr><td>Total revenue</td><td>4,000</td><td>${rev}</td></tr><tr><td>Interest income</td><td>10</td><td>20</td></tr><tr><td>Net income</td><td>300</td><td>400</td></tr></table>
+<p>CONDENSED CONSOLIDATED BALANCE SHEETS Amounts expressed in thousands of US dollars ("$")</p>
+<table><tr><td></td><td>As of December 31, 2025</td><td>As of September 30, 2026</td></tr>
+<tr><td>Cash and cash equivalents</td><td>1,000</td><td>1,100</td></tr><tr><td>Total current assets</td><td>3,000</td><td>3,100</td></tr>
+<tr><td>Total assets</td><td>9,000</td><td>9,500</td></tr><tr><td>Borrowings</td><td>500</td><td>600</td></tr><tr><td>Accounts payable</td><td>400</td><td>450</td></tr>
+<tr><td>Total liabilities</td><td>2,000</td><td>2,100</td></tr><tr><td>Total shareholders' equity</td><td>7,000</td><td>7,400</td></tr>
+<tr><td>Total liabilities and shareholders' equity</td><td>9,000</td><td>9,500</td></tr></table>`;
+function fake() {
+  const base = 'https://www.sec.gov/Archives/edgar/data/1/';
+  const sub = { sic: '7372', fiscalYearEnd: '1231', name: 'Test Ltd', filings: { recent: { form: ['6-K', '6-K', '20-F'], filingDate: ['2026-11-12', '2026-11-11', '2026-03-01'], reportDate: ['', '', '2025-12-31'],
+    accessionNumber: ['0000000001-26-000003', '0000000001-26-000001', '0000000001-26-000002'], size: [900000, 900000, 900000], primaryDocument: ['c.htm', 'a.htm', 'b.htm'] } } };
+  const files = {
+    [`${base}000000000126000003/index.json`]: JSON.stringify({ directory: { item: [{ name: 'ex99b.htm', size: 1000 }] } }), [`${base}000000000126000003/ex99b.htm`]: doc('5,200'),
+    [`${base}000000000126000001/index.json`]: JSON.stringify({ directory: { item: [{ name: 'ex99.htm', size: 1000 }] } }), [`${base}000000000126000001/ex99.htm`]: doc('5,000'),
+    [`${base}000000000126000002/R1.htm`]: '<p>Title of 12(b) Security Class A ordinary shares Trading Symbol X</p>' };
+  return { sub, get: (u, json = true) => (files[u] == null ? null : json ? JSON.parse(files[u]) : files[u]) };
+}
+const usdOnly = { close: (c) => (c === 'USD' ? 1 : null), avg: (c) => (c === 'USD' ? 1 : null), rate: () => null };
+const opts = (read) => ({ get: fake().get, fx: usdOnly, avgYield: () => 4, today: '2026-12-01', read });
+const rd = (v, end = '2026-09-30') => ({ end, revenue: { start: '2026-07-01', end, v, where: 'hand read, statement of operations' } });
+
+test('without a read the disagreeing documents leave the quarter unread', () => {
+  const r = foreignInputs('0000000001', fake().sub, null, opts(null));
+  assert.equal(r.period, undefined);
+  assert.match(r.foreignError, /revenue check failed/);
+});
+
+test('a hand read equal to one of the printed figures settles the quarter, on that figure', () => {
+  for (const v of [5000e3, 5200e3]) {
+    const r = foreignInputs('0000000001', fake().sub, null, opts(rd(v)));
+    assert.equal(r.period?.end, '2026-09-30', String(v));
+    assert.equal(r.revenue, v);
+    assert.match(r.foreign.checks.revenueRead, /hand read/);
+    assert.equal(r.illicit, 20e3);
+  }
+});
+
+test('a read of another figure, or of another quarter, settles nothing', () => {
+  assert.match(foreignInputs('0000000001', fake().sub, null, opts(rd(5100e3))).foreignError, /revenue check failed/);
+  assert.match(foreignInputs('0000000001', fake().sub, null, opts(rd(5000e3, '2026-06-30'))).foreignError, /revenue check failed/);
+});

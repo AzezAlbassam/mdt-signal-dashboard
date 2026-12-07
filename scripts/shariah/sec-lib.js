@@ -119,9 +119,9 @@ export const foreignFiler = (sub, today = new Date().toISOString().slice(0, 10))
 export const foreignContext = (get, avgYield) => ({ get: archiveCache(get, process.env.SEC_ARCHIVE_CACHE), fx: fxRates(get), avgYield });
 // No quarter from companyfacts for a 20-F / 40-F / 6-K filer: its quarter from the 6-K (XBRL or the exhibits' tables).
 // The foreign result replaces the US one only when it has a period; else the US one stays, with the reason in `foreign`.
-function orForeign(us, cik, sub, cf, fctx) {
+function orForeign(us, cik, sub, cf, fctx, read = null) {
   if (us.period || !fctx || !foreignFiler(sub)) return us;
-  const f = foreignInputs(cik, sub, cf, fctx);
+  const f = foreignInputs(cik, sub, cf, { ...fctx, read }); // (a hand read settles a failed revenue check: foreign-shariah.js)
   return f.period ? f : { ...us, foreignError: f.foreignError ?? 'no quarter', ...(f.foreign ? { foreign: f.foreign } : {}) };
 }
 
@@ -186,7 +186,7 @@ export function inputsFor(cik, get, avgYield, fctx = null, reads = savedReads())
   const cached = process.env.SEC_CACHE && existsSync(`${process.env.SEC_CACHE}/${cik}.json`);
   const cf = cached ? JSON.parse(readFileSync(`${process.env.SEC_CACHE}/${cik}.json`)) : get(`https://data.sec.gov/api/xbrl/companyfacts/CIK${cik}.json`);
   const sub = get(`https://data.sec.gov/submissions/CIK${cik}.json`);
-  if (!cf) return orForeign({ cik, error: 'no XBRL facts', sic: sub?.sic ?? null }, cik, sub, cf, fctx);
+  if (!cf) return orForeign({ cik, error: 'no XBRL facts', sic: sub?.sic ?? null }, cik, sub, cf, fctx, reads?.[cik]);
   const minEnd = new Date(Date.now() - 200 * 864e5).toISOString().slice(0, 10);
   const read = reads?.[cik], revenueRead = read?.revenue ?? null;
   let probe = secInputs(cf, { yieldPct: 0, minEnd, revenueRead });
@@ -207,7 +207,7 @@ export function inputsFor(cik, get, avgYield, fctx = null, reads = savedReads())
     // SEC's data has facts from that filing on, so only its revenue is under tags we do not read: APA, TMC)
     newerFiling: latest && (r.period ? latest.p > r.period.end : r.stale && latest.p > r.stale)
       ? (r.period ? latest : { ...latest, inData: factsFiledFrom(cf, latest.d) })
-      : null }, cik, sub, cf, fctx);
+      : null }, cik, sub, cf, fctx, read);
 }
 
 // The weekly loader's tickers: the US files of data/fq (public; 519 on 2026-11-30)

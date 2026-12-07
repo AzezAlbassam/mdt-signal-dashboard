@@ -420,7 +420,7 @@ const LENDING_TEXT = /revenues?\b[^.]{0,200}\b(?:credit|lending|loan) (?:busines
 // ctx: {get (sec-lib getter, archive-cached), fx (fxRates), avgYield (sec-lib yieldAverager), today}. sub, cf: the
 // company's submissions and companyfacts (inputsFor already fetched them). Returns the inputs, or {foreignError} with the
 // reason the path could not judge the company.
-export function foreignInputs(cik, sub, cf, { get, fx, avgYield, today = new Date().toISOString().slice(0, 10), since = null }) {
+export function foreignInputs(cik, sub, cf, { get, fx, avgYield, today = new Date().toISOString().slice(0, 10), since = null, read = null }) {
   const minEnd = addDays(today, -200);
   const fye = +String(sub?.fiscalYearEnd ?? '1231').slice(0, 2) || 12;
   const base = { cik, sic: sub?.sic ?? null, sicDescription: sub?.sicDescription ?? null, name: sub?.name ?? cf?.entityName ?? null };
@@ -518,7 +518,20 @@ export function foreignInputs(cik, sub, cf, { get, fx, avgYield, today = new Dat
     const niPrev = niCum && merged.find((x) => x.concept === ni.concept && x.months === niCum.months - 3 && Math.abs(days(x.end, addDays(E, -91))) <= 12);
     checks.netIncomeVsCumulative = ni && niCum && niPrev ? (Math.abs(niCum.value - niPrev.value - ni.value) <= 0.5001 * (ni.scale + niCum.scale + niPrev.scale) ? 'ok' : `differs: ${niCum.value - niPrev.value} vs ${ni.value}`) : 'no cumulative pair';
   }
-  if (/^differs/.test(checks.revenueSources) || /^differs/.test(checks.revenueVsCumulative ?? '')) return { ...base, foreignError: `revenue check failed: ${checks.revenueSources}; ${checks.revenueVsCumulative}`, foreign: { checks } };
+  // POST-HOC 2026-12-07 (plan N3): a failed check is settled by the quarter's revenue read by hand by two readers
+  // (data/shariah/filing-reads.json, in the reporting currency) when the read equals a figure the reader itself found
+  // (a document's printed quarter, or the cumulative difference); any other read leaves the error
+  let settled = null;
+  if (/^differs/.test(checks.revenueSources) || /^differs/.test(checks.revenueVsCumulative ?? '')) {
+    const hr = read?.revenue, cum = months === 3 ? merged.filter((x) => x.concept === 'revenue' && x.months > 3 && x.end === E).sort((a, b) => a.months - b.months)[0] : null;
+    const prevEnd = cum && merged.find((x) => x.concept === 'revenue' && x.months === cum.months - 3 && Math.abs(days(x.end, addDays(E, -91))) <= 12);
+    const found = [rev, mRev, ...(mRev?.disagree ?? []), ...(cum && prevEnd ? [{ value: cum.value - prevEnd.value, scale: Math.max(cum.scale, prevEnd.scale) }] : [])].filter((x) => x?.value != null);
+    const hit = hr && hr.v > 0 && (snap(hr.end) === E || hr.end === endReported) && found.find((x) => Math.abs(x.value - hr.v) <= 0.5001 * (x.scale ?? 1));
+    if (!hit) return { ...base, foreignError: `revenue check failed: ${checks.revenueSources}; ${checks.revenueVsCumulative}`, foreign: { checks } };
+    settled = hr;
+    checks.revenueRead = `settled by a hand read: ${hr.v} (${hr.where})`;
+  }
+  const revValue = settled ? settled.v : rev.value;
   const fxFlow = fx.avg(ccy, start, endReported), fxBs = fx.close(ccy, endReported);
   if (fxFlow == null || fxBs == null) return { ...base, foreignError: `no ${ccy} rate on FRED for ${start} to ${endReported}` };
   // interest: a line some document prints in its income statement or its notes, never in a cash-flow statement (where
@@ -529,7 +542,7 @@ export function foreignInputs(cik, sub, cf, { get, fx, avgYield, today = new Dat
   const pick = (c) => { const f = at(c); return inPL(f) && f.value >= 0 ? f : null; };
   const exact = pick('interest_income'), upper = pick('finance_income'), net = at('interest_net');
   let illicit = exact?.value ?? null, illicitEstimated = false, illicitOpen = false, illicitTag = exact ? `6-K: ${exact.label ?? 'interest income'}` : null, estimate = null;
-  if (upper && !(exact && rev.value > 0 && exact.value / rev.value > 0.05) && upper.value > (exact?.value ?? -Infinity)) { illicit = upper.value; illicitEstimated = true; illicitTag = `6-K: ${upper.label} (may hold more than interest)`; }
+  if (upper && !(exact && revValue > 0 && exact.value / revValue > 0.05) && upper.value > (exact?.value ?? -Infinity)) { illicit = upper.value; illicitEstimated = true; illicitTag = `6-K: ${upper.label} (may hold more than interest)`; }
   if (illicit == null && inPL(net) && net.value > 0) { illicit = net.value; illicitOpen = true; illicitTag = `6-K: ${net.label} (net: a floor)`; }
   // A8 for a company that prints no interest line: the interest-bearing balances at the start and the end of the period
   const yUs = avgYield(start, endReported), local = ccy === 'USD' ? null : fx.rate(ccy, endReported);
@@ -604,7 +617,7 @@ export function foreignInputs(cik, sub, cf, { get, fx, avgYield, today = new Dat
   return {
     ...base, yieldPct,
     period: { start, end: endReported, form: '6-K', filed: (mRev ?? rev).filed ?? docs[0].filed, derived: !!rev.derived, months, ...(rev.half ? { half: true } : {}), accession: docs.find((d) => d.doc === (mRev ?? rev).doc)?.accession ?? null },
-    revenue: usdF(rev.value), revenueTag: `6-K: ${mRev?.label ?? 'revenue'}`,
+    revenue: usdF(revValue), revenueTag: `6-K: ${mRev?.label ?? 'revenue'}`,
     illicit: usdF(illicit), illicitHigh: null, illicitOpen, illicitPublished: null, illicitTag, illicitEstimated, estimate,
     debt: balanceOk ? usdB(b.debt) : A?.debt ?? null, debtHigh: balanceOk && b.debtHigh > b.debt ? usdB(b.debtHigh) : A?.debtHigh ?? null,
     debtParts: { borrowings: balanceOk ? usdB(b.debt) : A?.debt ?? null, leases: b ? usdB(b.leases) : A?.leases ?? 0 }, debtUpperBound: A?.upper ?? null,
@@ -617,7 +630,7 @@ export function foreignInputs(cik, sub, cf, { get, fx, avgYield, today = new Dat
       ...(local != null ? { localRate: local } : {}), ...(noEstimate && illicit == null ? { noEstimate } : {}),
       ...(lending ? { lending: `${lending}: interest on its loans is inside its revenue and not separated, so the interest test cannot pass` } : {}),
       bsDate: B ? B.e : null, checks,
-      local: { revenue: rev.value, interest: illicit != null && !estimate ? illicit : null, debt: b?.debt ?? null, debtHigh: b?.debtHigh ?? null, leases: b?.leases ?? null, cash: b?.cash ?? null, invest: b?.invest ?? null, totalLiabilities: b?.tl ?? null, bookEquity: b?.bookEquity ?? null, sharesOrdinary: sh?.value ?? null },
+      local: { revenue: revValue, interest: illicit != null && !estimate ? illicit : null, debt: b?.debt ?? null, debtHigh: b?.debtHigh ?? null, leases: b?.leases ?? null, cash: b?.cash ?? null, invest: b?.invest ?? null, totalLiabilities: b?.tl ?? null, bookEquity: b?.bookEquity ?? null, sharesOrdinary: sh?.value ?? null },
       sources: { revenue: src(rev.derived ? rev : mRev), interest: src(illicitTag ? (exact && !illicitEstimated ? exact : illicitOpen ? net : upper) : null), shares: src(sh),
         balanceSheet: B ? B.d.doc : A ? `${A.source}, ${A.date}` : null, totalLiabilities: b ? b.tlFrom : null, debt: b ? b.rows.debt.map(bsRow) : [], leases: b ? b.rows.lease.map(bsRow) : [] },
     },
