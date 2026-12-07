@@ -1107,7 +1107,11 @@
     "where": "6-K filed 2026-11-04 (report date 2026-09-30), gfs-20260930.htm, XBRL R4 Interim Condensed Consolidated Statements of Operations ($ in Millions), row \"Net revenue\", column 3 Months Ended Sep. 30, 2026: “3 Months Ended | 9 Months Ended | Sep. 30, 2026 | Sep. 30, 2025 | Sep. 30, 2026 | Sep. 30, 2025 | Net revenue | $ 1,899 | $ 1,688 | $ 5,319 | $ 4,961”"
    },
    "read": "2026-12-07",
-   "checked": "2026-12-07"
+   "checked": "2026-12-07",
+   "debt": {
+    "v": 1136000000,
+    "where": "6-K filed 2026-11-04 (interim condensed consolidated financial statements, IFRS), gfs-20260930.htm: Interim Condensed Consolidated Statements of Financial Position (September 30, 2026 column), rows 'Current portion of long-term debt' and 'Non-current portion of long-term debt'; note Long Term Debt, table of terms and carrying amounts, row 'Total': “Long Term Debt note (September 30 2026 | December 31 2025, $ in millions): 2021 SGD EDB Loan | SGD | 1.40% | Semi-Annual | Semi-Annual | 2041 | 64 | 24; Various | EUR, USD | Various | 2026-2032 | 35 | 62; Current total $ 99 | $ 86; 2021 SGD EDB Loan | SGD | 1.40% | 2041 | 1,002 | 1,023; Various | EU”"
+   }
   },
   "0000771992": {
    "t": "PAAS",
@@ -1231,7 +1235,11 @@
     "where": "424B3 prospectus dated July 24, 2026 (tm2620582-5_424b3.htm), cover page controlled-company paragraph and The Offering summary (Ordinary Shares outstanding prior to the offering): “collectively hold 30,857,893 Ordinary Shares consisting of 50.86% of the issued and outstanding shares totaling 60,675,726 Ordinary Shares as of the date of this prospectus (and not including 5,000,000 earn-out shares, which have been issued but have not vested). Including the 5,000,000 earn-out sha” (decision: No count printed at June 30, 2026 itself (checked H1 6-K acc 0001104659-26-100518 and POS AM acc 0001104659-26-109439 incl. capitalization table and XBRL; XBRL NumberOfSharesOutstanding only at 2025-1; unvested earn-out shares left out)"
    },
    "read": "2026-12-07",
-   "checked": "2026-12-07"
+   "checked": "2026-12-07",
+   "debt": {
+    "v": 94370639,
+    "where": "6-K filed 2026-08-25 (accession 0001104659-26-100518), exhibit tm2623776d5_ex99-1.htm, Consolidated Statements of Financial Position (unaudited), column Jun 30, 2026, EUR thousand: “Non-current financial liabilities 54,474; Current financial liabilities 28,184” (lease liabilities are separate lines). Both readers found no breakdown of these two lines; they are counted in full, EUR 82,658 thousand, as the most the borrowings can be: the release's text gives EUR 23.4 million of debt excluding convertibles, a EUR 2.5 million convertible loan and 2 million of 2028 convertible notes. Our reading of the two readers' quotes, 2026-12-07 (EUR 82,658,000 at 1.1417 USD per EUR, the engine's own period-end rate)"
+   }
   },
   "0001717115": {
    "t": "TEM",
@@ -1277,7 +1285,11 @@
     "where": "10-Q filed 2026-11-06, aehr_10q.htm, R4 Condensed Consolidated Statements of Operations, row 'Interest income, net', column '3 Months Ended Sep. 25, 2026': “Interest income, net | 1 Months Ended Jun. 26, 2026: 301 | 3 Months Ended Sep. 25, 2026: 899 | 3 Months Ended Aug. 29, 2025: 179 ($ in thousands)” (part of the interest income: a floor)"
    },
    "read": "2026-12-07",
-   "checked": "2026-12-07"
+   "checked": "2026-12-07",
+   "debt": {
+    "v": 0,
+    "where": "10-Q filed 2026-11-06, aehr_10q.htm: Condensed Consolidated Balance Sheets (Sep. 25, 2026 column); MD&A Off-Balance Sheet Arrangements: “Balance sheet, Sep. 25, 2026 ($ in thousands): Accounts payable 12,504 | Accrued expenses and other current liabilities 6,295 | Operating lease liabilities, short-term 653 | Deferred revenue, short-term 7,944 | Total current liabilities 27,396 | Operating lease liabilities, long-term 9,151 | Deferre”"
+   }
   },
   "0000900075": {
    "t": "CPRT",
@@ -1701,6 +1713,114 @@
    "read": "2026-12-07",
    "checked": "2026-12-07",
    "note": "A maximum, not the company's figure (POST-HOC 2026-12-07): Cat Financial's retail and wholesale finance revenue and every item of its other revenue, with no intercompany amount taken out, plus Caterpillar's investment and interest income (Note 19; its tag is a net concept, its printed label is not). Operating lease revenue (241) is rent and is left out. Cross-check on the consolidated figures: revenues of Financial Products 1,028 less operating leases 241, plus 138, is 925, which also holds the insurance subsidiary's revenue, and is still under 5% of 20,682."
+  },
+  "0001973832": {
+   "t": "AU",
+   "end": "2026-09-30",
+   "acc": "0001973832-26-000171",
+   "form": "6-K",
+   "debt": {
+    "v": 1585000000,
+    "where": "6-K filed 2026-11-05 (Q3 2026 earnings release), agaq3sep2026earningsrelease.htm: Group Statement of Financial Position (column 'As at Sep 2026', Unaudited), rows 'Borrowings' under Non-current liabilities and under Current liabilities; Non-GAAP note on Net cash (debt), rows 'Borrowings - non-current portion', 'Borrowings - current portion', 'Total borrowings': “Statement of Financial Position (As at Sep 2026 | Sep 2025 | Dec 2025, US Dollar millions): Non-current liabilities: Borrowings 1,558 | 2,025 | 2,025; Lease liabilities 165 | 126 | 155. Current liabilities: Borrowings 27 | 96 | 19; Lease liabilities 54 | 54 | 59; Bank overdraft 19 | 14 | 23. Net cas”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0000805928": {
+   "t": "AXGN",
+   "end": "2026-09-30",
+   "acc": "0000805928-26-000108",
+   "form": "10-Q",
+   "debt": {
+    "v": 0,
+    "where": "10-Q filed 2026-10-28, axgn-20260930.htm: Condensed Consolidated Balance Sheets (Sep. 30, 2026 column), row 'Long-term debt, net of debt discount and financing fees'; note Long-Term Debt, Net of Debt Discount and Financing Fees: “Balance sheet (Sep. 30, 2026 | Dec. 31, 2025, $ in thousands): Long-term debt, net of debt discount and financing fees 0 | 48,387; Debt derivative liabilities 0 | 3,886. Debt note: \"Upon payment of the Payoff Amount on January 28, 2026 and satisfaction of the other conditions specified in the Payoff”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001804176": {
+   "t": "BFLY",
+   "end": "2026-09-30",
+   "acc": "0001804176-26-000040",
+   "form": "10-Q",
+   "debt": {
+    "v": 0,
+    "where": "10-Q filed 2026-10-29, bfly-20260930.htm: Condensed Consolidated Balance Sheets (Sep. 30, 2026 column); note Accrued Expenses and Other Current Liabilities; MD&A Liquidity and Capital Resources: “Balance sheet, Sep. 30, 2026 ($ in thousands): Accounts payable 5,657 | Deferred revenue, current 15,926 | Accrued purchase commitments, current 0 | Warrant liabilities, current 0 | Accrued expenses and other current liabilities 46,404 | Total current liabilities 67,987 | Deferred revenue, non-curre”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001326110": {
+   "t": "IBRX",
+   "end": "2026-09-30",
+   "acc": "0001326110-26-000099",
+   "form": "10-Q",
+   "debt": {
+    "v": 834936000,
+    "where": "10-Q filed 2026-11-09, ibrx-20260930.htm: Condensed Consolidated Balance Sheets (Sep. 30, 2026 column), row 'Related-party convertible note payable, at fair value (Note 11)' (non-current); note Related-Party Debt; note Revenue Interest Purchase Agreement: “Balance sheet (September 30, 2026 | December 31, 2025, in thousands): Related-party convertible note payable, at fair value (Note 11) | 834,936 | 477,093 |; Revenue interest liability (Note 10) | 426,338 | 324,615 |. Related-Party Debt note, balance as of September 30, 2026: December 2024 Convertibl”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0000903651": {
+   "t": "INOD",
+   "end": "2026-09-30",
+   "acc": "0001104659-26-123437",
+   "form": "10-Q",
+   "debt": {
+    "v": 0,
+    "where": "10-Q filed 2026-11-05, inod-20260930x10q.htm: Condensed Consolidated Balance Sheets (Sep. 30, 2026 column); Note 9 Long-term obligations; Note 16 Line of Credit: “Note 16: \"The Amended Credit Agreement provides for a secured revolving line of credit (the Revolving Credit Facility ) up to an amount equal to the lesser of the borrowing base and $50.0 million ... The Company did not utilize the Revolving Credit Facility during the nine months ended September 30,”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001760689": {
+   "t": "MVST",
+   "end": "2026-09-30",
+   "acc": "0001628280-26-072316",
+   "form": "10-Q",
+   "debt": {
+    "v": 176955000,
+    "where": "10-Q filed 2026-11-09, mvst-20260930.htm: Consolidated Balance Sheets (Sep. 30, 2026 column), rows 'Short-term bank borrowings', 'Bonds payable', 'Long-term bank borrowings'; Note 6 Bank Borrowings; note Bonds Payable; note Convertible Loan Measured at Fair Value: “Balance sheet (Sep. 30, 2026 | Dec. 31, 2025, $ in thousands): Notes payable 33,470 | 78,321; Convertible loan measured at fair value 0 | 140,929; Short-term bank borrowings 120,794 | 93,052; Bonds payable 41,693 | 0; Long-term bonds payable 0 | 41,693; Long-term bank borrowings 14,468 | 13,227. Ban”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001661181": {
+   "t": "ORGO",
+   "end": "2026-09-30",
+   "acc": "0001193125-26-449888",
+   "form": "10-Q",
+   "debt": {
+    "v": 0,
+    "where": "10-Q filed 2026-11-05, orgo-20260930.htm: Note 9 Long-Term Debt Obligations; Condensed Consolidated Balance Sheets (Sep. 30, 2026 column); Part II Item 1A risk factor: “Note 9: \"The Company prepaid the Term Loan Facility in November 2024, and amounts borrowed under the Term Loan Facility may not be re-borrowed. On October 31, 2025, the 2021 Credit Agreement was further amended to reduce the Revolving Facility from $125,000 to $75,000, among other terms. As of Decem”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0001044777": {
+   "t": "OSPN",
+   "end": "2026-09-30",
+   "acc": "0001044777-26-000053",
+   "form": "10-Q",
+   "debt": {
+    "v": 5000000,
+    "where": "10-Q filed 2026-10-29, ospn-20260930.htm: Condensed Consolidated Balance Sheets (Sep. 30, 2026 column), row 'Revolving credit facility' (non-current); note Debt: “Balance sheet (Sep. 30, 2026 | Dec. 31, 2025, $ in thousands): Revolving credit facility 5,000 | 0. Debt note: \"As of September 30, 2026, the Company had $0.4 million letters of credit outstanding and $5.0 million of borrowings outstanding under the Credit Agreement. ... On October 6, 2026, the Comp”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
+  },
+  "0000320121": {
+   "t": "TLS",
+   "end": "2026-09-30",
+   "acc": "0000320121-26-000043",
+   "form": "10-Q",
+   "debt": {
+    "v": 0,
+    "where": "10-Q filed 2026-11-09, tls-20260930.htm: note REVOLVING CREDIT FACILITY; Consolidated Balance Sheets (Sep. 30, 2026 column): “\"The amended Credit Agreement provides a revolving borrowing capacity of $15.0 million, with an expansion feature of up to $15.0 million of additional credit facility, maturing on December 30, 2026. ... As of September 30, 2026, there were no outstanding borrowings under the revolving credit facilit”"
+   },
+   "read": "2026-12-07",
+   "checked": "2026-12-07"
   }
  }
 }
