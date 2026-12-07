@@ -107,7 +107,8 @@ const ZERO = (() => { try { return JSON.parse(readFileSync(new URL('../../data/s
 export const zeroCouponOf = (cik) => ZERO[cik] ?? null;
 
 // does SEC's data hold any fact from a filing made on or after that date?
-const factsFiledFrom = (cf, d) => Object.values(cf.facts ?? {}).some((nsx) => Object.values(nsx).some((t) => Object.values(t.units ?? {}).some((us) => us.some((x) => x.filed >= d))));
+// (only a 10-Q's or 10-K's facts: a prospectus's fee exhibit filed later is not the report, POST-HOC 2026-12-07)
+const factsFiledFrom = (cf, d) => Object.values(cf.facts ?? {}).some((nsx) => Object.values(nsx).some((t) => Object.values(t.units ?? {}).some((us) => us.some((x) => x.filed >= d && /^10-[QK]/.test(x.form ?? '')))));
 
 // A foreign private issuer: a 20-F, 40-F or 6-K among its filings of the last 400 days
 export const foreignFiler = (sub, today = new Date().toISOString().slice(0, 10)) => {
@@ -180,13 +181,53 @@ export function revenueFree(cik, sub, get, minEnd) {
   return loss ? end : null;
 }
 
+// POST-HOC 2026-12-07 (plan N3): SEC's companyfacts can lack a 10-Q or 10-K that was filed (a utility's and a data-centre
+// REIT's third-quarter 10-Qs of 2026-10-30 were absent from it on 2026-12-07, while later prospectus fee exhibits were in).
+// The latest such filing's own XBRL instance then supplies its facts as companyfacts would carry them: contexts without a
+// dimension (a combined filing's subsidiaries are dimensioned), one entry per fact, the unit named as companyfacts names it
+// ('USD', 'shares', 'USD/shares', other currency codes). Returns a new object; cf itself is not changed.
+export function withMissingFiling(cik, cf, sub, get) {
+  const rec = sub?.filings?.recent ?? {}, i = (rec.form ?? []).findIndex((f) => /^10-[QK]$/.test(f));
+  if (i < 0 || !rec.accessionNumber?.[i]) return cf;
+  const accn = rec.accessionNumber[i], form = rec.form[i], filed = rec.filingDate[i];
+  const has = Object.values(cf?.facts ?? {}).some((ns) => Object.values(ns).some((t) => Object.values(t.units ?? {}).some((us) => us.some((x) => x.accn === accn))));
+  if (has) return cf;
+  const dir = `https://www.sec.gov/Archives/edgar/data/${+cik}/${accn.replace(/-/g, '')}`;
+  const names = get(`${dir}/index.json`)?.directory?.item?.map((x) => x.name) ?? [];
+  const inst = names.find((n) => /_htm\.xml$/.test(n)) ?? names.find((n) => /\.xml$/.test(n) && !/(_cal|_def|_lab|_pre|FilingSummary|primary_doc)/i.test(n));
+  const x = inst ? get(`${dir}/${inst}`, false) : null;
+  if (!x) return cf;
+  const ctx = {}, units = {};
+  for (const m of x.matchAll(/<(?:xbrli:)?context id="([^"]+)">([\s\S]*?)<\/(?:xbrli:)?context>/g)) {
+    if (/segment>/.test(m[2])) continue;
+    const s = /<(?:xbrli:)?startDate>([^<]+)/.exec(m[2])?.[1], e = /<(?:xbrli:)?(?:endDate|instant)>([^<]+)/.exec(m[2])?.[1];
+    if (e) ctx[m[1]] = s ? { start: s.trim(), end: e.trim() } : { end: e.trim() };
+  }
+  const meas = (t) => [...t.matchAll(/<(?:xbrli:)?measure>([^<]+)</g)].map((m) => m[1].trim().split(':').pop());
+  for (const m of x.matchAll(/<(?:xbrli:)?unit id="([^"]+)">([\s\S]*?)<\/(?:xbrli:)?unit>/g)) {
+    const num = /unitNumerator>([\s\S]*?)<\/(?:xbrli:)?unitNumerator/.exec(m[2]), den = /unitDenominator>([\s\S]*?)<\/(?:xbrli:)?unitDenominator/.exec(m[2]);
+    units[m[1]] = num && den ? `${meas(num[1])[0]}/${meas(den[1])[0]}` : meas(m[2])[0];
+  }
+  const facts = JSON.parse(JSON.stringify(cf?.facts ?? {})), seen = new Set();
+  for (const m of x.matchAll(/<(us-gaap|dei|ifrs-full):([A-Za-z0-9_]+)\s([^>]*?)(?:\/>|>([^<]*)<\/\1:\2>)/g)) {
+    const [, ns, name, attrs, raw] = m, c = ctx[/contextRef="([^"]+)"/.exec(attrs)?.[1]], u = units[/unitRef="([^"]+)"/.exec(attrs)?.[1]];
+    if (!c || !u || raw == null || !/^\s*-?\d+(\.\d+)?\s*$/.test(raw)) continue;
+    const key = `${ns}:${name}|${u}|${c.start ?? ''}|${c.end}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    ((((facts[ns] ??= {})[name] ??= { units: {} }).units[u] ??= [])).push({ ...(c.start ? { start: c.start } : {}), end: c.end, val: Number(raw), accn, form, filed });
+  }
+  return seen.size ? { ...cf, facts } : cf;
+}
+
 // One company's inputs (or {error}). SEC_CACHE: a folder of companyfacts saved earlier the same day (<cik>.json).
 // fctx (foreignContext): try the foreign path when companyfacts gives no quarter (2026-12-01).
 export function inputsFor(cik, get, avgYield, fctx = null, reads = savedReads()) {
   const cached = process.env.SEC_CACHE && existsSync(`${process.env.SEC_CACHE}/${cik}.json`);
-  const cf = cached ? JSON.parse(readFileSync(`${process.env.SEC_CACHE}/${cik}.json`)) : get(`https://data.sec.gov/api/xbrl/companyfacts/CIK${cik}.json`);
+  let cf = cached ? JSON.parse(readFileSync(`${process.env.SEC_CACHE}/${cik}.json`)) : get(`https://data.sec.gov/api/xbrl/companyfacts/CIK${cik}.json`);
   const sub = get(`https://data.sec.gov/submissions/CIK${cik}.json`);
   if (!cf) return orForeign({ cik, error: 'no XBRL facts', sic: sub?.sic ?? null }, cik, sub, cf, fctx, reads?.[cik]);
+  cf = withMissingFiling(cik, cf, sub, get);
   const minEnd = new Date(Date.now() - 200 * 864e5).toISOString().slice(0, 10);
   // (a 6-K's revenue read only settles the foreign reader's check: foreign-shariah.js; never a US-path quarter)
   const read = reads?.[cik], revenueRead = read?.revenue && /^10-[QK]/.test(read.revenue.form ?? '10-Q') ? read.revenue : null;

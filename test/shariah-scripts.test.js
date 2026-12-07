@@ -115,6 +115,9 @@ test('final check: a stale entry keeps the newer 10-Q its submissions list (Next
     // a stale entry whose newer 10-Q SEC does carry (only its revenue is under tags we do not read: APA, TMC)
     const cf2 = { ...cf, facts: { 'us-gaap': { ...cf.facts['us-gaap'], Assets: { units: { USD: [{ end: '2026-09-30', val: 1, form: '10-Q', filed: '2026-10-21' }] } } } } };
     assert.equal(inputsFor('0000753308', (u) => (u.includes('companyfacts') ? cf2 : sub), () => 5, null, {}).newerFiling.inData, true);
+    // a prospectus's fee exhibit filed after the 10-Q is not that report in SEC's data (POST-HOC 2026-12-07)
+    const cf3 = { ...cf, facts: { ...cf.facts, ffd: { NetFeeAmt: { units: { USD: [{ end: '2026-11-03', val: 1, form: '424B2', filed: '2026-11-03' }] } } } } };
+    assert.equal(inputsFor('0000753308', (u) => (u.includes('companyfacts') ? cf3 : sub), () => 5, null, {}).newerFiling.inData, false);
   } finally { if (old != null) process.env.SEC_CACHE = old; }
 });
 
