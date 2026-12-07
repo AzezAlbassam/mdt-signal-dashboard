@@ -19,3 +19,5 @@
 - What is left, in order, except the Saudi market (the owner, 2026-12-07: postponed until he says): `progress/REMAINING-PLAN.md`.
   Work from its first unticked step; its section 0 holds the rules and section 8 his decisions, which are never applied
   without his yes.
+- Weekly R&D for the AzizValue site (the owner, 2026-12-07; every Sunday 04:05 Riyadh): the steps, the rotation, the
+  backlog and the log are `progress/RND-WEEKLY.md`. One improvement a week; its rule 5 says what ships without asking.
