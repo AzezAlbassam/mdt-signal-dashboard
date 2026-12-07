@@ -1584,7 +1584,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     debtBound: 'its full debt figure: the confirmed part is under 30%, but all its liabilities less leases are over it', restated: 'approved statements: the company withdrew this quarter’s statements and has not published the restated ones', debtRange: 'a certain debt figure: one reading of its debt lines is under 30%, another is over it', split: 'a share count that matches its price: there may have been a share split after the report',
     marketValue: 'its market value for the quarter', priceBand: 'the quarter’s average price: at its 52-week low the debt is over 30%, at its high it is under', bookEquity: 'its shareholders’ equity', illicit: 'its actual interest income', revenue: 'its revenue' }
   function drawSh(o, d) {
-    const h = d.shariah, S = `$${o.s}`, at = SNAP.shAt ? ` SEC figures read ${dmy(SNAP.shAt.slice(0, 10))}.` : ''
+    const h = d.shariah, S = `$${o.s}`, at = SNAP.shAt && o.m !== 'sa' ? ` SEC figures read ${dmy(SNAP.shAt.slice(0, 10))}.` : '' // (a Saudi verdict reads no SEC figures)
     for (const id of ['shWhy', 'shRows', 'shCalc', 'shNotes']) $(id).innerHTML = ''
     if (!h) {
       $('shTitle').textContent = `No Shariah verdict is saved for ${S}`
@@ -1608,7 +1608,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     else if (h.rows.length) $('shCalc').innerHTML = `<p class="sub">The stocks page gives no amount per share for ${esc(S)}, so there is nothing to multiply your shares by; the last row says what is missing.</p>`
     const p = h.period, nf = h.newerFiling, usd = (x) => `$${fmtP(x, 2)}`
     const price = !j ? '' : j.avgClose ? ` Average price in the ${p?.annual ? 'last three months of the fiscal year' : perEn(p)} ${usd(j.avgClose)}${j.days ? `, over ${j.days} trading days` : ''}${j.avgSrc === 'bars' ? ', from the saved daily prices' : j.avgSrc === 'db' ? ', saved from an earlier visit' : ''}.`
-      : j.band ? ` No average price of the quarter was at hand, so the verdict rests on the share’s 52-week low and high (${usd(j.band[0])} to ${usd(j.band[1])}): the quarter’s average lies between them.` : j.bound === 'max' ? ' No share price was at hand, and the verdict holds without one: its debt is within the limit even against shareholders’ equity.' : ' No share price was at hand.'
+      : j.band ? ` No average price of the ${p?.annual ? 'quarter' : perEn(p)} was at hand, so the verdict rests on the share’s 52-week low and high (${usd(j.band[0])} to ${usd(j.band[1])}): the ${p?.annual ? 'quarter' : perEn(p)}’s average lies between them.` : j.bound === 'max' ? ' No share price was at hand, and the verdict holds without one: its debt is within the limit even against shareholders’ equity.' : ' No share price was at hand.'
     $('shSrc').textContent = `${p ? `Statements: the ${perEn(p)} ended ${dmy(p.end)} (Form ${p.form}${p.derived ? ', the fourth quarter worked out as the year less three quarters' : ''}, filed ${dmy(p.filed)}).${nf ? ` A newer report (${nf.f}${nf.d ? `, ${dmy(nf.d)}` : ''}) has not been read yet.` : ''}` : ''}${price} Source: the Shariah screen of the stocks page.${at}${h.rows.length ? ' Orange: the compliant side.' : ''}`
     const own = [h.sell, h.dates, ...h.notes].filter(Boolean)
     if (own.length) $('shNotes').innerHTML = `<details class="more"><summary>The stocks page’s own notes, in Arabic</summary>${own.map(arp).join('')}</details>`
@@ -1865,7 +1865,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
     if (o.m === 'sa' && (code === 'r' || code === 'x')) return code === 'r' ? `${alr} lists it as compliant` : `${alr} lists it as not compliant (the list gives no reason)`
     if (o.m === 'sa' && !j && h.list) return `it is not on ${alr}`
     return code === 'x' ? (j?.failed?.length ? j.failed : ['R1']).map((r) => (r === 'R1' ? `its activity is prohibited${act}` : r === 'R2' ? `its interest-bearing debt is ${has('debt') ? `${j.bound === 'min' ? 'at least ' : ''}${val('debt')} of its market value, ` : ''}over the ${lim('debt')} limit` : r === 'R3' ? `its interest income is ${has('int') ? `${val('int')} of its revenue, ` : ''}over the ${lim('int')} limit` : `it fails the test ${r}`)).join('; ')
-      : code === 'm' ? `its interest-bearing debt is ${j?.bound === 'max' ? 'at most ' : ''}${val('debt')} of its market value against a ${lim('debt')} limit, and its interest income ${val('int')} of its revenue against ${lim('int')}`
+      : code === 'm' ? `its interest-bearing debt is ${j?.bound === 'max' || (j?.debtRange && j.debtRange[0] !== j.debtRange[1]) ? 'at most ' : ''}${val('debt')} of its market value against a ${lim('debt')} limit, and its interest income ${val('int')} of its revenue against ${lim('int')}`
       : code === 'p' ? 'its statements show no interest-bearing debt and no interest income'
       : !j ? (o.m === 'sa' ? 'no source of Saudi company statements gives interest income and debt yet' : 'no quarter of its figures could be read from its SEC filings')
       : j.missing.length ? `the screen lacks ${SH_MISS[j.missing[0]] ?? 'a figure it needs'}${j.missing.length > 1 ? `; ${j.missing.length - 1} more ${plural(j.missing.length - 1, 'figure is', 'figures are')} missing` : ''}${j.activity === 'review' ? '; its activity also needs review' : ''}`
@@ -2008,7 +2008,8 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   function fundHist(sym, hist) {
     const rows = (hist ?? []).filter((r) => r.state), pcw = (x, dp = 1) => (Number.isFinite(x) ? `${fmtP(100 * x, dp)}%` : '—')
     if (!rows.length) return `<p class="sub">No past verdicts of ${esc(sym)} are saved yet.</p>`
-    const word = (st) => shLab(st, 2).toLowerCase(), now = rows[0], run = rows.findIndex((r) => r.state !== now.state), k = run < 0 ? rows.length : run
+    // ("it was cannot be judged" is not a sentence)
+    const word = (st) => (st === 'ما ينحكم' ? 'impossible to judge' : shLab(st, 2).toLowerCase()), now = rows[0], run = rows.findIndex((r) => r.state !== now.state), k = run < 0 ? rows.length : run
     const claim = k === rows.length ? `${esc(sym)} was ${word(now.state)} in all ${rows.length} of its reports read, ${dmy(rows.at(-1).as_of)} to ${dmy(now.as_of)}`
       : `${esc(sym)} has been ${word(now.state)} since its report of ${dmy(rows[k - 1].as_of)}; in the report before, ${dmy(rows[k].as_of)}, it was ${word(rows[k].state)}`
     const pur = (r) => (r.purificationCoveredWeight >= 0.995 ? pcw(r.purificationPct, 3) : r.purificationCoveredWeight >= 0.5 ? `at least ${pcw(r.purificationPct, 3)}` : `— (figures for ${pcw(r.purificationCoveredWeight, 0)})`)

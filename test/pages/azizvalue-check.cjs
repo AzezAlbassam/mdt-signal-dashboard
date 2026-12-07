@@ -754,7 +754,9 @@ const mk = (i) => {
       const hRows = (sel) => page.evaluate((q) => [...document.querySelectorAll(`${q} .fhist .frow:not(.th)`)].map((r) => [...r.children].map((c) => c.textContent.trim()).join(' ')), sel)
       const hb = await hRows('details[data-fund="BADF"]')
       check(`${tag}: an opened fund shows its verdict report by report, the claim saying since when the latest verdict holds and what it was before (plan N4)`, (await page.textContent('details[data-fund="BADF"] .fhclaim')) === BADF_CLAIM && hb.length === 4
-        && /^Sep 2026 Not compliant · غير جائز (not compliant: )?19\.0% (cannot be judged: )?1\.2% (to purify a quarter: )?at least 0\.050% (filed: )?25 Nov 2026$/.test(hb[0])
+        // review 2026-12-07 (POST-HOC): the latest row carries the card's own figures (13.8%, 1.0%, 0.048%), not the 19.0%,
+        // 1.2% and 0.050% the history fixture saved for that report: the history file can be older than the fund data
+        && /^Sep 2026 Not compliant · غير جائز (not compliant: )?13\.8% (cannot be judged: )?1\.0% (to purify a quarter: )?at least 0\.048% (filed: )?25 Nov 2026$/.test(hb[0])
         && /^Mar 2026 Compliant · مختلط جائز (not compliant: )?2\.0% (cannot be judged: )?1\.0% (to purify a quarter: )?0\.123% (filed: )?28 May 2026$/.test(hb[2])
         && /— \(figures for 30%\)/.test(hb[3]), [await page.textContent('details[data-fund="BADF"] .fhclaim').catch(() => null), hb])
       await page.fill('#fhQ', '$badf'); await page.waitForTimeout(300)

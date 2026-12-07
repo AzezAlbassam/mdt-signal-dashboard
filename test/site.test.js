@@ -546,7 +546,14 @@ test('N4: a fund\'s past verdicts wait in its details beside its holdings, never
     { as_of: '2026-06-30', filed: '2026-08-25', state: 'مختلط جائز', badWeight: 0.02, unknownWeight: 0.01, purificationPct: 0.0012, purificationCoveredWeight: 0.97, bad: [] }]
   const funds = { ...FUNDS, list: FUNDS.list.map((f, i) => (i === 1 ? { ...f, hist } : f)) }
   const snap = buildSnapshot({ stocks: [stock(), stock({ sym: 'NYSE:BBB' })], funds }, Date.UTC(2026, 10, 30))
-  assert.deepEqual(snap.details[bucketOf('fund:BADF')]['fund:BADF'].hist, hist)
+  // review 2026-12-07 (POST-HOC): the row of the card's own report carries the card's figures, whatever the history file
+  // saved for it (the file can be older than the fund data: 26 funds' top row differed from their card, one in its verdict)
+  const card = FUNDS.list[1], got = snap.details[bucketOf('fund:BADF')]['fund:BADF'].hist
+  assert.deepEqual(got, [{ ...hist[0], badWeight: 0.138, unknownWeight: card.unknownWeight, purificationPct: card.purificationPct, purificationCoveredWeight: card.purificationCoveredWeight }, hist[1]])
+  assert.equal(got[0].badWeight, card.badWeight)
+  // a live row of another report (the card has moved to a newer one) stays as it was saved
+  const older = [{ ...hist[0], as_of: '2026-06-30', filed: '2026-08-25' }]
+  assert.deepEqual(buildSnapshot({ stocks: [stock()], funds: { ...FUNDS, list: FUNDS.list.map((f, i) => (i === 1 ? { ...f, hist: older } : f)) } }, Date.UTC(2026, 10, 30)).details[bucketOf('fund:BADF')]['fund:BADF'].hist, older)
   assert.equal(snap.details[bucketOf('fund:GOOD')]['fund:GOOD'].hist, undefined)
   assert.equal(snap.funds.list.some((f) => 'hist' in f), false)
 })
