@@ -122,7 +122,7 @@ export const foreignContext = (get, avgYield) => ({ get: archiveCache(get, proce
 function orForeign(us, cik, sub, cf, fctx, read = null) {
   if (us.period || !fctx || !foreignFiler(sub)) return us;
   const f = foreignInputs(cik, sub, cf, { ...fctx, read }); // (a hand read settles a failed revenue check: foreign-shariah.js)
-  return f.period ? f : { ...us, foreignError: f.foreignError ?? 'no quarter', ...(f.foreign ? { foreign: f.foreign } : {}) };
+  return f.period ? withReads(f, read) : { ...us, foreignError: f.foreignError ?? 'no quarter', ...(f.foreign ? { foreign: f.foreign } : {}) };
 }
 
 // Plan N4 (fund history, 2026-12-06): one company's inputs as they stood on a past date, from its companyfacts and
@@ -231,7 +231,7 @@ export function loadTickers(tickers, get, reads = savedReads()) {
 // where a split may fall after the last bar: the share count would be on another basis. The same for the inputs built
 // into the page (build-stocks-page.js) and for those kept in its database (sec-extra.js).
 // (fx: a foreign filer's currency and the rates its figures were converted at, which the page names)
-export const KEEP = ['cik', 'sic', 'sicDescription', 'revenueTag', 'period', 'revenue', 'illicit', 'illicitHigh', 'illicitOpen', 'illicitPublished', 'illicitTag', 'illicitEstimated', 'estimate', 'illicitFloor', 'illicitFloorTag', 'illicitFloorRead', 'illicitRead', 'debtRead', 'revenueRead', 'debt', 'debtHigh', 'debtPartial', 'debtParts', 'debtUpperBound', 'bookEquity', 'shares', 'sharesMV', 'yieldPct', 'newerFiling', 'nonReliance', 'error', 'stale', 'fx', 'foreignError'];
+export const KEEP = ['cik', 'sic', 'sicDescription', 'revenueTag', 'period', 'revenue', 'illicit', 'illicitHigh', 'illicitOpen', 'illicitPublished', 'illicitTag', 'illicitEstimated', 'estimate', 'illicitFloor', 'illicitFloorTag', 'illicitFloorRead', 'illicitRead', 'debtRead', 'revenueRead', 'debt', 'debtHigh', 'debtPartial', 'debtParts', 'debtUpperBound', 'bookEquity', 'shares', 'sharesMV', 'sharesRead', 'yieldPct', 'newerFiling', 'nonReliance', 'error', 'stale', 'fx', 'foreignError'];
 const savedQuarterPrices = () => (existsSync('data/shariah/quarter-prices.json') ? JSON.parse(readFileSync('data/shariah/quarter-prices.json', 'utf8')).prices : {});
 export function pageInputs(all, qp = savedQuarterPrices()) {
   const stocks = Object.fromEntries(Object.entries(all).map(([t, r]) => [t, Object.fromEntries(KEEP.filter((k) => r[k] != null).map((k) => [k, r[k]]))]));

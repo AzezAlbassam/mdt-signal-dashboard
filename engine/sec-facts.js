@@ -264,6 +264,10 @@ export function withReads(r, read) {
   // a minimum read by hand (interest income net of interest expense): a floor beside the reading, which can only prove a fail
   if (read.illicit?.floor > 0 && !(out.illicitFloor >= read.illicit.floor)) Object.assign(out, { illicitFloor: read.illicit.floor, illicitFloorTag: null, illicitFloorRead: read.illicit.where });
   if (read.illicit?.v != null) Object.assign(out, { illicit: read.illicit.v, illicitTag: null, illicitRead: read.illicit.where, illicitEstimated: false, estimate: null, illicitHigh: null, illicitOpen: false, illicitPublished: null });
+  // the share count (every ordinary class, on the US-listed security's basis), dated within 120 days after the quarter,
+  // only where SEC's data gives none the engine can use (POST-HOC 2026-12-07)
+  if (read.shares?.v > 0 && !(out.sharesMV > 0) && read.shares.date >= r.period.end && days(r.period.end, read.shares.date) <= 120)
+    Object.assign(out, { shares: read.shares.v, sharesMV: read.shares.v, sharesSource: 'read', sharesRead: read.shares.where });
   if (read.debt) { Object.assign(out, { debt: read.debt.v, debtHigh: read.debt.zero > 0 ? read.debt.v + read.debt.zero : null, debtRead: read.debt.where }); delete out.debtPartial; } // zero: 0.00% convertibles, high reading only (A4)
   return out;
 }

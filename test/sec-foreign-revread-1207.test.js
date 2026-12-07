@@ -50,3 +50,18 @@ test('a read of another figure, or of another quarter, settles nothing', () => {
   assert.match(foreignInputs('0000000001', fake().sub, null, opts(rd(5100e3))).foreignError, /revenue check failed/);
   assert.match(foreignInputs('0000000001', fake().sub, null, opts(rd(5000e3, '2026-06-30'))).foreignError, /revenue check failed/);
 });
+
+// POST-HOC 2026-12-07 (plan N3): the share count read by hand (two readers) when SEC's data gives none the engine can use
+// (every class of ordinary shares, on the basis of the US-listed security: ordinary shares / the ordinary shares one ADS
+// represents), dated within 120 days after the quarter's end; a count the data gives is never replaced
+test('a hand-read share count fills a missing count only, for the quarter read', async () => {
+  const { withReads } = await import('../engine/sec-facts.js');
+  const base = { period: { end: '2026-09-30' }, shares: null, sharesMV: null, sharesSource: null };
+  const read = { end: '2026-09-30', shares: { v: 300e6, date: '2026-10-31', where: 'cover page' } };
+  const r = withReads(base, read);
+  assert.equal(r.shares, 300e6); assert.equal(r.sharesMV, 300e6); assert.equal(r.sharesSource, 'read'); assert.equal(r.sharesRead, 'cover page');
+  assert.equal(withReads({ ...base, shares: 280e6, sharesMV: 280e6, sharesSource: 'cover' }, read).sharesMV, 280e6);
+  assert.equal(withReads(base, { ...read, end: '2026-06-30' }).sharesMV, null);
+  assert.equal(withReads(base, { ...read, shares: { ...read.shares, date: '2027-03-01' } }).sharesMV, null); // too late
+});
+
