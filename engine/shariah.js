@@ -125,6 +125,9 @@ export function activityRuling(r, table) {
 // a band around the fund report's price for fund holdings). When the debt figure is incomplete, total liabilities minus
 // leases bound it from above: that bound can prove a pass (30% even counting all of it), never a fail.
 export function screenStock(r, marketValue, sicTable) {
+  // a quarter the company itself reports below zero (a reversal of earlier revenue) has no revenue: any exact interest
+  // fails R3 as at 0 (POST-HOC 2026-12-07; any other negative revenue stays bad data, G6.6)
+  if (r?.revenueReversal) r = { ...r, revenue: 0 }
   r = onFloor(r)
   // A prohibited activity needs no numbers (banks whose statements we cannot read are still غير جائز)
   if (!r?.period) return r && activityFromSic(r.sic, sicTable, r.cik) === 'fail'

@@ -527,6 +527,8 @@ export function secInputs(cf, { yieldPct, minEnd = '', sic = null, zeroCoupon = 
   return {
     name: cf.entityName, period, revenue: lenderTotal ? rev.val + illicit : rev.val, revenueTag: lenderTotal ? `${rev.tag}+interest` : rev.tag,
     ...(rev.read ? { revenueRead: rev.read } : {}),
+    // the company's own quarter below zero (not one derived from the annual figure): a reversal, no revenue for R3 (POST-HOC 2026-12-07)
+    ...(rev.val < 0 && !rev.derived ? { revenueReversal: true } : {}),
     illicit, illicitHigh, illicitOpen, illicitPublished, illicitTag: int?.tag ?? null, illicitEstimated, estimate,
     illicitFloor: floor?.val ?? null, illicitFloorTag: floor?.tag ?? null,
     debt: d.debt, debtHigh: d.debtHigh, debtParts: d.parts, // all liabilities minus the lease liabilities still bound the borrowings from above
