@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseFormIndex, parseCurrentFeed, isResults, itemsOf, watchSet, candidates, fromSubmissions, resultsSince, loadState, prune,
   addPending, settle, nextDates, dueReport, MAX_TRIES, siteAdd, siteCheck } from '../scripts/watch/new-filings.js';
-import { canon, mergeCompany, settleFilings, secxChanges, readSecx } from '../scripts/watch/refresh.js';
+import { canon, mergeCompany, settleFilings, secxChanges, readSecx, pageInFor } from '../scripts/watch/refresh.js';
 import { secxDocs } from '../scripts/shariah/sec-lib.js';
 
 const AAPL = '0000320193', MSFT = '0000789019', KO = '0000021344', TM = '0001094517', XOM = '0000034088';
@@ -225,4 +225,15 @@ test('a filing the site already holds is not queued for the site again while it 
   assert.deepEqual(siteCheck(state, dir, '2026-12-06').held, [acc]);
   siteAdd(state, state.pending, syms);   // the next run: still pending (company facts lag), already on the site
   assert.equal(state.site[acc], undefined);
+});
+
+test('watch (POST-HOC 2026-12-07): a refreshed stock of the private list keeps its quarter average from secx/qp (the watch read only the public file and dropped it)', () => {
+  const d = mkdtempSync(join(tmpdir(), 'wqp-'));
+  mkdirSync(join(d, 'secx'), { recursive: true });
+  const period = { start: '2026-07-01', end: '2026-09-30' };
+  writeFileSync(join(d, 'secx/qp.json'), JSON.stringify({ data: { prices: { ZZQP: { ...period, avg: 7, n: 64 } } } }));
+  const p = pageInFor(d)('ZZQP', { cik: '0000000001', period, revenue: 5 });
+  assert.deepEqual(p.avg, { a: 7, n: 64, s: period.start, e: period.end });
+  assert.equal(p.in.revenue, 5);
+  assert.equal(pageInFor(d)('ZZQP', { cik: '0000000001', period: { start: '2026-10-01', end: '2026-12-31' } }).avg, null);   // another quarter: no average
 });

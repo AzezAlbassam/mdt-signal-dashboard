@@ -19,7 +19,7 @@
 // Writes <work dir>/refresh.json: changed, kept, settled, retry, fundsAffected, secxDocs, newQuarter.
 import { existsSync, readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { inputsFor, yieldAverager, foreignContext, newErrors, pageInputs, secxDocs, SECX_DOCS } from '../shariah/sec-lib.js';
+import { inputsFor, yieldAverager, foreignContext, newErrors, pageInputs, secxDocs, secxQp, SECX_DOCS } from '../shariah/sec-lib.js';
 import { pacedGetter } from './new-filings.js';
 
 /** JSON with every object's keys sorted (the database export sorts them), to tell a real change */
@@ -36,6 +36,13 @@ export function readSecx(dir) {
   const rows = new Map();
   for (const d of docs) for (const r of Object.values(d.rows ?? {})) rows.set(r.t, r);
   return { docs, rows };
+}
+
+/** pageIn for mergeCompany: a stock's inputs and quarter average as sec-extra.js keeps them, the private averages of
+ *  <dir>/secx/qp.json included (POST-HOC 2026-12-07: without them a refreshed private stock lost its saved average) */
+export function pageInFor(dir) {
+  const qp = secxQp(dir);
+  return (t, fresh) => { const p = pageInputs({ [t]: fresh }, qp); return { in: p.stocks[t], avg: p.avg[t] ?? null }; };
 }
 
 /** One company's fresh inputs merged into the three stores (mutated); pageIn(t, fresh) -> {in, avg} as the page keeps it */
@@ -79,7 +86,7 @@ function main([newFile, dir, work]) {
   if (found.some((c) => c.own.length) && !existsSync(`${dir}/secx`)) throw new Error(`${dir}/secx is missing: list the collection secx first (his stocks' inputs would be lost)`);
   const { docs: oldDocs, rows: secxRows } = existsSync(`${dir}/secx`) ? readSecx(dir) : { docs: [], rows: new Map() };
   const stores = { stocks: sec.stocks, fundCos: fc.companies, secxRows };
-  const pageIn = (t, fresh) => { const p = pageInputs({ [t]: fresh }); return { in: p.stocks[t], avg: p.avg[t] ?? null }; };
+  const pageIn = pageInFor(dir);
 
   const get = found.length ? pacedGetter() : null;
   const ay = found.length ? yieldAverager(get) : null, fctx = found.length ? foreignContext(get, ay) : null;
