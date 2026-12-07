@@ -1580,8 +1580,10 @@
     if (r.debtPartial && r.debtHigh) return `${big(r.debt)}، وأعلى حد ${big(r.debtHigh)} (كل الالتزامات ناقص الإيجارات)`
     return r.debtHigh ? `${big(r.debt)} إلى ${big(r.debtHigh)} (بعض البنود ما نقدر نتأكد إنها دين بفائدة أو إنها ما تتكرر، فحسبناها بالطريقتين)` : big(r.debt)
   }
-  const purFloor = (s) => (s.missing?.includes('illicitRange') ? ' <small class="dim">على الأقل</small>' : '')
-  const purMissing = (r) => (!(r.shares > 0) ? 'ما نعرف مبلغه للسهم: عدد الأسهم ناقص' : !(r.revenue > 0) ? 'ما نعرف مبلغه: الإيرادات ناقصة' : 'ما نعرف مبلغه لين ينحسم رقم الفوائد')
+  // review 2026-12-07 (POST-HOC): "at least" too when the amount is worked out on a confirmed minimum of the interest
+  // (`flo`), and no amount at all when the report says interest was earned without publishing how much
+  const purFloor = (s, flo) => (flo || s.missing?.includes('illicitRange') ? ' <small class="dim">على الأقل</small>' : '')
+  const purMissing = (r) => (r.illicitPositive ? 'مبلغ إيراد الفوائد ما انشر في تقرير الشركة، فما ينحسب مبلغ التطهير' : !(r.shares > 0) ? 'ما نعرف مبلغه للسهم: عدد الأسهم ناقص' : !(r.revenue > 0) ? 'ما نعرف مبلغه: الإيرادات ناقصة' : 'ما نعرف مبلغه لين ينحسم رقم الفوائد')
   // no quarter to judge: why (audit 2026-11-22: a fetch SEC refused read as a foreign annual filer)
   // a foreign filer's figures (scripts/sec/foreign-shariah.js): read from its 6-K, converted to dollars, shares per US security
   const fxNote = (r, d) => (!r.fx ? '' : ` الشركة أجنبية و${r.period?.annual ? 'ما لقينا لها قوائم مرحلية أحدث من تقريرها السنوي، فالحكم على آخر قوائم منشورة: التقرير السنوي (الإيرادات والفوائد عن السنة كاملة، والديون من ميزانية آخر السنة)' : 'قوائمها الربعية من تقرير 6-K'}${r.fx.ccy !== 'USD' && r.fx.bs ? `، بعملة ${esc(r.fx.ccy)} محوّلة للدولار: الميزانية بسعر ${d(r.fx.bs.date)} والإيرادات والفوائد بمتوسط سعر الفترة (<bdi>${esc(r.fx.src ?? 'FRED H.10')}</bdi>)` : ''}${r.fx.bsDate ? `، والميزانية بتاريخ ${d(r.fx.bsDate)}` : ''}${r.fx.ads > 0 && r.fx.ads !== 1 ? `، وعدد الأسهم بعدد الإيصالات المتداولة في أمريكا (الإيصال = <bdi>${r.fx.ads}</bdi> سهم)` : ''}.`)
@@ -1608,7 +1610,10 @@
     const usd = (x, dp = 2) => (x == null ? '—' : `<bdi>$${fmt(x, dp)}</bdi>`)
     const big = (x) => (x == null ? '—' : Math.abs(x) >= 1e9 ? `<bdi>$${fmt(x / 1e9, 2)}</bdi> مليار` : `<bdi>$${fmt(x / 1e6, 1)}</bdi> مليون`)
     const act = { ok: `<span class="hi">✓</span> مباح`, review: `<span class="dim">؟</span> يحتاج مراجعة`, fail: `<span class="lo">✕</span> محرم` }[s.activity] ?? '<span class="dim">—</span>'
-    const pps = n.purificationPerShare
+    // plan N3 (POST-HOC 2026-12-07): a confirmed minimum of the interest income above 5% decides R3 on its own (engine onFloor)
+    const flo = r.illicitFloor > 0 && r.revenue >= 0 && (r.revenue === 0 || r.illicitFloor / r.revenue > 0.05) && !(!r.illicitEstimated && r.illicit >= r.illicitFloor)
+    const pps = flo && r.illicitPositive ? null : n.purificationPerShare // the 1-dollar placeholder is no amount to pay
+    const per = r.period.annual ? 'السنة' : r.period.months === 6 ? 'النصف السنوي' : 'الربع' // what the statements cover
     // One row per test: its name and limit, the result large on the other side, the figures behind it on a line of their
     // own (2026-11-23: as a table the values were squeezed into a few letters a line on a phone)
     const item = (k, lim, v, det) => `<div class="shi"><div class="shk">${k}${lim ? ` <small class="dim">${lim}</small>` : ''}</div><div class="shx">${v}</div>${det ? `<div class="shd">${det}</div>` : ''}</div>`
@@ -1617,20 +1622,18 @@
       : pct(n.debtRatio, 1).replace('+', '')
     const boundNote = s.bound === 'max' ? `النسبة على ${s.fewShares ? `عدد أسهم أقل من عددها الفعلي (فئات أسهم ثانية أو وحدات، أو تجزئة بعد التقرير)${s.band ? ' وأدنى سعر في 52 أسبوع' : ''}` : s.band ? 'أدنى سعر في 52 أسبوع' : 'حقوق المساهمين (بدون سعر)'}، والفعلية أقل منها أو مثلها · `
       : s.bound === 'min' ? 'النسبة على أعلى سعر في 52 أسبوع، والفعلية أعلى منها أو مثلها · ' : ''
-    // plan N3 (POST-HOC 2026-12-07): a confirmed minimum of the interest income above 5% decides R3 on its own (engine onFloor)
-    const flo = r.illicitFloor > 0 && r.revenue >= 0 && (r.revenue === 0 || r.illicitFloor / r.revenue > 0.05) && !(!r.illicitEstimated && r.illicit >= r.illicitFloor)
     const rows = [
       item('النشاط', '', act, rul ? `حكمنا على الشركة نفسها: <bdi dir="ltr">${esc(rul)}</bdi> · تصنيفها في SEC: ${esc(r.sicDescription ?? '—')}` : `حسب تصنيف نشاطها في SEC: ${esc(r.sicDescription ?? '—')}`),
       item('الديون الربوية ÷ القيمة السوقية', 'الحد 30٪', `${n.debtRatio == null && s.debtRange ? '<span class="dim">؟</span>' : ok(n.debtRatio, 0.3)} <b class="n">${drText}</b>`,
         `${boundNote}ديون بفائدة ${debtWords(r, s, big)}${leaseWords(r, big)}`),
-      item('إيراد الفوائد ÷ الإيرادات', 'الحد 5٪', `${ok(n.illicitShare, 0.05, r.illicitEstimated)} <b class="n">${n.illicitShare == null ? '—' : pct(n.illicitShare, 2).replace('+', '')}</b>`,
+      item('إيراد الفوائد ÷ الإيرادات', 'الحد 5٪', `${ok(n.illicitShare, 0.05, r.illicitEstimated && !flo)} <b class="n">${n.illicitShare == null ? '—' : pct(n.illicitShare, 2).replace('+', '')}</b>`,
         `${flo ? (r.illicitPositive ? 'فيه إيراد فوائد (بلا مبلغ منشور)' : `${big(r.illicitFloor)} على الأقل`) : illRange(r.illicit, n.illicitShare != null && r.revenue > 0 ? n.illicitShare * r.revenue : null, big)} من ${big(r.revenue)}${!flo && illNote(r) ? ` · <b>${illNote(r)}</b>` : ''}${r.revenueReversal ? ' · إيرادات الربع بالسالب في قوائم الشركة نفسها (رجّعت إيرادات سجلتها قبل)، فما عندها إيرادات في الربع، وأي إيراد فوائد يتجاوز الحد' : r.revenue === 0 && n.illicitShare === Infinity ? ' · ما عندها إيرادات في الربع (ما في قوائمها سطر إيرادات)، فأي إيراد فوائد يتجاوز الحد' : n.illicitShare > 1 ? (r.revenueTag === 'RevenuesNetOfInterestExpense' ? ' · إيراداتها المنشورة صافية بعد مصروف الفوائد، والفوائد هنا قبله' : ' · إيراداتها صغيرة والفوائد أكبر منها') : ''}`),
-      item(r.period.annual ? 'التطهير عن السنة لكل سهم' : 'التطهير عن الربع لكل سهم', '', `<b class="n">${usd(pps, 4)}</b>${pps != null ? purFloor(s) : ''}`,
+      item(`التطهير عن ${per} لكل سهم`, '', `<b class="n">${usd(pps, 4)}</b>${pps != null ? purFloor(s, flo) : ''}`,
         `${pps != null && q?.close > 0 ? `<span class="n">${pct(pps / q.close, 3).replace('+', '')}</span> من سعر السهم` : ''}${pps != null && r.shares > 0 ? purOn(pps * r.shares, r.illicit, big) : ''}${pps == null && r.illicit != null ? purMissing(r) : ''}`),
     ]
     // what the price side of the verdict rests on, and whether TradingView answered
     const tv = state.sh[sym]?.live ? '' : shTry[sym] === 'loading' ? ' نحدّث متوسط السعر من TradingView الحين…' : shTry[sym] === 'failed' ? ' TradingView ما رد الحين، وبنحاول مرة ثانية لما تفتح السهم.' : ''
-    const priceNote = s.avgClose ? `متوسط السعر في ${r.period.annual ? 'آخر ثلاثة أشهر من السنة المالية' : 'الربع'} <span class="n">${usd(s.avgClose)}</span>${s.days ? ` (${s.days} يوم تداول)` : ''}${s.avgSrc === 'bars' ? '، من أسعارنا اليومية المحفوظة' : s.avgSrc === 'db' ? '، محفوظ من زيارة سابقة' : ''}.`
+    const priceNote = s.avgClose ? `متوسط السعر في ${r.period.annual ? 'آخر ثلاثة أشهر من السنة المالية' : per} <span class="n">${usd(s.avgClose)}</span>${s.days ? ` (${s.days} يوم تداول)` : ''}${s.avgSrc === 'bars' ? '، من أسعارنا اليومية المحفوظة' : s.avgSrc === 'db' ? '، محفوظ من زيارة سابقة' : ''}.`
       : s.band ? `ما وصلنا متوسط سعر الربع، فالحكم على أدنى وأعلى سعر للسهم في 52 أسبوع (<span class="n">${usd(s.band[0])}</span> إلى <span class="n">${usd(s.band[1])}</span>): متوسط الربع أكيد بينهم.`
       : s.bound === 'max' ? 'ما وصلنا سعر السهم، والحكم ثابت بدونه: ديونها ما تتعدى 30٪ حتى من حقوق المساهمين.' : 'ما وصلنا سعر السهم.'
     const why = s.state === 'غير جائز' ? `ما يجوز: ${s.failed.map((x) => ({ R1: 'النشاط محرم', R2: 'الديون فوق 30٪', R3: 'إيراد الفوائد فوق 5٪' })[x]).join('، ')}.`
@@ -1640,7 +1643,7 @@
       <div class="shv ${SH_CLS[s.state]}"><b class="shs">${esc(s.state)}</b><span>${why}</span></div>
       ${s.state === 'غير جائز' ? '<p class="dim">الراجحي: إذا تغيّر حال سهم عندك، يُباع في أقرب وقت وبحد أقصى 90 يوم من العلم.</p>' : ''}
       <div class="shl">${rows.join('')}</div>
-      ${pps != null ? `<label class="shq">كم سهم عندك؟ <input type="number" min="0" step="any" inputmode="decimal" data-shq="${esc(sym)}" data-pps="${pps}" data-floor="${purFloor(s) ? 1 : 0}"> <b class="n" data-sho="${esc(sym)}"></b></label>` : ''}
+      ${pps != null ? `<label class="shq">كم سهم عندك؟ <input type="number" min="0" step="any" inputmode="decimal" data-shq="${esc(sym)}" data-pps="${pps}" data-floor="${purFloor(s, flo) ? 1 : 0}" data-per="${r.period.annual ? 'هالسنة' : r.period.months === 6 ? 'هالنصف' : 'هالربع'}"> <b class="n" data-sho="${esc(sym)}"></b></label>` : ''}
       <p class="dim">${priceNote}${tv} القوائم: ${r.period.annual ? 'السنة المالية المنتهية' : r.period.months === 6 ? 'النصف السنوي المنتهي' : 'الربع المنتهي'} ${d(r.period.end)} (<bdi>${esc(r.period.form)}</bdi>${r.period.derived ? (r.fx ? '، الربع = الفترة التراكمية ناقص اللي قبلها' : '، الربع الرابع = السنة ناقص 3 أرباع') : ''}، نُشرت ${d(r.period.filed)}).${r.newerFiling ? ` <b>فيه تقرير أحدث (${esc(r.newerFiling.f)} ${d(r.newerFiling.d)}) ما انسحب للحين.</b>` : ''}${fxNote(r, d)}</p>
       <details class="shmore"><summary>الطريقة والتنبيهات</summary>
       <p>الطريقة من ضوابط الراجحي المالية كما في شروط صندوق الراجحي للأسهم العالمية (قرار الهيئة الشرعية 336، تحديث 2025/08/12) وملف «آلية احتساب العنصر المحرم»: الديون الربوية لا تتجاوز 30٪ من متوسط القيمة السوقية للربع (أو القيمة الدفترية إذا كانت أعلى)، والإيراد المحرم لا يتجاوز 5٪ من الإيرادات. التطهير = الإيراد المحرم ÷ عدد أسهم الشركة × أسهمك. صفحة الراجحي لقائمة الأسهم السعودية تذكر 33٪ مع «القيمة المؤسسية»، وننتظر توضيحهم.</p>
@@ -1726,7 +1729,7 @@
       <p>إذا الصندوق يقرض أسهمه، الضمانات اللي يستلمها ما تنحسب من مكوناته، ونذكر نسبتها لما تتعدى 0.5٪. فوائد السندات والصناديق النقدية اللي يملكها الصندوق نفسه تنحسب في التطهير بعائد أذونات الخزينة لثلاث أشهر، وعائد إقراض الأسهم ما انحسب للحين.</p>
       <p>التطهير عن الربع = مجموع (وزن كل شركة × إيرادها المحرم ÷ قيمتها السوقية). القيمة السوقية هنا على أصغر عدد أسهم في قوائم الشركة، فالمبلغ أحوط (أعلى) من حساب صفحة السهم اللي يقسم على عدد الأسهم وقت صدور القوائم. يلزم من يملك الصندوق وقت صدور قوائم الشركات، ويصرف في وجوه الخير.</p>
       <p>الشركات اللي نشاطها يحتاج مراجعة (مثل التجزئة اللي تبيع منتجات محرمة، والترفيه، والعقار) تطلع «ما ينحكم» لين نراجع تقاريرها السنوية في المرحلة الثانية، إلا إذا فشلت في الديون أو إيراد الفوائد فتطلع «غير جائز».</p>
-      <p>الشركات الأجنبية اللي تقدم تقرير سنوي بس، والأسهم السعودية في KSA، ما نحكم عليها للحين.</p></details>`
+      <p>الشركات الأجنبية اللي ما لها قوائم مرحلية نحكم عليها من آخر قوائم منشورة (تقريرها السنوي)، والأسهم السعودية من قائمة الراجحي المالية للشركات المتوافقة. اللي ما نلقى لها قوائم نقرأها تبقى «ما ينحكم».</p></details>`
   }
   document.addEventListener('click', (e) => {
     const h = e.target.closest?.('button[data-fund]')
@@ -2756,7 +2759,7 @@
     const o = document.querySelector(`[data-sho="${CSS.escape(i.dataset.shq)}"]`)
     const n = Number(i.value), pps = Number(i.dataset.pps)
     // (an open interest reading's floor is a minimum, as the row above says: review of the final check)
-    if (o) o.innerHTML = n > 0 && Number.isFinite(pps) ? `عليك ${i.dataset.floor === '1' ? 'على الأقل ' : ''}<bdi>$${fmt(n * pps, 2)}</bdi> عن هالربع` : ''
+    if (o) o.innerHTML = n > 0 && Number.isFinite(pps) ? `عليك ${i.dataset.floor === '1' ? 'على الأقل ' : ''}<bdi>$${fmt(n * pps, 2)}</bdi> عن ${i.dataset.per || 'هالربع'}` : ''
   })
   const toggle = (sym) => {
     const was = state.open

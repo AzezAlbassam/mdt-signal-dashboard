@@ -1,0 +1,243 @@
+{
+ "IONQ": {
+  "cik": "0001824920",
+  "sic": "7373",
+  "sicDescription": "Services-Computer Integrated Systems Design",
+  "yieldPct": 5.474090909090909,
+  "name": "IonQ, Inc.",
+  "period": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "form": "10-Q",
+   "filed": "2026-11-05",
+   "derived": false
+  },
+  "revenue": 173831000,
+  "revenueTag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+  "illicit": 40832028.160697386,
+  "illicitHigh": null,
+  "illicitOpen": false,
+  "illicitPublished": null,
+  "illicitTag": null,
+  "illicitEstimated": true,
+  "estimate": {
+   "cashStart": 2959334000,
+   "cashEnd": 1662394000,
+   "yieldPct": 5.474090909090909,
+   "days": 92
+  },
+  "illicitFloor": 19844000,
+  "illicitFloorTag": "InterestIncomeExpenseNet",
+  "debt": 65610000,
+  "debtHigh": null,
+  "debtParts": {
+   "borrowings": 65610000,
+   "leases": 88644000
+  },
+  "debtUpperBound": null,
+  "bookEquity": 4990373000,
+  "shares": 432462651,
+  "sharesMV": 388585082,
+  "sharesSource": "cover",
+  "splitRatio": null,
+  "splitWindow": null,
+  "newerFiling": null
+ },
+ "VZLA": {
+  "cik": "0001796073",
+  "sic": "1040",
+  "sicDescription": "Gold and Silver Ores",
+  "name": "Vizsla Silver Corp.",
+  "yieldPct": 5.218358208955223,
+  "period": {
+   "start": "2026-05-01",
+   "end": "2026-07-31",
+   "form": "6-K",
+   "filed": "2026-09-04",
+   "derived": false,
+   "months": 3,
+   "accession": "0001062993-26-004830"
+  },
+  "revenue": 0,
+  "revenueTag": "6-K: revenue",
+  "illicit": 4289000,
+  "illicitHigh": null,
+  "illicitOpen": false,
+  "illicitPublished": null,
+  "illicitTag": "6-K: Interest and finance income (may hold more than interest)",
+  "illicitEstimated": true,
+  "estimate": null,
+  "debt": 240366000,
+  "debtHigh": 241802000,
+  "debtParts": {
+   "borrowings": 240366000,
+   "leases": 0
+  },
+  "debtUpperBound": null,
+  "bookEquity": 421495000,
+  "shares": 353134000,
+  "sharesMV": 353134000,
+  "sharesSource": "weighted",
+  "splitRatio": null,
+  "splitWindow": null,
+  "newerFiling": null,
+  "fx": {
+   "path": "6-K",
+   "ccy": "USD",
+   "ads": 1
+  },
+  "foreign": {
+   "path": "6-K HTML",
+   "ccy": "USD",
+   "adsRatio": 1,
+   "adsSource": "cover: shares, no ADS named",
+   "months": 3,
+   "fx": null,
+   "bsDate": "2026-07-31",
+   "checks": {
+    "revenueSources": "no revenue line printed: two readers' hand read of 0",
+    "revenueVsCumulative": "no cumulative pair",
+    "netIncomeVsCumulative": "no cumulative pair",
+    "shares": "ok (net income / EPS)"
+   },
+   "local": {
+    "revenue": 0,
+    "interest": 4289000,
+    "debt": 240366000,
+    "debtHigh": 241802000,
+    "leases": 0,
+    "cash": 406495000,
+    "invest": 4440000,
+    "totalLiabilities": 295286000,
+    "bookEquity": 421495000,
+    "sharesOrdinary": 353134000
+   },
+   "sources": {
+    "revenue": null,
+    "interest": "https://www.sec.gov/Archives/edgar/data/1796073/000106299326004830/exhibit99-1.htm | table 4 | Interest and finance income | Three months ended July 31, 2026 $",
+    "shares": "https://www.sec.gov/Archives/edgar/data/1796073/000106299326004830/exhibit99-1.htm | table 4 | Basic | Three months ended July 31, 2026 $",
+    "balanceSheet": "https://www.sec.gov/Archives/edgar/data/1796073/000106299326004830/exhibit99-1.htm",
+    "totalLiabilities": "Total liabilities",
+    "debt": [
+     "https://www.sec.gov/Archives/edgar/data/1796073/000106299326004830/exhibit99-1.htm | table 1 | Convertible notes | July 31, 2026 $ | 240,366"
+    ],
+    "leases": []
+   }
+  },
+  "illicitFloor": 1,
+  "illicitPositive": true,
+  "illicitFloorTag": null,
+  "illicitFloorRead": "6-K filed 2026-09-04 (0001062993-26-004830), exhibit99-1.htm, quarter ended July 31, 2026: statement of loss line “Interest and finance income” 4,289 (US$ thousands); Note 5: “The term deposits earn interest at a range between 2.75%-4.41%”; Note 11.v: “The average interest rate earned by the Company during the period ended July 31, 2026 on its cash and cash equivalents and short-term investments was 3.97%”; no revenue line (two readers)"
+ },
+ "SHMD": {
+  "cik": "0001987240",
+  "sic": "3590",
+  "sicDescription": "Misc Industrial & Commercial Machinery & Equipment",
+  "name": "SCHMID Group N.V.",
+  "yieldPct": 5.003435114503818,
+  "period": {
+   "start": "2026-01-01",
+   "end": "2026-06-30",
+   "form": "6-K",
+   "filed": "2026-08-25",
+   "derived": false,
+   "months": 6,
+   "half": true,
+   "accession": "0001104659-26-100518"
+  },
+  "revenue": 53662841.45564515,
+  "revenueTag": "6-K: Revenue",
+  "illicit": 514562.0221937427,
+  "illicitHigh": null,
+  "illicitOpen": false,
+  "illicitPublished": null,
+  "illicitTag": null,
+  "illicitEstimated": true,
+  "estimate": {
+   "cashStart": 20738805.899193548,
+   "cashEnd": 19301543.77016129,
+   "yieldPct": 5.003435114503818,
+   "days": 181
+  },
+  "debt": 48715197,
+  "debtHigh": null,
+  "debtParts": {
+   "borrowings": 0,
+   "leases": 9500085.7
+  },
+  "debtUpperBound": null,
+  "bookEquity": -35860797,
+  "shares": 60675726,
+  "sharesMV": 60675726,
+  "sharesSource": "read",
+  "splitRatio": null,
+  "splitWindow": null,
+  "newerFiling": null,
+  "fx": {
+   "path": "6-K",
+   "ccy": "EUR",
+   "ads": 1,
+   "bs": {
+    "date": "2026-06-30",
+    "usdPer": 1.1417
+   },
+   "flow": {
+    "start": "2026-01-01",
+    "end": "2026-06-30",
+    "usdPer": 1.1666088709677418
+   },
+   "src": "FRED DEXUSEU"
+  },
+  "foreign": {
+   "path": "6-K HTML",
+   "ccy": "EUR",
+   "adsRatio": 1,
+   "adsSource": "cover: shares, no ADS named",
+   "months": 6,
+   "fx": {
+    "bs": {
+     "date": "2026-06-30",
+     "usdPer": 1.1417
+    },
+    "flow": {
+     "start": "2026-01-01",
+     "end": "2026-06-30",
+     "usdPer": 1.1666088709677418
+    },
+    "source": "FRED DEXUSEU"
+   },
+   "localRate": 2.0277272727,
+   "bsDate": "2026-06-30",
+   "checks": {
+    "revenueSources": "ok (1 printing it)",
+    "shares": null
+   },
+   "local": {
+    "revenue": 45999000,
+    "interest": null,
+    "debt": 0,
+    "debtHigh": 133877000,
+    "leases": 8321000,
+    "cash": 2292000,
+    "invest": 14253000,
+    "totalLiabilities": 158000000,
+    "bookEquity": -31410000,
+    "sharesOrdinary": null
+   },
+   "sources": {
+    "revenue": "https://www.sec.gov/Archives/edgar/data/1987240/000110465926100518/tm2623776d5_ex99-1.htm | table 10 | Revenue | Jan 1 - Jun, 30 2026",
+    "interest": null,
+    "shares": null,
+    "balanceSheet": "https://www.sec.gov/Archives/edgar/data/1987240/000110465926100518/tm2623776d5_ex99-1.htm",
+    "totalLiabilities": "total liabilities and equity - total equity",
+    "debt": [],
+    "leases": [
+     "https://www.sec.gov/Archives/edgar/data/1987240/000110465926100518/tm2623776d5_ex99-1.htm | table 12 | Non-current lease liabilities | Jun 30, 2026 | 6,961",
+     "https://www.sec.gov/Archives/edgar/data/1987240/000110465926100518/tm2623776d5_ex99-1.htm | table 12 | Current lease liabilities | Jun 30, 2026 | 1,360"
+    ]
+   }
+  },
+  "sharesRead": "424B3 prospectus dated July 24, 2026 (tm2620582-5_424b3.htm), cover page controlled-company paragraph and The Offering summary (Ordinary Shares outstanding prior to the offering): “collectively hold 30,857,893 Ordinary Shares consisting of 50.86% of the issued and outstanding shares totaling 60,675,726 Ordinary Shares as of the date of this prospectus (and not including 5,000,000 earn-out shares, which have been issued but have not vested). Including the 5,000,000 earn-out sha” (decision: No count printed at June 30, 2026 itself (checked H1 6-K acc 0001104659-26-100518 and POS AM acc 0001104659-26-109439 incl. capitalization table and XBRL; XBRL NumberOfSharesOutstanding only at 2025-1; unvested earn-out shares left out)",
+  "debtRead": "Review 2026-12-07 (POST-HOC, a third reader; checked in the filing): the same June 30, 2026 interim statements, in the POS AM filed 2026-09-29 (accession 0001104659-26-111589, shmd-20260630xposam.htm), note 6 Non-current and current financial liabilities (XBRL page R29), EUR thousand, split the two balance-sheet lines (54,474 + 28,184 = 82,658): “Loans from banks 2,483 | 404; Other third party loans 200 | 2,938; Loans from shareholders — | 3,988; Loans from other related parties 6,000 | 7,416; Black forest term loan facility (host loan and derivative) — | 6,758; XJ Harbour set-off agreement (share price protection) 6,813 | —; Linden Convertible Notes (host loan, warrants and derivative) 5,803 | 6,679; Pegasus Warrants 33,175 | —”. Counted as the most the borrowings can be: the four loan lines, EUR 23,429 thousand (the results release of 2026-08-25: “EUR 23.4 million of debt excluding convertibles”), plus both convertible instruments whole, 12,482 and 6,758, since their loan parts are not printed apart from their warrants and derivatives: EUR 42,669 thousand. The Pegasus warrants (33,175) and the share price protection derivative (6,813) are not borrowings and are left out; they had been counted before, when only the balance-sheet lines were known (EUR 82,658 thousand). (EUR 42,669,000 at 1.1417 USD per EUR, the engine's own period-end rate)"
+ }
+}

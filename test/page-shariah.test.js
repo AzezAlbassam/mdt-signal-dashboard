@@ -108,8 +108,10 @@ test('review of the final check: a lease line another filing contradicts is name
 });
 test('review of the final check: the share box says «على الأقل» for an open interest floor, like the row above it (Ford, ADP)', () => {
   const src = readFileSync(new URL('../pages/stocks.app.js', import.meta.url), 'utf8');
-  assert.match(src, /data-shq="\$\{esc\(sym\)\}" data-pps="\$\{pps\}" data-floor="\$\{purFloor\(s\) \? 1 : 0\}"/);
-  assert.match(src, /عليك \$\{i\.dataset\.floor === '1' \? 'على الأقل ' : ''\}<bdi>\$\$\{fmt\(n \* pps, 2\)\}<\/bdi> عن هالربع/);
+  // review 2026-12-07 (POST-HOC): purFloor also takes the floor that decided a fail, and the box names the period the
+  // statements cover (rendered in test/page-shariah-floor-1207.test.js)
+  assert.match(src, /data-shq="\$\{esc\(sym\)\}" data-pps="\$\{pps\}" data-floor="\$\{purFloor\(s, flo\) \? 1 : 0\}"/);
+  assert.match(src, /عليك \$\{i\.dataset\.floor === '1' \? 'على الأقل ' : ''\}<bdi>\$\$\{fmt\(n \* pps, 2\)\}<\/bdi> عن \$\{i\.dataset\.per \|\| 'هالربع'\}/);
 });
 test('review of the final check: reasons say what is known: an estimate at a company SEC codes as finance, a partial debt bound, an activity under review beside what is missing (HIVE, Shoals, Ameriprise)', () => {
   const src = readFileSync(new URL('../pages/stocks.app.js', import.meta.url), 'utf8');
