@@ -300,6 +300,8 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
 #sigView .seg{margin:2px 0 6px}
 #sigView .chart{position:relative;direction:ltr}
 #sigView .chart svg{display:block;width:100%;overflow:visible;touch-action:pan-y}
+#sigView .lvlrec{font:700 13.5px/1.5 var(--fa);color:var(--ink);margin:6px 0 0}
+#sigView .lvlrec i{display:inline-block;width:16px;height:0;border-top:2px solid var(--acc);vertical-align:4px;margin-inline-end:6px}
 #sigView .chart .vtip{white-space:normal;max-width:100%;font-family:var(--fa)}
 #sigView .chart .ax{font:500 11.5px 'Playpen Sans',sans-serif;fill:var(--axt)}
 #sigView .chart .lab{font:500 12px var(--fa);fill:var(--mut)}
@@ -2814,7 +2816,7 @@ function pace(months, closes, cpi) {
       const W = host.clientWidth || 700, phone = W < 560, m = { l: 8, r: phone ? 58 : 84, t: 14, b: 24 }, x0 = T(spec.from), x1 = T(spec.to)
       const X = (d) => m.l + ((T(d) - x0) / (x1 - x0)) * (W - m.l - m.r)
       let y = m.t, out = ''
-      const hv = [] // per panel: its lines, for the hover
+      const hv = [], recs = [] // per panel: its lines, for the hover; each level line's record
       spec.panels.forEach((p) => {
         if (p.title) y += 18
         const h = phone ? p.hp || p.h * 0.8 : p.h, top = y, bot = y + h, f = p.log ? Math.log : (v) => v, lo = f(p.lo), hi = f(p.hi)
@@ -2825,7 +2827,7 @@ function pace(months, closes, cpi) {
           band: (a, b, fill, op) => `<rect x="${m.l}" y="${Y(b).toFixed(1)}" width="${W - m.l - m.r}" height="${Math.max(1, Y(a) - Y(b)).toFixed(1)}" fill="${fill}" opacity="${op}"/>`,
           span: (a, b, fill, op) => { const s = a < spec.from ? spec.from : a, e = b > spec.to ? spec.to : b; if (s > e) return ''; return `<rect x="${X(s).toFixed(1)}" y="${top}" width="${Math.max(1.5, X(e) - X(s)).toFixed(1)}" height="${h}" fill="${fill}" opacity="${op}"/>` },
           hline: (v, attrs, label, cls) => `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" ${attrs}/>` + (label ? `<text x="${W - m.r + 6}" y="${(Y(v) + 4).toFixed(1)}" class="${cls || 'benchl'}">${label}</text>` : '') }
-        out += p.draw(g)
+        out += p.draw(g); if (g.rec) recs.push(g.rec)
         const ey = p.end == null ? null : Y(p.end) - 8
         if (ey !== null) out += `<text x="${W - m.r + 6}" y="${ey.toFixed(1)}" class="lab" font-weight="700">${p.endFmt ? p.endFmt(p.end) : p.end}</text>`
         for (const t of p.ticks || []) if ((ey === null || Math.abs(Y(t) + 4 - ey) > 15) && !(p.skip || []).some((s) => Math.abs(Y(t) - Y(s)) < 14)) out += `<text x="${W - m.r + 6}" y="${(Y(t) + 4).toFixed(1)}" class="ax">${p.fmt ? p.fmt(t) : t}</text>`
@@ -2837,7 +2839,7 @@ function pace(months, closes, cpi) {
       const ya = +spec.from.slice(0, 4), yz = +spec.to.slice(0, 4), span = yz - ya, step = span > 30 ? (phone ? 10 : 5) : span > 12 ? (phone ? 5 : 2) : 1
       for (let yr = Math.ceil(ya / step) * step; yr <= yz; yr += step) { const d = `${yr}-01-01`; if (d >= spec.from) out += `<text x="${X(d).toFixed(1)}" y="${yb + 16}" class="ax" text-anchor="middle">${yr}</text>` }
       out += `<g class="hov" visibility="hidden" pointer-events="none"><line y1="${m.t}" y2="${yb}" stroke="var(--ink)" stroke-width="1"/>${hv.map(() => '<circle r="3.5" fill="var(--ink)" stroke="var(--card)" stroke-width="1.5"/>').join('')}</g>`
-      host.innerHTML = `<svg viewBox="0 0 ${W} ${yb + m.b}" height="${yb + m.b}" role="img" aria-label="${esc(spec.label)}">${out}</svg><div class="vtip" hidden></div>`
+      host.innerHTML = `<svg viewBox="0 0 ${W} ${yb + m.b}" height="${yb + m.b}" role="img" aria-label="${esc(spec.label)}">${out}</svg><div class="vtip" hidden></div>${recs.map((r) => `<p class="lvlrec" dir="${lang === 'ar' ? 'rtl' : 'ltr'}"><i></i>${r}</p>`).join('')}`
       hover(host, spec, hv, { W, m, x0, x1, X })
       host.querySelectorAll('.dot').forEach((el) => {
         const go = () => pick(el.dataset.k, +el.dataset.i)
@@ -2865,7 +2867,7 @@ function pace(months, closes, cpi) {
           const ok = v != null && near && v >= h.p.lo && v <= h.p.hi
           cs[i].setAttribute('visibility', ok ? 'visible' : 'hidden'); if (ok) { cs[i].setAttribute('cx', x.toFixed(1)); cs[i].setAttribute('cy', h.Y(v).toFixed(1)) }
           const txt = h.p.tip ? h.p.tip(day) : v != null && near ? (h.p.tipFmt ?? h.p.endFmt ?? ((u) => num(u)))(v) : null
-          if (txt != null) parts.push(`${h.p.title ?? spec.label}: ${txt}`)
+          if (txt != null) parts.push(`\u2068${h.p.title ?? spec.label}\u2069: \u2068${txt}\u2069`)
         })
         grp.setAttribute('visibility', 'visible')
         tip.textContent = `${dt(day)} · ${parts.join(' · ')}`; tip.hidden = false
@@ -2876,8 +2878,8 @@ function pace(months, closes, cpi) {
       svg.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'mouse') return; cancelAnimationFrame(raf); raf = 0; tip.hidden = true; grp.setAttribute('visibility', 'hidden') })
     }
     // a level line, thin and exact, with its record beside it (the rule's own counts; the shaded zones it replaces said nothing)
-    const lvl = (g, v, right, rec, below) => `<line x1="${g.m.l}" x2="${g.W - g.m.r}" y1="${g.Y(v).toFixed(1)}" y2="${g.Y(v).toFixed(1)}" stroke="var(--acc)" stroke-width="1.4"/>` +
-      `<text x="${g.W - g.m.r + 6}" y="${(g.Y(v) + 4).toFixed(1)}" class="zonel">${right}</text>` + (rec ? `<text x="${g.m.l + 4}" y="${(g.Y(v) + (below ? 16 : -6)).toFixed(1)}" class="zonel halo">${rec}</text>` : '')
+    const lvl = (g, v, right, [long]) => { g.rec = long.replace(/^([^:]+):/, (_, k) => `<bdi${/[\u0600-\u06FF]/.test(k) ? '' : ' dir="ltr"'}>${k}</bdi>:`); return `<line x1="${g.m.l}" x2="${g.W - g.m.r}" y1="${g.Y(v).toFixed(1)}" y2="${g.Y(v).toFixed(1)}" stroke="var(--acc)" stroke-width="1.4"/>` +
+      `<text x="${g.W - g.m.r + 6}" y="${(g.Y(v) + 4).toFixed(1)}" class="zonel">${right}</text>` + '' } // the record goes under the chart (chart() below), where Arabic and numbers read in order and cover no mark
     // addendum 3 (c): counted success filled orange, failure an orange ring, pending black, overlap small grey
     function dots(g, events, yOf, key, from, to, labelYear) {
       let s = '', lastX = -1e9
@@ -2948,7 +2950,7 @@ function pace(months, closes, cpi) {
       chart(document.getElementById('sc-E1'), { from, to, label: L('منحنى العائد', 'Yield curve'), panels: [{
         h: 300, hp: 230, lo, hi, ticks: [Math.floor(lo), Math.floor(hi)], skip: [0], fmt: (v) => v.toFixed(0), end: x.today.value, endFmt: sn,
         draw: (g) => D.rec.map(([a, b]) => g.span(a, b, 'var(--ctx)', 0.28)).join('') + g.line(x.curve, 'stroke="var(--mut)" stroke-width="1.5"') +
-          lvl(g, 0, L('الصفر', 'zero'), L(`الصفر: ${x.summary.successes} من ${x.summary.decided} عودات فوقه بعد انقلاب تبعها ركود`, `0: ${x.summary.successes} of ${x.summary.decided} returns above it after an inversion were followed by a recession`)) +
+          lvl(g, 0, L('الصفر', 'zero'), [L(`الصفر: ${x.summary.successes} من ${x.summary.decided} عودات فوقه بعد انقلاب تبعها ركود`, `0: ${x.summary.successes} of ${x.summary.decided} returns above it after an inversion were followed by a recession`), L(`الصفر: ${x.summary.successes} من ${x.summary.decided} تبعها ركود`, `0: ${x.summary.successes} of ${x.summary.decided} followed by a recession`)], true) +
           `<text x="${g.m.l + 4}" y="${g.Y(lo) - 6}" class="lab halo">${L('الرمادي: ركود', 'grey: recession')}</text>` +
           rings(g, (b) => yOn(x.curve, b.date), from, to) + dots(g, x.events, (e) => e.value, 'E1', from, to, true) }] })
     }
@@ -2980,7 +2982,7 @@ function pace(months, closes, cpi) {
       const x = D.E2, from = fromOf('E2', x.bkx[0][0]), to = D.asof, vis = x.bkx.filter((p) => p[0] >= from).map((p) => p[1]), lo = Math.min(...vis) * 0.9, hi = Math.max(...vis, 135) * 1.08, ffMax = Math.max(...x.ff.map((p) => p[1]))
       chart(document.getElementById('sc-E2'), { from, to, label: '$BKX', panels: [
         { h: 280, hp: 220, log: true, lo, hi, ticks: [10, 20, 40, 80, 160].filter((v) => v >= lo && v <= hi), skip: [120, 135], end: x.today.value, endFmt: (v) => num(v), draw: (g) => g.hline(135, 'stroke="var(--bench)" stroke-dasharray="3 4"', '135') + g.line(x.bkx, 'stroke="var(--mut)" stroke-width="1.5"') +
-          lvl(g, 120, '120', L(`120: ${x.summary.successes} من ${x.summary.decided} دخولات تبعها هبوط 10% في S&amp;P 500`, `120: ${x.summary.successes} of ${x.summary.decided} entries were followed by a 10% S&amp;P 500 fall`), true) + rings(g, (b) => yOn(x.bkx, b.date), from, to) + dots(g, x.events, (e) => e.value, 'E2', from, to, true) },
+          lvl(g, 120, '120', [L(`120: ${x.summary.successes} من ${x.summary.decided} دخولات تبعها هبوط 10% في S&amp;P 500`, `120: ${x.summary.successes} of ${x.summary.decided} entries were followed by a 10% S&amp;P 500 fall`), L(`120: ${x.summary.successes} من ${x.summary.decided} تبعها هبوط 10%`, `120: ${x.summary.successes} of ${x.summary.decided} followed by a 10% fall`)], true) + rings(g, (b) => yOn(x.bkx, b.date), from, to) + dots(g, x.events, (e) => e.value, 'E2', from, to, true) },
         { h: 70, hp: 56, lo: 0, hi: Math.ceil(ffMax), ticks: [0, Math.ceil(ffMax)], fmt: (v) => v + '%', title: L('فائدة الفيدرالي', 'Fed funds rate'), draw: (g) => g.line(x.ff, 'stroke="var(--ctx)" stroke-width="1.5"') },
         { h: 70, hp: 56, lo: -2, hi: 4, ticks: [-2, 4], title: L('منحنى 10 سنوات − 3 أشهر', '10y − 3m curve'), draw: (g) => g.hline(0, 'stroke="var(--bench)" stroke-dasharray="3 3"', '0') + g.line(D.E1.curve, 'stroke="var(--ctx)" stroke-width="1.5"') }] })
     }
@@ -3018,7 +3020,7 @@ function pace(months, closes, cpi) {
         { h: 250, hp: 190, log: true, lo, hi, ticks: [5, 10, 20, 40, 80, 160, 320].filter((v) => v >= lo && v <= hi), title: 'XLK', end: x.xlk.at(-1)[1], endFmt: (v) => num(v),
           draw: (g) => g.line(x.xlk, 'stroke="var(--mut)" stroke-width="1.5"') + rings(g, (b) => yOn(x.xlk, b.date), from, to) + dots(g, x.rule.events, (e) => e.price, 'E3', from, to, true) },
         { h: 110, hp: 90, lo: 0, hi: kmax, ticks: [0, kmax], fmt: (v) => (v === kmax && cut ? `${v}+` : v), skip: [7], title: L('$BPINFO: القيم المعروفة فقط', '$BPINFO: known values only'),
-          draw: (g) => g.line(runs(kn), 'stroke="var(--mut)" stroke-width="1.3"') + lvl(g, 7, '7', L(`7: ${x.rule.summary.successes} من ${x.rule.summary.decided} كان XLK بعدها أعلى بعد 3 أشهر`, `7: XLK higher 3 months later after ${x.rule.summary.successes} of ${x.rule.summary.decided}`)) + dots(g, x.rule.events, (e) => e.value, 'E3k', from, to, false) }] })
+          draw: (g) => g.line(runs(kn), 'stroke="var(--mut)" stroke-width="1.3"') + lvl(g, 7, '7', [L(`7: ${x.rule.summary.successes} من ${x.rule.summary.decided} كان XLK بعدها أعلى بعد 3 أشهر`, `7: XLK higher 3 months later after ${x.rule.summary.successes} of ${x.rule.summary.decided}`), L(`7: ${x.rule.summary.successes} من ${x.rule.summary.decided} أعلى بعد 3 أشهر`, `7: ${x.rule.summary.successes} of ${x.rule.summary.decided} higher in 3 months`)]) + dots(g, x.rule.events, (e) => e.value, 'E3k', from, to, false) }] })
     }
 
     /* ---------- E4 $SPX ROC(1) ---------- */
@@ -3052,7 +3054,7 @@ function pace(months, closes, cpi) {
           draw: (g) => x.shading.map((s) => g.span(s.from, s.to, 'var(--ctx)', 0.22)).join('') + g.line(sp, 'stroke="var(--mut)" stroke-width="1.5"') + rings(g, (b) => b.close, from, to) + dots(g, x.events, (e) => e.price, 'E4p', from, to, false) },
         { h: 210, hp: 160, lo: rlo, hi: rhi, ticks: [], title: 'ROC(1)', tip: (d) => { const j = atOrBefore(rv, d); return j < 0 ? null : L(`أسبوع ${dt(rv[j][0])}: من ${pct(rv[j][1], 2)} إلى ${pct(rv[j][2], 2)}`, `week to ${dt(rv[j][0])}: ${pct(rv[j][1], 2)} to ${pct(rv[j][2], 2)}`) },
           draw: (g) => x.shading.map((s) => g.span(s.from, s.to, 'var(--ctx)', 0.22)).join('') + `<path d="${rv.map((p) => `M${g.X(p[0]).toFixed(1)} ${g.Y(p[1]).toFixed(1)}V${g.Y(p[2]).toFixed(1)}`).join('')}" stroke="var(--mut)" stroke-width="1" fill="none"/>` +
-            g.hline(4, 'stroke="var(--bench)" stroke-dasharray="3 4"', '+4%') + lvl(g, -4, '−4%', L(`−4%: ${x.summary.successes} من ${x.summary.decided} كان S&amp;P 500 بعدها أعلى بعد سنة`, `−4%: S&amp;P 500 higher a year later after ${x.summary.successes} of ${x.summary.decided}`), true) + dots(g, x.events, (e) => e.value, 'E4', from, to, true) }] })
+            g.hline(4, 'stroke="var(--bench)" stroke-dasharray="3 4"', '+4%') + lvl(g, -4, '−4%', [L(`−4%: ${x.summary.successes} من ${x.summary.decided} كان S&amp;P 500 بعدها أعلى بعد سنة`, `−4%: S&amp;P 500 higher a year later after ${x.summary.successes} of ${x.summary.decided}`), L(`−4%: ${x.summary.successes} من ${x.summary.decided} أعلى بعد سنة`, `−4%: ${x.summary.successes} of ${x.summary.decided} higher a year later`)], true) + dots(g, x.events, (e) => e.value, 'E4', from, to, true) }] })
     }
 
     /* ---------- E5 SPY BandWidth ---------- */
@@ -3077,7 +3079,7 @@ function pace(months, closes, cpi) {
       chart(document.getElementById('sc-E5'), { from, to, label: 'SPY BBW', panels: [{
         h: 280, hp: 220, log: true, lo, hi, ticks: [1, 5, 10, 20, 40].filter((v) => v >= lo && v <= hi), end: x.today.value, endFmt: (v) => num(v),
         draw: (g) => g.line(x.bbw, 'stroke="var(--mut)" stroke-width="1.2"') +
-          lvl(g, 2.4, '2.40', L(`2.40 أو الأقل في 250 يوماً: ${x.summary.successes} من ${x.summary.decided} تحرك بعدها SPY ‏5% خلال 40 يوماً`, `2.40 or a 250-day low: SPY moved 5% within 40 days after ${x.summary.successes} of ${x.summary.decided}`), true) + rings(g, (b) => yOn(x.bbw, b.date), from, to) + dots(g, x.events, (e) => e.value, 'E5', from, to, false) }] })
+          lvl(g, 2.4, '2.40', [L(`2.40 أو الأقل في 250 يوماً: ${x.summary.successes} من ${x.summary.decided} تحرك بعدها SPY ‏5% خلال 40 يوماً`, `2.40 or a 250-day low: SPY moved 5% within 40 days after ${x.summary.successes} of ${x.summary.decided}`), L(`2.40: ${x.summary.successes} من ${x.summary.decided} تحرك 5%`, `2.40: ${x.summary.successes} of ${x.summary.decided} moved 5%`)], true) + rings(g, (b) => yOn(x.bbw, b.date), from, to) + dots(g, x.events, (e) => e.value, 'E5', from, to, false) }] })
     }
 
     // addendum 4's whole-period study of Pring, to the close of 4 Dec 2026 (counts and rates only; computed twice, 0 differences)
@@ -3120,7 +3122,7 @@ function pace(months, closes, cpi) {
         { h: 250, hp: 190, log: true, lo, hi, ticks: [500, 1000, 2000, 4000, 8000].filter((v) => v >= lo && v <= hi), fmt: (v) => v.toLocaleString('en-US'), title: '$SPX',
           draw: (g) => g.line(sp, 'stroke="var(--mut)" stroke-width="1.5"') + rings(g, (b) => b.close, from, to) + dots(g, ev(), (e) => e.price, 'PRING', from, to, true) },
         { h: 110, hp: 90, lo: klo, hi: khi, ticks: [klo, khi], skip: [-30], title: L('Pring: القيم المعروفة فقط', 'Pring: known values only'),
-          draw: (g) => g.line(runs(kn), 'stroke="var(--mut)" stroke-width="1.3"') + lvl(g, -30, '−30', L(`−30: ${x.full.summary.successes} من ${x.full.summary.decided} كان S&amp;P 500 بعدها أعلى بعد 3 أشهر`, `−30: S&amp;P 500 higher 3 months later after ${x.full.summary.successes} of ${x.full.summary.decided}`), true) + dots(g, ev(), (e) => e.value, 'PRk', from, to, false) }] })
+          draw: (g) => g.line(runs(kn), 'stroke="var(--mut)" stroke-width="1.3"') + lvl(g, -30, '−30', [L(`−30: ${x.full.summary.successes} من ${x.full.summary.decided} كان S&amp;P 500 بعدها أعلى بعد 3 أشهر`, `−30: S&amp;P 500 higher 3 months later after ${x.full.summary.successes} of ${x.full.summary.decided}`), L(`−30: ${x.full.summary.successes} من ${x.full.summary.decided} أعلى بعد 3 أشهر`, `−30: ${x.full.summary.successes} of ${x.full.summary.decided} higher in 3 months`)]) + dots(g, ev(), (e) => e.value, 'PRk', from, to, false) }] })
       function ev() { return x.full.events }
     }
 

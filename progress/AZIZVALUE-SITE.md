@@ -1399,8 +1399,9 @@ must give the exact date and move smoothly; the wide shaded zones said nothing, 
   on it, a dot on each panel's line. Found by halving the sorted days, drawn once per animation frame; a horizontal
   finger drag moves it on a phone (`touch-action: pan-y`), a vertical one still scrolls. E4's ROC panel reads the week's
   lowest and highest day.
-- Each rule's level is one thin orange line (1.4 px) with the rule's own record beside it, from the summary the table
-  already shows: E1 0, E2 120 (135 a thin dashed mark), E3 7, E4 −4% (+4% dashed), E5 2.40 (or a 250-day low), Pring
+- Each rule's level is one thin orange line (1.4 px), and the rule's own record is a line right under the chart
+  (HTML, so Arabic and numbers read in order and no mark is covered; drawn inside the SVG they came out reordered and
+  on top of the dots), from the summary the table already shows: E1 0, E2 120 (135 a thin dashed mark), E3 7, E4 −4% (+4% dashed), E5 2.40 (or a 250-day low), Pring
   −30. The shaded bands under them are gone. A display change only: no rule, window or count changed.
 - Context grey `--ctx` one step darker (#A8A291 to #948E7C), still lighter than the benchmark grey: the growth charts'
   "40% under its real peak" line and every other grey line were too faint on the card.

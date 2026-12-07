@@ -840,7 +840,7 @@ const mk = (i) => {
         await page.evaluate(() => { location.hash = '#indicators' }); await page.waitForTimeout(900)
         const iv = () => page.evaluate(() => { const v = document.getElementById('sigView'), q = (s) => [...v.querySelectorAll(s)], r = v.getBoundingClientRect()
           return { vis: !!v.offsetParent, lang: v.lang, dir: v.dir, tab: document.getElementById('tabSig'), cur: document.getElementById('tabIdx').getAttribute('aria-current'), idx: !document.getElementById('idxView').hidden, inIdx: !!v.closest('#idxView'),
-            after: !!(document.getElementById('prBox').compareDocumentPosition(v) & Node.DOCUMENT_POSITION_FOLLOWING), top: Math.round(r.top), levels: q('svg line[stroke="var(--acc)"]').length, recs: q('svg text.zonel.halo').map((e) => e.textContent),
+            after: !!(document.getElementById('prBox').compareDocumentPosition(v) & Node.DOCUMENT_POSITION_FOLLOWING), top: Math.round(r.top), levels: q('svg line[stroke="var(--acc)"]').length, recs: q('.lvlrec').map((e) => e.textContent),
             secs: q('section.panel').map((e) => e.id), claims: q('.claim').map((e) => e.textContent.trim()), banner: v.querySelector('.banner h2')?.textContent, rings: q('circle[fill-opacity]').length, dots: q('.dot').length,
             lines: q('svg line[stroke-dasharray]').length, rows: Object.fromEntries(q('section.panel').map((e) => [e.id, e.querySelector('table')?.tBodies[0].rows.length ?? 0])), live: v.querySelector('.livep')?.textContent ?? '', text: v.innerText } })
         let s0 = await iv()
@@ -848,12 +848,12 @@ const mk = (i) => {
         check(`${tag}: six indicators, each with a computed claim, the banner first`, JSON.stringify(s0.secs) === JSON.stringify(['sig-E1', 'sig-E2', 'sig-E3', 'sig-E4', 'sig-E5', 'sig-PRING']) && s0.claims.length === 6 && s0.claims.every((c) => /\d/.test(c)) && !!s0.banner, [s0.secs, s0.claims.length, s0.banner])
         check(`${tag}: every signal is listed, failures included`, s0.rows['sig-E1'] === G.E1.events.length && s0.rows['sig-E4'] === G.E4.events.length && s0.rows['sig-E5'] === G.E5.events.length && s0.rows['sig-E3'] === G.E3.rule.events.length && s0.rows['sig-PRING'] === G.PRING.full.events.length && G.E4.events.some((e) => e.result === 'fail'), s0.rows)
         check(`${tag}: the major bottoms are ringed, and each rule's level is one thin line with its record, no shaded zone`, s0.rings >= 6 && s0.levels === 6 && s0.recs.filter((t) => / من \d+/.test(t)).length === 6 && s0.recs.some((t) => t.startsWith(`120: ${G.E2.summary.successes} من ${G.E2.summary.decided}`)) && s0.dots > 50 && (await page.locator('#sigView svg rect[opacity="0.1"], #sigView svg rect[opacity="0.2"], #sigView svg rect[opacity="0.12"]').count()) === 0, [s0.rings, s0.levels, s0.recs, s0.dots])
-        { const bx = await page.locator('#sc-E2 svg').boundingBox(); await page.mouse.move(bx.x + bx.width * 0.5, bx.y + 60); await page.waitForTimeout(150)
+        { await page.locator('#sc-E2 svg').scrollIntoViewIfNeeded(); const bx = await page.locator('#sc-E2 svg').boundingBox(); await page.mouse.move(bx.x + bx.width * 0.5, bx.y + 60); await page.waitForTimeout(150)
           const t1 = await page.textContent('#sc-E2 .vtip'), on = await page.isVisible('#sc-E2 .vtip'), cx1 = await page.getAttribute('#sc-E2 .hov line', 'x1')
           await page.mouse.move(bx.x + bx.width * 0.52, bx.y + 60); await page.waitForTimeout(150)
           const t2 = await page.textContent('#sc-E2 .vtip'), cx2 = await page.getAttribute('#sc-E2 .hov line', 'x1'), d1 = t1.split(' · ')[0]
           const dd = G.E2.bkx.map((p) => p[0]), dayOk = dd.some((d) => { const [y, m, x] = d.split('-').map(Number); return d1 === `${x} ${['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'][m - 1]} ${y}` })
-          check(`${tag}: the pointer on a chart gives a saved day's exact date and each panel's value, and follows the pointer`, on && dayOk && /\$BKX: [\d,.]+/.test(t1) && t1 !== t2 && +cx2 > +cx1, [t1, t2, cx1, cx2])
+          check(`${tag}: the pointer on a chart gives a saved day's exact date and each panel's value, and follows the pointer`, on && dayOk && /\$BKX⁩?: ⁨?[\d,.]+/.test(t1) && t1 !== t2 && +cx2 > +cx1, [t1, t2, cx1, cx2])
           await page.mouse.move(0, 0); await page.waitForTimeout(100)
           check(`${tag}: the hover goes when the pointer leaves`, !(await page.isVisible('#sc-E2 .vtip'))) }
         check(`${tag}: Arabic text: nothing unformatted, no sideways scroll`, !/undefined|NaN|\bnull\b|\[object|Infinity/.test(s0.text) && (await noScroll()), s0.text.match(/.{30}(undefined|NaN|null|\[object|Infinity).{30}/)?.[0])
