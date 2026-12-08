@@ -62,8 +62,8 @@ test('fix review: an average from the saved bars is not checked against a report
   const d = mkdtempSync(join(tmpdir(), 'qp-'));
   mkdirSync(join(d, 'data/shariah'), { recursive: true });
   // one fund holds AAA at a pre-split report price of 200; its quarter average in today's split-adjusted bars is 90
-  writeFileSync(join(d, 'data/shariah/nport-latest.jsonl'), JSON.stringify({ fund: 'X', holdings: [{ name: 'AAA Corp', units: 'NS', balance: 10, usd: 2000 },
-    { name: 'BBB Corp', units: 'NS', balance: 10, usd: 2000 }] }) + '\n');
+  writeFileSync(join(d, 'data/shariah/nport-latest.jsonl'), JSON.stringify({ fund: 'X', holdings: [{ name: 'AAA Corp', units: 'NS', balance: 10, usd: 2000, cur: 'USD' },
+    { name: 'BBB Corp', units: 'NS', balance: 10, usd: 2000, cur: 'USD' }] }) + '\n');   // POST-HOC 2026-12-08: currency added (A4b)
   writeFileSync(join(d, 'data/shariah/funds.json'), JSON.stringify({ funds: [{ sym: 'X', rows: [{ n: 'AAA Corp', t: 'AAA' }, { n: 'BBB Corp', t: 'BBB' }] }] }));
   const q = (t, source) => JSON.stringify({ t, start: '2026-07-01', end: '2026-09-30', avg: 90, n: 63, first: '2026-07-01', last: '2026-09-30', min: 80, max: 100, source });
   writeFileSync(join(d, 'part.jsonl'), [q('AAA', 'TradingView 1D saved in data/us/bars (last bar 2026-10-06)'), q('BBB', 'TradingView')].join('\n'));
@@ -72,6 +72,28 @@ test('fix review: an average from the saved bars is not checked against a report
   assert.equal(out.prices.AAA.avg, 90);                          // fund-load puts it on the share basis (quarterOn)
   assert.equal(out.prices.BBB, undefined);                       // a fetched average still gets the 40% check
   assert.deepEqual(out.rejected.map((r) => r.t), ['BBB']);
+});
+// POST-HOC 2026-12-08 (A4b): five sound averages were refused: FICO and LQDA fell hard in the quarter (the report price is
+// the quarter's last close, the window's own min), JD, HLN and GDS were held by one fund as the home-market ordinary share
+// (currency blank) while the average is of the US ADS (2, 2 and 8 ordinary shares each)
+test('A4b: a report price inside the window\'s own closes, or a foreign ordinary share, does not refuse the average', () => {
+  const d = mkdtempSync(join(tmpdir(), 'qp-'));
+  mkdirSync(join(d, 'data/shariah'), { recursive: true });
+  writeFileSync(join(d, 'data/shariah/nport-latest.jsonl'), [
+    { fund: 'X', holdings: [{ name: 'Fell Corp', units: 'NS', balance: 10, usd: 600, cur: 'USD' },
+      { name: 'Ord Ltd', units: 'NS', balance: 10, usd: 40, cur: '' },
+      { name: 'Split Corp', units: 'NS', balance: 10, usd: 2000, cur: 'USD' }] },
+    { fund: 'Y', holdings: [{ name: 'Ord Ltd', units: 'NS', balance: 10, usd: 310, cur: 'USD' }] }].map((r) => JSON.stringify(r)).join('\n') + '\n');
+  writeFileSync(join(d, 'data/shariah/funds.json'), JSON.stringify({ funds: [{ sym: 'X', rows: [{ n: 'Fell Corp', t: 'FELL' }, { n: 'Ord Ltd', t: 'ORD' }, { n: 'Split Corp', t: 'SPLT' }] },
+    { sym: 'Y', rows: [{ n: 'Ord Ltd', t: 'ORD' }] }] }));
+  const q = (t, avg, min, max) => JSON.stringify({ t, start: '2026-07-01', end: '2026-09-30', avg, n: 64, first: '2026-07-01', last: '2026-09-30', min, max, source: 'TradingView' });
+  // FELL: report 60 = the window's min, avg 109 (+82%); ORD: fund X holds the ordinary (4), fund Y the ADS (31), avg 32;
+  // SPLT: report 200, the split-adjusted window 80..100 (a split after the quarter): still refused
+  writeFileSync(join(d, 'part.jsonl'), [q('FELL', 109, 59.25, 137), q('ORD', 32, 29.6, 35.4), q('SPLT', 90, 80, 100)].join('\n'));
+  execFileSync('node', [MERGE, 'part.jsonl'], { cwd: d });
+  const out = JSON.parse(readFileSync(join(d, 'data/shariah/quarter-prices.json'), 'utf8'));
+  assert.deepEqual(Object.keys(out.prices).sort(), ['FELL', 'ORD']);
+  assert.deepEqual(out.rejected.map((r) => r.t), ['SPLT']);
 });
 test('fix review: the page keeps every input field the engine reads (dropping debtHigh or illicitHigh from the page data changed verdicts unnoticed)', async () => {
   const { KEEP: keep } = await import('../scripts/shariah/sec-lib.js');   // (since 2026-11-30 shared with the database's inputs)

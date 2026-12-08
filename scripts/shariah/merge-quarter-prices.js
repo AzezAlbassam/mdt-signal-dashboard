@@ -18,7 +18,9 @@ for (const f of funds) {
   const rep = reports.find((r) => r.fund === f.sym);
   for (const x of f.rows ?? []) {
     if (!x.t || nportPrice.has(x.t)) continue;
-    const h = rep?.holdings.find((h) => h.name.slice(0, 48) === x.n && h.units === 'NS' && h.balance > 0 && h.usd > 0);
+    // POST-HOC 2026-12-08 (A4b): only a line in US dollars: a home-market ordinary share (KWEB's and UMMA's, currency left
+    // blank) is priced per ordinary share, while the average is of the US ADS (JD, HLN, GDS: 2, 2 and 8 shares each)
+    const h = rep?.holdings.find((h) => h.name.slice(0, 48) === x.n && h.units === 'NS' && h.balance > 0 && h.usd > 0 && h.cur === 'USD');
     if (h) nportPrice.set(x.t, h.usd / h.balance);
   }
 }
@@ -40,7 +42,10 @@ for (const file of process.argv.slice(2)) {
       : !(q.min <= q.avg && q.avg <= q.max && q.avg > 0) ? 'average outside min..max'
       // (not for the saved bars: fund-load puts them on the share basis from their last bar's date; the fund's raw report
       // price may be on another one: APH, CRWD, MNST and MRNA were thrown out, fix review 2026-11-22)
-      : !/saved in data\/us\/bars/.test(q.source ?? '') && nportPrice.has(q.t) && Math.abs(q.avg / nportPrice.get(q.t) - 1) > 0.4 ? `average ${q.avg.toFixed(2)} vs fund-report price ${nportPrice.get(q.t).toFixed(2)}`
+      // POST-HOC 2026-12-08 (A4b): a report price within the window's own closes (1%) is no split: FICO and LQDA fell hard
+      // inside the quarter and the report price was its last close, the window's min
+      : !/saved in data\/us\/bars/.test(q.source ?? '') && nportPrice.has(q.t) && Math.abs(q.avg / nportPrice.get(q.t) - 1) > 0.4
+        && !(nportPrice.get(q.t) >= q.min * 0.99 && nportPrice.get(q.t) <= q.max * 1.01) ? `average ${q.avg.toFixed(2)} vs fund-report price ${nportPrice.get(q.t).toFixed(2)}`
       : null;
     if (why) rejected.push({ t: q.t, why });
     else { prices[q.t] = { start: q.start, end: q.end, avg: q.avg, n: q.n, first: q.first, last: q.last, source: q.source ?? 'FMP', asOf: q.asOf ?? today }; fresh.add(q.t); }

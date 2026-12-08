@@ -1,5 +1,5 @@
 {
- "built": "2026-12-08T00:52:08.467Z",
+ "built": "2026-12-08T03:43:26.731Z",
  "source": "daily closes, split-adjusted, averaged over the company's own latest quarter: FMP historical-price-eod-light or TradingView 1D bars (per entry)",
  "prices": {
   "BA": {
@@ -7471,7 +7471,62 @@
    "last": "2026-09-30",
    "source": "TradingView",
    "asOf": "2026-12-08"
+  },
+  "FICO": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 1094.85578125,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-08"
+  },
+  "JD": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 28.99375,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-08"
+  },
+  "HLN": {
+   "start": "2026-01-01",
+   "end": "2026-06-30",
+   "avg": 9.845934959349593,
+   "n": 123,
+   "first": "2026-01-02",
+   "last": "2026-06-30",
+   "source": "TradingView",
+   "asOf": "2026-12-08"
+  },
+  "LQDA": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 75.224296875,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-08"
+  },
+  "GDS": {
+   "start": "2026-07-01",
+   "end": "2026-09-30",
+   "avg": 32.21015625,
+   "n": 64,
+   "first": "2026-07-01",
+   "last": "2026-09-30",
+   "source": "TradingView",
+   "asOf": "2026-12-08"
   }
  },
- "rejected": []
+ "rejected": [
+  {
+   "t": "JMKE",
+   "why": "covers only 2026-07-30..2026-09-25 of the quarter"
+  }
+ ]
 }
