@@ -70,6 +70,18 @@ close by the page's own `freshQuote`.
 
 Not available (6 Dec 2026, one call tried): the batch answers no market value or share count for Tadawul
 (`market_cap_basic`, `total_shares_outstanding`: "cannot be offered within TradingView"), so the columns stay prices only.
+   POST-HOC 2026-12-08 (progress/REMAINING-PLAN.md step B1; written before any write of step B3): a saved bar of a
+   closed month, June to November 2026, of a US stock that differs from TradingView's final 1M bar by more than 0.1% is
+   replaced by that bar (same source, split-adjusted); the current month is never stored; a stock whose every shared
+   month differs by one constant ratio is not patched month by month: the rule of progress/A8-RESUME.md applies (the
+   ratio must equal a split or stock dividend in the company's own filing, then the whole series is replaced; anything
+   else is skipped and listed). Saudi series: postponed with the Saudi market.
+   Found the same day (step B2): 88 US series end in a December bar. All were written by the stocks page's own `loadPx`
+   (millisecond `pxAt`, `pxTried`, `rebase`; none by the A8 rounds) in three bursts, 1 Dec 15:54, 2 Dec 10:54 and 6 Dec
+   18:45 UTC, 26 to 31 stocks a minute: the page's refresh on opening. The fix that stops it was committed 1 Dec 21:46,
+   so the writers were copies of the page loaded before it (a tab or a phone left open). Harmless meanwhile: the page
+   and compute.cjs lay today's quote over the current month (`closesOf`), and step 9 replaces each such bar with the
+   month's last close. Nothing written for them.
 
 ## First run, 2026-12-01 (16:40-16:50 UTC; 23 TradingView calls: 2 reference, 6 Tadawul, 15 US)
 

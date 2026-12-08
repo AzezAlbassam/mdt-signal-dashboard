@@ -167,13 +167,13 @@ Why [from the file, `progress/DAILY-QUOTES.md` 56-65 and the scheduled text of 2
 were stored while their month was still forming (one stock's October stood at 27.32 against TradingView's final
 30.13). November was repaired from the daily sessions; June to October 2026 were not.
 
-- [ ] **B1. Write the rule first**, as a POST-HOC entry dated that day in `progress/DAILY-QUOTES.md`, before any
+- [x] **B1. Write the rule first**, as a POST-HOC entry dated that day in `progress/DAILY-QUOTES.md`, before any
       write: "a saved bar of a closed month, June to November 2026, that differs from TradingView's final 1M bar by
       more than 0.1% is replaced by that bar (same source, split-adjusted); the current month is never stored; a
       stock whose every shared month differs by one constant ratio is not patched month by month: the rule of
       `progress/A8-RESUME.md` applies (the ratio must equal a split or stock dividend in the company's own filing,
       then the whole series is replaced; anything else is skipped and listed)".
-- [ ] **B2. Look before writing.** From a fresh export, count the US series whose last bar is in December 2026 (an
+- [x] **B2. Look before writing.** From a fresh export, count the US series whose last bar is in December 2026 (an
       earlier count on 2026-12-07 found 88, not re-checked; `DAILY-QUOTES.md` 54 and 63-65 say the forming month is
       never saved). Find what wrote them (the stocks page's `loadPx`, or the daily task's `months`) and whether
       they are finished-session closes or forming bars. Report it; change nothing until the cause is known.
