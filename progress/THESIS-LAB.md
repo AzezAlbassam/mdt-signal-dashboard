@@ -9,6 +9,22 @@ he means: a page on the site, called thesis or ideas, where an idea is built the
 same time, «واحدة تنجح واحدة تفشل». It analyses companies and ideas and links more than one idea. «ما نبغى نطلع أسهم كل
 أسبوع».
 
+2026-12-08, the owner, on the kind of idea and how often: the example is Buffett and Coca-Cola as he tells it, that
+what kept Buffett from ever selling was that the taste and the brand live in the minds of millions around the world
+(now billions): buying something hundreds of millions already know. «طبعاً الان كولا خلاص مب وقت استثمار» (Coca-Cola
+is the example, not a thesis). «ابيك تصير تفكر خارج الصندوق». «ما نبي افكار واقتراحات كل اسبوع … كل شهر الى ٣ شهور
+فكره او حتى ٦ شهور بس تكون محبوكه حبك … تكون شي تاريخي اهم شي الدقه عندي مب الكثره». So:
+- **The lens.** Every seed is also asked the Coca-Cola question: what will very many people still want, know or depend
+  on for decades, that is hard to copy, and who is paid for it? A thesis that answers it with evidence ranks above one
+  that is only a fast-growing market. Looking for it is outside the box on purpose: habits, trust, networks, places in
+  people's lives, not only the week's technology.
+- **The pace.** A published thesis is expected about once in 1 to 3 months, and 6 months with none is normal. Weekly
+  runs keep researching; the Sunday reply never offers an idea that has not passed the gate.
+- **The bar.** «محبوكة» and «شي تاريخي»: a thesis that would matter if it is right for ten years, not a trade.
+  Accuracy over count, always (rule 2).
+- Buffett's words are the owner's recollection. If the page ever quotes Buffett, the quote comes from Berkshire's own
+  letters or meeting transcript (rule 3), never from memory or a secondary site.
+
 The idea in one line: a research notebook that is slow on purpose. Each thesis is a chain of sourced claims that ends
 at who gets paid, with what would prove it wrong written down before it is published, and it is then followed for
 years, in public view on the page, whether it succeeds or fails.
