@@ -157,7 +157,8 @@ function fakeSec(docs, { cover = 'Title of 12(b) Security Common shares Trading 
     form: ['6-K', '20-F', ...(eightA ? ['8-A12B'] : [])], filingDate: ['2026-10-29', '2026-02-26', '2026-01-05'], reportDate: ['', '2025-12-31', ''],
     accessionNumber: ['0000000001-26-000001', '0000000001-26-000002', '0000000001-26-000003'], size: [900000, 900000, 9000], primaryDocument: ['a.htm', 'b.htm', 'c.htm'] } } };
   const files = { [`${base}000000000126000001/index.json`]: JSON.stringify({ directory: { item: Object.keys(docs).map((name) => ({ name, size: 1000 })) } }),
-    [`${base}000000000126000002/R1.htm`]: `<p>${cover}</p>`, ...(eightA ? { [`${base}000000000126000003/c.htm`]: `<p>${eightA}</p>` } : {}) };
+    [`${base}000000000126000002/R1.htm`]: `<p>${cover}</p>`, [`${base}000000000126000002/b.htm`]: '<p>Annual report</p>', // (C1, POST-HOC 2026-12-08: a listed document that does not load is an error now)
+    ...(eightA ? { [`${base}000000000126000003/c.htm`]: `<p>${eightA}</p>` } : {}) };
   for (const [n, h] of Object.entries(docs)) files[`${base}000000000126000001/${n}`] = h;
   return { sub, get: (u, json = true) => (files[u] == null ? null : json ? JSON.parse(files[u]) : files[u]) };
 }

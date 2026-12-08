@@ -102,7 +102,8 @@ function fakeSec(html) {
   const sub = { sic: '7372', fiscalYearEnd: '1231', name: 'Test Ltd', filings: { recent: { form: ['6-K', '20-F'], filingDate: ['2026-11-11', '2026-03-01'], reportDate: ['', '2025-12-31'],
     accessionNumber: ['0000000001-26-000001', '0000000001-26-000002'], size: [900000, 900000], primaryDocument: ['a.htm', 'b.htm'] } } };
   const files = { [`${base}000000000126000001/index.json`]: JSON.stringify({ directory: { item: [{ name: 'ex99.htm', size: 1000 }] } }), [`${base}000000000126000001/ex99.htm`]: html,
-    [`${base}000000000126000002/R1.htm`]: '<p>Title of 12(b) Security Class A ordinary shares Trading Symbol X</p>' };
+    [`${base}000000000126000002/R1.htm`]: '<p>Title of 12(b) Security Class A ordinary shares Trading Symbol X</p>',
+    [`${base}000000000126000002/b.htm`]: '<p>Annual report</p>' }; // (C1, POST-HOC 2026-12-08: a listed document that does not load is an error now)
   return { sub, get: (u, json = true) => (files[u] == null ? null : json ? JSON.parse(files[u]) : files[u]) };
 }
 const usdOnly = { close: (c) => (c === 'USD' ? 1 : null), avg: (c) => (c === 'USD' ? 1 : null), rate: () => null };

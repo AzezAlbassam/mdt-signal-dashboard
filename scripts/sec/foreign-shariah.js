@@ -428,7 +428,8 @@ function annualInputs(cik, sub, cf, { fx, avgYield, today, annualFacts, annualRe
   if (opts.noRevenue && !annualRevenueFree?.(cik, sub, D)) return { ...base, foreignError: "the annual report's XBRL does not confirm a year without revenue (a revenue-like fact in it, no net result line, or it did not load)" };
   const local = ccy === 'USD' ? null : fx.rate(ccy, p.end), yUs = avgYield(p.start, p.end), y = local != null && yUs != null ? Math.max(yUs, local) : ccy === 'USD' ? yUs : null;
   const r = secInputs(us, { ...opts, yieldPct: y, sic: sub?.sic });
-  const { k, src: kSource } = adsOf();
+  const { k, src: kSource, error: adsError } = adsOf();
+  if (adsError) return { ...base, foreignError: adsError }; // POST-HOC 2026-12-08 (C1)
   const rates = ccy === 'USD' ? null : { bs: { date: D, usdPer: fx.close(ccy, D) }, flow: { start: p.start, end: D, usdPer: fx.avg(ccy, p.start, D) } };
   // period.start is where every reader of a period takes the price average from (the page, the funds, the saved
   // averages): for a fiscal year it is the first day of the year's last three months, so the market value is averaged
@@ -458,6 +459,12 @@ export const annualOf = (sub) => { const r = sub?.filings?.recent ?? {}; const i
 // (listed this year) whose latest 8-A12B registers ordinary or common shares and names no depositary share: 1 (Bending
 // Spoons' 'Title of each class to be so registered: Ordinary shares, no par value'). The annual report's document is read
 // also where the cover names no ADS, before 'plain shares: 1'.
+// POST-HOC 2026-12-08 (C1): a document asked for here that does not load is an error for the company ({ k: null, error }),
+// never a reading, as for the 6-K folders (review 2026-12-07). With the cover and the annual report's document both
+// failing, the answer had been 'cover: shares, no ADS named', ratio 1: the answer of a cover that really names no ADS.
+// A document listed in the submissions (the annual report's, the 8-A12B) that does not load stops the reading there.
+// A cover that does not load is a failed fetch when the filing's index lists R1.htm or does not load itself; a filing
+// without rendered XBRL pages has no R1.htm at all, and is read as before. A ratio read before the lost document stands.
 export function adsFor(cik, sub, get, today = new Date().toISOString().slice(0, 10)) {
   const annual = annualOf(sub), rec = sub?.filings?.recent ?? {};
   const cover = annual ? get(`https://www.sec.gov/Archives/edgar/data/${+cik}/${annual.accession.replace(/-/g, '')}/R1.htm`, false) : null;
@@ -465,23 +472,31 @@ export function adsFor(cik, sub, get, today = new Date().toISOString().slice(0, 
   const coverRatio = adsRatio(coverText), coverAds = /depositary|\bADSs?\b|\bADRs?\b/i.test(coverText);
   const annualDoc = () => {
     const i = annual ? (rec.accessionNumber ?? []).indexOf(annual.accession) : -1;
-    const h = i < 0 || !rec.primaryDocument?.[i] ? null : get(`https://www.sec.gov/Archives/edgar/data/${+cik}/${annual.accession.replace(/-/g, '')}/${rec.primaryDocument[i]}`, false);
-    return h ? adsFromAnnual(text(h)) : null;
+    if (i < 0 || !rec.primaryDocument?.[i]) return null;
+    const h = get(`https://www.sec.gov/Archives/edgar/data/${+cik}/${annual.accession.replace(/-/g, '')}/${rec.primaryDocument[i]}`, false);
+    return h ? adsFromAnnual(text(h)) : { lost: true };
   };
+  const lost = (what) => ({ k: null, src: 'unknown', error: `${what} did not load: the ADS ratio is not read without it` });
   const eightA = () => {
     // ponytail: only an 8-A12B of the last three years (an older one may predate a ratio change: Daqo's of 2010 read 6)
     const i = (rec.form ?? []).findIndex((f, j) => f === '8-A12B' && rec.filingDate[j] >= addDays(today, -3 * 365));
     const h = i < 0 ? null : get(`https://www.sec.gov/Archives/edgar/data/${+cik}/${rec.accessionNumber[i].replace(/-/g, '')}/${rec.primaryDocument[i]}`, false);
     const t = h ? text(h) : '';
-    return { k: adsRatio(t), plain: !!t && !/depositary|\bADSs?\b|\bADRs?\b/i.test(t) && /registered[\s\S]{0,200}\b(ordinary|common) shares\b/i.test(t) };
+    return { lost: i >= 0 && !h, k: adsRatio(t), plain: !!t && !/depositary|\bADSs?\b|\bADRs?\b/i.test(t) && /registered[\s\S]{0,200}\b(ordinary|common) shares\b/i.test(t) };
   };
   return (more = []) => {
     for (const [k, src] of [[coverRatio, 'cover R1'], ...more]) if (k > 0) return { k, src };
     const a = annualDoc(); // (also where the cover names no ADS: a cover without the 12(b) titles says nothing either way)
+    if (a?.lost) return lost(`the annual report's document (${annual.accession})`);
     if (a) return { k: a.k, src: a.quote };
     const e = eightA();
+    if (e.lost) return lost('the latest 8-A12B');
     if (e.k) return { k: e.k, src: 'latest 8-A12B' };
     if (!annual && e.plain && !more.some(([, , n]) => n)) return { k: 1, src: 'latest 8-A12B: ordinary shares registered, no depositary share named (no annual report yet)' };
+    if (annual && !cover && !more.some(([, , n]) => n)) {
+      const idx = get(`https://www.sec.gov/Archives/edgar/data/${+cik}/${annual.accession.replace(/-/g, '')}/index.json`);
+      if (!idx || (idx.directory?.item ?? []).some((x) => x.name === 'R1.htm')) return lost(`the annual report's cover (${annual.accession}, R1.htm)`);
+    }
     return annual && !coverAds && !more.some(([, , n]) => n) ? { k: 1, src: 'cover: shares, no ADS named' } : { k: null, src: 'unknown' };
   };
 }
@@ -523,7 +538,8 @@ export function foreignInputs(cik, sub, cf, { get, fx, avgYield, today = new Dat
       const p = probe.period, local = ccy === 'USD' ? null : fx.rate(ccy, p.end);
       const yUs = avgYield(p.start, p.end), y = local != null && yUs != null ? Math.max(yUs, local) : ccy === 'USD' ? yUs : null;
       const r = secInputs(us, { yieldPct: y, minEnd, sic: sub?.sic });
-      const { k, src: kSource } = adsOf();
+      const { k, src: kSource, error: adsError } = adsOf();
+      if (adsError) return { ...base, foreignError: adsError }; // POST-HOC 2026-12-08 (C1)
       const formOf = (f) => Object.entries(FORM).find(([, v]) => v === f)?.[0] ?? f;
       const out = { ...base, yieldPct: y, ...r, period: { ...r.period, form: formOf(r.period.form) },
         fx: { path: '6-K XBRL', ccy, ads: k, ...(ccy === 'USD' ? {} : { bs: { date: p.end, usdPer: fx.close(ccy, p.end) }, flow: { start: p.start, end: p.end, usdPer: fx.avg(ccy, p.start, p.end) }, src: `FRED ${H10[ccy]}` }) },
@@ -717,7 +733,8 @@ export function foreignInputs(cik, sub, cf, { get, fx, avgYield, today = new Dat
   // debt test, wrong by as much (Daqo's read 67.7 billion ordinary shares)
   if (sh0 && !implied) sh = null;
   checks.shares = shCheck;
-  const { k, src: kSource } = adsOf([[adsText, '6-K text'], [ccy !== 'USD' ? epsAdsRatio(epsAdsText, epsShare, fxFlow) : null, 'EPS per share and per ADS', !!epsAdsText]]);
+  const { k, src: kSource, error: adsError } = adsOf([[adsText, '6-K text'], [ccy !== 'USD' ? epsAdsRatio(epsAdsText, epsShare, fxFlow) : null, 'EPS per share and per ADS', !!epsAdsText]]);
+  if (adsError) return { ...base, foreignError: adsError }; // POST-HOC 2026-12-08 (C1)
   const shares = sh && k ? sh.value / k : null;
   const src = (f) => (!f ? null : f.derived ? `${f.derived}: ${f.from.join(' ; ')}` : `${f.doc} | table ${f.table} | ${f.label} | ${f.header}`);
   const bsRow = (x) => `${B.d.doc} | table ${x.table} | ${x.label} | ${x.header} | ${x.raw}`;

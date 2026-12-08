@@ -273,7 +273,7 @@ export function withReads(r, read) {
   const out = { ...r };
   // a minimum read by hand (interest income net of interest expense): a floor beside the reading, which can only prove a fail
   // review 2026-12-07 (POST-HOC): a read minimum that replaces a cash minimum takes its mark off too (it was shown as our cash reading)
-  if (read.illicit?.floor > 0 && !(out.illicitFloor >= read.illicit.floor)) { Object.assign(out, { illicitFloor: read.illicit.floor, illicitFloorTag: null, illicitFloorRead: read.illicit.where }); delete out.illicitFloorCash; }
+  if (read.illicit?.floor > 0 && !(out.illicitFloor >= read.illicit.floor)) { Object.assign(out, { illicitFloor: read.illicit.floor, illicitFloorTag: null, illicitFloorRead: read.illicit.where }); delete out.illicitFloorCash; delete out.illicitFloorUnder; }
   // no revenue and the filing says interest was earned in the quarter, with no amount printed: a floor of one unit, which
   // with revenue 0 is enough for R3 (the page says no amount is printed)
   if (read.illicit?.positive && out.revenue === 0 && !(out.illicitFloor > 0)) Object.assign(out, { illicitFloor: 1, illicitPositive: true, illicitFloorTag: null, illicitFloorRead: read.illicit.positive });
@@ -284,7 +284,8 @@ export function withReads(r, read) {
     Object.assign(out, { illicit: read.illicit.ceil, illicitCeil: true, illicitTag: null, illicitRead: read.illicit.whereCeil ?? read.illicit.where, illicitEstimated: false, estimate: null, illicitHigh: null, illicitOpen: false, illicitPublished: null });
   // review 2026-12-07 (POST-HOC): an exact read or an accepted maximum is the filing's figure and beats the cash minimum, our own estimate
   // (it stayed and failed R3 against the read). A tagged or hand-read floor above the read stays: the cautious fail.
-  if ((read.illicit?.v != null || out.illicitCeil) && out.illicitFloorCash) { out.illicitFloor = null; delete out.illicitFloorCash; }
+  // POST-HOC 2026-12-08 (C2): the tagged floor the cash minimum stood above comes back in its place (illicitFloorUnder)
+  if ((read.illicit?.v != null || out.illicitCeil) && out.illicitFloorCash) { Object.assign(out, { illicitFloor: out.illicitFloorUnder?.val ?? null, illicitFloorTag: out.illicitFloorUnder?.tag ?? null }); delete out.illicitFloorCash; delete out.illicitFloorUnder; }
   // the share count (every ordinary class, on the US-listed security's basis), dated within 120 days after the quarter,
   // only where SEC's data gives none the engine can use (POST-HOC 2026-12-07)
   if (read.shares?.v > 0 && !(out.sharesMV > 0) && read.shares.date >= r.period.end && days(r.period.end, read.shares.date) <= 120)
@@ -566,6 +567,7 @@ function inputsOver(cf, { yieldPct, minEnd = '', sic = null, zeroCoupon = null, 
   // (a loan balance of 10% of the revenue or more, not a flow or a stray note: Tronox's one 11M collection had made it a
   // lender; final check 2026-11-22)
   const lender = /^(InterestAndFeeIncome|SalesTypeAndDirectFinancingLeasesInterestIncome)/.test(int?.tag ?? '') || loanBal >= 0.1 * rev.val || illicit >= 0.1 * rev.val;
+  const byCash = !!cashFloor && !(floor?.val >= cashFloor.v);
   const lenderTotal = /^RevenueFromContractWithCustomer/.test(rev.tag) && LOAN_INTEREST.has(int?.tag) && !illicitEstimated && illicit > 0 && lender;
   return {
     name: cf.entityName, period, revenue: lenderTotal ? rev.val + illicit : rev.val, revenueTag: lenderTotal ? `${rev.tag}+interest` : rev.tag,
@@ -573,8 +575,12 @@ function inputsOver(cf, { yieldPct, minEnd = '', sic = null, zeroCoupon = null, 
     // the company's own quarter below zero (not one derived from the annual figure): a reversal, no revenue for R3 (POST-HOC 2026-12-07)
     ...(rev.val < 0 && !rev.derived ? { revenueReversal: true } : {}),
     illicit, illicitHigh, illicitOpen, illicitPublished, illicitTag: int?.tag ?? null, illicitEstimated, estimate,
-    illicitFloor: floor?.val ?? cashFloor?.v ?? null, illicitFloorTag: floor?.tag ?? null,
-    ...(!floor && cashFloor ? { illicitFloorCash: { balance: cashFloor.balance, yieldPct: cashFloor.yieldPct } } : {}),
+    // POST-HOC 2026-12-08 (C2): both are minimums of the same income, so the larger is the floor (a tagged one was kept
+    // even under a larger cash minimum). The smaller tagged one is kept beside it (illicitFloorUnder): a hand read of the
+    // interest removes the cash minimum, our own estimate, never the company's tagged line (withReads)
+    illicitFloor: byCash ? cashFloor.v : floor?.val ?? null, illicitFloorTag: byCash ? null : floor?.tag ?? null,
+    ...(byCash ? { illicitFloorCash: { balance: cashFloor.balance, yieldPct: cashFloor.yieldPct } } : {}),
+    ...(byCash && floor ? { illicitFloorUnder: { val: floor.val, tag: floor.tag } } : {}),
     debt: d.debt, debtHigh: d.debtHigh, debtParts: d.parts, // all liabilities minus the lease liabilities still bound the borrowings from above
     ...(d.partial ? { debtPartial: true } : {}),   // debtHigh is that bound, not a reading of debt lines (the page says so)
     debtUpperBound: d.debt == null && liabilities != null ? Math.max(0, liabilities - d.parts.leases) : null,

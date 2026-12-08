@@ -19,7 +19,8 @@ const u = (...xs) => ({ units: { USD: xs } });
 const sub = (with6K = true) => ({ sic: '3670', fiscalYearEnd: '0630', name: 'Test Ltd', filings: { recent: {
   form: [...(with6K ? ['6-K'] : []), '20-F'], filingDate: [...(with6K ? ['2026-11-20'] : []), '2026-10-08'], reportDate: [...(with6K ? [''] : []), '2026-06-30'],
   accessionNumber: [...(with6K ? ['0000000001-26-000009'] : []), '0000000001-26-000002'], size: [...(with6K ? [900000] : []), 900000], primaryDocument: [...(with6K ? ['c.htm'] : []), 'b.htm'] } } });
-const cover = { [`${F20}R1.htm`]: '<p>Title of 12(b) Security Class A ordinary shares Trading Symbol X</p>' };
+// (C1, POST-HOC 2026-12-08: the annual report's own document is in the fixture too; one that does not load is an error now)
+const cover = { [`${F20}R1.htm`]: '<p>Title of 12(b) Security Class A ordinary shares Trading Symbol X</p>', [`${F20}b.htm`]: '<p>Annual report</p>' };
 const getOf = (files) => (url, json = true) => { const x = { ...cover, ...files }[url]; return x == null ? null : json ? JSON.parse(x) : x; };
 const usd = { close: (c) => (c === 'USD' ? 1 : null), avg: (c) => (c === 'USD' ? 1 : null), rate: () => null };
 const dei = { EntityCommonStockSharesOutstanding: { units: { shares: [f(10e6, '2026-06-30')] } } };

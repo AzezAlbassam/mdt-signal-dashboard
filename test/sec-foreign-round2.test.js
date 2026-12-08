@@ -52,6 +52,38 @@ test('adsFor: the 20-F document where the cover names the ADS without a ratio; a
   assert.equal(adsFor('0000000001', s4, g4, '2026-12-01')().k, null);
 });
 
+// POST-HOC 2026-12-08 (C1): a document adsFor asks for and does not get is an error, never a reading. The cover and the
+// annual report's document both failing read as 'cover: shares, no ADS named', ratio 1, the answer of a cover that
+// really names no ADS
+test('adsFor: a document that did not load is an error, never a ratio of 1', () => {
+  const plain = '<p>Title of each class: Common Shares, no par value. Name of each exchange: New York Stock Exchange</p>';
+  const says1 = { k: 1, src: 'cover: shares, no ADS named' };
+  // (every document loads: the cover names plain shares and the annual report's document states no ratio)
+  const [s0, g0] = fake({ cover: plain, annualDoc: '<p>Our common shares trade in New York.</p>' });
+  assert.deepEqual(adsFor('0000000001', s0, g0, '2026-12-01')(), says1);
+  const failed = (r, what) => { assert.equal(r.k, null, what); assert.match(r.error ?? '', /did not load/, what); };
+  // neither loads
+  const [s1, g1] = fake({ cover: null });
+  failed(adsFor('0000000001', s1, g1, '2026-12-01')(), 'cover and document');
+  // the cover loads and names plain shares, the annual report's document (listed in the submissions) does not load
+  const [s2, g2] = fake({ cover: plain });
+  failed(adsFor('0000000001', s2, g2, '2026-12-01')(), 'document');
+  // the document loads and states no ratio, the cover does not load: nothing read says "no ADS"
+  const [s3, g3] = fake({ cover: null, annualDoc: '<p>Our common shares trade in New York.</p>' });
+  failed(adsFor('0000000001', s3, g3, '2026-12-01')(), 'cover');
+  // ...unless the filing has no such page: its index loads and lists no R1.htm (a report without rendered XBRL pages)
+  const idx = 'https://www.sec.gov/Archives/edgar/data/1/000000000126000002/index.json', withIdx = (names) => (u) => (u === idx ? { directory: { item: names.map((name) => ({ name })) } } : g3(u));
+  assert.deepEqual(adsFor('0000000001', s3, withIdx(['b.htm']), '2026-12-01')(), says1);
+  failed(adsFor('0000000001', s3, withIdx(['b.htm', 'R1.htm']), '2026-12-01')(), 'cover listed in the index');
+  // a listed 8-A12B that does not load, with no annual report yet
+  const [s4, g4] = fake({ cover: null, annual: false, eightA: 'x' });
+  failed(adsFor('0000000001', s4, () => null, '2026-12-01')(), '8-A12B');
+  // a ratio read from a document that did load stands: the 6-K's own text, and the annual document under a lost cover
+  assert.deepEqual(adsFor('0000000001', s1, g1, '2026-12-01')([[4, '6-K text']]), { k: 4, src: '6-K text' });
+  const [s5, g5] = fake({ cover: null, annualDoc: '<p>Each ADS represents six ordinary shares.</p>' });
+  assert.equal(adsFor('0000000001', s5, g5, '2026-12-01')().k, 6);
+});
+
 // ---- table reader (foreign.js extract), each from the quoted rows of the filing named ----
 import { extract, period, concept } from '../scripts/sec/foreign.js';
 import { epsCorroborated, epsChecks } from '../scripts/sec/foreign-statements.js';

@@ -1213,6 +1213,7 @@ export function foreignStatements(cik, sub, cf, { get, fx, today = new Date().to
     local = inject(local, ex, () => false).cf;
     bals = htmlBalances(docs);
   } else ads = adsFor(cik, sub, get, today)();
+  if (ads.error) return none(`reader error: ${ads.error}`); // POST-HOC 2026-12-08 (C1): a failed fetch, counted with the reader errors
   if (!ads.k) return none('the US-listed security is an ADS whose ratio to the ordinary shares is not stated in the 20-F cover, the 6-Ks or the 8-A12B');
   const st = capexChecks(q4Checks(epsChecks(overlayBalances(buildStatements(local, { sic, annual: annualReports(sub, get), fyFacts: cf }), bals), merged, ads.k), local), merged); // (capexChecks: POST-HOC 2026-12-06) // (intangibles in capex: the rule for every filer, POST-HOC 2026-12-06)
   // the inputs of a derived value (Q3 = 9M - H1) keep the exhibit and line they were read from too, and every figure

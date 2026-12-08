@@ -18,7 +18,9 @@ const doc = `<p>Income statement</p>
 const base = 'https://www.sec.gov/Archives/edgar/data/1/';
 const sub = { sic: '1000', fiscalYearEnd: '1231', name: 'Test SA', filings: { recent: { form: ['6-K', '20-F'], filingDate: ['2026-10-30', '2026-03-01'], reportDate: ['', '2025-12-31'],
   accessionNumber: ['0000000001-26-000001', '0000000001-26-000002'], size: [900000, 900000], primaryDocument: ['a.htm', 'b.htm'] } } };
-const files = { [`${base}000000000126000001/index.json`]: JSON.stringify({ directory: { item: [{ name: 'ex99.htm', size: 1000 }] } }), [`${base}000000000126000001/ex99.htm`]: doc };
+const files = { [`${base}000000000126000001/index.json`]: JSON.stringify({ directory: { item: [{ name: 'ex99.htm', size: 1000 }] } }), [`${base}000000000126000001/ex99.htm`]: doc,
+  // (C1, POST-HOC 2026-12-08: the annual report's cover and document; without them the ADS ratio is an error, not 1)
+  [`${base}000000000126000002/R1.htm`]: '<p>Title of 12(b) Security Common shares Trading Symbol X</p>', [`${base}000000000126000002/b.htm`]: '<p>Annual report</p>' };
 const get = (u, json = true) => (files[u] == null ? null : json ? JSON.parse(files[u]) : files[u]);
 const usd = { close: (c) => (c === 'USD' ? 1 : null), avg: (c) => (c === 'USD' ? 1 : null), rate: () => null };
 const cf = { entityName: 'Test SA', facts: { 'ifrs-full': { Revenue: { units: { USD: [{ start: '2025-01-01', end: '2025-12-31', val: 1, form: '20-F', fy: 2025, fp: 'FY', filed: '2026-03-01' }] } } } } };

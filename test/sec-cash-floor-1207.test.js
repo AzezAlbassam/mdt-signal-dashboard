@@ -60,6 +60,19 @@ test('a tagged interest figure is never replaced by the minimum', () => {
   }
 });
 
+// POST-HOC 2026-12-08 (C2): a tagged floor (a net interest line) and the cash minimum are both minimums of the same
+// income, so the larger one is the floor; the tagged one was kept even when the cash minimum was larger
+test('of a tagged floor and the cash minimum, the larger is the floor', () => {
+  const cash = 116182e3 * 0.547 / 100 * 92 / 365;
+  const small = run(base(413e3, { InterestIncomeExpenseNet: [f(...Q3, 1e3)] })); // 1 thousand of net interest: under the cash minimum
+  assert.ok(Math.abs(small.illicitFloor - cash) < 1e-6, String(small.illicitFloor));
+  assert.equal(small.illicitFloorTag, null);
+  assert.deepEqual(small.illicitFloorCash, { balance: 116182e3, yieldPct: 0.547 });
+  assert.deepEqual(screenStock({ ...small, sic: '3674' }, 1e9, SIC).failed, ['R3']);
+  const large = run(base(413e3, { InterestIncomeExpenseNet: [f(...Q3, 400e3)] })); // above it: the tagged line stays
+  assert.deepEqual([large.illicitFloor, large.illicitFloorTag, large.illicitFloorCash], [400e3, 'InterestIncomeExpenseNet', undefined]);
+});
+
 // review 2026-12-07 (POST-HOC): "the smaller of the two balances" needs both. With the closing balance alone, cash that
 // arrived on the quarter's last day (a listing, a placement) proved a minimum of interest that was never earned
 const rest = { LongTermDebt: [i(Q3[1], 10)], DebtCurrent: [i(Q3[1], 0)], StockholdersEquity: [i(Q3[1], 500)] };
@@ -90,10 +103,14 @@ test('the opening balance is the one at the day before the quarter starts', () =
   assert.ok(Math.abs(gap.illicitFloor - 300e6 * 0.547 / 100 * 92 / 365) < 1e-6);
 });
 
-test('a tagged floor comes before the cash minimum, which is then not named', () => {
-  // net interest of 150,000 is tagged (7.5% of revenue); the cash minimum would be 160,185
+// POST-HOC 2026-12-08 (C2): this test asked for the tagged floor (150,000) under a larger cash minimum (160,185); the
+// larger of the two minimums is the floor now, and a tagged floor above the cash minimum is not replaced
+test('a tagged floor under the cash minimum gives way to it; one above it stays and the cash minimum is not named', () => {
   const r = run(base(2000e3, { InterestIncomeExpenseNonoperatingNet: [f(...Q3, 150e3)] }));
-  assert.deepEqual([r.illicitFloor, r.illicitFloorTag, r.illicitFloorCash], [150e3, 'InterestIncomeExpenseNonoperatingNet', undefined]);
+  assert.ok(Math.abs(r.illicitFloor - 116182e3 * 0.547 / 100 * 92 / 365) < 1e-6, String(r.illicitFloor));
+  assert.deepEqual([r.illicitFloorTag, r.illicitFloorCash], [null, { balance: 116182e3, yieldPct: 0.547 }]);
+  const above = run(base(2000e3, { InterestIncomeExpenseNonoperatingNet: [f(...Q3, 170e3)] }));
+  assert.deepEqual([above.illicitFloor, above.illicitFloorTag, above.illicitFloorCash], [170e3, 'InterestIncomeExpenseNonoperatingNet', undefined]);
 });
 
 test('a balance under 25 million proves nothing, however small the revenue', () => {

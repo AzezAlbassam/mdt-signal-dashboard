@@ -23,7 +23,8 @@ function fake() {
   const files = {
     [`${base}000000000126000003/index.json`]: JSON.stringify({ directory: { item: [{ name: 'ex99b.htm', size: 1000 }] } }), [`${base}000000000126000003/ex99b.htm`]: doc('5,200'),
     [`${base}000000000126000001/index.json`]: JSON.stringify({ directory: { item: [{ name: 'ex99.htm', size: 1000 }] } }), [`${base}000000000126000001/ex99.htm`]: doc('5,000'),
-    [`${base}000000000126000002/R1.htm`]: '<p>Title of 12(b) Security Class A ordinary shares Trading Symbol X</p>' };
+    [`${base}000000000126000002/R1.htm`]: '<p>Title of 12(b) Security Class A ordinary shares Trading Symbol X</p>',
+    [`${base}000000000126000002/b.htm`]: '<p>Annual report</p>' }; // (C1, POST-HOC 2026-12-08: a listed document that does not load is an error now)
   return { sub, get: (u, json = true) => (files[u] == null ? null : json ? JSON.parse(files[u]) : files[u]) };
 }
 const usdOnly = { close: (c) => (c === 'USD' ? 1 : null), avg: (c) => (c === 'USD' ? 1 : null), rate: () => null };

@@ -31,7 +31,10 @@ test('a hand read of the interest, exact or a maximum within 5%, removes the cas
   assert.deepEqual(screen(high).failed, ['R3']);
 });
 
+// (POST-HOC 2026-12-08, C2: the cash minimum, 160,185, is the floor of this company before the read; the read removes it
+// and the tagged 150,000 it stood above comes back, so the result below is as it was)
 test('a TAGGED net-interest floor above the read stays: tagged evidence against the read keeps the cautious fail', () => {
+  assert.ok(cashCo({ InterestIncomeExpenseNonoperatingNet: [f(...Q3, 150e3)] }).illicitFloorCash);
   const r = cashCo({ InterestIncomeExpenseNonoperatingNet: [f(...Q3, 150e3)] });
   const x = withReads(r, { end: Q3[1], illicit: { v: 60e3, where: 'note 5' } });
   assert.deepEqual([x.illicit, x.illicitFloor, x.illicitFloorTag], [60e3, 150e3, 'InterestIncomeExpenseNonoperatingNet']);

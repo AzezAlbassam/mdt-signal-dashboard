@@ -16,7 +16,8 @@ const u = (...xs) => ({ units: { USD: xs } });
 const sub = (extra = { form: [], filingDate: [], reportDate: [], accessionNumber: [], size: [], primaryDocument: [] }) => ({ sic: '3670', fiscalYearEnd: '0630', name: 'Test Ltd', filings: { recent: {
   form: [...extra.form, '20-F'], filingDate: [...extra.filingDate, '2026-10-08'], reportDate: [...extra.reportDate, '2026-06-30'],
   accessionNumber: [...extra.accessionNumber, '0000000001-26-000002'], size: [...extra.size, 900000], primaryDocument: [...extra.primaryDocument, 'b.htm'] } } });
-const files = { [`${base}000000000126000002/R1.htm`]: '<p>Title of 12(b) Security Class A ordinary shares Trading Symbol X</p>' };
+// (C1, POST-HOC 2026-12-08: the annual report's own document is in the fixture too; one that does not load is an error now)
+const files = { [`${base}000000000126000002/R1.htm`]: '<p>Title of 12(b) Security Class A ordinary shares Trading Symbol X</p>', [`${base}000000000126000002/b.htm`]: '<p>Annual report</p>' };
 const get = (more = {}) => (url, json = true) => { const x = { ...files, ...more }[url]; return x == null ? null : json ? JSON.parse(x) : x; };
 const usd = { close: (c) => (c === 'USD' ? 1 : null), avg: (c) => (c === 'USD' ? 1 : null), rate: () => null };
 const run = (cf, { today = '2026-12-07', s = sub(), more, read = null, annualRevenueFree = null } = {}) => foreignInputs('0000000001', s, cf, { get: get(more), fx: usd, avgYield: () => 4, today, read, annualRevenueFree });
@@ -27,6 +28,15 @@ const gaap = { entityName: 'Test Ltd', facts: { dei, 'us-gaap': {
 const ifrs = (over = {}) => ({ entityName: 'Test Ltd', facts: { dei, 'ifrs-full': Object.fromEntries(Object.entries({
   Revenue: u(f(50e6, ...P), f(60e6, ...Y)), AdjustmentsForInterestIncome: u(f(1.2e6, ...Y)), ProfitLoss: u(f(4e6, ...Y)),
   CashAndCashEquivalents: u(f(8e6, P[0]), f(9e6, Y[0])), Borrowings: u(f(7e6, Y[0])), LeaseLiabilities: u(f(1e6, Y[0])), Liabilities: u(f(20e6, Y[0])), Equity: u(f(30e6, Y[0])), ...over }).filter(([, v]) => v)) } });
+
+// POST-HOC 2026-12-08 (C1): the annual report's own document, listed in the submissions, does not load: the company is
+// not judged (it had been judged on a ratio of 1 with no mark)
+test('an annual report whose document does not load is an error for the company, not a ratio of 1', () => {
+  assert.equal(run(gaap).foreign.adsRatio, 1);
+  const r = run(gaap, { more: { [`${base}000000000126000002/b.htm`]: null } });
+  assert.match(r.foreignError, /annual report's document .* did not load/);
+  assert.equal(r.period, undefined);
+});
 
 test('the latest annual report is the period when no interim is found: US GAAP', () => {
   const r = run(gaap);
