@@ -141,8 +141,10 @@ weekly run. Start from a clean tree.
 - [x] **A6. Page, checks, commit, publish.** Steps 6 and 7 of `progress/SHARIAH-REFRESH.md` as written (build,
       `npm test`, the browser check three ways, commit the changed data files and `pages/stocks.html` by path, push),
       then only the publish of its step 8 (the `secx` batch was A4). Commit message: "Quarter averages <date>".
-- [ ] **A7. Site.** The update chain of `progress/AZIZVALUE-SITE.md` from the export on, rule 11 above, deploy,
+- [x] **A7. Site.** The update chain of `progress/AZIZVALUE-SITE.md` from the export on, rule 11 above, deploy,
       the three checks after it.
+      Done 2026-12-08: the chain ran with the earnings watch's export and again for A4c (commit 8b9f7b1) and A4d
+      (d7651e2); each deploy succeeded, the site answered 200 and Firestore 403 to a visitor not signed in.
 - **Run of 2026-12-08 (00:06-01:10 UTC)** [checked]: 2 test calls and the fetch calls, no quota notice. Public:
   19 averages fetched, 13 accepted; `unjudged.mjs` 255/233/31 -> 257/239/23; band-needed 12 -> 5. His other stocks:
   fetched and merged into `secx/qp` (one symbol TradingView did not know; counts in the scratchpad only), `secx/qp`
