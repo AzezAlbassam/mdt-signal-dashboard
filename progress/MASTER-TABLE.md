@@ -13,6 +13,11 @@ scheduled task that fired while the limit held (list_triggers, include_completed
 "State when the usage ran out" note, and every uncommitted change in the working tree (`git status`: read the diff, finish
 its checks, commit it or say why not). Each is finished from where it stopped, not started again.
 
+2026-12-08, the owner, with a screenshot: «ابيك تضيف الصناديق والاسهم هذي يوم الاحد». One row on Sunday: add 5 funds and
+1 stock to his list (private: the names are in `<scratchpad>/master-table-private.md`, with the screenshot beside it;
+if the scratchpad was cleared, ask him to send it again). Each goes through the normal add path, the funds with their
+holdings and the Shariah fund screen.
+
 ## How the model is chosen
 
 This session cannot switch its own model. It works the table as the coordinator and gives each row to a fresh
