@@ -41,6 +41,16 @@ this so we both know what we are working on. So:
   in a new way that makes the work visible (the chain being built, the questions open, what was found this week); the
   approved, published theses below them. T1's preview follows this order.
 
+2026-12-08, later still, the owner, on Buffett's view that a share is part-ownership of a business, a partner in it:
+look at the company first and decide on it; only after deciding, look at the share price. «مو معنات إذا سهم نازل 80 70
+60 50% ما ندخل فيه». So:
+- **Business first, price last.** Research, the chain and the gate judge the business only; the price, the chart and
+  the fall from the high are not read until the thesis is judged. They appear on the page after it, beside the site's
+  own AzizValue and zone (rule 9).
+- **A fall is not a reason to drop a company.** A share down 50 to 80% stays in the thesis if the business case holds;
+  the page shows the fall as a fact, not as a verdict. What drops a company is its business: a kill criterion met.
+- If the page quotes Buffett on this, the words come from Berkshire's own letters or meeting transcript (rule 3).
+
 The idea in one line: a research notebook that is slow on purpose. Each thesis is a chain of sourced claims that ends
 at who gets paid, with what would prove it wrong written down before it is published, and it is then followed for
 years, in public view on the page, whether it succeeds or fails.
