@@ -1,0 +1,45 @@
+{
+ "kind": "story",
+ "logo": "costco-wholesale",
+ "icon": "membercard",
+ "tag": "<bdi>$COST</bdi> · من وين تكسب؟",
+ "title": {
+  "pre": "<bdi>$COST</bdi> مو سوبرماركت… ",
+  "em": "نادي يبيع بطاقة",
+  "post": ""
+ },
+ "sub": "من أرقامها الرسمية لسنتها المالية اللي خلصت في أغسطس 2026",
+ "hero": {
+  "value": "$5.9B",
+  "label": "جابتها البطاقة لحالها.. تقريبا نص ربحها التشغيلي",
+  "tone": "up"
+ },
+ "rows": [
+  {
+   "t": "",
+   "name": "من كل 100 دولار تبيعها",
+   "chip": "2026",
+   "tone": "ink",
+   "big": "$1.9",
+   "note": "يبقى لها بعد حق البضاعة ومصاريف التشغيل"
+  },
+  {
+   "t": "",
+   "name": "نسبة اللي جددوا بطاقتهم",
+   "chip": "2026",
+   "tone": "blue",
+   "big": "89.8%",
+   "note": "في العالم كله، وفي أمريكا وكندا <bdi>92.3%</bdi>"
+  },
+  {
+   "t": "",
+   "name": "عدد اللي دافعين اشتراك البطاقة",
+   "chip": "2026",
+   "tone": "ink",
+   "big": "84.1M",
+   "note": "واشتراكها في أمريكا <bdi>65</bdi> دولار بالسنة"
+  }
+ ],
+ "foot": "أرقام سنتها المالية 2026",
+ "source": "Costco 10-K for fiscal 2026 (52 weeks ended 2026-08-30), filed 2026-10-07, sec.gov/Archives/edgar/data/909832/000090983226000093/cost-20260830.htm, fetched 2026-12-08: membership fees 5,907; net sales 297,247; merchandise costs 264,279; SG&A 27,190; operating income 11,685 ($ millions). 5,907/11,685 = 50.6%. (297,247-264,279-27,190)/297,247 = 1.94 per 100. Renewal 89.8% worldwide, 92.3% US and Canada; paid members 84,100 thousand; annual fee $65 in the U.S."
+}

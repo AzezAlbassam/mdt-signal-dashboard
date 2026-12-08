@@ -1,0 +1,27 @@
+{
+ "kind": "bars",
+ "logo": "costco-wholesale",
+ "icon": "membercard",
+ "tag": "<bdi>$COST</bdi> · ربحها التشغيلي",
+ "title": {
+  "pre": "البضاعة برأس مالها… ",
+  "em": "والبطاقة تجيب النص",
+  "post": ""
+ },
+ "sub": "ربحها التشغيلي <bdi>11.7</bdi> مليار دولار في سنتها المالية 2026، من وين جاها؟",
+ "unit": "$",
+ "suffix": "B",
+ "bars": [
+  {
+   "label": "ربح البضاعة بعد كل المصاريف",
+   "value": 5.8
+  },
+  {
+   "label": "رسوم البطاقة",
+   "value": 5.9,
+   "hi": true
+  }
+ ],
+ "foot": "أرقام سنتها المالية 2026",
+ "source": "Costco 10-K for fiscal 2026, filed 2026-10-07, sec.gov/Archives/edgar/data/909832/000090983226000093/cost-20260830.htm, fetched 2026-12-08: operating income 11,685 = membership fees 5,907 + (net sales 297,247 - merchandise costs 264,279 - SG&A 27,190 = 5,778). $ millions; our arithmetic charges all SG&A to the goods."
+}
