@@ -25,6 +25,22 @@ is the example, not a thesis). «ابيك تصير تفكر خارج الصند�
 - Buffett's words are the owner's recollection. If the page ever quotes Buffett, the quote comes from Berkshire's own
   letters or meeting transcript (rule 3), never from memory or a secondary site.
 
+2026-12-08, later, the owner, on what to look for: Buffett held companies for 15, 20, 30 years, some paying dividends
+and some not, and made 5x, 10x, 20-30x on them. Buying the same companies now is no use: their growth has already
+happened (Coca-Cola already rose by huge amounts). «نبغى ندور الشيء الجديد يكون عنده موت تاريخي»: a company that
+holds something near a monopoly: an industry, a technology, or one part inside a technology that nobody else makes.
+«توسع مدارك … تكون دقيق وتبحث في الموضوع بشكل صحيح». The ideas are to come from the research, not from him; he gave
+this so we both know what we are working on. So:
+- **The target.** Not a past winner but the next one: a moat still early in its growth, where the company is the only
+  one, or one of very few, that makes something many others depend on (a chokepoint). Rule 7 measures it: the seed
+  names the thing held, the evidence nobody else makes it (customers' and competitors' filings, a regulator), and how
+  long that has held. A held-for-decades horizon: the kill criteria ask what would end the monopoly, not the quarter.
+- **Dividends** neither count for nor against a thesis.
+- **Returns** quoted for Buffett's holdings come only from Berkshire's letters (rule 3); none from memory.
+- **The page** looks like a laboratory, beautiful and in the site's design: the theses under study at the top, shown
+  in a new way that makes the work visible (the chain being built, the questions open, what was found this week); the
+  approved, published theses below them. T1's preview follows this order.
+
 The idea in one line: a research notebook that is slow on purpose. Each thesis is a chain of sourced claims that ends
 at who gets paid, with what would prove it wrong written down before it is published, and it is then followed for
 years, in public view on the page, whether it succeeds or fails.
@@ -138,7 +154,8 @@ Every run has a linking step that asks, for each pair of active theses: does a c
       tests first. Create the collection `azthesis`. Record the first seed: the post the owner sent on 2026-12-07
       (its origin credited; its claims are unverified until read from primary sources), and write its first list of
       questions. Promote it to research.
-- [ ] **T1, 2026-12-20.** The page as a PREVIEW for the owner, not deployed: a tab "Ideas" (`#ideas`) beside the
+- [ ] **T1, 2026-12-20.** The page as a PREVIEW for the owner, not deployed: (order and look: the owner's 2026-12-08 note above:
+      the lab under study on top, the published theses below) a tab "Ideas" (`#ideas`) beside the
       others; its data one Firestore document `site/thesis`, built from the snapshot and read when the tab opens, the
       way `site/signals` is (`scripts/site/upload.js`). The list: one card a thesis (its sentence, stage, age, next
       checkpoint). A thesis: the sentence as the title, the chain as numbered steps with each kind marked and each
