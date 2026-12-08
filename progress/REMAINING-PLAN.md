@@ -157,6 +157,17 @@ weekly run. Start from a clean tree.
   is known. A split after the quarter still fails both. Then re-run A4 for those five (no new TradingView call: the
   lines are in the scratchpad, `qp/part-tv-1.jsonl`, if it survives; else 5 calls). JMKE stays: its window starts
   before its listing (first bar 2026-07-30), so the quarter has no full average.
+- [ ] **A4c. A stale market value against a fresh close (found 2026-12-08 in the daily update; fix POST-HOC, tests
+  first).** The stocks page's `shareMismatch`/`fewShares` (pages/stocks.app.js, shared by compute.cjs) compare today's
+  close x the filing's share count with the saved quote's `market_cap_basic`, which stays at the price of the day the
+  quote was saved. After a daily `azq` close moved two stocks about 8%, the ratio crossed 1/1.5 and both went from
+  "not permissible" (debt 47% and 96% on their quarter average) to "cannot be judged"; one other went the other way.
+  Proposed fix: scale `market_cap_basic` to the close (cap x close / the saved quote's close) before the test, or use
+  TradingView's share count. Check with the parity test and the unjudged listing before and after.
+- [ ] **A4d. Size of the site's list document.** `site/snapshot` reached 902,481 bytes on 2026-12-08 (the S&P 500
+  panel at full coverage); upload.js's limit was raised to 1e6 (Firestore's is 1 MiB). Details bucket d-b31 is at
+  870 KB. Before either nears 1e6: move `pring` and `izones` into their own document as `site/signals` is (site
+  template, rules, upload.js, azizvalue-check), and split the details into more buckets.
 - Done when: `node scripts/shariah/unjudged.mjs` shows no `marketValue` row that has a share count (public and
   private), `band-needed.json` holds only entries TradingView refused (each named in the reply with the reason), and
   the reply tells the owner which verdicts and which funds moved.

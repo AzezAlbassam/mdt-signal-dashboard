@@ -6,7 +6,11 @@ import fs from 'node:fs'
 import zlib from 'node:zlib'
 import { open, publicFromPrivate } from './crypto.js'
 
-const LIMIT = 900e3 // a Firestore document holds 1 MB
+// A Firestore document holds 1 MiB (1,048,576 bytes: name, field names and values). POST-HOC 2026-12-08: 900e3 -> 1e6;
+// site/snapshot reached 902,481 bytes with the S&P 500 panel at full coverage (deploy of ba8415f refused).
+// ponytail: about 100 KB of headroom left; when site/snapshot nears 1e6, move pring and izones to their own document,
+// as site/signals is.
+export const LIMIT = 1e6
 /** The Firestore documents of a snapshot: [[path, fields], ...]. */
 export function documentsOf(snap) {
   if (snap.v !== 2 || !Array.isArray(snap.stocks) || !snap.stocks.length || !snap.details) throw new Error('not a version-2 snapshot with stocks')

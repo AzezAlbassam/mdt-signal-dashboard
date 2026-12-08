@@ -144,7 +144,7 @@ test('the upload splits a snapshot into the list and one document per bucket, an
   assert.ok(JSON.parse(docs.find(([p]) => p === `site/d-${bucketOf('NYSE:BBB')}`)[1].json)['NYSE:BBB'].models.length)
   assert.throws(() => documentsOf({ v: 1, stocks: [{}] }), /version-2/)
   assert.throws(() => documentsOf({ ...snap, details: { '../x': {} } }), /unexpected details bucket/)
-  assert.throws(() => documentsOf({ ...snap, details: { b00: { A: { pad: 'x'.repeat(950e3) } } } }), /over 900 KB/)
+  assert.throws(() => documentsOf({ ...snap, details: { b00: { A: { pad: 'x'.repeat(1e6) } } } }), /over 1000 KB/) // POST-HOC 2026-12-08: 900 KB -> 1e6 bytes
 })
 
 test('daily quotes: the session comes from the reference bars, an open session keeps the previous close', () => {
