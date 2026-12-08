@@ -273,6 +273,12 @@ build, `npm test`, the browser check three ways, then the site chain (as A5-A7).
       state keeps the company out (it stays unjudged, named in the reply), as does any disagreement. Count = the sum of
       each class x its conversion into the listed class (a class with no economic rights counts 0). Then the reads into
       `filing-reads.json`, `fund-load.js --reuse`, the Stage C header steps.
+      Saved at the owner's stop (2026-12-08 16:25 UTC, usage 99%): both readers agreed on all 19 counts and dates; 11
+      kept (every conversion stated by the filing and agreed), 8 left out (a conversion not stated, a disagreement, or two
+      listed classes). The 11 are in `filing-reads.json`, applied to `fund-companies.json` with engine `withReads`
+      (`<S>/c3/apply.mjs`), `fund-load.js --reuse` run (no fund verdict moved; the unknown weight fell in 20 funds;
+      2 new band-needed entries). NOT done yet: `fund-history.js` (was running; rerun it and check each fund's newest
+      row equals its card), page build, `npm test`, the browser check three ways, the site chain and deploy. Then tick C3.
 - [ ] **C4. Interest taken from the estimate where the filing prints it.** [checked] MSFT, AMD and MU carry
       `illicitEstimated: true` with no published figure. Two readers read the interest income of the screened quarter
       from the 10-Q (the note on other income); both agreeing → a read in `filing-reads.json`. [from the file]

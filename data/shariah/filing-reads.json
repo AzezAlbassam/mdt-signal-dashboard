@@ -1837,6 +1837,149 @@
    },
    "read": "2026-12-07",
    "checked": "2026-12-07"
+  },
+  "0000922621": {
+   "t": "ERIE",
+   "end": "2026-09-30",
+   "acc": "0001628280-26-068274",
+   "form": "10-Q",
+   "shares": {
+    "v": 52289868,
+    "date": "2026-10-23",
+    "ordinary": 52289868,
+    "adsRatio": 1,
+    "where": "10-Q for the period ended 2026-09-30 (0001628280-26-068274), cover page, shares outstanding as of 2026-10-23: “The number of shares outstanding of the registrant’s Class A Common Stock as of the latest practicable date was 46,189,068 at October 23, 2026. The number of shares outstanding of the registrant’s Class B Common Stock as of the latest practicable date was 2,542 at October 23, 2026.”; classes counted in the listed class's shares: Class A common stock 46,189,068 x 1; Class B common stock 2,542 x 2400; conversion as the filing states it: “Holders of Class B shares may, at their option, convert their shares into Class A shares at the rate of 2,400 Class A shares per Class B share.”. Read by two readers, who agreed on every count, the date and each conversion (2026-12-08, plan C3)."
+   }
+  },
+  "0000047111": {
+   "t": "HSY",
+   "end": "2026-09-27",
+   "acc": "0001628280-26-068136",
+   "form": "10-Q",
+   "shares": {
+    "v": 200980389,
+    "date": "2026-10-26",
+    "ordinary": 200980389,
+    "adsRatio": 1,
+    "where": "10-Q for the period ended 2026-09-27 (0001628280-26-068136), cover page, shares outstanding as of 2026-10-26: “Common Stock, one dollar par value— 146,366,875 shares, as of October 26, 2026. Class B Common Stock, one dollar par value— 54,613,514 shares, as of October 26, 2026.”; classes counted in the listed class's shares: Common Stock 146,366,875 x 1; Class B Common Stock 54,613,514 x 1; conversion as the filing states it: “The Class B common stock is convertible into Common Stock on a share-for-share basis at any time.”. Read by two readers, who agreed on every count, the date and each conversion (2026-12-08, plan C3)."
+   }
+  },
+  "0000048465": {
+   "t": "HRL",
+   "end": "2026-10-25",
+   "acc": "0000048465-26-000071",
+   "form": "10-K",
+   "shares": {
+    "v": 550380112,
+    "date": "2026-11-29",
+    "ordinary": 550380112,
+    "adsRatio": 1,
+    "where": "10-K for the period ended 2026-10-25 (0000048465-26-000071), cover page, shares outstanding as of 2026-11-29: “As of November 29, 2026, the number of shares outstanding of each of the registrant’s classes of common stock was as follows: Common Stock, $0.01465 Par Value – 550,380,112 shares Common Stock Nonvoting, $0.01 Par Value – 0 shares”. Read by two readers, who agreed on every count, the date and each conversion (2026-12-08, plan C3)."
+   }
+  },
+  "0000100493": {
+   "t": "TSN",
+   "end": "2026-10-03",
+   "acc": "0000100493-26-000079",
+   "form": "10-K",
+   "shares": {
+    "v": 344530166,
+    "date": "2026-10-31",
+    "ordinary": 344530166,
+    "adsRatio": 1,
+    "where": "10-K for the period ended 2026-10-03 (0000100493-26-000079), cover page, shares outstanding as of 2026-10-31: “Indicate the number of shares outstanding of each of the registrant’s classes of common stock, as of October 31, 2026. Class Outstanding Shares Class A Common Stock, $0.10 Par Value (“Class A stock”) 274,521,161 Class B Common Stock, $0.10 Par Value (“Class B stock”) 70,009,005”; classes counted in the listed class's shares: Class A Common Stock 274,521,161 x 1; Class B Common Stock 70,009,005 x 1; conversion as the filing states it: “Holders of Class B stock may convert such stock into Class A stock on a share-for-share basis.”. Read by two readers, who agreed on every count, the date and each conversion (2026-12-08, plan C3)."
+   }
+  },
+  "0001403161": {
+   "t": "V",
+   "end": "2026-09-30",
+   "acc": "0001403161-26-000134",
+   "form": "10-K",
+   "shares": {
+    "v": 1854387244,
+    "date": "2026-10-29",
+    "ordinary": 1854387244,
+    "adsRatio": 1,
+    "where": "10-K for the period ended 2026-09-30 (0001403161-26-000134), cover page, shares outstanding as of 2026-10-29: “As of October 29, 2026, the registrant’s shares of common stock outstanding were as follows. Class Shares outstanding Class A common stock 1,724,473,215 Class B-1 common stock 2,180,148 Class B-2 common stock 486,669 Class B-3 common stock 60,589,871 Class C common stock 9,080,220”; classes counted in the listed class's shares: Class A common stock 1,724,473,215 x 1; Class B-1 common stock 2,180,148 x 1.54; Class B-2 common stock 486,669 x 1.4924; Class B-3 common stock 60,589,871 x 1.4773; Class C common stock 9,080,220 x 4.0; conversion as the filing states it: “Note 15—Stockholders’ Equity table, September 30, 2026 column 'Conversion Rate Into Class A Common Stock': Class B-1 common stock 2 1.5400 (3) 3 | Note 15—Stockholders’ Equity table, September 30, 2026 column 'Conversion Rate Into Class A Common Stock': Class B-2 common stock — (2) 1.4924 (3) 1 | Note 15—Stockholders’ Equity table, September 30, 2026 column 'Conversion Rate Into Class A Common Stock': Class B-3 common stock 61 1.4773 (3) 90 | Note 15—Stockholders’ Equity table, September 30, 2026 column 'Conversion Rate Into Class A Common Stock': Class C common stock 9 4.0000 36”. Read by two readers, who agreed on every count, the date and each conversion (2026-12-08, plan C3)."
+   }
+  },
+  "0002090646": {
+   "t": "BRUN",
+   "end": "2026-09-30",
+   "acc": "0001493152-26-051227",
+   "form": "10-Q",
+   "shares": {
+    "v": 84181141,
+    "date": "2026-11-12",
+    "ordinary": 84181141,
+    "adsRatio": 1,
+    "where": "10-Q for the period ended 2026-09-30 (0001493152-26-051227), cover page, shares outstanding as of 2026-11-12: “As of November 12, 2026, the registrant had a total of 54,648,123 shares of Class A Common Stock, $ 0.0001 par value, issued and outstanding and 29,533,018 shares of Class B Common Stock, $ 0.0001 par value, issued and outstanding.”; classes counted in the listed class's shares: Class A Common Stock 54,648,123 x 1; Class B Common Stock 29,533,018 x 1; conversion as the filing states it: “Each share of Class B Common Stock automatically converts into one share of Class A Common Stock upon certain transfers and other events specified in the Company’s Certificate of Incorporation, includ”. Read by two readers, who agreed on every count, the date and each conversion (2026-12-08, plan C3)."
+   }
+  },
+  "0001728688": {
+   "t": "IIIV",
+   "end": "2026-09-30",
+   "acc": "0001728688-26-000055",
+   "form": "10-K",
+   "shares": {
+    "v": 25134672,
+    "date": "2026-11-19",
+    "ordinary": 25134672,
+    "adsRatio": 1,
+    "where": "10-K for the period ended 2026-09-30 (0001728688-26-000055), cover page, shares outstanding as of 2026-11-19: “As of November 19, 2026, there were 16,836,911 outstanding shares of Class A common stock, $0.0001 par value per share, and 8,297,761 outstanding shares of Class B common stock, $0.0001 par value per share.”; classes counted in the listed class's shares: Class A common stock 16,836,911 x 1; Class B common stock 8,297,761 x 1; conversion as the filing states it: “During the three months ended September 30, 2026, we issued an aggregate of 83,920 shares of Class A common stock to certain members of i3 Verticals, LLC in exchange for an equivalent number of shares”. Read by two readers, who agreed on every count, the date and each conversion (2026-12-08, plan C3)."
+   }
+  },
+  "0001637207": {
+   "t": "PLNT",
+   "end": "2026-09-30",
+   "acc": "0001637207-26-000051",
+   "form": "10-Q",
+   "shares": {
+    "v": 74518617,
+    "date": "2026-10-30",
+    "ordinary": 74518617,
+    "adsRatio": 1,
+    "where": "10-Q for the period ended 2026-09-30 (0001637207-26-000051), cover page, shares outstanding as of 2026-10-30: “As of October 30, 2026 there were 74,252,489 shares of the Registrant’s Class A Common Stock, par value $0.0001 per share, outstanding and 266,128 shares of the Registrant’s Class B Common Stock, par value $0.0001 per share, outstanding.”; classes counted in the listed class's shares: Class A Common Stock 74,252,489 x 1; Class B Common Stock 266,128 x 1; conversion as the filing states it: “In connection with our IPO, we and the existing holders of Holdings Units entered into an exchange agreement under which they (or certain permitted transferees) have the right, from time to time and s”. Read by two readers, who agreed on every count, the date and each conversion (2026-12-08, plan C3)."
+   }
+  },
+  "0001433642": {
+   "t": "HLNE",
+   "end": "2026-09-30",
+   "acc": "0001433642-26-000056",
+   "form": "10-Q",
+   "shares": {
+    "v": 55755322,
+    "date": "2026-10-30",
+    "ordinary": 55755322,
+    "adsRatio": 1,
+    "where": "10-Q for the period ended 2026-09-30 (0001433642-26-000056), cover page, shares outstanding as of 2026-10-30: “As of October 30, 2026, there were 43,993,851 shares of the registrant’s Class A common stock, par value $0.001, and 11,761,471 shares of the registrant’s Class B common stock, par value $0.001, outstanding.”; classes counted in the listed class's shares: Class A common stock 43,993,851 x 1; Class B common stock 11,761,471 x 1; conversion as the filing states it: “Shares of the Company’s Class B common stock are, however, considered potentially dilutive to the Class A common stock because the Class B units to which the Class B common stock corresponds are excha”. Read by two readers, who agreed on every count, the date and each conversion (2026-12-08, plan C3)."
+   }
+  },
+  "0001806837": {
+   "t": "VERX",
+   "end": "2026-09-30",
+   "acc": "0001104659-26-123357",
+   "form": "10-Q",
+   "shares": {
+    "v": 162267777,
+    "date": "2026-11-02",
+    "ordinary": 162267777,
+    "adsRatio": 1,
+    "where": "10-Q for the period ended 2026-09-30 (0001104659-26-123357), cover page, shares outstanding as of 2026-11-02: “As of November 2, 2026, the registrant had 80,112,136 shares of Class A common stock, $0.001 par value per share, and 82,155,641 shares of Class B common stock, $0.001 par value per share, outstanding.”; classes counted in the listed class's shares: Class A common stock 80,112,136 x 1; Class B common stock 82,155,641 x 1; conversion as the filing states it: “During the nine months ended September 30, 2025, the Company issued ... (v) 4,325 shares of Class A common stock related to a stockholder’s election to convert an equivalent number of shares of Class ”. Read by two readers, who agreed on every count, the date and each conversion (2026-12-08, plan C3)."
+   }
+  },
+  "0001849253": {
+   "t": "RYAN",
+   "end": "2026-09-30",
+   "acc": "0001849253-26-000047",
+   "form": "10-Q",
+   "shares": {
+    "v": 251581221,
+    "date": "2026-10-26",
+    "ordinary": 251581221,
+    "adsRatio": 1,
+    "where": "10-Q for the period ended 2026-09-30 (0001849253-26-000047), cover page, shares outstanding as of 2026-10-26: “On October 26, 2026 , the Registrant had 251,581,221 shares of common stock outstanding, consisting of 119,694,115 shares of Class A common stock, $0.001 par value, and 131,887,106 shares of Class B common stock, $0.001 par value.”; classes counted in the listed class's shares: Class A common stock 119,694,115 x 1; Class B common stock 131,887,106 x 1; conversion as the filing states it: “On exchange, the LLC Common Units are immediately redeemed on a one-for-one basis for Class A common stock of the Company.”. Read by two readers, who agreed on every count, the date and each conversion (2026-12-08, plan C3)."
+   }
   }
  }
 }
