@@ -105,12 +105,12 @@ Why: a stock or a fund holding with every figure but no average daily close of i
 a price band. Steps 4b, 4c and 6-8 of `progress/SHARIAH-REFRESH.md` are the method; this stage runs them outside the
 weekly run. Start from a clean tree.
 
-- [ ] **A1. No-call averages from the saved bars.** `rm -rf <S>/qp && mkdir -p <S>/qp`, then
+- [x] **A1. No-call averages from the saved bars.** `rm -rf <S>/qp && mkdir -p <S>/qp`, then
       `node scripts/shariah/bars-quarter-prices.js --all > <S>/qp/part-bars.jsonl`.
       [checked] On 2026-12-07 this wrote 260 lines and covered three of the twelve band-needed holdings (PLD, CEG,
       WMB) with no call. An average from the saved bars carries its last bar's date in `source`, which
       `engine/funds.js` reads before `asOf`: nothing to fix there.
-- [ ] **A2. The lists that need TradingView.** Three lists, each `[{t, start, end}]`:
+- [x] **A2. The lists that need TradingView.** Three lists, each `[{t, start, end}]`:
       (a) the band-needed entries that A1 did not write (compare tickers of `data/shariah/band-needed.json` with
       `<S>/qp/part-bars.jsonl`; nine on 2026-12-07);
       (b) `node scripts/shariah/unjudged.mjs --need > <S>/qp/need-public.json` (11 on 2026-12-07; a ticker also in (a)
@@ -121,28 +121,42 @@ weekly run. Start from a clean tree.
       stays in the scratchpad.
       Add the TradingView symbol to each entry as step 4b(2) of `progress/SHARIAH-REFRESH.md` says (SEC's
       `company_tickers_exchange.json`: Nasdaq → NASDAQ, NYSE → NYSE, NYSE American/Arca → AMEX; "-" → ".").
-- [ ] **A3. Fetch.** Give each list to a background agent with the brief in `progress/SHARIAH-TV-BRIEF.md`, the
+- [x] **A3. Fetch.** Give each list to a background agent with the brief in `progress/SHARIAH-TV-BRIEF.md`, the
       public ones writing `<S>/qp/part-tv-1.jsonl` (and `-2`), the private one writing `<S>/qp/priv-tv.jsonl` (change the output
       path in its copy of the brief; `part-*.jsonl` must not match it). One change to the brief for a window longer than 100 calendar days (two
       half-year windows are in the list): ask for `count 200` instead of 120, so no bar of the window is cut off.
       The merge rejects an average with fewer than 40 days or one that does not reach within 5 days of both ends of
       its window, so a cut answer cannot slip through; a rejected line is fetched again, not edited.
-- [ ] **A4. Merge.** Public: `node scripts/shariah/merge-quarter-prices.js <S>/qp/part-*.jsonl`; read every
+- [x] **A4. Merge.** Public: `node scripts/shariah/merge-quarter-prices.js <S>/qp/part-*.jsonl`; read every
       "rejected" line and explain each in the reply. Private:
       `QP_FILE=X/secx/qp.json node scripts/shariah/merge-quarter-prices.js <S>/qp/priv-tv.jsonl`, then
       `SEC_ARCHIVE_CACHE=<S>/secarchive node scripts/shariah/sec-extra.js X X` (it must exit 0), then ONE ArtifactData
       `batch` that sets `secx/qp` and `secx/b0` … `secx/b7` from X, each with the `if_version` noted at the export. A
       private average never goes through the public merge.
-- [ ] **A5. Funds.** `node scripts/shariah/fund-load.js --reuse` (exit 0). Then the funds' past verdicts, step 4c of
+- [x] **A5. Funds.** `node scripts/shariah/fund-load.js --reuse` (exit 0). Then the funds' past verdicts, step 4c of
       the refresh file, with a fresh fetch of the past reports (the review of 2026-12-07 reused that morning's feed):
       `NPORT_LAST=8 python3 -I scripts/shariah/nport.py <S>/mf.json <the funds of step 4> > <S>/nport-history.jsonl`
       (exit 0), then `SEC_ARCHIVE_CACHE=<S>/secarchive node scripts/shariah/fund-history.js <S>/nport-history.jsonl`
       in the background. Each fund's newest history row must equal its card in `funds.json`.
-- [ ] **A6. Page, checks, commit, publish.** Steps 6 and 7 of `progress/SHARIAH-REFRESH.md` as written (build,
+- [x] **A6. Page, checks, commit, publish.** Steps 6 and 7 of `progress/SHARIAH-REFRESH.md` as written (build,
       `npm test`, the browser check three ways, commit the changed data files and `pages/stocks.html` by path, push),
       then only the publish of its step 8 (the `secx` batch was A4). Commit message: "Quarter averages <date>".
 - [ ] **A7. Site.** The update chain of `progress/AZIZVALUE-SITE.md` from the export on, rule 11 above, deploy,
       the three checks after it.
+- **Run of 2026-12-08 (00:06-01:10 UTC)** [checked]: 2 test calls and the fetch calls, no quota notice. Public:
+  19 averages fetched, 13 accepted; `unjudged.mjs` 255/233/31 -> 257/239/23; band-needed 12 -> 5. His other stocks:
+  fetched and merged into `secx/qp` (one symbol TradingView did not know; counts in the scratchpad only), `secx/qp`
+  and `secx/b0`-`b7` written in one pinned batch. Funds: no state moved; history rebuilt from a fresh fetch of the past reports (newest row = card for
+  every fund). Commit 6663d86, stocks page published.
+- [ ] **A4b. False rejections in `merge-quarter-prices.js` (found 2026-12-08; fix POST-HOC, tests first).** Its check
+  "average within 40% of the fund's report price" rejected five sound averages: FICO and LQDA fell hard inside the
+  quarter (the report price is the quarter's last close, equal to the window's own min), and JD, HLN, GDS are held by
+  the funds as their home-market ordinary share while TradingView's symbol is the US ADS (ratios 2, 2 and 8). Proposed
+  fix: accept when the report price lies within the window's own [min, max] closes (1% tolerance), and skip the
+  comparison when the fund row is a foreign ordinary share (N-PORT `country` not US, or no CUSIP) unless the ADS ratio
+  is known. A split after the quarter still fails both. Then re-run A4 for those five (no new TradingView call: the
+  lines are in the scratchpad, `qp/part-tv-1.jsonl`, if it survives; else 5 calls). JMKE stays: its window starts
+  before its listing (first bar 2026-07-30), so the quarter has no full average.
 - Done when: `node scripts/shariah/unjudged.mjs` shows no `marketValue` row that has a share count (public and
   private), `band-needed.json` holds only entries TradingView refused (each named in the reply with the reason), and
   the reply tells the owner which verdicts and which funds moved.
