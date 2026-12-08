@@ -191,10 +191,19 @@ weekly run. Start from a clean tree.
   stocks moved (median 5.9%, most 24.5%), the blended value of 104 (median 6.7%, most 32%), no Saudi stock. Before
   switching: check the largest moves against the filings' share counts, and decide Tadawul's rule (previous close from
   the laid row's `change`) separately, after the Saudi postponement ends.
-- [ ] **A4d. Size of the site's list document.** `site/snapshot` reached 902,481 bytes on 2026-12-08 (the S&P 500
+- [x] **A4d. Size of the site's list document.** `site/snapshot` reached 902,481 bytes on 2026-12-08 (the S&P 500
   panel at full coverage); upload.js's limit was raised to 1e6 (Firestore's is 1 MiB). Details bucket d-b31 is at
   870 KB. Before either nears 1e6: move `pring` and `izones` into their own document as `site/signals` is (site
   template, rules, upload.js, azizvalue-check), and split the details into more buckets.
+  Done 2026-12-08 (commit d7651e2, tests first: two in test/site.test.js, one check in azizvalue-check): `pring` and
+  `izones` are the document `site/market`, read the first time the Market page opens (the page still reads them from
+  the list when they are there); the details are in 64 buckets (`bucketOf`), while the stocks database keeps its 32
+  (`dbBucketOf`: qsnap, fvlog, azdebt, aztang; debt.js and tangible.js wrote with the same function and now use it). The
+  rules were not changed: `match /site/{doc}` already gives every site document to the owner only. On the build of that
+  day: the list 902,917 -> 751,966 bytes, the largest details document 868,967 (d-b31) -> 552,570 (d-b61), site/market
+  150,952; the hosted page before and after showed the same on 13 views of the real snapshot; parity "No difference";
+  deployed, the site 200, `site/snapshot` and `site/market` 403 without sign-in. Left: a details document is at 55% of
+  the limit, so the next split (`% 64` in snapshot.js, the template and build.js; two digits hold up to 100) is far.
 - Done when: `node scripts/shariah/unjudged.mjs` shows no `marketValue` row that has a share count (public and
   private), `band-needed.json` holds only entries TradingView refused (each named in the reply with the reason), and
   the reply tells the owner which verdicts and which funds moved.
