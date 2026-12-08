@@ -1,5 +1,5 @@
 {
- "built": "2026-12-08T00:12:23.077Z",
+ "built": "2026-12-08T00:52:08.467Z",
  "source": "daily closes, split-adjusted, averaged over the company's own latest quarter: FMP historical-price-eod-light or TradingView 1D bars (per entry)",
  "prices": {
   "BA": {
@@ -7473,30 +7473,5 @@
    "asOf": "2026-12-08"
   }
  },
- "rejected": [
-  {
-   "t": "FICO",
-   "why": "average 1094.86 vs fund-report price 592.47"
-  },
-  {
-   "t": "JD",
-   "why": "average 28.99 vs fund-report price 13.29"
-  },
-  {
-   "t": "HLN",
-   "why": "average 9.85 vs fund-report price 4.99"
-  },
-  {
-   "t": "JMKE",
-   "why": "covers only 2026-07-30..2026-09-25 of the quarter"
-  },
-  {
-   "t": "LQDA",
-   "why": "average 75.22 vs fund-report price 30.26"
-  },
-  {
-   "t": "GDS",
-   "why": "average 32.21 vs fund-report price 4.02"
-  }
- ]
+ "rejected": []
 }
