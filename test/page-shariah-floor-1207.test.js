@@ -15,7 +15,7 @@ const stocks = JSON.parse(readFileSync('test/fixtures/shariah-floor-1207.json', 
 const sic = JSON.parse(readFileSync('data/shariah/sic-activity.json', 'utf8'));
 // SHMD passes on its quarter average, as the page had it that day
 const avg = { SHMD: { s: stocks.SHMD.period.start, e: stocks.SHMD.period.end, a: 6.894065040650407, n: 123 } };
-const P = pageFns(['fmt', 'pct', 'esc', 'SH_CLS', 'saQuarter', 'saOf', 'shIn', 'shareMismatch', 'fewShares', 'shCompute', 'savedAvg', 'mvBounds', 'shJudge', 'shChip', 'illNote', 'loanWords', 'mvMissing', 'illRange', 'purOn', 'leaseWords', 'debtWords', 'purFloor', 'purMissing', 'fxNote', 'shNoPeriod', 'shBlock'],
+const P = pageFns(['fmt', 'pct', 'esc', 'SH_CLS', 'saQuarter', 'saOf', 'shIn', 'tvCap', 'shareMismatch', 'fewShares', 'shCompute', 'savedAvg', 'mvBounds', 'shJudge', 'shChip', 'illNote', 'loanWords', 'mvMissing', 'illRange', 'purOn', 'leaseWords', 'debtWords', 'purFloor', 'purMissing', 'fxNote', 'shNoPeriod', 'shBlock'],
   { ...E, SHARIAH: { stocks, avg, sic, saudi: null }, state: { quotes: {}, sh: {} }, shTry: {}, quotedAt: {} });
 const strip = (h) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 function block(t) {

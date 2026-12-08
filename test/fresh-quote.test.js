@@ -80,8 +80,13 @@ test('freshQuote: the Shariah split guard still reads the saved market value (1:
   assert.equal(P.shareMismatch(q.close, 1e9, (q.tv ?? q).market_cap_basic), P.shareMismatch(split.close, 1e9, split.market_cap_basic))
   assert.equal(P.shareMismatch(q.close, 1e9, (q.tv ?? q).market_cap_basic), true)
   assert.equal(P.shareMismatch(q.close, 1e8, (q.tv ?? q).market_cap_basic), false) // no split: 30 × 1e8 ÷ 3.6e9 = 0.83
-  // both callers in the page pass the saved value
+  // both callers in the page pass the saved value, since A4c (POST-HOC 2026-12-08) moved to the close by tvCap
+  // (test/page-shariah-a4c-1208.test.js): here the ratios are at $36 and the close is $30, so TradingView's 1e8 shares at $30
   const src = readFileSync(new URL('../pages/stocks.app.js', import.meta.url), 'utf8')
-  assert.equal(src.match(/shareMismatch\(q\?\.close, [^)]*\(q\?\.tv \?\? q\)\?\.market_cap_basic\)/g)?.length, 2)
+  assert.equal(src.match(/shareMismatch\(q\?\.close, [^)]*, tvCap\(q\)\)/g)?.length, 2)
+  const { tvCap } = pageFns(['tvCap'])
+  assert.ok(Math.abs(tvCap(q) - 30 * 1e8) < 1)
+  assert.equal(P.shareMismatch(q.close, 1e9, tvCap(q)), true)
+  assert.equal(P.shareMismatch(q.close, 1e8, tvCap(q)), false)
   assert.equal(src.match(/shareMismatch\(/g).length, 2) // and no other call
 })

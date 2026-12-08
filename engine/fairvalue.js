@@ -244,6 +244,12 @@ export const PRICE_FIELDS = ['market_cap_basic', 'price_earnings_ttm', 'non_gaap
  * Without the inputs, TradingView's value moved as the price or the market value moved (×1 when that price is unknown).
  * The saved values are kept in `tv` (with `px`, the price they were computed at) for what must read them: the Shariah
  * split guard compares the saved market value with close × the filing's count. Returns a new object; idempotent.
+ * POST-HOC 2026-12-08 (A4c): `tv.px` of a quote with no P/E. A daily close laid over a saved quote (scripts/site/quotes.js
+ * layQuotes) moves `close` alone, and ratioPrice then falls back to that NEW close (232 of the 708 US quotes laid over
+ * that day), though the saved market value is at the saved quote's close: the Shariah split guard saw a split in an 8%
+ * day. layQuotes keeps that close in `saved_close`, and `tv.px` is it when ratioPrice had only the close to give.
+ * ponytail: `tv.px` only. ratioPrice itself still answers the new close there, so those stocks' market value and share
+ * count stay at the saved price (progress/REMAINING-PLAN.md A4e: it moves model values, so it is its own step).
  */
 export function freshQuote(q) {
   if (!q || q.tv || !pos(q.close)) return q
@@ -265,7 +271,7 @@ export function freshQuote(q) {
     price_book_fq: scale(q.price_book_fq, c),
     enterprise_value_ebitda_ttm: scale(q.enterprise_value_ebitda_ttm, ev),
     dividends_yield: scale(q.dividends_yield, 1 / k),
-    tv: { ...tv, px },
+    tv: { ...tv, px: px === q.close && q.currency !== 'SAR' && pos(q.saved_close) ? q.saved_close : px },
   }
 }
 

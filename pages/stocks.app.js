@@ -1454,7 +1454,15 @@
   }
   // the filing's share count against today's market value: a split after the filing puts today's split-adjusted
   // bars and the old count on different bases (audit round 2: a 1:10 reverse split passed at 5% instead of failing).
-  // Its callers pass the market value TradingView saved (q.tv), not the one freshQuote put at the close (2026-12-01).
+  // Its callers pass the market value TradingView saved (q.tv), not the one freshQuote put at the close (2026-12-01),
+  // moved to the close by tvCap (2026-12-08).
+  // POST-HOC 2026-12-08 (A4c): TradingView's market value at the quote's close, for the two tests below. The saved value
+  // (q.tv) is at the price it was computed at (tv.px, engine ratioPrice), while the daily quotes move `close` alone: after
+  // an 8% day close x the filing's count against the old value crossed 1/1.5 with no split, and two «غير جائز» became
+  // «ما ينحكم». So: the saved value x close / tv.px, i.e. TradingView's own share count at the close. Not when the close
+  // is 1.5x away from that price or more: that can be a split between the save and the close, which must stay flagged.
+  // Unchanged without tv.px. (With no P/E, tv.px is the saved quote's own close, which the daily quotes keep: freshQuote.)
+  const tvCap = (q) => { const cap = (q?.tv ?? q)?.market_cap_basic, k = q?.tv?.px > 0 && q.close > 0 ? q.close / q.tv.px : 1; return cap > 0 && k < 1.5 && k > 1 / 1.5 ? cap * k : cap }
   const shareMismatch = (close, shares, cap) => (close > 0 && shares > 0 && cap > 0 ? close * shares / cap > 1.5 || close * shares / cap < 1 / 1.5 : false)
   // plan N3 (POST-HOC 2026-12-07): the count well below the market's (other share classes or units, or a split after the
   // filing, whose bars are adjusted and count is not): the market value on it can only be too low, so the debt ratio on it
@@ -1466,8 +1474,8 @@
     const r = shIn(sym)
     if (!r?.period) return null
     const mvShares = r.sharesMV ?? r.shares // the smaller share count: a later split or issue can only lower it (G6.4)
-    const q = state.quotes[sym], split = shareMismatch(q?.close, mvShares, (q?.tv ?? q)?.market_cap_basic)
-    if (split && fewShares(q?.close, mvShares, (q?.tv ?? q)?.market_cap_basic) && Number.isFinite(avgClose) && avgClose > 0) {
+    const q = state.quotes[sym], split = shareMismatch(q?.close, mvShares, tvCap(q))
+    if (split && fewShares(q?.close, mvShares, tvCap(q)) && Number.isFinite(avgClose) && avgClose > 0) {
       const v = screenStockRange(r, avgClose * mvShares, null, SHARIAH.sic)
       return { ...v, numbers: { ...v.numbers, purificationPerShare: null }, fewShares: true, period: r.period, avgClose }
     }
@@ -1501,8 +1509,8 @@
     const sv = savedAvg(sym, r)
     if (sv) return { ...shCompute(sym, sv.avg), days: sv.n, avgSrc: sv.src }
     const q = state.quotes[sym]
-    const few = fewShares(q?.close, r.sharesMV ?? r.shares, (q?.tv ?? q)?.market_cap_basic)
-    if (shareMismatch(q?.close, r.sharesMV ?? r.shares, (q?.tv ?? q)?.market_cap_basic) && !few) return shCompute(sym, null)
+    const few = fewShares(q?.close, r.sharesMV ?? r.shares, tvCap(q))
+    if (shareMismatch(q?.close, r.sharesMV ?? r.shares, tvCap(q)) && !few) return shCompute(sym, null)
     const b = mvBounds(q, q?.__at ?? quotedAt[sym], r)
     const v = b ? screenStockRange(r, b[0], few ? null : b[1], SHARIAH.sic) : screenStockRange(r, 0, null, SHARIAH.sic)
     return { ...v, ...(few ? { numbers: { ...v.numbers, purificationPerShare: null }, fewShares: true } : {}), period: r.period, avgClose: null, band: b ? [q.price_52_week_low, q.price_52_week_high] : null }
