@@ -1,5 +1,5 @@
 {
- "built": "2026-12-08T03:43:26.731Z",
+ "built": "2026-12-08T12:45:34.145Z",
  "source": "daily closes, split-adjusted, averaged over the company's own latest quarter: FMP historical-price-eod-light or TradingView 1D bars (per entry)",
  "prices": {
   "BA": {
@@ -7523,10 +7523,5 @@
    "asOf": "2026-12-08"
   }
  },
- "rejected": [
-  {
-   "t": "JMKE",
-   "why": "covers only 2026-07-30..2026-09-25 of the quarter"
-  }
- ]
+ "rejected": []
 }
