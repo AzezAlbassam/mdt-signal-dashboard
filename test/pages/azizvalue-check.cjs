@@ -348,6 +348,7 @@ const mk = (i) => {
         await page.mouse.move(by.x + by.width * 0.5, by.y + 40); await page.waitForTimeout(100)
         check(`${tag}: hovering a $RHCOMPQ day names how it was read`, /, 2026: [\d.]+ \((read from StockCharts' chart|digitized from its one-year chart)\)/.test(await page.textContent('#brBox .vtip')), await page.textContent('#brBox .vtip'))
       }
+      if (mode === 'owner') check(`${tag}: the Pring and index-zone panels come from their own document, not the list (plan A4d)`, (await page.evaluate(() => window.__reads)).includes('site/market') && !/"(pring|izones)":/.test(docs['site/snapshot'].json) && !!JSON.parse(docs['site/market'].json).pring, await page.evaluate(() => window.__reads))
       { const pr = snap.pring, want = `Pring's Bottom Fisher is at −8.5, under its 50-day average of −1.3; the last time it was under −30 was October 2025`
         check(`${tag}: the Pring Bottom Fisher panel states its reading against its 50-day average and its last month under −30 (the owner's strong bottom), computed from the data`, pr.lastStrong === '2025-10-01' && pr.since > 0 && (await page.textContent('#prBox h2')) === want, [await page.textContent('#prBox h2'), pr.lastStrong, pr.since])
         const txt = await page.textContent('#prBox')

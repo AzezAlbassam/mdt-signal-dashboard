@@ -243,7 +243,7 @@ export const priceToTangible = (p) => (p && !p.none && p.tb > 0 && p.price > 0 ?
 async function main() {
   const [file, dir, cache, coverDir = `${dir}/../tangible-cover`] = process.argv.slice(2)
   if (!file || !dir || !cache) { console.error('usage: node scripts/site/tangible.js <computed.json> <export dir> <SEC cache dir> [cover dir]'); process.exit(1) }
-  const { secGet, cacheKey } = await import('../sec/fetch.js'), { parseInstance } = await import('../sec/xbrl.js'), { bucketOf } = await import('./snapshot.js')
+  const { secGet, cacheKey } = await import('../sec/fetch.js'), { parseInstance } = await import('../sec/xbrl.js'), { dbBucketOf } = await import('./snapshot.js')
   const raw = secGet(cache), sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
   let asked = 0
   // ponytail: at most 2 SEC requests a second (the owner's limit for this job) on top of fetch.js's own pacing
@@ -272,7 +272,7 @@ async function main() {
       const read = existsSync(join(cache, cacheKey(url))) ? statSync(join(cache, cacheKey(url))).mtime.toISOString().slice(0, 10) : today
       row = groupCover({ ...extract(cf, read, { sic: sub?.sic || null, cover: coverOf(c) }), cik: c }, s.q ?? {}, coverOf(c))
     }
-    buckets[bucketOf(s.sym)][s.sym] = row
+    buckets[dbBucketOf(s.sym)][s.sym] = row
     const p = tangiblePanel(row, s.q ?? {}), reason = p.none?.replace(/\d{4}-\d\d-\d\d/g, 'DATE').replace(/[\d.]+M/g, 'N').replace(/in [A-Z]{3},/, 'in CCY,')
     if (reason) why[reason] = (why[reason] ?? 0) + 1; else full += 1
   }

@@ -6,7 +6,7 @@ import zlib from 'node:zlib'
 import { seal, open, publicFromPrivate } from '../scripts/site/crypto.js'
 import { azizValue, whyMissing, whyFar, MODELS, FAMILIES } from '../scripts/site/aziz.js'
 import { extraModels, ownMedian, peerMedians, R } from '../scripts/site/models.js'
-import { buildSnapshot, bucketOf, keyNumbers, suspect, statementsSource } from '../scripts/site/snapshot.js'
+import { buildSnapshot, bucketOf, dbBucketOf, keyNumbers, suspect, statementsSource } from '../scripts/site/snapshot.js'
 import { hostedPage } from '../scripts/site/build.js'
 import { documentsOf } from '../scripts/site/upload.js'
 import { sessionOf, rowsOf, layQuotes } from '../scripts/site/quotes.js'
@@ -145,6 +145,30 @@ test('the upload splits a snapshot into the list and one document per bucket, an
   assert.throws(() => documentsOf({ v: 1, stocks: [{}] }), /version-2/)
   assert.throws(() => documentsOf({ ...snap, details: { '../x': {} } }), /unexpected details bucket/)
   assert.throws(() => documentsOf({ ...snap, details: { b00: { A: { pad: 'x'.repeat(1e6) } } } }), /over 1000 KB/) // POST-HOC 2026-12-08: 900 KB -> 1e6 bytes
+})
+
+// Plan A4d (2026-12-08): the list document neared Firestore's 1 MiB, the largest details document too.
+test('A4d: the Pring and index-zone panels leave the list for their own document, read when the Market page opens', () => {
+  const snap = { ...buildSnapshot({ stocks: [stock()] }, Date.UTC(2026, 10, 29)), pring: { last: -8.5 }, izones: { idx: { spx: {} } } }
+  const docs = Object.fromEntries(documentsOf(snap)), list = JSON.parse(docs['site/snapshot'].json)
+  assert.ok(!('pring' in list) && !('izones' in list))
+  assert.deepEqual(JSON.parse(docs['site/market'].json), { pring: snap.pring, izones: snap.izones })
+  assert.equal(documentsOf(snap)[0][0], 'site/snapshot') // still first: upload.js writes the first document last
+  assert.ok(!('site/market' in Object.fromEntries(documentsOf({ ...snap, pring: undefined, izones: undefined }))))
+  const page = hostedPage(fs.readFileSync('site/azizvalue.template.html', 'utf8'))
+  assert.ok(page.includes("getDetail('@market')") && page.includes("db.doc('site/' + sym.slice(1))") && !/SNAP\.(pring|izones)/.test(page.replace('SNAP.pring || SNAP.izones', '')))
+})
+
+test('A4d: the details are spread over 64 documents, the page and the loader find them with the same rule; the stocks database keeps its 32', () => {
+  const syms = Array.from({ length: 3000 }, (_, i) => `NASDAQ:T${i.toString(36).toUpperCase()}`), old = (sym) => `b${String([...sym].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 32).padStart(2, '0')}`
+  assert.equal(new Set(syms.map((s) => bucketOf(s))).size, 64)
+  for (const s of syms) assert.match(bucketOf(s), /^b\d\d$/) // upload.js accepts no other name
+  assert.deepEqual(syms.map(dbBucketOf), syms.map(old)) // qsnap, fvlog, azdebt, aztang: the stocks page's own buckets, unchanged
+  assert.ok(fs.readFileSync('pages/stocks.app.js', 'utf8').includes('>>> 0, 7) % 32)'))
+  const page = hostedPage(fs.readFileSync('site/azizvalue.template.html', 'utf8')), copies = [...fs.readFileSync('site/azizvalue.template.html', 'utf8').matchAll(/const bucketOf = (\(sym\) => .*)/g), ...page.matchAll(/const bucketOf = (\(sym\) => .*)/g)]
+  assert.equal(copies.length, 3) // the template's (the preview), and in the hosted page the loader's and the template's again
+  for (const [, src] of copies) { const f = new Function(`return ${src}`)(); assert.deepEqual(syms.slice(0, 200).map(f), syms.slice(0, 200).map((s) => bucketOf(s))) }
+  for (const f of ['scripts/site/compute.cjs', 'scripts/site/debt.js', 'scripts/site/tangible.js']) assert.ok(fs.readFileSync(f, 'utf8').includes('dbBucketOf'), f)
 })
 
 test('daily quotes: the session comes from the reference bars, an open session keeps the previous close', () => {

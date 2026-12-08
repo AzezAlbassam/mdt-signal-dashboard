@@ -882,7 +882,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
   const plural = (n, one, many = `${one}s`) => (n === 1 ? one : many)
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-  const bucketOf = (sym) => `b${String([...sym].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 32).padStart(2, '0')}`
+  const bucketOf = (sym) => `b${String([...sym].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 64).padStart(2, '0')}`
 
   // ---- what every chart is made of. No library: plain SVG, sized to the pixels it is shown at.
   const f1 = (x) => x.toFixed(1)
@@ -2495,7 +2495,8 @@ function pace(months, closes, cpi) {
   // ---- StockCharts' Pring Bottom Fisher (!PRBFISH), each trading day (scripts/site/pring.js; the series is StockCharts')
   let prSpan = 'y1' // the last year by default; the whole history on a tap
   function drawPring() {
-    const el = $('prBox'), b = SNAP.pring
+    const el = $('prBox'), b = MKT?.pring
+    if (!MKT) return
     if (!b || b.none) { el.innerHTML = `<h2 class="claim">No reading of the Pring Bottom Fisher is saved yet</h2><p class="sub">${esc(b?.none ?? 'It has not been read from StockCharts yet')}.</p>`; return }
     const FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
     const n1 = (x) => `${x < 0 ? '−' : x > 0 ? '+' : ''}${Math.abs(x).toFixed(1)}`, longDay = (iso) => `${day(iso)}, ${iso.slice(0, 4)}`, month = (iso) => `${FULL[+iso.slice(5, 7) - 1]} ${iso.slice(0, 4)}`
@@ -2579,7 +2580,8 @@ function pace(months, closes, cpi) {
   // boxes come from the months before it only. Accumulation takes the accent (the site's below-value side); risk is grey.
   let izKey = null, izSpan = 'y25' // the chart's years: the last 25 (the default, readable on a phone) or all
   function drawIz() {
-    const el = $('izBox'), z = SNAP.izones
+    const el = $('izBox'), z = MKT?.izones
+    if (!MKT) return
     $('izPanel').hidden = !z
     if (!z) return
     if (z.none) { el.innerHTML = `<h2 class="claim">No index zones can be drawn yet</h2><p class="sub">${esc(z.none)}.</p>`; return }
@@ -2636,7 +2638,12 @@ function pace(months, closes, cpi) {
     svg.innerHTML = s + endLabels(X(n + 1) + 8, ends, T0, B)
   }
   function izClick(e) { const v = e.target.closest('button')?.dataset.v; if (v && v !== izKey) { izKey = v; drawIz() } }
+  // the Pring and index-zone panels' data: its own document on the site (site/market), read the first time the Market
+  // page opens; in the snapshot itself when the page is built with its data inside
+  let MKT = null, mktAsked = null
   function drawIdx() {
+    if (!MKT && (SNAP.pring || SNAP.izones)) MKT = SNAP
+    if (!MKT) mktAsked ??= getDetail('@market').catch((e) => ({ pring: { none: `Could not load it: ${e.message}` } })).then((m) => { MKT = m ?? {}; drawIz(); drawPring() })
     drawRace(); drawContrib(); drawIz(); drawBreadth(); drawPring(); sigTab.show(); drawFp()
     const box = $('idxList')
     if (!SNAP.idx) { box.innerHTML = '<section class="panel"><h2 class="claim">No index series has been uploaded yet</h2></section>'; return }

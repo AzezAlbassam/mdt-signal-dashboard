@@ -1,6 +1,7 @@
 // Runs in the deploy workflow only (it needs the service account): opens site/data/snapshot.enc.json and writes it to
-// Firestore: site/snapshot (one short row per stock, read when the site opens) and site/d-b00 … d-b31 (the stocks'
-// details, each read the first time one of its stocks is opened). Also prints the service account's PUBLIC key, which
+// Firestore: site/snapshot (one short row per stock, read when the site opens) and site/d-b00 … d-b63 (the stocks'
+// details, each read the first time one of its stocks is opened), site/market (the Pring and index-zone panels, read
+// when the Market page opens) and site/signals. Also prints the service account's PUBLIC key, which
 // the snapshot builder needs to seal the next snapshot.
 import fs from 'node:fs'
 import zlib from 'node:zlib'
@@ -8,17 +9,17 @@ import { open, publicFromPrivate } from './crypto.js'
 
 // A Firestore document holds 1 MiB (1,048,576 bytes: name, field names and values). POST-HOC 2026-12-08: 900e3 -> 1e6;
 // site/snapshot reached 902,481 bytes with the S&P 500 panel at full coverage (deploy of ba8415f refused).
-// ponytail: about 100 KB of headroom left; when site/snapshot nears 1e6, move pring and izones to their own document,
-// as site/signals is.
+// POST-HOC 2026-12-08 (plan A4d): pring and izones left the list for their own document, site/market, as site/signals is.
 export const LIMIT = 1e6
 /** The Firestore documents of a snapshot: [[path, fields], ...]. */
 export function documentsOf(snap) {
   if (snap.v !== 2 || !Array.isArray(snap.stocks) || !snap.stocks.length || !snap.details) throw new Error('not a version-2 snapshot with stocks')
-  const docs = [['site/snapshot', { json: JSON.stringify({ v: snap.v, builtAt: snap.builtAt, stocks: snap.stocks, ...(snap.gone?.length ? { gone: snap.gone } : {}), ...(snap.funds ? { funds: snap.funds, shAt: snap.shAt ?? null } : {}), ...(snap.cpi ? { cpi: snap.cpi } : {}), ...(snap.cpiSa ? { cpiSa: snap.cpiSa, cpiSaSrc: snap.cpiSaSrc } : {}), ...(snap.idx ? { idx: snap.idx, cpiSrc: snap.cpiSrc, marketAt: snap.marketAt, race: snap.race, ...(snap.breadth ? { breadth: snap.breadth } : {}) } : {}), ...(snap.pring ? { pring: snap.pring } : {}), ...(snap.est ? { est: snap.est } : {}), ...(snap.izones ? { izones: snap.izones } : {}), ...(snap.contrib ? { contrib: snap.contrib } : {}), ...(snap.sectors ? { sectors: snap.sectors } : {}) }), builtAt: snap.builtAt, stocks: snap.stocks.length }]]
+  const docs = [['site/snapshot', { json: JSON.stringify({ v: snap.v, builtAt: snap.builtAt, stocks: snap.stocks, ...(snap.gone?.length ? { gone: snap.gone } : {}), ...(snap.funds ? { funds: snap.funds, shAt: snap.shAt ?? null } : {}), ...(snap.cpi ? { cpi: snap.cpi } : {}), ...(snap.cpiSa ? { cpiSa: snap.cpiSa, cpiSaSrc: snap.cpiSaSrc } : {}), ...(snap.idx ? { idx: snap.idx, cpiSrc: snap.cpiSrc, marketAt: snap.marketAt, race: snap.race, ...(snap.breadth ? { breadth: snap.breadth } : {}) } : {}), ...(snap.est ? { est: snap.est } : {}), ...(snap.contrib ? { contrib: snap.contrib } : {}), ...(snap.sectors ? { sectors: snap.sectors } : {}) }), builtAt: snap.builtAt, stocks: snap.stocks.length }]]
   for (const [bucket, stocks] of Object.entries(snap.details)) {
     if (!/^b\d\d$/.test(bucket)) throw new Error(`unexpected details bucket ${bucket}`)
     docs.push([`site/d-${bucket}`, { json: JSON.stringify(stocks), builtAt: snap.builtAt }])
   }
+  if (snap.pring || snap.izones) docs.push(['site/market', { json: JSON.stringify({ pring: snap.pring, izones: snap.izones }), builtAt: snap.builtAt }]) // read when the Market page opens
   if (snap.signals) docs.push(['site/signals', { json: JSON.stringify(snap.signals), builtAt: snap.builtAt }]) // the Indicators tab, read when it opens
   for (const [path, d] of docs) if (Buffer.byteLength(d.json) > LIMIT) throw new Error(`${path} is over ${LIMIT / 1e3} KB`)
   return docs

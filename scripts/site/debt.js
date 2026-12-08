@@ -249,7 +249,7 @@ export function debtPanel(s) {
 async function main() {
   const [file, dir, cache = `${dir}/../sec-facts`] = process.argv.slice(2)
   if (!file || !dir) { console.error('usage: node scripts/site/debt.js <computed.json> <export dir> [cache dir]'); process.exit(1) }
-  const { getter } = await import('../shariah/sec-lib.js'), { buildSnapshot, bucketOf } = await import('./snapshot.js')
+  const { getter } = await import('../shariah/sec-lib.js'), { buildSnapshot, bucketOf, dbBucketOf } = await import('./snapshot.js')
   const computed = JSON.parse(readFileSync(file, 'utf8')), snap = buildSnapshot(computed)
   const heavy = computed.stocks.filter((s) => s.market === 'us' && snap.details[bucketOf(s.sym)]?.[s.sym]?.sig?.debt?.on === true)
   const get = getter(), cik = Object.fromEntries(Object.values(get('https://www.sec.gov/files/company_tickers.json')).map((x) => [x.ticker, String(x.cik_str).padStart(10, '0')]))
@@ -264,7 +264,7 @@ async function main() {
       if (!existsSync(f)) writeFileSync(f, JSON.stringify(get(`https://data.sec.gov/api/xbrl/companyfacts/CIK${c}.json`) ?? {}))
       row = { ...extract(JSON.parse(readFileSync(f, 'utf8')), statSync(f).mtime.toISOString().slice(0, 10)), cik: c } // read on the day the file was fetched
     }
-    buckets[bucketOf(s.sym)][s.sym] = row
+    buckets[dbBucketOf(s.sym)][s.sym] = row
     const p = debtPanel({ debtFacts: row }), reason = p.none?.replace(/\d{4}-\d\d-\d\d/g, 'DATE').replace(/\d+/g, 'N')
     if (reason) why[reason] = (why[reason] ?? 0) + 1; else full += 1
   }

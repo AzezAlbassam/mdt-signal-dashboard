@@ -46,11 +46,11 @@ const LOADER = `
       // the owner's own edits to his list (delete, favourite), the one document his browser may write (firestore.rules)
       const store = { ops: ed && ed.exists ? ed.data().ops || [] : [], save: (ops) => db.doc('site/edits').set({ ops, at: Date.now() }) }
       const data = JSON.parse(snap.data().json)
-      // a stock's details live in one of 32 small documents, read the first time one of its stocks is opened
-      const bucketOf = (sym) => 'b' + String([...sym].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 32).padStart(2, '0')
+      // a stock's details live in one of 64 small documents, read the first time one of its stocks is opened
+      const bucketOf = (sym) => 'b' + String([...sym].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 64).padStart(2, '0')
       const buckets = {}
-      // '@signals': the Indicators tab's own document, read the first time the tab opens
-      const getDetail = async (sym) => sym === '@signals' ? (buckets.sig ??= db.doc('site/signals').get().then((d) => (d.exists ? JSON.parse(d.data().json) : null))) : (await (buckets[bucketOf(sym)] ??= db.doc('site/d-' + bucketOf(sym)).get().then((d) => (d.exists ? JSON.parse(d.data().json) : {}))))[sym] ?? null
+      // '@signals', '@market': the indicators' and the Pring and index-zone panels' own documents, read the first time the Market page opens
+      const getDetail = async (sym) => sym[0] === '@' ? (buckets[sym] ??= db.doc('site/' + sym.slice(1)).get().then((d) => (d.exists ? JSON.parse(d.data().json) : null))) : (await (buckets[bucketOf(sym)] ??= db.doc('site/d-' + bucketOf(sym)).get().then((d) => (d.exists ? JSON.parse(d.data().json) : {}))))[sym] ?? null
       started = true
       $('gate').hidden = true; $('app').hidden = false
       window.azStart(data, getDetail, store)

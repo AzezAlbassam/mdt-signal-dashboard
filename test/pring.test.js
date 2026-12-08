@@ -129,7 +129,7 @@ test('the panel: today against its averages, the owner\'s lines (-10 a bottom zo
   // into the snapshot's market part and the uploaded list document
   const snap = buildSnapshot({ stocks: [{ sym: 'NASDAQ:TEST', market: 'us', q: { close: 10 }, fair: null }], pring: { rows, meta: { d10err: { n: 5, median: 0.8, p90: 3, max: 7 } } } }, Date.UTC(2026, 11, 1))
   assert.equal(snap.pring.last, -11.5); assert.equal(snap.pring.err.median, 0.8)
-  assert.equal(JSON.parse(Object.fromEntries(documentsOf(snap))['site/snapshot'].json).pring.to, '2026-11-30')
+  assert.equal(JSON.parse(Object.fromEntries(documentsOf(snap))['site/market'].json).pring.to, '2026-11-30') // its own document since 2026-12-08 (plan A4d)
 })
 
 test('backfill: a missed past day takes an exact reading, guarded', async () => {

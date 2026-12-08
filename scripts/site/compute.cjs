@@ -38,7 +38,7 @@ for (const coll of COLUMNS ? [] : fs.readdirSync(dir)) {
   for (const f of fs.readdirSync(cdir)) if (f.endsWith('.json')) { const d = JSON.parse(fs.readFileSync(path.join(cdir, f), 'utf8')); store[`${coll}/${f.slice(0, -5)}`] = d.data ?? d }
 }
 // R10 (scripts/site/delisted.js carryMoves): a stock that moved exchanges is read from its old symbol's saves until it has its own
-{ const carried = require('./delisted.js').carryMoves(store, require('./snapshot.js').bucketOf); if (carried.length) console.error(`moved, read from the old symbol's saves: ${carried.join(', ')}`) }
+{ const carried = require('./delisted.js').carryMoves(store, require('./snapshot.js').dbBucketOf); if (carried.length) console.error(`moved, read from the old symbol's saves: ${carried.join(', ')}`) }
 // Quotes fetched by scripts/site/quotes.js (documents azq/...) go in as saved quotes, laid over the stock's newest saved
 // quote when newer, exactly as if the page itself had saved them on that day (quotes.js layQuotes; A6, 2026-12-01).
 // the newest US session's closes, before layQuotes folds them in: the Market page's share of the S&P 500's gain (contrib.js C4)

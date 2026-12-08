@@ -54,11 +54,13 @@ The owner: all his stocks on the first page and the favourites on a second; «ن
   stock's page: a model that does not fit the company (a bank's DCF; net cash, a floor) is not counted, and a model
   over 3 times, or under a third of, the models' median is left out (the stocks page's own outlier rule). Every model
   without a value says why (`whyMissing`). 9 models are shown: `pb` has no value for any stock yet.
-- `scripts/site/snapshot.js`: version 2: `stocks` (a short row per stock) and `details` in 32 buckets (models, key
+- `scripts/site/snapshot.js`: version 2: `stocks` (a short row per stock) and `details` in 64 buckets since 2026-12-08 (plan A4d; 32 before) (models, key
   numbers each with a value or a reason, yearly sales and profit). An Aziz Value over 3 times the price or under a
   third of it is shown but not ranked (`sus`): nearly always a split the statements have not caught up with.
-- `scripts/site/upload.js`: Firestore `site/snapshot` (the list) and `site/d-b00 … d-b31` (details, read on opening
-  a stock). The sealed file is gzipped first.
+- `scripts/site/upload.js`: Firestore `site/snapshot` (the list) and `site/d-b00 … d-b63` (details, read on opening
+  a stock). The sealed file is gzipped first. Since 2026-12-08 (plan A4d) `pring` and `izones` are their own document,
+  `site/market`, read when the Market page opens (as `site/signals` is); the snapshot file itself still carries both.
+  `dbBucketOf` (snapshot.js) stays the stocks database's 32 buckets (qsnap, fvlog, azdebt, aztang).
 - The page: `#all` (US / Saudi, filters, search, sort), `#favourites`, `#s-<EXCHANGE>-<TICKER>`; the image is drawn
   on a 1080 x 1350 canvas and saved by the browser (the share sheet on a phone).
 

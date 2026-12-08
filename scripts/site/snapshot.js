@@ -98,8 +98,11 @@ const day = (ms) => new Date(ms).toISOString().slice(0, 10)
 // An Aziz Value over 3 times the price, or under a third of it, is nearly always a share split the statements have not
 // caught up with, or a data error (SNDK after its split: $3,332 against a $73.61 price). It is shown, not ranked.
 export const suspect = (az, close) => (!(az > 0 && close > 0) ? null : az > 3 * close ? 'Its Aziz Value comes out over 3 times the price. That usually means a share split or a data error, so it is not ranked' : az < close / 3 ? 'Its Aziz Value comes out under a third of the price. That usually means a share split or a data error, so it is not ranked' : null)
-// the stocks page's bucket of a symbol (qsnap), so a stock's details are one small document
-export const bucketOf = (sym) => `b${String([...sym].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 32).padStart(2, '0')}`
+// the bucket of a symbol, so a stock's details are one small document. POST-HOC 2026-12-08 (plan A4d): 64 buckets, not
+// the stocks page's 32 (the largest details document neared Firestore's 1 MiB); the site's template and build.js carry
+// the same rule. `dbBucketOf` stays the stocks page's own bucket (qsnap, fvlog, azdebt, aztang in the stocks database).
+export const bucketOf = (sym, n = 64) => `b${String([...sym].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % n).padStart(2, '0')}`
+export const dbBucketOf = (sym) => bucketOf(sym, 32)
 
 /** The key numbers of a stock, each with its value or the reason it has none. */
 export function keyNumbers(s, tg = null) {
