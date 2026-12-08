@@ -50,6 +50,28 @@ look at the company first and decide on it; only after deciding, look at the sha
 - **A fall is not a reason to drop a company.** A share down 50 to 80% stays in the thesis if the business case holds;
   the page shows the fall as a fact, not as a verdict. What drops a company is its business: a kill criterion met.
 - If the page quotes Buffett on this, the words come from Berkshire's own letters or meeting transcript (rule 3).
+- The owner, clarifying: «لا نكون ننتبه لسعر السهم او يكون السبب لانه السهم قاعد ينزل». The price's movement is
+  never a reason either way: not to avoid a company because it is falling, and not to pick one because it is falling.
+
+**Kinds of monopoly and moat** (the owner: «الاحتكار انواع كثيره»). Every seed names which kind it claims, and the
+gate asks for that kind's evidence. A thesis may hold more than one.
+
+| Kind | What it is | Its evidence |
+|---|---|---|
+| Licence or law | only licensed firms may operate (exchanges, rating agencies, some utilities) | the regulator's register, the law |
+| Patent or secret know-how | a protected or unmatched process | the patents and their expiry; competitors' own statements |
+| Sole supplier (chokepoint) | the only, or one of two or three, makers of a part an industry needs | customers' filings naming it; competitors' market share |
+| Standard or format | the industry is built on its standard | the standard body; share of products using it |
+| Network effect | each new user makes it worth more to the others | users and their growth, from its filings |
+| Switching cost | leaving costs the customer time, money or risk | retention and churn; contract length |
+| Scale cost | it makes something cheaper than anyone can at a smaller size | unit cost or margin against peers |
+| Efficient scale | the market holds room for one or two (a pipeline, a port, a rail line) | the market's size against one plant |
+| Scarce asset or place | it holds what cannot be made again (a site, a resource, a licence of spectrum) | the asset in its filing; reserves |
+| Brand and habit | billions know it and choose it without thinking (the Coca-Cola kind) | price premium kept over years; share kept |
+| Data or installed base | what it has gathered or installed cannot be bought by a newcomer | the base's size and its use, from its filings |
+
+Each kind also has its known way of breaking (a patent's expiry, a law changed, a second supplier qualified, a new
+standard): one kill criterion of the thesis is always that break.
 
 The idea in one line: a research notebook that is slow on purpose. Each thesis is a chain of sourced claims that ends
 at who gets paid, with what would prove it wrong written down before it is published, and it is then followed for
