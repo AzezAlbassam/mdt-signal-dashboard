@@ -169,6 +169,28 @@ weekly run. Start from a clean tree.
   "not permissible" (debt 47% and 96% on their quarter average) to "cannot be judged"; one other went the other way.
   Proposed fix: scale `market_cap_basic` to the close (cap x close / the saved quote's close) before the test, or use
   TradingView's share count. Check with the parity test and the unjudged listing before and after.
+  Part done 2026-12-08 (commit 9bdb98e, tests first: test/page-shariah-a4c-1208.test.js), NOT ticked: one file of the fix
+  is not committed yet. What was found: the saved market value is at `tv.px` (engine freshQuote), which is P/E x EPS
+  when the quote has a P/E; with no P/E (232 of the 708 US quotes laid over that day, the loss makers) it fell back to
+  the NEW close, so nothing in the row held the old price, and the stocks of 2026-12-08 were all of that kind. The fix:
+  (1) the page's `tvCap` (one helper, both callers) reads the saved value x close / tv.px, except when the close is 1.5x
+  away from tv.px or more (a split between the save and the close stays flagged); (2) freshQuote gives `tv.px` the saved
+  quote's own close when there is no P/E; (3) quotes.js layQuotes keeps that close in the laid row (`saved_close`;
+  splitBasis and newerCount know it). (3) and its test line in test/site.test.js are in the working tree,
+  UNCOMMITTED: a push under scripts/site/ deploys the site, so they go in with the next site commit; until then a fresh
+  checkout fixes only the quotes that have a P/E. Checked on the export of that day with all three: two verdicts back
+  from "cannot be judged" to "not permissible" (debt 47% and 96%), ten more blocks changed without a verdict change
+  (nine lost a false "fewer shares" flag and show their debt ratio or purification amount again, one took the flag
+  back), no model value changed, no fund changed; the parity check ended "No difference"; the unjudged listing is the
+  same before and after (it reads no quotes); npm test and the browser check passed. Tick when (3) is committed.
+- [ ] **A4e. The same stale price in the model values (found 2026-12-08 while fixing A4c; POST-HOC, tests first; it
+  moves values on the site, so the owner hears of it first).** `ratioPrice` (engine/fairvalue.js) answers the NEW
+  close for a laid quote with no P/E, so `quoteShares`/`allShares` divide the saved market value by the wrong price: the
+  share count is off by the move since the save, and the market value stays at the saved price. Tried on the export of
+  2026-12-08 (ratioPrice reading `saved_close` within the same 1.5x window, not committed): the market value of 160
+  stocks moved (median 5.9%, most 24.5%), the blended value of 104 (median 6.7%, most 32%), no Saudi stock. Before
+  switching: check the largest moves against the filings' share counts, and decide Tadawul's rule (previous close from
+  the laid row's `change`) separately, after the Saudi postponement ends.
 - [ ] **A4d. Size of the site's list document.** `site/snapshot` reached 902,481 bytes on 2026-12-08 (the S&P 500
   panel at full coverage); upload.js's limit was raised to 1e6 (Firestore's is 1 MiB). Details bucket d-b31 is at
   870 KB. Before either nears 1e6: move `pring` and `izones` into their own document as `site/signals` is (site
