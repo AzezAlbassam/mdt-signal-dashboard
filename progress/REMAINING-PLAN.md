@@ -266,6 +266,13 @@ build, `npm test`, the browser check three ways, then the site chain (as A5-A7).
       within 120 days of the period end) by two independent readers, kept only where both agree, into
       `data/shariah/filing-reads.json` as `shares` (the shape of the reads already there). The foreign ones in the 36
       wait for their own filings' count the same way. Largest fund weights first.
+      State when the usage ran out (2026-12-08, on the routine model while the review model was at its limit): the 19
+      US companies of the 36 are in `<S>/c3/list.json`, brief `<S>/c3/BRIEF.md`; reader B's reads are in `<S>/c3/B/read.json`,
+      reader A's in `<S>/c3/A/read.json` (if it finished). Next: compare the two field by field; keep a company only
+      where both agree on every class count, the date and each conversion; a class whose conversion the filing does not
+      state keeps the company out (it stays unjudged, named in the reply), as does any disagreement. Count = the sum of
+      each class x its conversion into the listed class (a class with no economic rights counts 0). Then the reads into
+      `filing-reads.json`, `fund-load.js --reuse`, the Stage C header steps.
 - [ ] **C4. Interest taken from the estimate where the filing prints it.** [checked] MSFT, AMD and MU carry
       `illicitEstimated: true` with no published figure. Two readers read the interest income of the screened quarter
       from the 10-Q (the note on other income); both agreeing → a read in `filing-reads.json`. [from the file]

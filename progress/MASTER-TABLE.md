@@ -7,6 +7,12 @@
 A one-shot scheduled task fires on Sunday 2026-12-13 after the R&D run, the options page and the thesis run, and
 points here. Change the steps here, not in the scheduled task.
 
+2026-12-08, later, the owner: «غالباً بيخلص الاستخدام الاسبوع هذا اليوم الاحد القادم سو اي شي اذا تعلقت اي مهمة مع
+المهام الباقية». So the table's first rows are whatever stopped half-way when the week's usage ran out: every one-shot
+scheduled task that fired while the limit held (list_triggers, include_completed: its last run), every plan step with a
+"State when the usage ran out" note, and every uncommitted change in the working tree (`git status`: read the diff, finish
+its checks, commit it or say why not). Each is finished from where it stopped, not started again.
+
 ## How the model is chosen
 
 This session cannot switch its own model. It works the table as the coordinator and gives each row to a fresh
