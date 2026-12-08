@@ -148,7 +148,7 @@ weekly run. Start from a clean tree.
   fetched and merged into `secx/qp` (one symbol TradingView did not know; counts in the scratchpad only), `secx/qp`
   and `secx/b0`-`b7` written in one pinned batch. Funds: no state moved; history rebuilt from a fresh fetch of the past reports (newest row = card for
   every fund). Commit 6663d86, stocks page published.
-- [ ] **A4b. False rejections in `merge-quarter-prices.js` (found 2026-12-08; fix POST-HOC, tests first).** Its check
+- [x] **A4b. False rejections in `merge-quarter-prices.js` (found 2026-12-08; fix POST-HOC, tests first).** Its check
   "average within 40% of the fund's report price" rejected five sound averages: FICO and LQDA fell hard inside the
   quarter (the report price is the quarter's last close, equal to the window's own min), and JD, HLN, GDS are held by
   the funds as their home-market ordinary share while TradingView's symbol is the US ADS (ratios 2, 2 and 8). Proposed
@@ -157,6 +157,11 @@ weekly run. Start from a clean tree.
   is known. A split after the quarter still fails both. Then re-run A4 for those five (no new TradingView call: the
   lines are in the scratchpad, `qp/part-tv-1.jsonl`, if it survives; else 5 calls). JMKE stays: its window starts
   before its listing (first bar 2026-07-30), so the quarter has no full average.
+  Done 2026-12-08 (commit a8562e9, test first): the window rule as proposed; the foreign-share rule became "only a
+  fund line in US dollars" (N-PORT `cur`): home-market ordinaries leave it blank, while US-listed foreign shares
+  (with or without a CUSIP) carry USD, so a CUSIP or country rule would have dropped valid checks. Five averages merged
+  from the saved fetch, no call; JMKE still refused. FICO went from cannot-be-judged to mixed-permissible (debt 22.5%)
+  in six funds; no fund verdict moved. Stocks page published (version 50).
 - [ ] **A4c. A stale market value against a fresh close (found 2026-12-08 in the daily update; fix POST-HOC, tests
   first).** The stocks page's `shareMismatch`/`fewShares` (pages/stocks.app.js, shared by compute.cjs) compare today's
   close x the filing's share count with the saved quote's `market_cap_basic`, which stays at the price of the day the
