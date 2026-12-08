@@ -244,17 +244,22 @@ were stored while their month was still forming (one stock's October stood at 27
 Each is tests first and POST-HOC. After any of them changes a verdict: `fund-load.js --reuse`, fund history, page
 build, `npm test`, the browser check three ways, then the site chain (as A5-A7).
 
-- [ ] **C1. `adsFor` can fall to a ratio of 1 on a failed fetch.** [checked] `scripts/sec/foreign-shariah.js:461-487`:
+- [x] **C1. `adsFor` can fall to a ratio of 1 on a failed fetch.** [checked] `scripts/sec/foreign-shariah.js:461-487`:
       when the 20-F's cover (`R1.htm`) and its primary document both fail to load, line 485 returns
       `{ k: 1, src: 'cover: shares, no ADS named' }`, the same answer as a cover that really names no ADS. Fix as the
       6-K reader was fixed in commit `3c4bb2d`: a document that did not load is an error for that company
       (`foreignError`), never a reading. Test beside `test/sec-foreign-round2.test.js:42-53`; callers:
       `foreign-shariah.js:514`, `foreign-statements.js:1202` and `:1215`. Then run both foreign loaders and compare
       every ADS ratio with the one before: none may change except to an error.
-- [ ] **C2. The larger of two lower bounds.** [checked] `engine/sec-facts.js:576`:
+      Done 2026-12-08 (commit 397d0ed, tests first; started on the review model, finished on the routine model when
+      the former hit its limit): replay of both foreign loaders before against after on the same documents, 106
+      statements and 299 Shariah inputs, all identical; no ratio changed, no verdict moved.
+- [x] **C2. The larger of two lower bounds.** [checked] `engine/sec-facts.js:576`:
       `illicitFloor: floor?.val ?? cashFloor?.v ?? null` keeps a tagged floor even when the cash minimum is larger.
       Both are minimums of the same income, so the larger one is the floor. The review found no stock it changes
       today; write the test with a made-up company, change the line, and confirm no verdict moves.
+      Done 2026-12-08 (commit 397d0ed): the cash minimum replaces a smaller tagged floor, which is kept beside it
+      (`illicitFloorUnder`) so a hand read removes only our estimate; the replay above: no verdict moved.
 - [ ] **C3. Share counts tagged only by class.** [checked] 36 fund-only companies have a period and no share count
       (`fund-companies.json`), Visa, Hershey, Tyson, Hormel and Ares among them; each stays unjudged inside every
       fund that holds it. Read the count from the cover of the latest 10-Q or 10-K (all classes summed, the date
