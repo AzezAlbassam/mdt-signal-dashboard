@@ -181,6 +181,9 @@ were stored while their month was still forming (one stock's October stood at 27
       `1M`, `date_from` 2026-06-01, format `columns`. Apply B1. Writes are ArtifactData `batch` updates of the field
       `px` only, each pinned with `if_version` from a fresh `query`, at most 50 a batch, the document re-read before
       writing. Keep a list of every replacement (stock, month, old, new) in the scratchpad.
+      Progress 2026-12-08: first 120 of 713 done (alphabetical, AMEX:BATL to NASDAQ:CSIQ); 24 matched, 96 had a
+      wrong October 2026 bar (saved while October was still forming) and were replaced; no other month differed,
+      no constant ratio. Next: the remaining 593, about 150-250 calls a day, leaving 50 for the daily update.
 - [ ] **B4.** One site rebuild, parity, seal, deploy (rule 11). Tell the owner how many bars were wrong and which
       valuations moved.
 - Postponed with the Saudi market: the missing November bar of the Saudi series and the same refresh for them.
