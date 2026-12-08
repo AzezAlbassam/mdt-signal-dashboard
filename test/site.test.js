@@ -185,7 +185,7 @@ test('daily quotes are laid over the newest saved quote, which keeps its fundame
   layQuotes(store)
   assert.ok(!Object.keys(store).some((k) => k.startsWith('azq/')))
   const rows = store['qsnap/azq'].rows
-  assert.deepEqual(rows.X_A, { sym: 'X:A', at: 3000, row: { ...saved, close: 110, change: null, volume: null } }) // fundamentals stay, unknowns are null
+  assert.deepEqual(rows.X_A, { sym: 'X:A', at: 3000, row: { ...saved, close: 110, change: null, volume: null, saved_close: 100 } }) // fundamentals stay, unknowns are null; A4c (POST-HOC 2026-12-08): the saved close is kept beside the new one
   assert.equal(rows.X_B, undefined) // the saved quote is newer
   assert.deepEqual(rows.X_S, { sym: 'X:S', at: 3000, row: { close: 30, currency: 'SAR', change: 2 } }) // no saved quote: the row alone
   assert.equal(rows.X_Z, undefined) // never a zero

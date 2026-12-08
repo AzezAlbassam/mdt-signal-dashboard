@@ -162,15 +162,15 @@ weekly run. Start from a clean tree.
   (with or without a CUSIP) carry USD, so a CUSIP or country rule would have dropped valid checks. Five averages merged
   from the saved fetch, no call; JMKE still refused. FICO went from cannot-be-judged to mixed-permissible (debt 22.5%)
   in six funds; no fund verdict moved. Stocks page published (version 50).
-- [ ] **A4c. A stale market value against a fresh close (found 2026-12-08 in the daily update; fix POST-HOC, tests
+- [x] **A4c. A stale market value against a fresh close (found 2026-12-08 in the daily update; fix POST-HOC, tests
   first).** The stocks page's `shareMismatch`/`fewShares` (pages/stocks.app.js, shared by compute.cjs) compare today's
   close x the filing's share count with the saved quote's `market_cap_basic`, which stays at the price of the day the
   quote was saved. After a daily `azq` close moved two stocks about 8%, the ratio crossed 1/1.5 and both went from
   "not permissible" (debt 47% and 96% on their quarter average) to "cannot be judged"; one other went the other way.
   Proposed fix: scale `market_cap_basic` to the close (cap x close / the saved quote's close) before the test, or use
   TradingView's share count. Check with the parity test and the unjudged listing before and after.
-  Part done 2026-12-08 (commit 9bdb98e, tests first: test/page-shariah-a4c-1208.test.js), NOT ticked: one file of the fix
-  is not committed yet. What was found: the saved market value is at `tv.px` (engine freshQuote), which is P/E x EPS
+  Done 2026-12-08 (commits 9bdb98e and the site commit after it, tests first: test/page-shariah-a4c-1208.test.js); the
+  site rebuilt and deployed with it: 2 verdicts moved to not permissible, no fund moved, parity "No difference". What was found: the saved market value is at `tv.px` (engine freshQuote), which is P/E x EPS
   when the quote has a P/E; with no P/E (232 of the 708 US quotes laid over that day, the loss makers) it fell back to
   the NEW close, so nothing in the row held the old price, and the stocks of 2026-12-08 were all of that kind. The fix:
   (1) the page's `tvCap` (one helper, both callers) reads the saved value x close / tv.px, except when the close is 1.5x

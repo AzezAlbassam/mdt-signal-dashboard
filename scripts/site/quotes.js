@@ -117,13 +117,16 @@ export function rowsOf(resp, asked, open = false) {
  * compute.cjs's reader: every azq document of the export `store` (key -> document) folded into one saved-quote document
  * qsnap/azq, the newest row of a stock winning. A row newer than the stock's newest qsnap quote is laid over it: the batch
  * serves price columns only, so the saved fundamentals stay; a null in the row is a price field not known that session
- * and replaces the saved one. A row not newer is dropped. The azq documents leave the store. Changes `store` in place.
+ * and replaces the saved one; the saved close is kept as `saved_close`. A row not newer is dropped. The azq documents
+ * leave the store. Changes `store` in place.
  */
 export function layQuotes(store) {
   const best = {}, saved = {}
   for (const [k, d] of Object.entries(store)) if (k.startsWith('azq/')) for (const [sym, row] of Object.entries(d.rows ?? {})) if (row?.close > 0 && !(best[sym]?.at >= d.at)) best[sym] = { sym, at: d.at, row }
   for (const [k, d] of Object.entries(store)) if (k.startsWith('qsnap/')) for (const v of Object.values(d.rows ?? {})) if (v?.sym && !(saved[v.sym]?.at > v.at)) saved[v.sym] = v
-  for (const v of Object.values(best)) if (saved[v.sym]?.at >= v.at) delete best[v.sym]; else v.row = { ...saved[v.sym]?.row, ...v.row }
+  // POST-HOC 2026-12-08 (A4c): the saved quote's own close stays beside the new one (`saved_close`): its market value
+  // and ratios were computed at that price, and with no P/E nothing else in the row says so (engine freshQuote, tv.px)
+  for (const v of Object.values(best)) if (saved[v.sym]?.at >= v.at) delete best[v.sym]; else v.row = { ...saved[v.sym]?.row, ...v.row, ...(saved[v.sym]?.row?.close > 0 ? { saved_close: saved[v.sym].row.close } : {}) }
   for (const k of Object.keys(store)) if (k.startsWith('azq/')) delete store[k]
   if (Object.keys(best).length) store['qsnap/azq'] = { rows: Object.fromEntries(Object.values(best).map((v) => [v.sym.replace(/[^A-Za-z0-9_-]/g, '_'), v])) }
   return store
@@ -132,7 +135,7 @@ export function layQuotes(store) {
 // ---- a saved quote on the split ledger's basis (POST-HOC 2026-12-06, header "split basis")
 const PER_SHARE = ['earnings_per_share_diluted_ttm', 'earnings_per_share_fq', 'earnings_per_share_fy', 'earnings_per_share_forecast_fq', 'earnings_per_share_forecast_next_fq',
   'earnings_per_share_forecast_next_fy', 'price_target_1y', 'price_target_high', 'price_target_low', 'dividend_amount_upcoming']
-const PRICES = ['close', 'change_abs', 'price_52_week_high', 'price_52_week_low']
+const PRICES = ['close', 'saved_close', 'change_abs', 'price_52_week_high', 'price_52_week_low'] // (saved_close: layQuotes, A4c)
 /** compute.cjs, after applyStatements: `sec` = { sym: { splits: [{ ratio, date }], shares } }. Changes `store` in place;
  *  returns [{ sym, f, prices }] for each saved row put on today's basis. */
 export function splitBasis(store, sec) {
@@ -167,7 +170,8 @@ export function newerCount(store, counts = {}) {
     if (!(c?.v > 0) || !r || !(Date.parse(c.asOf) >= (fq > 0 ? fq * 1000 : v.at) - 8 * 864e5)) continue // (8 days: a 52/53-week quarter ends a few days before the calendar date TradingView gives it, as statements.js's fiscal-year day)
     const was = allShares(r), px = ratioPrice(r)
     if (!(px > 0)) continue
-    v.row = { ...r, total_shares_outstanding: c.v, market_cap_basic: c.v * px }
+    // (A4c, POST-HOC 2026-12-08: a market value put at the row's own close is no longer at the saved close)
+    v.row = { ...r, total_shares_outstanding: c.v, market_cap_basic: c.v * px, ...(px === r.close ? { saved_close: undefined } : {}) }
     out.push({ sym: v.sym, was, now: c.v, asOf: c.asOf })
   }
   return out
